@@ -1,0 +1,719 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "records",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/records",
+      "access_policy": {
+       "Version": "2012-10-17",
+       "Statement": [
+        {
+         "Sid": "é",
+         "Effect": "Deny",
+         "Principal": "*",
+         "Action": "glacier:DeleteArchive"
+        }
+       ]
+      },
+      "vault_lock": {
+       "state": "Locked",
+       "policy": {
+        "Version": "2012-10-17",
+        "Statement": [
+         {
+          "Sid": "é",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "glacier:DeleteArchive"
+         }
+        ]
+       }
+      }
+     },
+     {
+      "name": "backup",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/backup",
+      "access_policy": {
+       "b": 1,
+       "a": [
+        2.5,
+        null,
+        false
+       ]
+      },
+      "vault_lock": {
+       "state": "InProgress",
+       "policy": {
+        "z": 1,
+        "a": 2
+       }
+      }
+     },
+     {
+      "name": "plain",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/plain",
+      "access_policy": {},
+      "vault_lock": {
+       "state": "None",
+       "policy": {}
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "backup"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "plain"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "records"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "backup"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "plain"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "records"
+    }
+   ],
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policies_that_do_not_parse": {
+  "exit": 0,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "a",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/a",
+      "access_policy": {},
+      "vault_lock": {
+       "state": "Locked",
+       "policy": {}
+      }
+     },
+     {
+      "name": "b",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/b",
+      "access_policy": {},
+      "vault_lock": {
+       "state": "Locked",
+       "policy": {}
+      }
+     },
+     {
+      "name": "c",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/c",
+      "access_policy": null,
+      "vault_lock": {
+       "state": "",
+       "policy": null
+      }
+     },
+     {
+      "name": "d",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/d",
+      "access_policy": "text",
+      "vault_lock": {
+       "state": "None",
+       "policy": []
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "a"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "b"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "c"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "d"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "a"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "b"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "c"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "d"
+    }
+   ],
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "no-arn",
+      "arn": "None",
+      "access_policy": {},
+      "vault_lock": {
+       "state": "None",
+       "policy": {}
+      }
+     },
+     {
+      "name": "bare",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/bare",
+      "access_policy": {},
+      "vault_lock": {
+       "state": "None",
+       "policy": {}
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "bare"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "no-arn"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "bare"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "no-arn"
+    }
+   ],
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policies_denied": {
+  "exit": 0,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "records",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/records",
+      "access_policy": {},
+      "vault_lock": {
+       "state": "None",
+       "policy": {}
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "records"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "records"
+    }
+   ],
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policies_denied_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "name": "records",
+      "arn": "arn:aws-us-gov:glacier:us-gov-west-1:111122223333:vaults/records",
+      "access_policy": {},
+      "vault_lock": {
+       "state": "None",
+       "policy": {}
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "glacier",
+    "get_vault_access_policy",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "records"
+    }
+   ],
+   [
+    "glacier",
+    "get_vault_lock",
+    "us-gov-west-1",
+    {
+     "accountId": "-",
+     "vaultName": "records"
+    }
+   ],
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws glacier list-vaults (list) failed:; An error occurred (AccessDenied) when calling the ListVaults operation: User is not authorized to perform this action"
+  },
+  "requests": [
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "2 AWS API failure(s); first: aws glacier list-vaults (list) failed:; An error occurred (ThrottlingException) when calling the ListVaults operation: example message"
+  },
+  "requests": [
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "status": "not_enabled",
+      "detail": "S3 Glacier is not subscribed or not in use for this account/region (list-vaults returned a not-subscribed/not-enabled error)."
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_glacier_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "status": "not_enabled",
+      "detail": "S3 Glacier is not subscribed or not in use for this account/region (list-vaults returned a not-subscribed/not-enabled error)."
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "glacier",
+    "list_vaults",
+    "us-gov-west-1",
+    {
+     "accountId": "-"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

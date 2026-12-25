@@ -1,13 +1,13 @@
 name: aws_neptune_encryption_status
-version: 0.2.0
+version: 0.2.1
 description: For each Neptune DB cluster, reports encryption at rest (StorageEncrypted flag and KMS key) to demonstrate that graph database storage is encrypted.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-NEPTUNE-ENC
   name: Neptune Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/neptune_encryption_status/fetcher.sh. Commands executed: aws neptune describe-db-clusters.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/neptune_encryption_status/fetcher.py. Commands executed: aws neptune describe-db-clusters.'

@@ -1,0 +1,547 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_elasticache_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "cache_clusters": [],
+     "replication_groups": [],
+     "summary": {
+      "total_resources": 0,
+      "encrypted_resources": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elasticache",
+    "describe_cache_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elasticache",
+    "describe_replication_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_elasticache_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "cache_clusters": [
+      {
+       "id": "zeta",
+       "engine": "redis",
+       "at_rest_encryption_enabled": true,
+       "transit_encryption_enabled": true,
+       "auth_token_enabled": true
+      },
+      {
+       "id": "alpha",
+       "engine": "redis",
+       "at_rest_encryption_enabled": false,
+       "transit_encryption_enabled": false,
+       "auth_token_enabled": false
+      },
+      {
+       "id": "at-rest-only",
+       "engine": "redis",
+       "at_rest_encryption_enabled": true,
+       "transit_encryption_enabled": false,
+       "auth_token_enabled": false
+      },
+      {
+       "id": "café",
+       "engine": "redis",
+       "at_rest_encryption_enabled": true,
+       "transit_encryption_enabled": true,
+       "auth_token_enabled": true
+      }
+     ],
+     "replication_groups": [
+      {
+       "id": "g2",
+       "status": "available",
+       "at_rest_encryption_enabled": true,
+       "transit_encryption_enabled": true,
+       "auth_token_enabled": true
+      },
+      {
+       "id": "g1",
+       "status": "available",
+       "at_rest_encryption_enabled": false,
+       "transit_encryption_enabled": false,
+       "auth_token_enabled": false
+      },
+      {
+       "id": "transit-only",
+       "status": "available",
+       "at_rest_encryption_enabled": false,
+       "transit_encryption_enabled": true,
+       "auth_token_enabled": true
+      }
+     ],
+     "summary": {
+      "total_resources": 7,
+      "encrypted_resources": 3,
+      "encryption_percentage": 42
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elasticache",
+    "describe_cache_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elasticache",
+    "describe_replication_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "two_of_three": {
+  "exit": 0,
+  "files": {
+   "aws_elasticache_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "cache_clusters": [
+      {
+       "id": "a",
+       "engine": "redis",
+       "at_rest_encryption_enabled": true,
+       "transit_encryption_enabled": true,
+       "auth_token_enabled": true
+      },
+      {
+       "id": "b",
+       "engine": "redis",
+       "at_rest_encryption_enabled": true,
+       "transit_encryption_enabled": true,
+       "auth_token_enabled": true
+      }
+     ],
+     "replication_groups": [
+      {
+       "id": "g",
+       "status": "available",
+       "at_rest_encryption_enabled": false,
+       "transit_encryption_enabled": false,
+       "auth_token_enabled": false
+      }
+     ],
+     "summary": {
+      "total_resources": 3,
+      "encrypted_resources": 2,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elasticache",
+    "describe_cache_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elasticache",
+    "describe_replication_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_elasticache_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "cache_clusters": [
+      {
+       "id": "None",
+       "engine": "None",
+       "at_rest_encryption_enabled": false,
+       "transit_encryption_enabled": false,
+       "auth_token_enabled": false
+      },
+      {
+       "id": "x",
+       "engine": "",
+       "at_rest_encryption_enabled": false,
+       "transit_encryption_enabled": false,
+       "auth_token_enabled": false
+      }
+     ],
+     "replication_groups": [
+      {
+       "id": "None",
+       "status": "None",
+       "at_rest_encryption_enabled": false,
+       "transit_encryption_enabled": false,
+       "auth_token_enabled": false
+      },
+      {
+       "id": "y",
+       "status": "",
+       "at_rest_encryption_enabled": false,
+       "transit_encryption_enabled": false,
+       "auth_token_enabled": false
+      }
+     ],
+     "summary": {
+      "total_resources": 4,
+      "encrypted_resources": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elasticache",
+    "describe_cache_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elasticache",
+    "describe_replication_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_lists": {
+  "exit": 0,
+  "files": {
+   "aws_elasticache_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "cache_clusters": [],
+     "replication_groups": [],
+     "summary": {
+      "total_resources": 0,
+      "encrypted_resources": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elasticache",
+    "describe_cache_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elasticache",
+    "describe_replication_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_elasticache_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "cache_clusters": [],
+     "replication_groups": [
+      {
+       "id": "g",
+       "status": "available",
+       "at_rest_encryption_enabled": true,
+       "transit_encryption_enabled": true,
+       "auth_token_enabled": true
+      }
+     ],
+     "summary": {
+      "total_resources": 1,
+      "encrypted_resources": 1,
+      "encryption_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws elasticache describe-cache-clusters failed"
+  },
+  "requests": [
+   [
+    "elasticache",
+    "describe_cache_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elasticache",
+    "describe_replication_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_throttled": {
+  "exit": 1,
+  "files": {
+   "aws_elasticache_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "cache_clusters": [
+      {
+       "id": "a",
+       "engine": "redis",
+       "at_rest_encryption_enabled": true,
+       "transit_encryption_enabled": true,
+       "auth_token_enabled": true
+      }
+     ],
+     "replication_groups": [],
+     "summary": {
+      "total_resources": 1,
+      "encrypted_resources": 1,
+      "encryption_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws elasticache describe-replication-groups failed"
+  },
+  "requests": [
+   [
+    "elasticache",
+    "describe_cache_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elasticache",
+    "describe_replication_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "both_denied": {
+  "exit": 1,
+  "files": {
+   "aws_elasticache_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "cache_clusters": [],
+     "replication_groups": [],
+     "summary": {
+      "total_resources": 0,
+      "encrypted_resources": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws elasticache describe-cache-clusters failed; aws elasticache describe-replication-groups failed"
+  },
+  "requests": [
+   [
+    "elasticache",
+    "describe_cache_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elasticache",
+    "describe_replication_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_elasticache_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "cache_clusters": [],
+     "replication_groups": [
+      {
+       "id": "g",
+       "status": "available",
+       "at_rest_encryption_enabled": true,
+       "transit_encryption_enabled": true,
+       "auth_token_enabled": true
+      }
+     ],
+     "summary": {
+      "total_resources": 1,
+      "encrypted_resources": 1,
+      "encryption_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws elasticache describe-cache-clusters failed"
+  },
+  "requests": [
+   [
+    "elasticache",
+    "describe_cache_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elasticache",
+    "describe_replication_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
