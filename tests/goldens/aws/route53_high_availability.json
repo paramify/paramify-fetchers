@@ -1,0 +1,496 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_route53_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "list_health_checks",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_route53_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Route53_HealthCheck",
+      "HealthCheckInfo": {
+       "Id": "hc-2",
+       "CallerReference": "hc-2",
+       "HealthCheckVersion": 1,
+       "HealthCheckConfig": {
+        "Type": "HTTPS",
+        "Inverted": false,
+        "FailureThreshold": 3,
+        "Disabled": false
+       }
+      },
+      "Status": [
+       {
+        "Region": "us-east-1",
+        "IPAddress": "192.0.2.1",
+        "StatusReport": {
+         "Status": "Success",
+         "CheckedTime": "2026-01-01T00:00:00.123000+00:00"
+        }
+       }
+      ]
+     },
+     {
+      "Type": "Route53_HealthCheck",
+      "HealthCheckInfo": {
+       "Id": "hc-1",
+       "CallerReference": "hc-1",
+       "HealthCheckVersion": 1,
+       "HealthCheckConfig": {
+        "Type": "HTTPS",
+        "Inverted": false,
+        "FailureThreshold": 3,
+        "SearchString": "é"
+       }
+      },
+      "Status": [
+       {
+        "Region": "us-west-1",
+        "IPAddress": "192.0.2.1",
+        "StatusReport": {
+         "Status": "Success",
+         "CheckedTime": "2026-01-01T00:00:00.123000+00:00"
+        }
+       },
+       {
+        "Region": "eu-west-1",
+        "IPAddress": "192.0.2.1",
+        "StatusReport": {
+         "Status": "Failure",
+         "CheckedTime": "2026-01-01T00:00:00.123000+00:00"
+        }
+       }
+      ]
+     },
+     {
+      "Type": "Route53_HealthCheck",
+      "HealthCheckInfo": {
+       "Id": "hc-3",
+       "CallerReference": "hc-3",
+       "HealthCheckVersion": 1,
+       "HealthCheckConfig": {
+        "Type": "CALCULATED",
+        "Inverted": false,
+        "FailureThreshold": 3
+       }
+      },
+      "Status": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "get_health_check_status",
+    "aws-us-gov-global",
+    {
+     "HealthCheckId": "hc-1"
+    }
+   ],
+   [
+    "route53",
+    "get_health_check_status",
+    "aws-us-gov-global",
+    {
+     "HealthCheckId": "hc-2"
+    }
+   ],
+   [
+    "route53",
+    "get_health_check_status",
+    "aws-us-gov-global",
+    {
+     "HealthCheckId": "hc-3"
+    }
+   ],
+   [
+    "route53",
+    "list_health_checks",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_route53_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "list_health_checks",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "observations_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_route53_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Route53_HealthCheck",
+      "HealthCheckInfo": {
+       "Id": "hc-1",
+       "CallerReference": "hc-1",
+       "HealthCheckVersion": 1,
+       "HealthCheckConfig": {
+        "Type": "HTTPS",
+        "Inverted": false,
+        "FailureThreshold": 3
+       }
+      },
+      "Status": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "get_health_check_status",
+    "aws-us-gov-global",
+    {
+     "HealthCheckId": "hc-1"
+    }
+   ],
+   [
+    "route53",
+    "list_health_checks",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws route53 list-health-checks failed"
+  },
+  "requests": [
+   [
+    "route53",
+    "list_health_checks",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "status_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Route53_HealthCheck",
+      "HealthCheckInfo": {
+       "Id": "hc-1",
+       "CallerReference": "hc-1",
+       "HealthCheckVersion": 1,
+       "HealthCheckConfig": {
+        "Type": "HTTPS",
+        "Inverted": false,
+        "FailureThreshold": 3
+       }
+      },
+      "Status": [
+       {
+        "Region": "us-west-1",
+        "IPAddress": "192.0.2.1",
+        "StatusReport": {
+         "Status": "Success",
+         "CheckedTime": "2026-01-01T00:00:00.123000+00:00"
+        }
+       }
+      ]
+     },
+     {
+      "Type": "Route53_HealthCheck",
+      "HealthCheckInfo": {
+       "Id": "hc-2",
+       "CallerReference": "hc-2",
+       "HealthCheckVersion": 1,
+       "HealthCheckConfig": {
+        "Type": "HTTPS",
+        "Inverted": false,
+        "FailureThreshold": 3
+       }
+      },
+      "Status": []
+     },
+     {
+      "Type": "Route53_HealthCheck",
+      "HealthCheckInfo": {
+       "Id": "hc-3",
+       "CallerReference": "hc-3",
+       "HealthCheckVersion": 1,
+       "HealthCheckConfig": {
+        "Type": "HTTPS",
+        "Inverted": false,
+        "FailureThreshold": 3
+       }
+      },
+      "Status": [
+       {
+        "Region": "us-west-1",
+        "IPAddress": "192.0.2.1",
+        "StatusReport": {
+         "Status": "Failure",
+         "CheckedTime": "2026-01-01T00:00:00.123000+00:00"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws route53 get-health-check-status (hc-2) failed"
+  },
+  "requests": [
+   [
+    "route53",
+    "get_health_check_status",
+    "aws-us-gov-global",
+    {
+     "HealthCheckId": "hc-1"
+    }
+   ],
+   [
+    "route53",
+    "get_health_check_status",
+    "aws-us-gov-global",
+    {
+     "HealthCheckId": "hc-2"
+    }
+   ],
+   [
+    "route53",
+    "get_health_check_status",
+    "aws-us-gov-global",
+    {
+     "HealthCheckId": "hc-3"
+    }
+   ],
+   [
+    "route53",
+    "list_health_checks",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_route53_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws route53 list-health-checks failed"
+  },
+  "requests": [
+   [
+    "route53",
+    "list_health_checks",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_route53_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws route53 list-health-checks failed"
+  },
+  "requests": [
+   [
+    "route53",
+    "list_health_checks",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_route53_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "route53",
+    "list_health_checks",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

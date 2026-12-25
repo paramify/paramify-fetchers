@@ -1,13 +1,13 @@
 name: aws_cloudwatch_high_availability
-version: 0.2.0
+version: 0.2.1
 description: Lists Auto Scaling policies and CloudWatch alarms (monitoring/scaling evidence).
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CLOUDWATCH-HA
   name: CloudWatch High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/cloudwatch_high_availability/fetcher.sh. Commands executed: aws autoscaling describe-policies, aws cloudwatch describe-alarms'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/cloudwatch_high_availability/fetcher.py. Commands executed: aws autoscaling describe-policies, aws cloudwatch describe-alarms'

@@ -1,13 +1,13 @@
 name: aws_eks_high_availability
-version: 0.1.1
+version: 0.1.2
 description: Collects EKS clusters with their subnet/availability-zone distribution and node-group configuration as evidence of EKS multi-AZ high availability.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-EKS-HA
   name: EKS High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_high_availability/fetcher.sh. Commands executed: aws eks list-clusters, aws eks describe-cluster, aws eks list-nodegroups, aws eks describe-nodegroup'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_high_availability/fetcher.py. Commands executed: aws eks list-clusters, aws eks describe-cluster, aws eks list-nodegroups, aws eks describe-nodegroup'

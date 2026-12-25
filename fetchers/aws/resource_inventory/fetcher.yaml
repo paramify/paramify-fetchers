@@ -1,13 +1,13 @@
 name: aws_resource_inventory
-version: 0.1.0
+version: 0.1.1
 description: Collects AWS Resource Explorer indexes and views as an asset inventory (index ARN/region/type and view ARN/name/filters), falling back to a Resource Explorer resource count when no index is enabled.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-RESOURCE-INVENTORY
   name: AWS Resource Inventory
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/resource_inventory/fetcher.sh. Commands executed: aws resourceexplorer2 list-indexes, aws resourceexplorer2 list-views, aws resourceexplorer2 get-default-view, aws resourceexplorer2 search (resource count fallback when no index is enabled).'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/resource_inventory/fetcher.py. Commands executed: aws resourceexplorer2 list-indexes, aws resourceexplorer2 list-views, aws resourceexplorer2 get-default-view, aws resourceexplorer2 search (resource count fallback when no index is enabled).'
