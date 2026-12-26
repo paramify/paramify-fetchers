@@ -148,6 +148,12 @@ schemas and the `paramify` CLI — not the internal code.
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
   How to build a Splunk fetcher is now in its own guide, `docs/splunk_fetchers_guide.md`.
+- **The container entrypoint treats loaded secrets as data, and cron jobs get multi-line values intact.** With
+  `PARAMIFY_SECRETS_ID`, each key must be a valid variable name and must not change how programs run (`PATH`, `LD_*`,
+  `BASH_ENV`, `PYTHONPATH` and similar). Otherwise the container stops at startup and names the key, never the value.
+  A list as a value is refused, as a nested object already was. On the Debian image, the scheduler's environment
+  snapshot keeps quotes and newlines, so a PEM key reaches each job unchanged, and only the container's user can read
+  the file.
 - **`azure_key_vault_key_rotation` 0.8.0: keys and secrets of vaults that refuse ARM come from the data plane.**
   When a vault's network rules (a private endpoint with public network access disabled) make ARM answer `ForbiddenByConnection` to
   `keys.list()` or `secrets.list()`, the fetcher lists that vault's keys with `KeyClient.list_properties_of_keys()`
