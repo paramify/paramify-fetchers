@@ -18,6 +18,7 @@ from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.widgets import Button, Input, Static
 
 from framework import api, patterns
@@ -70,7 +71,11 @@ class _ValueButton(Button):
     Textual's Button repaints when its label changes but does not lay itself out
     again, so a `width: auto` button kept the width of the label it was first
     laid out with: "—" became "t" for tate.mccauley until the window was resized.
+    The value comes from the manifest, so it shows as written, not as markup.
     """
+
+    def validate_label(self, label: Any) -> Content:
+        return Content(label) if isinstance(label, str) else super().validate_label(label)
 
     def watch_label(self) -> None:
         self.refresh(layout=True)

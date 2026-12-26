@@ -56,12 +56,13 @@ def _field_table(title: str, fields: List[dict]) -> RenderableType:
         req_cell = Text("yes", style=palette.WARN) if required else Text("no", style="dim")
         per_target = " ·per-target" if f.get("per_target") else ""
         table.add_row(
-            f.get("name", ""),
-            str(f.get("type", "")) + per_target,
+            # Text, not str: a "[" in a description or a default is not markup.
+            Text(f.get("name", "")),
+            Text(str(f.get("type", "")) + per_target),
             req_cell,
-            _fmt_default(f.get("default")),
-            f.get("env") or "",
-            f.get("description") or "",
+            Text(_fmt_default(f.get("default"))),
+            Text(f.get("env") or ""),
+            Text(f.get("description") or ""),
         )
     return Group(heading, table)
 
@@ -284,7 +285,7 @@ def _kv_table(rows: List[tuple]) -> Table:
     table.add_column(style=palette.INFO, no_wrap=True)
     table.add_column()
     for name, value in rows:
-        table.add_row(name, value)
+        table.add_row(Text(name), value)
     return table
 
 
