@@ -45,7 +45,7 @@ import requests
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("splunk")
 
@@ -174,7 +174,7 @@ class SplunkClient:
                 if retryable and attempt < MAX_RETRIES:
                     time.sleep(_backoff(None, attempt))
                     continue
-                self.fail(operation, type(exc).__name__, str(exc), "target_unreachable")
+                self.fail(operation, type(exc).__name__, error_text(exc), "target_unreachable")
                 return None
             if resp.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
                 time.sleep(_backoff(resp, attempt))
@@ -340,7 +340,7 @@ def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[di
             result = collect(client, settings) or {}
     except Exception as exc:  # noqa: BLE001 - an unexpected response must still leave evidence and a reason
         logger.exception("collection failed")
-        client.fail("collect", type(exc).__name__, str(exc), "internal_error")
+        client.fail("collect", type(exc).__name__, error_text(exc), "internal_error")
         result = {}
 
     evidence = {
@@ -372,13 +372,13 @@ def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[di
 
 
 def _target_from_env() -> Dict[str, Any]:
-    missing = [v for v in ("SPLUNK_BASE_URL", "SPLUNK_TOKEN") if not os.environ.get(v)]
+    missing = [v for v in ("SPLUNK_BASE_URL", "SPLUNK_TOKEN") if not os.environ.get(v, "").strip()]
     if missing:
         raise ValueError(f"missing required env var(s): {', '.join(missing)}")
     return {
         "name": os.environ.get("SPLUNK_TARGET_NAME") or os.environ["SPLUNK_BASE_URL"],
         "base_url": os.environ["SPLUNK_BASE_URL"],
-        "token": os.environ["SPLUNK_TOKEN"],
+        "token": os.environ["SPLUNK_TOKEN"].strip(),
         "verify_ssl": as_bool(os.environ.get("SPLUNK_VERIFY_SSL") or "true") is not False,
         "ca_bundle": os.environ.get("SPLUNK_CA_BUNDLE", "").strip() or None,
     }
