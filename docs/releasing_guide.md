@@ -19,7 +19,7 @@ things:
 - It posts a message with a link to the PR in the Slack channel
   `#paramify-fetchers-repo`.
 
-The PR holds four changes:
+The PR holds five changes:
 
 - `CHANGELOG.md`: the `[Unreleased]` section becomes the new version.
 - `pyproject.toml`: the new version number.
@@ -28,6 +28,8 @@ The PR holds four changes:
   CHANGELOG and the git history.
 - `releases/unreleased.yaml`: reset to an empty list, because its rows moved
   to the release file.
+- `fetchers/<platform>/REFERENCE.md`: the lists of fetchers and settings, made
+  again from the `fetcher.yaml` files. A file with no change is not in the PR.
 
 If nothing changed since the last release, no PR opens. If the PR is still
 open on the next Thursday, the channel gets a reminder.

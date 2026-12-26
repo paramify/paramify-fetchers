@@ -34,6 +34,8 @@ standalone instance with its own URL and token.
 | `splunk_alert_delivery` | When an alert fired, did the notification go out? | `EVD-SPLUNK-ALERT-DELIVERY` | MLA-RVL |
 | `splunk_role_index_access` | Who can read, or delete, which logs? | `EVD-SPLUNK-ROLE-INDEX-ACCESS` | MLA-ALA |
 
+For every fetcher and setting, see the [full list](REFERENCE.md).
+
 ## Before you start
 
 - **Splunk Enterprise.** Splunk Cloud is [not yet supported](#known-limitations).

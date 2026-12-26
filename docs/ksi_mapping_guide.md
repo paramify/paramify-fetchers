@@ -116,6 +116,6 @@ the fetcher ([AI agent section](../README.md#drive-it-with-an-ai-agent)).
 
 **More detail:** [what a mapping claims](ksi_mapping.md#fetcher--ksi-mapping) ·
 [statements and NIST controls](ksi_mapping.md#indicators-and-what-covers-them) ·
-[open gaps](ksi_mapping.md#open-gaps) ·
+[open gaps](ksi_mapping.md#coverage) ·
 [how organizational is judged](../framework/reference/ksis.yaml) ·
 [the 2026 re-key](../CHANGELOG.md#050-beta---2026-09-02)

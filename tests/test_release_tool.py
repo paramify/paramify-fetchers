@@ -264,6 +264,15 @@ def test_no_push_is_a_dry_run(clone, week, upstream, capsys):
     assert _git(upstream, "branch", "--list", "release/next") == ""
 
 
+def test_draft_brings_the_platform_reference_pages_up_to_date(clone, upstream):
+    meta = "name: acme_users\nversion: 0.1.0\ncategory: acme\ndescription: Every Acme user.\n"
+    _commit(upstream, {"fetchers/acme/users/fetcher.yaml": meta, "fetchers/gone/REFERENCE.md": "old\n"}, "acme: users")
+    assert _draft(clone, FakeGitHub(), []) == "opened"
+    pages = _git(upstream, "ls-tree", "-r", "--name-only", "release/next", "--", "fetchers/").splitlines()
+    assert "fetchers/gone/REFERENCE.md" not in pages
+    assert "Every Acme user." in _git(upstream, "show", "release/next:fetchers/acme/REFERENCE.md")
+
+
 def test_draft_leaves_the_checkout_and_local_branches_alone(clone, week, upstream):
     gh = FakeGitHub()
     _draft(clone, gh, [])

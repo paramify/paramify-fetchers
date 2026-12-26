@@ -128,6 +128,8 @@ pytest -n auto --ignore-glob='tests/test_tui_*.py' \
   fetcher against the contract that every fetcher must meet.
 - For a platform that has no fetchers yet, start from
   [`docs/platform_onboarding_guide.md`](docs/platform_onboarding_guide.md).
+  Each platform also needs a page that shows a customer how to set it up:
+  [`docs/platform_page_guide.md`](docs/platform_page_guide.md).
 - Some tools already produce findings, for example a vulnerability scan or a
   CSPM export. For these tools, write an issue-report fetcher:
   [`docs/issue_report_fetchers_guide.md`](docs/issue_report_fetchers_guide.md).

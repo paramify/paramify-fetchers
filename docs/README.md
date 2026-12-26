@@ -69,6 +69,7 @@ permissions:
 - [Port an existing fetcher](porting_guide.md)
 - [Examine a fetcher against the contract](fetcher_contract_guide.md)
 - [Onboard a new platform](platform_onboarding_guide.md)
+- [Write a platform page](platform_page_guide.md)
 - [Write an issue-report fetcher](issue_report_fetchers_guide.md), and the
   [Wiz pipeline guide](wiz_pipeline_guide.md)
 - [Write a Splunk fetcher](splunk_fetchers_guide.md)

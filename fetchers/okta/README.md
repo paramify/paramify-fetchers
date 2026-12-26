@@ -19,7 +19,7 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md), wh
 | Are accounts created and removed automatically? | `okta_automated_account_management` | `EVD-OKTA-KSI-IAM-07` | IAM-AAM |
 | How are security keys and enrollment policies set up? | `okta_authenticators` | `EVD-OKTA-AUTHENTICATORS` | IAM-APM |
 
-All eight use the same token.
+All eight use the same token. For every setting, see the [full list](REFERENCE.md).
 
 ## Before you start
 
