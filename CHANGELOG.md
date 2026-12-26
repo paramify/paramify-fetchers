@@ -144,6 +144,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **The terminal UI shows names, values and errors exactly as written.** Text from manifests, Paramify workspaces,
+  fetchers and error messages could be read as console markup, so a `[` in it could disappear, change the styling or
+  stop the screen from drawing. Tables, notifications, dialogs, form labels, the settings buttons, panel titles, the
+  header and the catalog now treat that text as plain text.
 - **Splunk README: a step-by-step access guide.** `fetchers/splunk/README.md` now shows how to create the role, user and
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
