@@ -158,6 +158,12 @@ schemas and the `paramify` CLI — not the internal code.
   `management_plane_forbidden_by_connection_vaults`. `management_plane_status` reads `failed` when ARM's list failed
   for any other reason, a vault firewall included; those runs still fail. An `id:` exclusion for one key or secret
   matches whichever plane listed it. Adds the `azure-keyvault-secrets` dependency.
+- **Two IAM role validators on `EVD-IAM-ROLE-DETAIL` are stricter.** `iam_role_no_admin_equivalent_grant` now counts
+  any action made only of wildcards (`*:*` as well as `*`), and an Allow with `NotAction` on Resource `*` or with
+  `NotResource`. `NotAction` in a Deny, on named resources or in the permissions boundary is not counted.
+  `iam_role_trust_requires_external_id` now reads the `sts:ExternalId` condition key in the trust policy only, not the
+  same text in a tag or another policy. **A role that passed before can now fail**, for example one with
+  `PowerUserAccess`. Run `paramify validators sync --update` to update validators already in a workspace.
 - **`aws_alb_waf_coverage` 0.2.0 confirms each ALB's Web ACL from both sides.** For each attached Web ACL it also
   calls `list-resources-for-web-acl`, so each ALB's new `ListedByWebAcl` says whether its Web ACL lists it back, and
   each Web ACL gains `LoadBalancers`, the ALBs it lists. New summary fields count the ALBs and internet-facing ALBs
