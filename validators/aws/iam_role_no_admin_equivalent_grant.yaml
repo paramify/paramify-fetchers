@@ -3,14 +3,19 @@ name: IAM Role Grants No Unrestricted Administrative Access
 type: AUTOMATED
 role: configuration
 statement: >-
-  No statement in any policy on the role allows the wildcard action "*", whether written as a
-  bare string or as an element of an action list. Substantiates least privilege, that the
-  identity can reach only what it needs. Asserts the absence of a total wildcard only: a
-  service-wide grant such as s3:* is NOT flagged, nor is a wide Resource with narrow actions.
-  Correctly fails the moment a policy granting Action "*" is attached.
+  No statement in any policy on the role allows every action: not as an action made only of
+  wildcards ("*" or "*:*"), alone or in an action list, and not as an Allow with NotAction, which
+  grants everything except what it names, on Resource "*" or with NotResource. Substantiates
+  least privilege, that the identity can reach only what it needs. Asserts the absence of those
+  total grants only: a service-wide grant such as s3:* is NOT flagged, nor is a wide Resource with
+  narrow actions, nor an Allow with NotAction on named resources.
+  Correctly fails the moment a policy granting either form is attached.
 
 # Counts violations; iam_role_policy_actions_present is its integrity partner.
-regex: '"Action":\s*(?:"\*"|\[[^\]]*"\*")'
+# The second alternative reads one statement object, in any key order: the repeated group steps
+# over nested braces (a Condition, a ${variable}). Its last lookahead leaves out the permissions
+# boundary, which the fetcher writes before AttachedPolicies and which grants nothing.
+regex: '"Action":\s*(?:"[*?:]+"|\[[^\]]*"[*?:]+")|\{(?=(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*"Effect":\s*"Allow")(?=(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*"NotAction":)(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*"(?:NotResource":|Resource":\s*(?:\[[^\]]*)?"\*+")(?!(?:(?!"RoleName").)*"AttachedPolicies":)'
 rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
