@@ -165,8 +165,8 @@ def test_no_custom_role_in_use_differs(collect):
     (False, [], [], "differs", "false; Datadog holds no event older than 7 days"),
     (False, 403, None, "differs", "false; the events were not read: Datadog refused this read (403)"),
     (True, 403, None, "not_readable", "Datadog refused this read (403)"),
-    # Without the setting, only the events are left to tell.
-    (None, None, None, "meets", "only with Audit Trail enabled"),
+    # Without the setting, no event shows that it is still on.
+    (None, None, None, "not_judged", "doesn't show that it still is"),
     (None, None, [], "not_judged", "neither on nor off"),
     (None, [], None, "not_judged", "doesn't show that it still is"),
     (None, [], [], "not_judged", "neither on nor off"),
@@ -197,7 +197,8 @@ def test_mfa_enforcement_never_meets(collect, setting, result, reason):
     assert (code, record["result"]) == (0, result)
     assert record["value"] is (setting if isinstance(setting, bool) else None)
     assert reason in record["reason"]
-    assert evidence["summary"]["recommendations_that_differ"] == (["mfa_enforcement"] if setting is False else [])
+    assert evidence["summary"]["recommendations_that_differ"] == (
+        None if result == "not_readable" else ["mfa_enforcement"] if setting is False else [])
 
 
 @pytest.mark.parametrize("strict, result", [([True], "not_judged"), ([True, False], "differs"), ([None], "differs")])

@@ -9,13 +9,15 @@ statement: >
   (max_admin_users), and Datadog gave its MFA setting (security_settings.mfa_enforcement); without
   them, the number of admins and MFA aren't judged. The evidence judges the number of admins,
   whether custom roles are in use, Audit Trail and MFA for sign-ins with a password. Does not show
-  that a recommendation it can't judge is met: SSO, SAML and password settings aren't, MFA is only
-  ever reported when it is not required, and Audit Trail isn't judged when Datadog doesn't give
-  its setting and holds no older event, which datadog_org_audit_trail_enabled fails on. Fails when
-  a recommendation differs, no limit is set, or the settings or roles were not read. Supports
-  KSI-CNA-IBP. Does not check whether the collection run succeeded.
+  that a recommendation it can't judge is met: SSO, SAML and password settings aren't, and MFA is
+  only ever reported when it is not required. Audit Trail isn't judged, and this can still pass,
+  when its setting is on but there is no event from the last 24 hours. It isn't judged either when
+  Datadog doesn't give the setting, whether it holds no event older than 7 days, an older one but
+  none from the last 24 hours, or both; datadog_org_audit_trail_enabled fails on these three. Fails
+  when a recommendation differs, no limit is set, or the settings, roles or audit events were not
+  read. Supports KSI-CNA-IBP. Does not check whether the collection run succeeded.
 
-regex: '"recommendations_that_differ":\s*\[\s*\][\s\S]*?"max_admin_users":\s*\d+[\s\S]*?"mfa_enforcement":\s*(?<mfa_enforcement>true|false)'
+regex: '"recommendations_that_differ":\s*\[\s*\][\s\S]*?"max_admin_users":\s*\d+[\s\S]*?"mfa_enforcement":\s*(?:true|false)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

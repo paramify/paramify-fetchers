@@ -239,12 +239,9 @@ def audit_trail(reads: Reads, enabled: Optional[bool], latest: Optional[str], ke
     if enabled:
         return recommend(*text, "not_judged", "audit_trail_enabled is true, but there is no event from the last 24 hours to "
                          "show that it records", value)
-    if kept and latest:
-        return recommend(*text, "meets", "Datadog keeps an event for more than 7 days only with Audit Trail enabled, and "
-                         "it recorded one in the last 24 hours", value)
     if kept:
-        return recommend(*text, "not_judged", "an event older than 7 days shows that it was enabled, but there is none "
-                         "from the last 24 hours, so this doesn't show that it still is", value)
+        return recommend(*text, "not_judged", "an event older than 7 days shows that it was enabled, but Datadog keeps newer "
+                         "ones with Audit Trail disabled too, so this doesn't show that it still is", value)
     return recommend(*text, "not_judged", "no event older than 7 days, and Datadog keeps newer ones with Audit Trail "
                      "disabled too, so this shows neither on nor off", value)
 
@@ -327,7 +324,8 @@ def get_org_security_settings() -> Dict[str, Any]:
 
     records = recommendations(reads, roles, max_admin_users, settings, latest, kept, orgs, read_org_management)
     by_id = {r["id"]: r for r in records}
-    judged = [by_id[i]["result"] for i in ("limit_admin_role", "use_custom_roles", "enable_audit_trail")]
+    judged = [by_id[i]["result"] for i in (
+        "limit_admin_role", "use_custom_roles", "enable_audit_trail", "mfa_enforcement")]
     entries = None if ip_list is None else [network(e, changes_days, now) for e in ip_list["entries"]]
     # A skipped domain allowlist is still known when the org_configs list holds both its state and its domains.
     replaced = domains is not None and None not in domains.values()
@@ -364,7 +362,7 @@ def get_org_security_settings() -> Dict[str, Any]:
         "summary": {
             "recommendations_total": len(records),
             "recommendations_by_result": {r: sum(1 for x in records if x["result"] == r) for r in RESULTS},
-            "recommendations_that_differ": None if configs is None or "not_readable" in judged else [
+            "recommendations_that_differ": None if "not_readable" in judged else [
                 r["id"] for r in records if r["result"] == "differs"],
             "admin_role_users": by_id["limit_admin_role"]["value"],
             "max_admin_users": max_admin_users,
