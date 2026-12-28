@@ -56,12 +56,19 @@ evidence_set:
     addresses are not copied. No password is read: only the name, host, type,
     roles and password policy status of each user are copied. A user with no
     type reported is a built-in (password) user. The admin user Cloud SQL
-    creates with each instance (postgres, root or sqlserver) is counted with
-    the built-in users and also on its own. Setting the IAM database
+    creates with each instance (postgres, sqlserver, or root at any host on
+    MySQL) is counted with the built-in users and also on its own; a MySQL
+    root user at one named host is counted as an ordinary built-in user. The
+    API does not say whether a built-in user has a password set, so the
+    evidence cannot show that the admin user has none. Setting the IAM database
     authentication flag does not stop a built-in user logging in with a
     password, so the summary counts the instances with the flag on that still
     have built-in users. A stopped instance refuses users.list: the call is
     then listed under metadata.skipped_calls and the instance's user counts are
-    null, not 0. The summary user counts cover the instances counted in
-    instances_with_users_read. Permissions needed: cloudsql.instances.list and
+    null, not 0. No users.list call is made for an external source instance
+    (instance_type ON_PREMISES_INSTANCE), which is not a Cloud SQL database:
+    its user counts are null too. The summary user counts cover only the
+    instances counted in instances_with_users_read, so they describe every
+    instance only when instances_with_users_unread is 0. Any other users.list
+    error fails the run. Permissions needed: cloudsql.instances.list and
     cloudsql.users.list. One evidence file per project.

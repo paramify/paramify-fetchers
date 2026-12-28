@@ -50,9 +50,12 @@ evidence_set:
   instructions: >
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_sql_backup_configuration/fetcher.py. Google Cloud client library calls: sqladmin
     instances.list(), then backupRuns.list() for each instance with
-    maxResults 30. Only the 30 most recent backup runs of an instance are
-    read: backup_runs_read says how many, and more_backup_runs_exist is true
-    when older runs were left unread. Each run has its status, type
+    maxResults 30. No backupRuns.list call is made for an external source
+    instance (instance_type ON_PREMISES_INSTANCE), which Cloud SQL does not
+    back up: its run fields are null. Only the 30 most recent backup runs of an
+    instance are read: backup_runs_read says how many, and
+    more_backup_runs_exist is true when older runs were left unread, so a
+    failure older than those is not counted. Each run has its status, type
     (AUTOMATED or ON_DEMAND), backup kind, location, window start, start and
     end time, error, and the Cloud KMS key and key version it names (none on a
     backup that no customer-managed key encrypts). latest_backup_run_status is
@@ -61,8 +64,19 @@ evidence_set:
     of the newest SUCCESSFUL run to collection time; a daily backup can start
     anywhere in its four-hour window, so 1 is normal and
     successful_backup_in_last_day (true only for 0) can be false on a healthy
-    instance. The summary run counts cover the instances counted in
-    instances_with_backup_runs_read, and the backup_enabled_ counts only those
-    of them with automated backups on. Permissions needed:
+    instance. Those fields count every run, so a backup someone took by hand
+    counts. The fields with automated in their name
+    (latest_automated_backup_run_status,
+    days_since_latest_successful_automated_backup and the summary fields
+    named after them) count only the runs of type AUTOMATED, the ones the
+    backup schedule made: read these to show the schedule works.
+    failed_backup_runs counts the status FAILED only; OVERDUE and SKIPPED runs
+    are in backup_runs_by_status. The summary run counts cover the instances
+    counted in instances_with_backup_runs_read, and the backup_enabled_ counts
+    only those of them with automated backups on.
+    maximum_days_since_latest_successful_backup and
+    maximum_days_since_latest_successful_automated_backup are the largest
+    such age among the instances with automated backups on, and null when any
+    of those instances has no such backup or was not read. Permissions needed:
     cloudsql.instances.list and cloudsql.backupRuns.list. One evidence file per
     project.

@@ -63,7 +63,13 @@ evidence_set:
     (asymmetric and MAC keys). Cloud KMS never disables or destroys an old
     version by itself, and the evidence cannot show whether data still depends
     on one. primary_version_age_days is whole days since the primary version
-    was created, against the same 90-day interval. A key whose versions could
+    was created, against the same 90-day interval. In the summary,
+    oldest_enabled_non_primary_version_age_days and
+    oldest_primary_version_age_days are null when no key has such a version,
+    and also when the creation time of one could not be read
+    (rotation_eligible_keys_with_unknown_primary_version_age counts the keys
+    whose primary version is in that case). The summary version counts cover
+    the keys counted in keys_with_versions_read. A key whose versions could
     not be listed has null version counts and fails the run. Permissions
     needed: cloudkms.locations.list, cloudkms.keyRings.list,
     cloudkms.cryptoKeys.list, cloudkms.cryptoKeyVersions.list,

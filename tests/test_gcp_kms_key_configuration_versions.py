@@ -427,3 +427,40 @@ def test_a_version_list_that_fails_part_way_fails_the_run_and_keeps_no_partial_l
     summary = evidence["summary"]
     assert (summary["keys_with_versions_read"], summary["keys_with_versions_unread"]) == (1, 1)
     assert summary["total_key_versions"] == 0 and summary["keys_with_enabled_non_primary_versions"] == 0
+
+
+# --- review r6: an age that could not be read must not read as "nothing old" ---
+
+def test_an_unreadable_age_is_counted_and_makes_the_oldest_age_unknown():
+    # Two keys with an enabled old version each; the second one's creation time cannot be read.
+    aged = fetcher.crypto_key_record(ROTATED_KEY, [], NOW, records(V4, V5))
+    other_name = f"{RING}/cryptoKeys/other"
+    other_primary = f"{other_name}/cryptoKeyVersions/2"
+    other_versions = [fetcher.key_version_record(v, other_primary) for v in (
+        version(other_name, 1, "ENABLED", ""), version(other_name, 2, "ENABLED", "2026-12-01T00:00:00Z"))]
+    # Its primary version reports no creation time either.
+    other = fetcher.crypto_key_record(
+        {**ROTATED_KEY, "name": other_name, "primary": {"name": other_primary, "state": "ENABLED"}}, [], NOW, other_versions)
+    assert other["oldest_enabled_non_primary_version_id"] == "1"
+    assert other["oldest_enabled_non_primary_version_age_days"] is None
+    assert (other["primary_version_id"], other["primary_version_age_days"], other["primary_version_within_max_days"]) == ("2", None, None)
+
+    summary = fetcher.summarize([], [aged, other], ["us-east4"], versions=[])
+    assert summary["keys_with_enabled_non_primary_versions"] == 2
+    # 118 days is the age on the first key only; the second key's is unknown, so the oldest is unknown.
+    assert summary["oldest_enabled_non_primary_version_age_days"] is None
+    assert summary["keys_with_primary_version_older_than_max_days"] == 0
+    assert summary["rotation_eligible_keys_with_unknown_primary_version_age"] == 1
+    assert summary["oldest_primary_version_age_days"] is None
+
+    # With every age readable the fields read as before.
+    known = fetcher.summarize([], [aged], ["us-east4"], versions=[])
+    assert known["oldest_enabled_non_primary_version_age_days"] == 118
+    assert known["rotation_eligible_keys_with_unknown_primary_version_age"] == 0
+    assert known["oldest_primary_version_age_days"] == 28
+    # A key with no primary version at all has no primary age to be unknown, and an asymmetric key is not asked.
+    no_primary = fetcher.crypto_key_record({**ROTATED_KEY, "primary": {}}, [], NOW, [])
+    signing = fetcher.crypto_key_record(ASYMMETRIC_KEY, [], NOW, [])
+    neither = fetcher.summarize([], [no_primary, signing], ["us-east4"], versions=[])
+    assert neither["rotation_eligible_keys_with_unknown_primary_version_age"] == 0
+    assert neither["oldest_enabled_non_primary_version_age_days"] is None

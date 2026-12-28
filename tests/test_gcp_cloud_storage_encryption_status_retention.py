@@ -305,3 +305,33 @@ def test_a_denied_bucket_list_fails_the_run_and_keeps_no_partial_list(monkeypatc
     assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["storage.buckets.list"]
     assert evidence["results"]["buckets"] == [] and evidence["summary"]["total_buckets"] == 0
     assert evidence["summary"]["buckets_with_locked_retention_policy"] == 0
+
+
+# --- review r6 ---
+
+def test_a_lock_flag_without_a_retention_period_is_not_a_locked_policy():
+    # The instructions say locked is true only when the bucket has a retention policy; the record must agree with
+    # has_retention_policy, which needs a period.
+    odd = fetcher.bucket_record({"name": "odd", "retentionPolicy": {"isLocked": True}})
+    assert odd["has_retention_policy"] is False and odd["retention_policy_locked"] is False
+    assert fetcher.summarize([odd])["buckets_with_locked_retention_policy"] == 0
+    assert fetcher.bucket_record(LOCKED_BUCKET)["retention_policy_locked"] is True
+    assert fetcher.bucket_record(UNLOCKED_BUCKET)["retention_policy_locked"] is False
+    assert fetcher.bucket_record(PLAIN_BUCKET)["retention_policy_locked"] is False
+
+
+def test_a_bucket_list_that_could_not_be_read_says_so_in_the_summary(monkeypatch, tmp_path):
+    # Without this the summary of a failed run reads "0 buckets without a retention policy".
+    denied = {"error": {"code": 403, "message": "Permission 'storage.buckets.list' denied on resource (or it may not exist)."}}
+    code, evidence, _status = run_main(FakeSession((403, denied)), monkeypatch, tmp_path)
+    assert code == 1 and evidence["summary"]["total_buckets"] == 0
+    assert evidence["summary"]["storage_api_readable"] is False
+
+
+def test_a_bucket_list_that_was_read_says_so_even_when_it_is_empty(monkeypatch, tmp_path):
+    code, evidence, _status = run_main(FakeSession((200, {"kind": "storage#buckets"})), monkeypatch, tmp_path)
+    assert code == 0 and evidence["results"]["buckets"] == []
+    assert evidence["summary"]["storage_api_readable"] is True and evidence["summary"]["total_buckets"] == 0
+    # summarize() as it was called before keeps working, and reads as readable.
+    assert fetcher.summarize([])["storage_api_readable"] is True
+    assert fetcher.summarize([], api_readable=False)["storage_api_readable"] is False

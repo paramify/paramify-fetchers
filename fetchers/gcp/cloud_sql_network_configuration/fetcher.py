@@ -98,6 +98,9 @@ _IAM_GROUP_USER_TYPE = "CLOUD_IAM_GROUP"
 # The admin user Cloud SQL creates with every instance, per engine. It is a built-in
 # user, counted with the others and also on its own so a validator can leave it out.
 _DEFAULT_ADMIN_USERS = {"POSTGRES": "postgres", "MYSQL": "root", "SQLSERVER": "sqlserver"}
+# A MySQL account is a name and a host. The one Cloud SQL creates is root@% (an empty host means
+# the same to MySQL); root at any other host is an account someone added.
+_MYSQL_ANY_HOST = frozenset({None, "%"})
 
 # Not a Cloud SQL database: a stand-in for an external server, so it has no users to list.
 _EXTERNAL_SOURCE_INSTANCE_TYPE = "ON_PREMISES_INSTANCE"
@@ -164,7 +167,11 @@ def user_record(user: dict, instance, engine) -> dict:
     reported_type = dig_any(user, "type") or None
     user_type = str(reported_type or _BUILT_IN_USER_TYPE)
     name = dig_any(user, "name") or None
+    host = dig_any(user, "host") or None
     built_in = user_type == _BUILT_IN_USER_TYPE
+    default_admin = built_in and name is not None and name == _DEFAULT_ADMIN_USERS.get(engine)
+    if default_admin and engine == "MYSQL":
+        default_admin = isinstance(host, (str, type(None))) and host in _MYSQL_ANY_HOST
     policy = dig_any(user, "password_policy") or {}
     status = dig_any(policy, "status") or {}
     sqlserver = dig_any(user, "sqlserver_user_details") or {}
@@ -172,14 +179,14 @@ def user_record(user: dict, instance, engine) -> dict:
     return {
         "instance": instance,
         "name": name,
-        "host": dig_any(user, "host") or None,
+        "host": host,
         "type": user_type,
         # None when the API left the type out, which it does for a built-in user.
         "type_reported": reported_type,
         "built_in": built_in,
         "iam": user_type.startswith(_IAM_USER_TYPE_PREFIX),
         "iam_group": user_type == _IAM_GROUP_USER_TYPE,
-        "default_admin": built_in and name is not None and name == _DEFAULT_ADMIN_USERS.get(engine),
+        "default_admin": default_admin,
         "iam_email": dig_any(user, "iam_email") or None,
         "iam_status": dig_any(user, "iam_status") or None,
         "database_roles": sorted(dig_any(user, "database_roles") or []),
@@ -227,6 +234,11 @@ def user_facts(users, unread_reason=None) -> dict:
         "iam_user_count": sum(1 for u in users if u["iam"] and not u["iam_group"]),
         "iam_group_count": sum(1 for u in users if u["iam_group"]),
     }
+
+
+def _user_order(user: dict) -> tuple:
+    """Sort key for the users of one instance: name, host, then type."""
+    return (user["name"] or "", user["host"] or "", user["type"])
 
 
 def instance_not_running(exc: BaseException) -> bool:
@@ -436,17 +448,26 @@ def collect_users(project, creds, instances: list[dict], collector: Collector) -
             response = service.users().list(project=project, instance=name).execute(
                 num_retries=gcp_common.API_RETRIES
             ) or {}
-            return [user_record(u, name, engine) for u in response.get("items") or []]
+            if response.get("nextPageToken"):
+                # users.list takes no page token, so a second page could not be asked for.
+                raise RuntimeError("users.list returned a nextPageToken: the list is not the whole list")
+            found = sorted(
+                (user_record(u, name, engine) for u in response.get("items") or []), key=_user_order
+            )
+            # Sorted and counted here, inside the guard: a response this code cannot read fails the run, it does not crash it.
+            return found, user_facts(found)
 
         skipped_before = len(collector.skipped)
-        found = collector.guard(f"sqladmin.users.list ({name})", _list, tolerate=instance_not_running)
-        if found is None:
+        page = collector.guard(f"sqladmin.users.list ({name})", _list, tolerate=instance_not_running)
+        if page is None:
             stopped = len(collector.skipped) > skipped_before
             inst.update(user_facts(None, "instance_not_running" if stopped else "api_error"))
             continue
-        inst.update(user_facts(found))
+        found, facts = page
+        inst.update(facts)
         users += found
-    return sorted(users, key=lambda u: (u["instance"] or "", u["name"] or "", u["host"] or ""))
+    # Instances arrive sorted by name and each instance's users are sorted above; this keeps both.
+    return sorted(users, key=lambda u: str(u["instance"] or ""))
 
 
 def main() -> int:

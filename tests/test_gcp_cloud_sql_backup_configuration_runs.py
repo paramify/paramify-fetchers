@@ -209,7 +209,8 @@ def test_summary_flags_a_cmek_instance_whose_backup_names_no_key_and_an_instance
     summary = fetcher.summarize(instances)
     assert summary["successful_backup_runs_without_kms_key_on_cmek_instances"] == 1
     assert summary["backup_enabled_instances_without_successful_run"] == 1
-    assert summary["maximum_days_since_latest_successful_backup"] == 0
+    # Review r6: this was 0, the age of the one instance that has a backup. The other has none, so it is unknown.
+    assert summary["maximum_days_since_latest_successful_backup"] is None
     # summarize() over records with no run fields at all, as before the runs were collected.
     old_shape = {k: v for k, v in fetcher.instance_record(CMEK_INSTANCE).items() if "backup_run" not in k}
     before = fetcher.summarize([old_shape])
@@ -331,3 +332,92 @@ def test_a_run_list_that_fails_part_way_leaves_no_count_that_reads_as_complete(g
     assert summary["backup_enabled_instances"] == 2
     assert summary["backup_enabled_instances_with_successful_run"] == 1
     assert summary["backup_enabled_instances_without_successful_run"] == 0
+
+
+# --- review r6: states that made a summary field read better than the truth ---
+
+def on_demand(run_id: str, day: int, status: str = "SUCCESSFUL", **extra) -> dict:
+    return run(run_id, day, status, type="ON_DEMAND", description="before the migration", **extra)
+
+
+def test_an_on_demand_backup_does_not_hide_a_schedule_that_is_failing():
+    # The schedule last worked on the 20th and has failed since; someone took a manual backup today.
+    runs = records(on_demand("9", 28), run("8", 27, "FAILED", cmek=False), run("7", 26, "FAILED", cmek=False), run("6", 20))
+    facts = fetcher.backup_run_facts(runs, NOW)
+    # The fields that count every run still read as before.
+    assert (facts["latest_backup_run_status"], facts["latest_backup_run_type"]) == ("SUCCESSFUL", "ON_DEMAND")
+    assert facts["days_since_latest_successful_backup"] == 0
+    # The schedule is answered on its own.
+    assert facts["automated_backup_runs_read"] == 3 and facts["successful_automated_backup_runs"] == 1
+    assert facts["latest_automated_backup_run_status"] == "FAILED"
+    assert facts["latest_automated_backup_run_time"] == "2026-12-27T08:00:01.094Z"
+    assert facts["latest_successful_automated_backup_time"] == "2026-12-20T08:20:00.500Z"
+    assert facts["days_since_latest_successful_automated_backup"] == 8
+    summary = fetcher.summarize([instance_with(CMEK_INSTANCE, runs)])
+    assert summary["backup_enabled_instances_with_latest_run_successful"] == 1
+    assert summary["backup_enabled_instances_with_latest_automated_run_successful"] == 0
+    assert summary["backup_enabled_instances_without_successful_automated_run"] == 0
+    assert summary["maximum_days_since_latest_successful_automated_backup"] == 8
+
+
+def test_only_on_demand_backups_means_the_schedule_never_produced_one():
+    facts = fetcher.backup_run_facts(records(on_demand("2", 28), on_demand("1", 27)), NOW)
+    assert facts["automated_backup_runs_read"] == 0 and facts["successful_automated_backup_runs"] == 0
+    assert facts["latest_automated_backup_run_status"] is None
+    assert facts["days_since_latest_successful_automated_backup"] is None
+    # A run whose type the API left out is not taken for a scheduled one.
+    untyped = fetcher.backup_run_facts(records({"id": "3", "status": "SUCCESSFUL", "endTime": "2026-12-28T08:20:00Z"}), NOW)
+    assert untyped["automated_backup_runs_read"] == 0 and untyped["latest_automated_backup_run_status"] is None
+    summary = fetcher.summarize([instance_with(CMEK_INSTANCE, records(on_demand("2", 28)))])
+    assert summary["backup_enabled_instances_without_successful_automated_run"] == 1
+    assert summary["backup_enabled_instances_with_latest_automated_run_successful"] == 0
+    assert summary["maximum_days_since_latest_successful_automated_backup"] is None
+    # An automated run still in progress is passed over, as for the all-runs field.
+    running = fetcher.backup_run_facts(records(run("5", 28, "RUNNING"), run("4", 27)), NOW)
+    assert running["latest_automated_backup_run_status"] == "SUCCESSFUL"
+    assert fetcher.backup_run_facts(None)["latest_automated_backup_run_status"] is None
+    assert fetcher.backup_run_facts(None)["automated_backup_runs_read"] is None
+
+
+def test_the_oldest_backup_age_is_unknown_when_a_backup_enabled_instance_has_no_successful_backup():
+    healthy = instance_with(CMEK_INSTANCE, records(run("2", 28)))
+    never = instance_with(PLAIN_INSTANCE, records(run("5", 28, "FAILED", instance="mysql-legacy", cmek=False)))
+    # One instance backed up today, one never: "0 days" would read as every instance being current.
+    summary = fetcher.summarize([healthy, never])
+    assert summary["backup_enabled_instances_without_successful_run"] == 1
+    assert summary["maximum_days_since_latest_successful_backup"] is None
+    assert summary["maximum_days_since_latest_successful_automated_backup"] is None
+    # The same when the instance's runs could not be read, or its successful run has no readable end time.
+    unread = instance_with(PLAIN_INSTANCE, None, unread_reason="api_error")
+    assert fetcher.summarize([healthy, unread])["maximum_days_since_latest_successful_backup"] is None
+    no_end = instance_with(PLAIN_INSTANCE, records({"id": "9", "status": "SUCCESSFUL", "type": "AUTOMATED"}))
+    assert fetcher.summarize([healthy, no_end])["maximum_days_since_latest_successful_backup"] is None
+    # An instance with backups off does not make it unknown: the question is not asked of it.
+    off = instance_with(NO_BACKUP_INSTANCE, [])
+    assert fetcher.summarize([healthy, off])["maximum_days_since_latest_successful_backup"] == 0
+    assert fetcher.summarize([healthy, off])["maximum_days_since_latest_successful_automated_backup"] == 0
+    assert fetcher.summarize([off])["maximum_days_since_latest_successful_backup"] is None
+
+
+def test_a_malformed_run_fails_the_run_with_evidence_written_instead_of_crashing(gcp_fake, monkeypatch, tmp_path):
+    # Each of these gets through the record function and used to raise outside the guard, in the per-instance counts.
+    for number, odd in enumerate((
+        {"id": "7", "status": ["SUCCESSFUL"]},
+        {"id": "7", "status": {"x": 1}, "type": ["AUTOMATED"]},
+        {"id": "7", "status": "SUCCESSFUL", "diskEncryptionConfiguration": {"kmsKeyName": ["k"]}},
+        {"id": "7", "status": 5},
+    )):
+        fake = type(gcp_fake)()
+        fake.on(r"/backupRuns", {"items": [odd, run("2", 28), "not-a-run", None]})
+        route_instances(fake, {"items": [CMEK_INSTANCE]})
+        out = tmp_path / str(number)
+        out.mkdir()
+        # No exception leaves main(), and an evidence file is written either way.
+        code, evidence, _status = fake.run_main(fetcher, monkeypatch, out)
+        assert code in (0, 1) and evidence is not None
+        instance = evidence["results"]["instances"][0]
+        if code == 0:
+            # The odd run is never counted as a successful backup that it may not be.
+            assert instance["backup_runs_read"] == 4 and instance["successful_backup_runs"] in (1, 2)
+        else:
+            assert instance["backup_runs_readable"] is False and evidence["metadata"]["partial_failure"] is True

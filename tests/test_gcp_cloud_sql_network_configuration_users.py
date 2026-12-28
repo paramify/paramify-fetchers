@@ -333,3 +333,53 @@ def test_a_denied_instance_list_reads_no_users(gcp_fake, monkeypatch, tmp_path):
     assert evidence["results"] == {"instances": [], "database_users": []}
     assert evidence["summary"]["cloud_sql_api_readable"] is False
     assert "sql.users.list" not in gcp_fake.method_ids
+
+
+# --- review r6 ---
+
+def test_a_mysql_root_user_at_another_host_is_not_the_default_admin():
+    # Cloud SQL creates root@%. root@10.0.0.5 is an account someone added, with its own password.
+    extra_root = {"name": "root", "host": "10.0.0.5", "type": "BUILT_IN"}
+    default_root, added_root = users_of(MYSQL_INSTANCE, MYSQL_ROOT, extra_root)
+    assert default_root["default_admin"] is True and added_root["default_admin"] is False
+    # MySQL reads an empty host as any host, so it is the same account as root@%.
+    assert fetcher.user_record({"name": "root", "host": ""}, "m", "MYSQL")["default_admin"] is True
+    assert fetcher.user_record({"name": "root"}, "m", "MYSQL")["default_admin"] is True
+    facts = fetcher.user_facts([default_root, added_root])
+    assert (facts["built_in_user_count"], facts["built_in_user_count_excluding_default_admin"]) == (2, 1)
+    summary = fetcher.summarize([instance_with(MYSQL_INSTANCE, [default_root, added_root])], users=[default_root, added_root])
+    assert (summary["default_admin_users"], summary["built_in_users_excluding_default_admin"]) == (1, 1)
+    assert summary["instances_with_built_in_users_excluding_default_admin"] == 1
+    # PostgreSQL and SQL Server users have no host: the name alone decides, as before.
+    assert fetcher.user_record({"name": "postgres", "host": ""}, "p", "POSTGRES")["default_admin"] is True
+
+
+def test_a_malformed_user_fails_the_run_with_evidence_written_instead_of_crashing(gcp_fake, monkeypatch, tmp_path):
+    # Names of two types cannot be sorted against each other; this used to raise outside the guard.
+    for number, odd in enumerate(({"name": 7}, {"name": ["x"]}, {"name": "a", "host": 5}, {"name": {"x": 1}, "type": 3})):
+        fake = type(gcp_fake)()
+        fake.on(r"/users", {"items": [odd, *PG_USERS, "not-a-user", None]})
+        route_instances(fake, {"items": [PG_INSTANCE]})
+        out = tmp_path / str(number)
+        out.mkdir()
+        code, evidence, _status = fake.run_main(fetcher, monkeypatch, out)
+        assert code in (0, 1) and evidence is not None
+        instance = evidence["results"]["instances"][0]
+        if code == 0:
+            # Every item is still counted, and one with no type is counted as a built-in user.
+            assert instance["user_count"] == 8 and instance["built_in_user_count"] >= 4
+        else:
+            assert instance["users_readable"] is False and evidence["metadata"]["partial_failure"] is True
+
+
+def test_a_user_list_that_names_a_next_page_is_not_taken_for_the_whole_list(gcp_fake, monkeypatch, tmp_path):
+    # users.list has no pageToken parameter today and documents nextPageToken as unused. If Google ever pages it,
+    # the first page alone must not be counted as every user of the instance.
+    gcp_fake.on(r"/instances/pg-main/users", {"items": [PG_IAM_USER], "nextPageToken": "more"})
+    route_instances(gcp_fake, {"items": [PG_INSTANCE]})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and "sqladmin.users.list (pg-main)" in status["error"] and "nextPageToken" in status["error"]
+    instance = evidence["results"]["instances"][0]
+    assert (instance["users_readable"], instance["users_unread_reason"]) == (False, "api_error")
+    assert instance["built_in_user_count"] is None and evidence["results"]["database_users"] == []
+    assert evidence["summary"]["instances_with_users_unread"] == 1

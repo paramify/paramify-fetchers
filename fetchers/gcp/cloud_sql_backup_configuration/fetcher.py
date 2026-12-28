@@ -56,6 +56,8 @@ BACKUP_RUN_LIMIT = 30
 
 _SUCCESSFUL_RUN = "SUCCESSFUL"
 _FAILED_RUN = "FAILED"
+# The run type of a backup the schedule made. ON_DEMAND is one a person or a tool asked for.
+_AUTOMATED_RUN = "AUTOMATED"
 # A run that has not finished says nothing yet about whether the backup worked.
 _IN_PROGRESS_RUNS = frozenset({"ENQUEUED", "RUNNING"})
 
@@ -91,19 +93,24 @@ def parse_timestamp(value) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def _text(value) -> str | None:
+    """A value the counts key on, as text; None when absent. The API sends strings, so this changes nothing it sends."""
+    return str(value) if value not in (None, "") else None
+
+
 def backup_run_record(run: dict) -> dict:
     """Normalize one backup run. The key fields are absent on a run that no customer-managed key encrypted."""
     error = dig_any(run, "error") or {}
-    status = dig_any(run, "status") or None
-    kms_key = dig_any(run, "disk_encryption_configuration", "kms_key_name") or None
-    kms_key_version = dig_any(run, "disk_encryption_status", "kms_key_version_name") or None
+    status = _text(dig_any(run, "status"))
+    kms_key = _text(dig_any(run, "disk_encryption_configuration", "kms_key_name"))
+    kms_key_version = _text(dig_any(run, "disk_encryption_status", "kms_key_version_name"))
     return {
         "instance": dig_any(run, "instance") or None,
         "id": str(dig_any(run, "id")) if dig_any(run, "id") is not None else None,
         "status": status,
         "successful": status == _SUCCESSFUL_RUN,
         # AUTOMATED or ON_DEMAND.
-        "type": dig_any(run, "type") or None,
+        "type": _text(dig_any(run, "type")),
         "backup_kind": dig_any(run, "backup_kind") or None,
         "location": dig_any(run, "location") or None,
         "enqueued_time": dig_any(run, "enqueued_time") or None,
@@ -133,6 +140,31 @@ def newest_first(runs: list[dict]) -> list[dict]:
     return sorted(runs, key=lambda r: (_run_time(r), r.get("id") or ""), reverse=True)
 
 
+def _latest_success(successful: list[dict], now: datetime | None) -> tuple:
+    """The end time of the newest of these successful runs, and whole days from it to `now`.
+
+    Both None when there is none; a successful run with no readable end time has no age.
+    """
+    ended = [(parse_timestamp(r["end_time"]), r["end_time"]) for r in successful]
+    ended = sorted(((at, text) for at, text in ended if at), reverse=True)
+    if not ended:
+        return None, None
+    last_at, last_text = ended[0]
+    return last_text, (max((now - last_at).days, 0) if now else None)
+
+
+def _weakest_age(instances: list[dict], field: str):
+    """The largest `field` (days since a backup) among these instances, or None when any of them has none.
+
+    An instance with no successful backup, or one whose runs were not read, has no age: leaving it
+    out would let the largest age of the others read as the answer for all of them.
+    """
+    ages = [i.get(field) for i in instances]
+    if not ages or any(age is None for age in ages):
+        return None
+    return max(ages)
+
+
 def backup_run_facts(runs, now: datetime | None = None, *, more_exist: bool = False, unread_reason=None) -> dict:
     """The per-instance backup run fields. `runs` is None when the list was not read; the fields are then None, not 0."""
     if runs is None:
@@ -150,6 +182,12 @@ def backup_run_facts(runs, now: datetime | None = None, *, more_exist: bool = Fa
             "latest_successful_backup_time": None,
             "days_since_latest_successful_backup": None,
             "successful_backup_in_last_day": None,
+            "automated_backup_runs_read": None,
+            "successful_automated_backup_runs": None,
+            "latest_automated_backup_run_status": None,
+            "latest_automated_backup_run_time": None,
+            "latest_successful_automated_backup_time": None,
+            "days_since_latest_successful_automated_backup": None,
             "successful_backup_runs_without_kms_key": None,
             "backup_kms_key_names": None,
             "backup_kms_key_version_names": None,
@@ -162,11 +200,13 @@ def backup_run_facts(runs, now: datetime | None = None, *, more_exist: bool = Fa
     finished = [r for r in ordered if r["status"] not in _IN_PROGRESS_RUNS]
     successful = [r for r in ordered if r["successful"]]
     latest = finished[0] if finished else None
-    # A successful run with no end time counts as successful, with an unknown age.
-    ended = [(parse_timestamp(r["end_time"]), r["end_time"]) for r in successful]
-    ended = sorted((e for e in ended if e[0]), reverse=True)
-    last_success_at, last_success = ended[0] if ended else (None, None)
-    days_since = max((now - last_success_at).days, 0) if last_success_at and now else None
+    last_success, days_since = _latest_success(successful, now)
+    # The schedule on its own: an on-demand backup must not read as the schedule working.
+    automated = [r for r in ordered if r["type"] == _AUTOMATED_RUN]
+    automated_finished = [r for r in automated if r["status"] not in _IN_PROGRESS_RUNS]
+    automated_successful = [r for r in automated if r["successful"]]
+    latest_automated = automated_finished[0] if automated_finished else None
+    last_automated_success, automated_days_since = _latest_success(automated_successful, now)
     return {
         "backup_runs_readable": True,
         "backup_runs_unread_reason": None,
@@ -185,6 +225,15 @@ def backup_run_facts(runs, now: datetime | None = None, *, more_exist: bool = Fa
         "days_since_latest_successful_backup": days_since,
         # None when a successful run exists but its end time could not be read.
         "successful_backup_in_last_day": days_since == 0 if days_since is not None else (None if successful else False),
+        # --- the runs the backup schedule made (type AUTOMATED), without the on-demand ones ---
+        "automated_backup_runs_read": len(automated),
+        "successful_automated_backup_runs": len(automated_successful),
+        "latest_automated_backup_run_status": latest_automated["status"] if latest_automated else None,
+        "latest_automated_backup_run_time": (
+            (latest_automated["enqueued_time"] or latest_automated["start_time"]) if latest_automated else None
+        ),
+        "latest_successful_automated_backup_time": last_automated_success,
+        "days_since_latest_successful_automated_backup": automated_days_since,
         "successful_backup_runs_without_kms_key": sum(1 for r in successful if not r["cmek"]),
         "backup_kms_key_names": sorted({r["kms_key_name"] for r in ordered if r["kms_key_name"]}),
         "backup_kms_key_version_names": sorted(
@@ -276,11 +325,8 @@ def summarize(instances: list[dict], *, api_readable: bool = True) -> dict:
     for inst in runs_read:
         for status, count in inst["backup_runs_by_status"].items():
             run_statuses[status] = run_statuses.get(status, 0) + count
-    success_ages = [
-        i["days_since_latest_successful_backup"]
-        for i in enabled_read
-        if i["days_since_latest_successful_backup"] is not None
-    ]
+    # Every instance with automated backups on, read or not: the "oldest newest backup" is asked of all of them.
+    enabled = [i for i in instances if i["backup_enabled"]]
     return {
         # False when sqladmin.googleapis.com is not enabled (recorded in
         # metadata.skipped_calls) — "no instances" and "could not look" are different.
@@ -331,7 +377,18 @@ def summarize(instances: list[dict], *, api_readable: bool = True) -> dict:
             1 for i in enabled_read if i["latest_backup_run_status"] == _SUCCESSFUL_RUN
         ),
         # The weakest link: the oldest "newest successful backup" among backup-enabled instances.
-        "maximum_days_since_latest_successful_backup": max(success_ages) if success_ages else None,
+        # None when any of them has no successful backup with a readable end time, or was not read.
+        "maximum_days_since_latest_successful_backup": _weakest_age(enabled, "days_since_latest_successful_backup"),
+        # --- the same questions asked of the scheduled (AUTOMATED) runs only ---
+        "backup_enabled_instances_with_latest_automated_run_successful": sum(
+            1 for i in enabled_read if i.get("latest_automated_backup_run_status") == _SUCCESSFUL_RUN
+        ),
+        "backup_enabled_instances_without_successful_automated_run": sum(
+            1 for i in enabled_read if not i.get("successful_automated_backup_runs")
+        ),
+        "maximum_days_since_latest_successful_automated_backup": _weakest_age(
+            enabled, "days_since_latest_successful_automated_backup"
+        ),
         "cmek_instances": sum(1 for i in instances if i.get("cmek")),
         # The finding: a backup of an instance with a customer-managed key that names no key.
         "successful_backup_runs_without_kms_key_on_cmek_instances": sum(
@@ -390,14 +447,17 @@ def collect_backup_runs(project, creds, instances: list[dict], collector: Collec
             ).execute(num_retries=gcp_common.API_RETRIES) or {}
             # The instance comes from the request, so a run that omits it still joins to its instance.
             found = newest_first([{**backup_run_record(r), "instance": name} for r in response.get("items") or []])
-            return found[:BACKUP_RUN_LIMIT], bool(response.get("nextPageToken")) or len(found) > BACKUP_RUN_LIMIT
+            more_exist = bool(response.get("nextPageToken")) or len(found) > BACKUP_RUN_LIMIT
+            found = found[:BACKUP_RUN_LIMIT]
+            # Counted here, inside the guard: a response this code cannot read fails the run, it does not crash it.
+            return found, backup_run_facts(found, now, more_exist=more_exist)
 
         page = collector.guard(f"sqladmin.backupRuns.list ({name})", _list)
         if page is None:
             inst.update(backup_run_facts(None, unread_reason="api_error"))
             continue
-        found, more_exist = page
-        inst.update(backup_run_facts(found, now, more_exist=more_exist))
+        found, facts = page
+        inst.update(facts)
         # Instances arrive sorted by name, so the list is by instance, newest run first inside each.
         runs += found
     return runs

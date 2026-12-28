@@ -380,6 +380,13 @@ def key_ring_record(ring: dict, keys: list[dict], bindings: list[dict] | None) -
     return record
 
 
+def _largest_known(ages: list) -> int | None:
+    """The largest of `ages`, or None when there are none or any of them is unknown (None)."""
+    if not ages or any(age is None for age in ages):
+        return None
+    return max(ages)
+
+
 def summarize(
     rings: list[dict],
     keys: list[dict],
@@ -411,14 +418,14 @@ def summarize(
     for key in versions_read:
         for state, count in key["versions_by_state"].items():
             version_states[state] = version_states.get(state, 0) + count
+    # An age that could not be read is not left out: the largest of the others would then read as the answer.
     old_enabled_ages = [
         k["oldest_enabled_non_primary_version_age_days"]
         for k in versions_read
-        if k["oldest_enabled_non_primary_version_age_days"] is not None
+        if k["non_primary_enabled_version_count"]
     ]
-    primary_ages = [
-        k["primary_version_age_days"] for k in eligible if k.get("primary_version_age_days") is not None
-    ]
+    with_primary = [k for k in eligible if k["primary_version_id"]]
+    primary_ages = [k.get("primary_version_age_days") for k in with_primary]
 
     return {
         # False means the Cloud KMS API is disabled or unreadable on this project,
@@ -481,13 +488,17 @@ def summarize(
         "keys_with_all_non_primary_versions_retired": sum(
             1 for k in versions_read if k["non_primary_versions_all_retired"]
         ),
-        "oldest_enabled_non_primary_version_age_days": max(old_enabled_ages) if old_enabled_ages else None,
+        # None when no key has an enabled old version, and when the age of one of them could not be read.
+        "oldest_enabled_non_primary_version_age_days": _largest_known(old_enabled_ages),
         # Rotation that happened, beside the rotation that is configured: keys that can
         # rotate on a schedule whose primary version is older than the interval.
         "keys_with_primary_version_older_than_max_days": sum(
             1 for k in eligible if k.get("primary_version_within_max_days") is False
         ),
-        "oldest_primary_version_age_days": max(primary_ages) if primary_ages else None,
+        # Keys that can rotate and have a primary version whose creation time could not be read:
+        # they are in neither count above, so above 0 means the two ages are not known for every key.
+        "rotation_eligible_keys_with_unknown_primary_version_age": sum(1 for age in primary_ages if age is None),
+        "oldest_primary_version_age_days": _largest_known(primary_ages),
     }
 
 

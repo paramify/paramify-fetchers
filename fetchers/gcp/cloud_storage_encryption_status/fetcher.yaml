@@ -51,7 +51,9 @@ evidence_set:
   instructions: >
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_storage_encryption_status/fetcher.py. Google Cloud client library call: storage
     buckets.list(), which returns each bucket's whole configuration, so no
-    call is made per bucket. retention_policy_locked is true only when the
+    call is made per bucket. storage_api_readable is false when the bucket
+    list could not be read: the run then fails and the summary counts are 0
+    because nothing was read. retention_policy_locked is true only when the
     bucket has a retention policy and it is locked; it is false both for an
     unlocked policy and for no policy, so read it with has_retention_policy.
     Each lifecycle rule has its action type (Delete, SetStorageClass or

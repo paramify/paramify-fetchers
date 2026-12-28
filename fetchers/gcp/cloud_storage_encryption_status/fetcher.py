@@ -116,8 +116,9 @@ def retention_record(bucket: dict) -> dict:
     soft_delete_seconds = whole_number(soft_delete.get("retentionDurationSeconds"))
     object_retention_mode = dig(bucket, "objectRetention", "mode")
     return {
-        # False for an unlocked policy and for no policy: read with has_retention_policy.
-        "retention_policy_locked": bool(policy.get("isLocked")),
+        # False for an unlocked policy and for no policy: read with has_retention_policy,
+        # which needs a retention period, so a lock flag with no period is not a locked policy.
+        "retention_policy_locked": bool(policy.get("isLocked")) and policy.get("retentionPeriod") is not None,
         "retention_policy_effective_time": policy.get("effectiveTime"),
         "retention_period_days": period // _SECONDS_PER_DAY if period is not None else None,
         "lifecycle_rules": rules,
@@ -186,9 +187,12 @@ def _locked(bucket: dict) -> bool:
     return bool(bucket["has_retention_policy"] and bucket.get("retention_policy_locked"))
 
 
-def summarize(buckets: list[dict]) -> dict:
+def summarize(buckets: list[dict], *, api_readable: bool = True) -> dict:
     cmek = sum(1 for b in buckets if b["cmek"])
     return {
+        # False when the bucket list could not be read: the counts below are then 0 because
+        # nothing was read, not because the project has no such buckets.
+        "storage_api_readable": api_readable,
         "total_buckets": len(buckets),
         "cmek_buckets": cmek,
         "google_managed_buckets": len(buckets) - cmek,
@@ -218,7 +222,8 @@ def summarize(buckets: list[dict]) -> dict:
 
 # --- collection ---
 
-def collect_buckets(project, creds, collector: Collector) -> list[dict]:
+def collect_buckets(project, creds, collector: Collector) -> list[dict] | None:
+    """Every bucket in the project, or None when the list could not be read."""
     from google.cloud import storage
 
     def _list():
@@ -227,7 +232,9 @@ def collect_buckets(project, creds, collector: Collector) -> list[dict]:
         # so no per-bucket GET is required. _properties is the raw REST dict.
         return [bucket_record(b._properties) for b in client.list_buckets()]
 
-    records = collector.guard("storage.buckets.list", _list, default=[])
+    records = collector.guard("storage.buckets.list", _list, default=None)
+    if records is None:
+        return None
     return sorted(records, key=lambda r: r.get("name") or "")
 
 
@@ -245,7 +252,7 @@ def main() -> int:
     project = proj["project"]
     creds = collector.guard("google.auth.default (credentials)", credentials)
 
-    buckets: list[dict] = []
+    buckets: list[dict] | None = None
     if project and creds is not None:
         buckets = collect_buckets(project, creds, collector)
     elif not project:
@@ -255,8 +262,8 @@ def main() -> int:
         project=project,
         project_source=proj["project_source"],
         collector=collector,
-        results={"buckets": buckets},
-        summary=summarize(buckets),
+        results={"buckets": buckets or []},
+        summary=summarize(buckets or [], api_readable=buckets is not None),
     )
 
     filename = f"gcp_cloud_storage_encryption_status_{sanitize_for_filename(project or 'unknown')}.json"
