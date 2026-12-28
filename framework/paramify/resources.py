@@ -10,7 +10,7 @@ from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlencode
 
-from framework.paramify.client import ApiError, Client, ErrorKind
+from framework.paramify.client import ApiError, Client, ErrorKind, path_id
 from framework.paramify_responses import already_present
 
 _PAGE_SIZE = 100
@@ -236,7 +236,7 @@ class Resources:
         return [_batch(b) for b in self._paged("/batches", "batches", params)]
 
     def batch(self, batch_id: str) -> Batch:
-        return _batch(self._client.get(f"/batches/{batch_id}"))
+        return _batch(self._client.get(f"/batches/{path_id(batch_id)}"))
 
     def artifacts(
         self,
@@ -263,7 +263,7 @@ class Resources:
         seen: set = set()
         for chunk in chunks:
             query = {**params, "originalFileName": chunk} if chunk else params
-            body = self._client.get(f"/evidence/{evidence_id}/artifacts", query or None) or {}
+            body = self._client.get(f"/evidence/{path_id(evidence_id)}/artifacts", query or None) or {}
             for row in body.get("artifacts") or []:
                 a = _artifact(row)
                 if a.id not in seen:
@@ -288,7 +288,7 @@ class Resources:
 
     def update_evidence(self, evidence_id: str, body: Dict[str, Any]) -> None:
         """PATCH /evidence/{id}: only the fields in `body` change."""
-        self._client.patch_json(f"/evidence/{evidence_id}", body)
+        self._client.patch_json(f"/evidence/{path_id(evidence_id)}", body)
 
     def create_batch(
         self, *, artifact_request_id: Optional[str] = None, evidence_id: Optional[str] = None,
@@ -307,17 +307,17 @@ class Resources:
         return _batch(self._client.post_json("/batches", body))
 
     def upload_to_batch(self, batch_id: str, filename: str, content: bytes, meta: Dict[str, Any]) -> Artifact:
-        return _artifact(self._client.post_file(f"/batches/{batch_id}/artifacts/upload", filename, content, meta))
+        return _artifact(self._client.post_file(f"/batches/{path_id(batch_id)}/artifacts/upload", filename, content, meta))
 
     def upload_to_evidence(self, evidence_id: str, filename: str, content: bytes, meta: Dict[str, Any]) -> Artifact:
         """The route that predates batches: the artifact goes straight onto the evidence set."""
-        return _artifact(self._client.post_file(f"/evidence/{evidence_id}/artifacts/upload", filename, content, meta))
+        return _artifact(self._client.post_file(f"/evidence/{path_id(evidence_id)}/artifacts/upload", filename, content, meta))
 
     def submit_batch(self, batch_id: str) -> Batch:
-        return _batch(self._client.post_json(f"/batches/{batch_id}/submit", {}))
+        return _batch(self._client.post_json(f"/batches/{path_id(batch_id)}/submit", {}))
 
     def add_tags(self, entity: str, entity_id: str, tags: List[str]) -> None:
-        self._client.post_json(f"/custom-tags/{entity}/{entity_id}", {"names": list(tags)})
+        self._client.post_json(f"/custom-tags/{entity}/{path_id(entity_id)}", {"names": list(tags)})
 
     def associate(self, evidence_id: str, subject_type: str, subject_id: str) -> None:
         """CONNECT a subject (SCRIPT, VALIDATOR, ...) to an evidence set.
@@ -328,7 +328,7 @@ class Resources:
         """
         body = {"associationType": "CONNECT", "subjectType": subject_type, "subjectId": subject_id}
         try:
-            self._client.post_json(f"/evidence/{evidence_id}/associate", body)
+            self._client.post_json(f"/evidence/{path_id(evidence_id)}/associate", body)
         except ApiError as exc:
             if exc.status is None or not already_present(exc.status, exc.body):
                 raise
@@ -344,7 +344,7 @@ class Resources:
         return _created_id(made, "POST", "/scripts", name)
 
     def update_script(self, script_id: str, name: str, description: str, code: str) -> None:
-        self._client.patch_json(f"/scripts/{script_id}", {"name": name, "description": description, "code": code})
+        self._client.patch_json(f"/scripts/{path_id(script_id)}", {"name": name, "description": description, "code": code})
 
     def validators(self) -> List[Validator]:
         """Every validator in the workspace; the API offers no name filter."""
@@ -357,7 +357,7 @@ class Resources:
         return _created_id(made, "POST", "/validators", payload.get("name"))
 
     def update_validator(self, validator_id: str, payload: Dict[str, Any]) -> None:
-        self._client.patch_json(f"/validators/{validator_id}", payload)
+        self._client.patch_json(f"/validators/{path_id(validator_id)}", payload)
 
 
 def _created_id(made: Any, method: str, path: str, name: Any) -> str:

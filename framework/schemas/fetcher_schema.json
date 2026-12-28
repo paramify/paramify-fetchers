@@ -51,7 +51,10 @@
           "enum": ["json", "csv", "html", "xml", "nessus"],
           "description": "Output format. For an issue_report fetcher this is the format the source tool emits, and is the single source for the MIME type the uploader sends (xml and nessus are the scan-report formats; Paramify's intake accepts csv, json, xml, and nessus)."
         },
-        "path": { "type": "string" },
+        "path": {
+          "type": "string",
+          "description": "The filename inside EVIDENCE_DIR. When each target writes its own file, name the target field as `<field>` (splunk_search_<name>.json), and build the filename with each character of the value other than A-Z, a-z, 0-9, _ and - as _. `paramify validate` and `paramify run` then refuse two targets that give one file."
+        },
         "aggregation": {
           "type": "string",
           "enum": ["per_target", "aggregate"],

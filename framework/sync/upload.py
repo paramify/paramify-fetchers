@@ -33,7 +33,7 @@ from framework.paramify.connection import client_for
 from framework.paramify.connection import settings as paramify_settings
 from framework.paramify.resources import Reader, Resources
 from framework.paramify.version import Capability, delivery_capability
-from framework.run_files import is_evidence_file
+from framework.run_files import is_evidence_file, write_text_atomic
 from framework.runner import manifest_loader
 from framework.sync import engine
 from framework.sync.model import Action, Outcome, Plan, SyncContext, Unknown
@@ -606,7 +606,7 @@ def _write_log(run_dir: Path, summary: Dict[str, Any], error: Optional[str]) -> 
     path = run_dir / UPLOAD_LOG
     text = json.dumps(log, indent=2, default=str)
     try:
-        path.write_text(text)
+        write_text_atomic(path, text)
     except OSError as exc:
         logger.warning("could not write %s (%s); log follows:\n%s", UPLOAD_LOG, exc, text)
         return None
