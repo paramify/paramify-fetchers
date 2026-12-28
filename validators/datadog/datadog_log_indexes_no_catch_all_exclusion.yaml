@@ -1,0 +1,21 @@
+key: datadog_log_indexes_no_catch_all_exclusion
+name: "Datadog: No Log Index Drops Every Log"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  There is at least one log index, and none has an exclusion filter that is on, matches every log
+  and drops all of them (indexes_with_catch_all_exclusion is empty). Does not cover a filter that
+  drops only some logs, and is no evidence of masking: an exclusion filter drops whole logs. Fails
+  when an index has such a filter, there is no index, or a filter's state or rate was not read.
+  Supports KSI-MLA-LET. Does not check whether the collection run succeeded.
+
+regex: '"total_indexes":\s*[1-9]\d*[\s\S]*?"indexes_with_catch_all_exclusion":\s*(?<indexes_with_catch_all_exclusion>\[\s*\])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-LOG-INDEXES

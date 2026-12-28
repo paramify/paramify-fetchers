@@ -316,6 +316,25 @@ If `valid` is `false` or you receive a 403, the credentials are invalid or the s
 | `datadog_users_roles` | People and service accounts — status, MFA, last sign-in, roles — each role's permissions and members, SAML role mappings, and who is privileged | `EVD-DD-USERS-ROLES` |
 | `datadog_audit_trail` | Whether Audit Trail is recording, and who signed in or changed access, keys, organization settings or configuration, counted by event type | `EVD-DD-AUDIT-TRAIL` |
 
+## Validators
+
+`validators/datadog/` has checks for eight of these evidence sets. They are community validators, so a manifest entry tracks one only when you list it under the entry's `validators:` ([choosing validators](../../docs/run_manifest_guide.md#choose-the-validators-each-fetcher-tracks)). Pick the ones that match your policy: each one's `statement` says what it checks and what it doesn't.
+
+| Fetcher | Validators |
+|---|---|
+| `datadog_org_security_settings` | `datadog_org_no_recommendation_differs`, `datadog_org_audit_trail_enabled`, `datadog_org_public_dashboards_off`, `datadog_org_no_setting_changed` |
+| `datadog_users_roles` | `datadog_users_privileged_all_approved`, `datadog_users_none_inactive`, `datadog_users_no_privileged_service_accounts`, `datadog_users_privileged_permissions_known` |
+| `datadog_api_app_keys` | `datadog_keys_all_have_current_owner`, `datadog_keys_none_over_max_age`, `datadog_keys_application_keys_all_scoped`, `datadog_keys_all_approved` |
+| `datadog_audit_trail` | `datadog_audit_trail_event_in_last_day`, `datadog_audit_trail_records_sign_ins`, `datadog_audit_trail_settings_unchanged` |
+| `datadog_log_pipelines` | `datadog_log_pipelines_all_enabled`, `datadog_log_pipelines_attribute_removal_runs` |
+| `datadog_log_indexes` | `datadog_log_indexes_no_catch_all_exclusion`, `datadog_log_indexes_no_filter_drops_every_match`, `datadog_log_indexes_audit_retention_90_days` |
+| `datadog_log_archives` | `datadog_log_archives_all_written`, `datadog_log_archives_no_custom_destinations_on`, `datadog_log_archives_site_in_us` |
+| `datadog_monitors_list` | `datadog_monitors_all_have_alert_target`, `datadog_monitors_none_muted_without_end`, `datadog_monitors_none_draft` |
+
+- **Three fail until you fill in a [policy setting](#settings-that-hold-your-own-policy):** `datadog_org_no_recommendation_differs` needs `max_admin_users`, `datadog_users_privileged_all_approved` needs `approved_privileged_users`, and `datadog_keys_all_approved` needs `approved_keys`.
+- **Two fail after any change, approved or not,** until it is older than the window: `datadog_org_no_setting_changed` and `datadog_audit_trail_settings_unchanged`.
+- **`datadog_log_pipelines_attribute_removal_runs` fits only if you mask in log pipelines,** not in the Datadog Agent or with the Sensitive Data Scanner.
+
 ## Audit indexes
 
 Datadog has no field that marks a log index as an audit index. So

@@ -1,0 +1,24 @@
+key: datadog_monitors_none_muted_without_end
+name: "Datadog: No Monitor Is Muted Without an End"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No monitor is silenced by an active downtime that has no end (monitors_muted_without_end is 0).
+  Does not cover a mute that has an end, however late, or a downtime that silences only some of a
+  monitor's groups. Fails when a monitor is muted with no end, or when the downtimes were not
+  read, which needs the monitors_downtime permission. Supports KSI-MLA-RVL. Does not check whether
+  the collection run succeeded.
+
+regex: '"monitors_muted_without_end":\s*(?<monitors_muted_without_end>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # monitors_muted_without_end
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-MONITORS

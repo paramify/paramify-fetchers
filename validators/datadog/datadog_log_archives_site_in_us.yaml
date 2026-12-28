@@ -1,0 +1,24 @@
+key: datadog_log_archives_site_in_us
+name: "Datadog: Data Is Held in the United States"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  The Datadog site that holds the organization's data is in the United States
+  (datadog_site_location is US). The location is where Datadog's documentation puts the site in
+  the API address the evidence was read from. Does not cover log archives or forwarded logs, which
+  can be held elsewhere. Fails when the site is in another place, or isn't one Datadog documents.
+  Supports KSI-SVC-SIN. Does not check whether the collection run succeeded.
+
+regex: '"datadog_site_location":\s*"(?<datadog_site_location>[^"]+)"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS US
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # datadog_site_location
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "US" }
+
+evidence_sets:
+  - EVD-DD-LOG-ARCHIVES

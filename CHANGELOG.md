@@ -69,6 +69,13 @@ schemas and the `paramify` CLI — not the internal code.
   that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
   Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or partial, gives null counts and
   fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
+  organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
+  monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent.
+  Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
+  [Datadog README](fetchers/datadog/README.md#validators) lists them by fetcher. `collection_succeeded` is unchanged:
+  it covers the pipelines, indexes, archives and monitors sets, and not yet the sets for organization settings, users,
+  keys and Audit Trail.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

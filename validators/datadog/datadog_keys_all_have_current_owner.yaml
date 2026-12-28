@@ -1,0 +1,22 @@
+key: datadog_keys_all_have_current_owner
+name: "Datadog: Every Key Has a Current Owner"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every API key, application key and access token has a named owner whose account still exists and
+  is not disabled (disabled, not_found and none are 0 in all three by_owner_state counts). The
+  owner of an API key is the user who created it. An owner who was invited and hasn't signed in
+  yet passes. Does not show that the owner still needs the key. Fails when a key of any kind has
+  no such owner, or when the keys, their owners or the users were not read. Supports KSI-IAM-SNU.
+  Does not check whether the collection run succeeded.
+
+regex: '_by_owner_state":\s*\{[^}]*?"disabled":\s*0,\s*"not_found":\s*0,\s*"none":\s*0'
+rules_summary: MATCH_COUNT EQUALS 3
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }   # one for each kind: API keys, application keys, access tokens
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "3" }
+
+evidence_sets:
+  - EVD-DD-API-APP-KEYS
