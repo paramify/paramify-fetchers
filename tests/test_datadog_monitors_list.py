@@ -288,6 +288,17 @@ def test_a_downtime_list_that_does_not_hold_together_mutes_nobody_by_omission(re
     assert "not_muted" not in by_id(evidence, "mute_state").values()
 
 
+def test_no_downtimes_rules_or_policies_is_a_complete_answer(run_datadog):
+    code, evidence, status, _ = run_datadog("monitors_list", routes([monitor(1), monitor(2, "nobody")]))
+    summary = evidence["summary"]
+    assert (code, status, evidence["status"]) == (0, None, "success")
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
+    assert [evidence[k] for k in ("downtimes", "notification_rules", "monitor_policies")] == [[], [], []]
+    assert None not in summary.values()
+    assert (summary["total_notification_rules"], summary["total_monitor_policies"]) == (0, 0)
+    assert summary["monitors_without_alert_target"] == ["m2"]
+
+
 def test_no_downtimes_and_no_total_is_none_active(run_datadog):
     code, evidence, _, sent = run_datadog("monitors_list", routes([monitor(1)], {"data": []}))
     assert (code, evidence["summary"]["monitors_by_mute_state"]["not_muted"]) == (0, 1)

@@ -64,6 +64,23 @@ def test_protection_and_destinations_are_summarized(run_datadog, assert_summary_
     assert_summary_documented("datadog/log_archives", summary)
 
 
+@pytest.mark.parametrize("archives, destinations, message", [
+    ([], [], "Datadog answered in full: no log archives and no custom destinations. Datadog doesn't say when an archive "
+             "is restricted to roles this account doesn't have."),
+    (BODY["data"][:1], [], "Datadog answered in full: 1 log archive and no custom destinations."),
+    (BODY["data"], FORWARDS["data"], "Datadog answered in full: 6 log archives and 3 custom destinations."),
+], ids=["none", "one", "many"])
+def test_none_set_up_is_a_complete_answer_in_words(archives, destinations, message, run_datadog):
+    code, evidence, status, _ = run_datadog("log_archives", {ARCHIVES: {"data": archives}, DESTINATIONS: {"data": destinations}})
+    summary = evidence["summary"]
+    assert (code, status, evidence["message"]) == (0, None, message)
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
+    assert (summary["total_archives"], summary["total_custom_destinations"]) == (len(archives), len(destinations))
+    if not archives:
+        assert None not in [v for k, v in summary.items() if not k.startswith("datadog_site")]
+        assert (evidence["custom_destinations"], summary["enabled_custom_destination_hosts"]) == ([], [])
+
+
 def test_no_access_key_or_endpoint_path_is_written(run_datadog):
     _, evidence, _, _ = run_datadog("log_archives", {ARCHIVES: BODY, DESTINATIONS: FORWARDS})
     assert "-TEXT" not in json.dumps(evidence)
@@ -125,6 +142,7 @@ def test_unread_destinations_are_null_and_fail_but_keep_the_archives(reply, run_
     assert (code, evidence["status"], status["code"]) == (1, "partial_failure", "partial_failure")
     assert [evidence["summary"][f] for f in DESTINATION_FIELDS] == [None] * 3
     assert evidence["custom_destinations"] is None
+    assert evidence["message"].startswith("Incomplete collection: ")
     assert (evidence["summary"]["total_archives"], evidence["summary"]["enabled_archives"]) == (6, 6)
     [failure] = evidence["metadata"]["api_failures"]
     assert failure["operation"] == "Datadog list custom log destinations"

@@ -192,6 +192,14 @@ def extract_archive_fields(archive: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def answer_message(archives: int, destinations: int) -> str:
+    """What Datadog answered, in words: with none set up, the status alone (partial_or_empty) reads like a gap."""
+    found = " and ".join(f"{count or 'no'} {name}{'' if count == 1 else 's'}" for count, name in (
+        (archives, "log archive"), (destinations, "custom destination")))
+    hidden = "" if archives else " Datadog doesn't say when an archive is restricted to roles this account doesn't have."
+    return f"Datadog answered in full: {found}.{hidden}"
+
+
 def is_archive_working(archive: Dict[str, Any]) -> bool:
     return str(archive.get("state") or "").upper() in WORKING_ARCHIVE_STATES
 
@@ -267,6 +275,7 @@ def get_log_archives() -> Dict[str, Any]:
         }
         return with_paging_status({
             "status": "success" if extracted else "partial_or_empty",
+            "message": answer_message(len(extracted), len(destinations or [])),
             "api_endpoint": endpoint,
             "api_endpoints_additional": [f"{base_url}{CUSTOM_DESTINATIONS_PATH}"],
             "record_count": len(extracted),

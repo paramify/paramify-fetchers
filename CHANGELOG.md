@@ -18,7 +18,8 @@ schemas and the `paramify` CLI — not the internal code.
   partial, the custom destination figures are `null` and the archive figures are kept. The evidence now lists each custom
   destination Datadog forwards logs to, by host. Each archive adds its encryption, how Datadog signs in to the storage
   (an AWS role or a long-lived access key, for example), storage class and rehydration limit, and the summary names the
-  Datadog site and its location. It now maps to KSI-SVC-SIN as well. Every field from 0.2.0 is unchanged.
+  Datadog site and its location. `message` says in words what Datadog answered, so that no archives and no destinations
+  reads as an answer. It now maps to KSI-SVC-SIN as well. Every field from 0.2.0 is unchanged.
 
 ### Added
 
