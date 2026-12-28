@@ -101,10 +101,6 @@ def _note(description: Optional[str], fallback: str, required: bool, default: Op
     m = re.match(r"(?i)optional[:,]?\s+(.+)", what)
     if m:
         what = m.group(1)[0].upper() + m.group(1)[1:]
-    if len(what) > 100:
-        cut = what[:97]
-        cut = cut.rsplit(" ", 1)[0] if " " in cut and what[97] != " " else cut
-        what = cut.rstrip(" ,;:") + "..."
     if required:
         return f"{what} - required"
     return f"{what} - optional (default {default})" if default not in (None, "") else f"{what} - optional"

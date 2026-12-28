@@ -227,12 +227,12 @@ def test_section_added_in_the_same_call_does_not_swallow_an_earlier_one(tmp_path
     assert paramify_at < cont_at < text.index("OKTA_API_TOKEN=")
 
 
-def test_notes_are_word_aware_and_do_not_repeat_optional():
+def test_notes_are_the_whole_first_sentence_and_do_not_repeat_optional():
     long = "word " * 40
     note = envgen._note("Optional comma-separated logins. " + long, "x", False, None)
     assert note == "Comma-separated logins - optional"
-    note = envgen._note(long, "x", True, None)
-    assert note.endswith("... - required") and "wor..." not in note
+    # The end of the sentence is often where it says how to make the credential.
+    assert envgen._note(f"{long}(Settings > API). More.", "x", True, None) == f"{long}(Settings > API) - required"
 
 
 def test_commented_required_placeholder_gets_one_live_line(tmp_path):
