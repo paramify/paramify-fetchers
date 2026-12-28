@@ -278,6 +278,20 @@ def test_upload_log_is_written_when_planning_fails(fake, root, tmp_path, monkeyp
     assert "HTTP 401" in log["error"] and log["uploaded"] == 0
 
 
+def test_upload_log_is_never_written_through_a_link(fake, root, tmp_path):
+    run = two_files(tmp_path)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("keep")
+    (run / "upload_log.json").symlink_to(outside)
+    latest = tmp_path / "latest"  # the run directory itself may be reached through a link
+    latest.symlink_to(run, target_is_directory=True)
+    out = api.upload_run(latest, root)
+    assert out["ok"] is True and out["log_path"]
+    assert outside.read_text() == "keep"
+    assert not (run / "upload_log.json").is_symlink()
+    assert json.loads((run / "upload_log.json").read_text())["uploaded"] == 2
+
+
 def test_concurrent_upload_of_same_run_refused(fake, root, tmp_path):
     run = two_files(tmp_path)
     with RunState(run).lock():

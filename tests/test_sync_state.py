@@ -91,6 +91,26 @@ def test_lock_is_exclusive_across_processes(tmp_path: Path) -> None:
         pass
 
 
+def test_lock_file_is_not_opened_through_a_link(tmp_path: Path) -> None:
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / UPLOAD_LOCK_FILE).symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(RunLocked, match="symlink"):
+        with RunState(run).lock():
+            pass
+    assert not (tmp_path / "elsewhere").exists()
+
+
+def test_a_run_reached_through_a_link_can_be_locked(tmp_path: Path) -> None:
+    run = tmp_path / "run"
+    run.mkdir()
+    (tmp_path / "latest").symlink_to(run, target_is_directory=True)
+    with RunState(tmp_path / "latest").lock():
+        with pytest.raises(RunLocked, match="in progress"):
+            with RunState(run).lock():
+                pass
+
+
 def test_bookkeeping_files_are_not_evidence(tmp_path: Path) -> None:
     assert not is_evidence_file(tmp_path / UPLOAD_STATE_FILE)
     assert not is_evidence_file(tmp_path / UPLOAD_LOCK_FILE)

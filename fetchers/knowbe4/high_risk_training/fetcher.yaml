@@ -1,5 +1,5 @@
 name: knowbe4_high_risk_training
-version: 0.1.1
+version: 0.1.2
 description: Validates completion of the role-specific training campaign(s) named in config for members of the high-risk groups named in config. Reports per-user status with summary metrics. Names are matched exactly; when one matches nothing in the tenant, every compliance metric is reported as null (not 0) and results.config_resolution names what did not resolve.
 category: knowbe4
 

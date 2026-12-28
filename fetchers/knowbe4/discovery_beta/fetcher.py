@@ -134,7 +134,7 @@ def account_entry(account: dict) -> dict:
 
 def main(session: Optional[requests.Session] = None) -> int:
     setup_logging(FETCHER)
-    api_key = os.environ.get("KNOWBE4_API_KEY", "")
+    api_key = os.environ.get("KNOWBE4_API_KEY", "").strip()
     region = os.environ.get("KNOWBE4_REGION", "")
     if not api_key:
         report_failure("KNOWBE4_API_KEY is not set", "bad_config")

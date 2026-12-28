@@ -193,3 +193,74 @@ condition = "AND"
 paths = ['''tests/test_azure_entra_conditional_access_policies\.py$''']
 regexes = ['''(?m)^\s*\("mfa_required_for_azure_management_api", "797f4846-ba00-4fd7-ba43-dac1f8f63013"\),\s*$''']
 regexTarget = "line"
+
+# --- False positive: made-up signer keys in the Identity Platform tests ------- #
+# tests/test_gcp_identity_platform_configuration.py (branch
+# fde/bitrip-gcp-fetchers, commit 97808b46) defines two fixture "keys". They are
+# base64 of plain-English placeholders, not credentials:
+#   signer_key        = base64("signer-key-bytes")
+#   tenant_signer_key = base64("tenant-signer")
+#
+# generic-api-key fires because the names end in `_key` and base64 clears the
+# rule's entropy threshold. CI's `gitleaks git` walks every ref the checkout
+# fetches, so this branch's commits turn the scan red on unrelated PRs. The same
+# is true of the three entries below.
+#
+# Scoped to that one test path and the two exact literals, so any other value
+# under these names is still reported. `(?m)` is required for the reason
+# documented on the Service Management API entry.
+[[allowlists]]
+description = "Base64 placeholder signer keys in the Identity Platform tests are not credentials"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''tests/test_gcp_identity_platform_configuration\.py$''']
+regexes = [
+    '''(?m)^\s*"signer_key": "c2lnbmVyLWtleS1ieXRlcw==",\s*$''',
+    '''(?m)^\s*"tenant_signer_key": "dGVuYW50LXNpZ25lcg==",\s*$''',
+]
+regexTarget = "line"
+
+# --- False positive: placeholder private key in the load balancer TLS tests --- #
+# tests/test_gcp_load_balancer_tls_configuration_frontends.py (branch
+# fde/bitrip-gcp-fetchers, commit 533d580d) has a PEM header and footer around
+# the words SELFMANAGED-KEY. There is no key material between them.
+#
+# This entry is for the private-key rule, so it names the full literal: a PEM
+# block with any other body in this file is still reported.
+[[allowlists]]
+description = "PEM placeholder with the body SELFMANAGED-KEY in the load balancer TLS tests is not a key"
+targetRules = ["private-key"]
+condition = "AND"
+paths = ['''tests/test_gcp_load_balancer_tls_configuration_frontends\.py$''']
+regexes = ['''(?m)^\s*"privateKey": "-----BEGIN PRIVATE KEY-----\\nSELFMANAGED-KEY\\n-----END PRIVATE KEY-----"\},\s*$''']
+regexTarget = "line"
+
+# --- False positive: made-up token in the Cloud Logging channel tests --------- #
+# tests/test_gcp_cloud_logging_configuration_channels.py (branch
+# fde/bitrip-gcp-fetchers, commit 7949e711) lists strings that must not appear in
+# the evidence. One is the sequence a1b2c3d4..., typed by hand.
+#
+# generic-api-key fires on the word `token` in the string before it.
+#
+# Scoped to that one test path and that exact line.
+[[allowlists]]
+description = "Hand-typed a1b2c3d4... value in the Cloud Logging channel tests is not a credential"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''tests/test_gcp_cloud_logging_configuration_channels\.py$''']
+regexes = ['''(?m)^\s*"xoxb-slack-token", "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6", "://"\)\s*$''']
+regexTarget = "line"
+
+# --- False positive: truncated key header in the redaction tests -------------- #
+# tests/test_redaction.py (branch feat/tui-setup-by-tool, commit 5a378baf) checks
+# that a piece of a private key is redacted. The value is only the fixed ASN.1
+# header that every RSA-2048 PKCS#8 key starts with. It has no key material.
+#
+# Scoped to that one test path and that exact line.
+[[allowlists]]
+description = "Fixed PKCS#8 header in the redaction tests has no key material"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''tests/test_redaction\.py$''']
+regexes = ['''(?m)^\s*assert "MIIEvQ" not in _redact\("bad key: MIIEvQIBADANBgkqhkiG9w0", \[key\]\)\s*$''']
+regexTarget = "line"
