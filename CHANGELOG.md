@@ -23,6 +23,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`web_tls_scan` 0.1.0: the TLS grade of each public host.** Scans every host in `WEB_TLS_SCAN_HOSTS` with
+  the Qualys SSL Labs API v4 (`EVD-WEB-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
+  known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
+  detected vulnerability and no TLS 1.1 or older. If a host or one of its endpoints cannot be tested, the pass counts are
+  `null` and the run exits 1. Needs an email registered with SSL Labs, not a token. Each run shows Qualys's terms
+  and service messages before it scans, and scans nothing if the messages can't be read.
+  Three validators check that every host passes, that every endpoint was tested and offers no TLS 1.1 or older, and that
+  the protocol fields are present. Maps to KSI-SVC-SIN.
 - **`datadog_log_sources` 0.1.0: which sources send logs to Datadog, and is any of them quiet?** Lists the installed
   integrations, and each log source with its indexed log count and the last hour it sent a log (`EVD-DD-LOG-SOURCES`).
   `lookback_days` (7) sets the window, `quiet_hours` (24) says when a source counts as quiet, and `expected_sources`
@@ -214,6 +222,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
+  stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
   their type, whether they run (the processor and every pipeline around it are on), and whether they remove an attribute
   or write fixed text to one. The summary counts and lists both kinds. Parsing rules, sample logs and lookup tables are
