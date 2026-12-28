@@ -74,6 +74,8 @@ def test_a_failed_save_keeps_the_edit_in_memory_and_says_so(path, monkeypatch, r
     # An untouched ${env:} reference in a text field is written back as it was.
     ("azure_storage_encryption_status", "owner_tag_keys", "${env:OWNER_KEYS}", None, "${env:OWNER_KEYS}"),
     ("azure_front_door_origins", "metrics_lookback_days", 7, "9", 9),
+    # A setting the whole tool declares, which this fetcher's own list doesn't have.
+    ("okta_phishing_resistant_mfa", "max_pages", 50, "75", 75),
 ])
 def test_saving_one_setting_leaves_the_others_alone(tmp_path, run_tui, on_setup, use, field, held, typed, want):
     patterns = [{"pattern": "route:qa-*", "reason": "QA routes"}, "qa.example.com"]

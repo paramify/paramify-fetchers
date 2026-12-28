@@ -217,7 +217,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
             d = self._descriptors()[ev.use]
             title = f"{view.title}  ›  {fetcher_label(ev.key, place)}"
             status = Text("esc goes back", style=palette.MUTED_LIGHT)
-            config = api.effective_config(self._manifest, [ev.key], self.app.root_path, **self.app.found)[ev.key]
+            config = self._config_of(ev.key)
             entry = self._keyed_entry(ev.key)
             declared = (d.get("evidence_set") or {}).get("frequency")
             every = api.entry_frequency(self._manifest, entry, declared, self.app.root_path)
@@ -232,6 +232,10 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         self.query_one("#setup-title", Static).update(Text(title))
         self.query_one("#setup-status", Static).update(status)
         self._list.show(rows, keep=keep)
+
+    def _config_of(self, key: str) -> List[dict]:
+        """Every setting an entry takes: its fetcher's own and those its whole tool declares."""
+        return api.effective_config(self._manifest, [key], self.app.root_path, **self.app.found)[key]
 
     def _title(self, category: str) -> str:
         return self._categories.get(category, {}).get("display_name") or label(category)
@@ -635,7 +639,7 @@ class SetupPage(ManifestEditing, AssessmentPicker, UploadSettings, ToolCheck, Ho
         """One config field: for the whole tool, or on a fetcher's page for that fetcher only."""
         m, category, ev = self._manifest, self._place, self._open_entry()
         if ev is not None:
-            field = next(f for f in self._descriptors()[ev.use]["config"] if f["name"] == name)
+            field = next(f for f in self._config_of(ev.key) if f["name"] == name)
             own = (self._keyed_entry(ev.key).get("config") or {}).get(name)
         else:
             field = next(f for f in self._views[category].settings if f["name"] == name)
