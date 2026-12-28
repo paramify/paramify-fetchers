@@ -33,6 +33,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_cloud_sql_encryption_status")
 
+# Cloud SQL Admin has no read-only scope: its methods accept cloud-platform or sqlservice.admin. The IAM role limits it to reads.
+SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+
 
 # --- pure transforms ---
 
@@ -136,7 +139,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     instances: list[dict] = []
     if project and creds is not None:

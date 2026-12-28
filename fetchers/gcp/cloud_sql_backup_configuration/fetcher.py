@@ -42,6 +42,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_cloud_sql_backup_configuration")
 
+# Cloud SQL Admin has no read-only scope: its methods accept cloud-platform or sqlservice.admin. The IAM role limits it to reads.
+SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+
 # The instanceType of a primary; READ_REPLICA_INSTANCE and the legacy first-generation
 # type inherit availability from their primary.
 _PRIMARY_INSTANCE_TYPE = "CLOUD_SQL_INSTANCE"
@@ -476,7 +479,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     instances: list[dict] | None = None
     backup_runs: list[dict] = []

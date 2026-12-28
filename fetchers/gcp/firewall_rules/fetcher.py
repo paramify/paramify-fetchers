@@ -47,6 +47,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_firewall_rules")
 
+# Compute lists no method under cloud-platform.read-only; compute.readonly is its read scope.
+SCOPES = ["https://www.googleapis.com/auth/compute.readonly"]
+
 # "The whole internet". Prowler matches only the IPv4 any-address; a dual-stack
 # VPC with ::/0 is equally exposed.
 INTERNET_RANGES = frozenset({"0.0.0.0/0", "::/0"})
@@ -871,7 +874,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     rules: list[dict] | None = None
     listed_policies = effective = None

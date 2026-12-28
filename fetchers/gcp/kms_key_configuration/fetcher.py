@@ -42,6 +42,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_kms_key_configuration")
 
+# Cloud KMS has no read-only scope: its methods accept cloudkms or cloud-platform. The IAM role limits it to reads.
+SCOPES = ["https://www.googleapis.com/auth/cloudkms"]
+
 # The CIS rotation interval Prowler checks, applied to both halves of its rule:
 # the configured rotation period and the distance to the next rotation.
 _MAX_ROTATION_DAYS = 90
@@ -647,7 +650,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     locations: list[str] = []
     rings: list[dict] = []

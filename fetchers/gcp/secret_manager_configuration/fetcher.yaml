@@ -1,5 +1,5 @@
 name: gcp_secret_manager_configuration
-version: 0.1.0
+version: 0.1.1
 description: >
   For each Secret Manager secret in the project, reports its replication policy
   (automatic vs user-managed and which locations), whether the replicas are

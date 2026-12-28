@@ -921,7 +921,7 @@ def test_the_fake_refuses_a_page_asked_for_without_the_previous_token():
 def test_the_fake_records_the_scopes_asked_for_and_names_an_unknown_method(compute_fake, monkeypatch, tmp_path):
     route(compute_fake)
     compute_fake.run_main(fetcher, monkeypatch, tmp_path)
-    assert compute_fake.scopes_asked == [None]  # the 0.1.0 default scope, unchanged
+    assert compute_fake.scopes_asked == [["https://www.googleapis.com/auth/compute.readonly"]]
     compute_fake._request(None, "GET", API_ROOT + "projects/p/global/noSuchThings", params=[])
     with pytest.raises(AssertionError):
         compute_fake.assert_clean()

@@ -45,6 +45,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_vpc_network_configuration")
 
+# Compute lists no method under cloud-platform.read-only; compute.readonly is its read scope.
+SCOPES = ["https://www.googleapis.com/auth/compute.readonly"]
+
 # The auto-created network every new project gets: auto mode, one subnet per
 # region, permissive default-allow rules — Prowler's compute_network_default_in_use.
 DEFAULT_NETWORK_NAME = "default"
@@ -857,7 +860,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     networks: list[dict] | None = None
     subnets: list[dict] | None = None

@@ -328,7 +328,7 @@ def signing_key_message(kms):
 
 def run_main(client: FakeKmsClient, monkeypatch, tmp_path):
     monkeypatch.setattr(fetcher, "_client", lambda creds: client)
-    monkeypatch.setattr(fetcher, "credentials", lambda: object())
+    monkeypatch.setattr(fetcher, "credentials", lambda scopes=None: object())
     monkeypatch.setattr(fetcher, "datetime", type("FixedClock", (datetime,), {"now": classmethod(lambda cls, tz=None: NOW)}))
     for name in ("GCLOUD_PROJECT", "GCP_ENVIRONMENT", "GCP_AUTH_SCOPES"):
         monkeypatch.delenv(name, raising=False)

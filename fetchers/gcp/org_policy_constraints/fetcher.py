@@ -28,8 +28,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_org_policy_constraints")
 
-# Every method called accepts this scope (orgpolicy v2 API description).
-SCOPES = ["https://www.googleapis.com/auth/organizationpolicy.readonly"]
+# The API description also lists organizationpolicy.readonly, but Google's OAuth scope list for this API holds
+# only cloud-platform, so a token may not be had for the narrower one. The IAM role limits it to reads.
+SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 
 # Always read. Each id is in Google's list of organization policy constraints; one a project no longer offers is
 # reported as not available, never asked for.

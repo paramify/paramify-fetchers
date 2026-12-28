@@ -1,5 +1,5 @@
 name: gcp_cloud_sql_encryption_status
-version: 0.1.1
+version: 0.1.2
 description: >
   For each Cloud SQL instance in the project, reports whether disk encryption at
   rest uses a customer-managed key (CMEK) or the Google-managed key, the KMS key

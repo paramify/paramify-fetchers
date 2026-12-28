@@ -51,6 +51,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_load_balancer_tls_configuration")
 
+# Compute lists no method under cloud-platform.read-only; compute.readonly is its read scope.
+SCOPES = ["https://www.googleapis.com/auth/compute.readonly"]
+
 # What GCP applies when a target proxy has no SSL policy attached.
 DEFAULT_MIN_TLS_VERSION = "TLS_1_0"
 DEFAULT_PROFILE = "COMPATIBLE"
@@ -1194,7 +1197,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     policies: list[dict] | None = None
     proxies: list[dict] | None = None

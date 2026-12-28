@@ -1,5 +1,5 @@
 name: gcp_persistent_disk_encryption_status
-version: 0.1.0
+version: 0.1.1
 description: >
   For each Compute Engine persistent disk and snapshot in the project, reports
   whether encryption at rest uses a customer-managed key (CMEK) or the default

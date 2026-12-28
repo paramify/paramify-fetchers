@@ -38,6 +38,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_secret_manager_configuration")
 
+# Secret Manager's methods accept only cloud-platform. The IAM role limits it to reads.
+SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+
 # Prowler's default secretmanager_max_rotation_days, a reference the summary counts
 # against — a validator can pick its own from each secret's rotation_period_days.
 _MAX_ROTATION_PERIOD_DAYS = 90
@@ -364,7 +367,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     secrets: list[dict] | None = None
     if project and creds is not None:

@@ -335,7 +335,7 @@ def test_main_reads_the_effective_policy_of_each_offered_constraint(gcp_fake, mo
     assert "skipped_calls" not in metadata
     assert (tmp_path / "evidence" / "gcp_org_policy_constraints_proj-a.json").exists()
     gcp_fake.assert_clean()
-    assert gcp_fake.scopes_asked == [["https://www.googleapis.com/auth/organizationpolicy.readonly"]]
+    assert gcp_fake.scopes_asked == [["https://www.googleapis.com/auth/cloud-platform"]]
 
 
 def test_an_api_that_was_never_enabled_is_evidence_not_a_failure(gcp_fake, monkeypatch, tmp_path):

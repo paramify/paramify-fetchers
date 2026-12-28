@@ -38,6 +38,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_iam_service_accounts")
 
+# IAM's methods accept only cloud-platform. The IAM role limits it to reads.
+SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+
 # The CIS rotation interval for a user-managed key, and the age the summary counts
 # against. A validator can pick a different threshold from the per-key age_days.
 _ROTATION_AGE_DAYS = 90
@@ -282,7 +285,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     accounts: list[dict] = []
     project_bindings: list[dict] = []

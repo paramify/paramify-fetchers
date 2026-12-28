@@ -33,6 +33,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_persistent_disk_encryption_status")
 
+# Compute lists no method under cloud-platform.read-only; compute.readonly is its read scope.
+SCOPES = ["https://www.googleapis.com/auth/compute.readonly"]
+
 
 # --- pure transforms ---
 
@@ -134,7 +137,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     disks: list[dict] = []
     snapshots: list[dict] = []

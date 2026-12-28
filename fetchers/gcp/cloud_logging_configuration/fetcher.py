@@ -44,6 +44,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_cloud_logging_configuration")
 
+# Logging and Resource Manager accept cloud-platform.read-only; Monitoring's read scope is monitoring.read.
+SCOPES = ["https://www.googleapis.com/auth/cloud-platform.read-only", "https://www.googleapis.com/auth/monitoring.read"]
+
 # At most 10 folder levels between a project and its org — a platform bound, not a guess.
 _MAX_ANCESTRY_DEPTH = 10
 
@@ -816,7 +819,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     sinks: list[dict] = []
     buckets: list[dict] = []

@@ -14,8 +14,8 @@ What it cannot check, so a test built on it can pass where the real API would no
   - which scopes (global, regions, zones) a real aggregatedList returns: `aggregated()` files an item under whatever
     its own `region` / `zone` says, for every resource kind;
   - the OAuth scope: the credentials are anonymous. `scopes_asked` records what the fetcher asked for, and
-    `assert_clean()` does not compare it with the scopes the method lists (cloud-platform.read-only is in none of
-    the Compute lists, and the 0.1.0 fetchers ran with it);
+    `assert_clean()` does not compare it with the scopes the method lists. tests/test_gcp_scopes.py does that for
+    every client-library fetcher;
   - IAM: an answer is whatever the test routes, whatever permission the real call would need;
   - values: an enum value or a URL shape the API never sends is served as given.
 

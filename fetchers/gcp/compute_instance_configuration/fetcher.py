@@ -51,6 +51,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_compute_instance_configuration")
 
+# Compute lists no method under cloud-platform.read-only; compute.readonly is its read scope.
+SCOPES = ["https://www.googleapis.com/auth/compute.readonly"]
+
 # Suffix of the Compute Engine default service account: every project gets one,
 # and it is a project Editor by default.
 DEFAULT_COMPUTE_SA_SUFFIX = "-compute@developer.gserviceaccount.com"
@@ -761,7 +764,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     project_defaults = project_record(None)
     instances: list[dict] | None = None

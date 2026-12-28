@@ -39,6 +39,9 @@ from gcp_common import (  # noqa: E402
 
 logger = logging.getLogger("gcp_iam_custom_roles")
 
+# IAM's methods accept only cloud-platform. The IAM role limits it to reads.
+SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+
 # GCP allows at most 10 levels of folders between a project and its organization.
 _MAX_ANCESTRY_DEPTH = 10
 
@@ -341,7 +344,7 @@ def main() -> int:
 
     proj = resolve_project(collector)
     project = proj["project"]
-    creds = collector.guard("google.auth.default (credentials)", credentials)
+    creds = collector.guard("google.auth.default (credentials)", lambda: credentials(SCOPES))
 
     roles: list[dict] = []
     organization: str | None = None

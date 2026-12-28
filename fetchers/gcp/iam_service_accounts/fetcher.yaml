@@ -1,5 +1,5 @@
 name: gcp_iam_service_accounts
-version: 0.1.0
+version: 0.1.1
 description: >
   For each service account in the project, reports its key inventory split by key
   type (user-managed vs system-managed, with each key's origin, age, remaining

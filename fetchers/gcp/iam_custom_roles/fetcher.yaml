@@ -1,5 +1,5 @@
 name: gcp_iam_custom_roles
-version: 0.1.0
+version: 0.1.1
 description: >
   Every custom IAM role defined for the project — plus the organization's custom
   roles when they are readable, since those are bindable inside the project. For
