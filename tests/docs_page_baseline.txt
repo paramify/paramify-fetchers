@@ -6,7 +6,6 @@ cornerstone
 crowdstrike
 datadog
 fedramp_marketplace
-github
 istio
 jira
 k8s
