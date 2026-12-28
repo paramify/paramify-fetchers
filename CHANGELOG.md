@@ -12,6 +12,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`datadog_log_sources` 0.1.0: which sources send logs to Datadog, and is any of them quiet?** Lists the installed
+  integrations, and each log source with its indexed log count and the last hour it sent a log (`EVD-DD-LOG-SOURCES`).
+  `lookback_days` (7) sets the window, `quiet_hours` (24) says when a source counts as quiet, and `expected_sources`
+  names the sources to report as missing. An organization with no logs passes with `no_logs_in_window` and a message
+  that the evidence shows no log coverage. A timed-out or partial count fails the run and reads null. Needs
+  `integrations_read` on top of the Datadog Read Only role. Maps to KSI-MLA-LET and KSI-MLA-OSM.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

@@ -1,6 +1,6 @@
 # Datadog
 
-Datadog fetchers pull security monitoring, logging, infrastructure, APM, and incident evidence from the Datadog API. The 13 fetchers in this category cover Cloud SIEM detection rules and signals, SIEM operational configuration, log pipelines, indexes, and archives, infrastructure host and container inventory, agent check results, APM service catalog, and incident records with timelines — providing broad coverage across KSIs for monitoring/logging, infrastructure, incident response, and availability.
+Datadog fetchers pull security monitoring, logging, infrastructure, APM, and incident evidence from the Datadog API. The fetchers in this category cover Cloud SIEM detection rules and signals, SIEM operational configuration, log sources, pipelines, indexes, and archives, infrastructure host and container inventory, agent check results, APM service catalog, and incident records with timelines — providing broad coverage across KSIs for monitoring/logging, infrastructure, incident response, and availability.
 
 ## Environment variables
 
@@ -12,6 +12,9 @@ Datadog fetchers pull security monitoring, logging, infrastructure, APM, and inc
 | `DATADOG_SIGNALS_LOOKBACK_DAYS` | No | Lookback window for SIEM signals (default: `30`) |
 | `DATADOG_INCIDENTS_LOOKBACK_DAYS` | No | Lookback window for incident records (default: `90`) |
 | `DATADOG_AUDIT_INDEXES` | No | `datadog_log_indexes` config `audit_indexes`: the log indexes that hold audit logs, comma- or space-separated (default: every index) |
+| `DATADOG_LOG_SOURCES_LOOKBACK_DAYS` | No | `datadog_log_sources` config `lookback_days`: days of logs to count, 1 to 90 (default: `7`) |
+| `DATADOG_LOG_SOURCES_QUIET_HOURS` | No | `datadog_log_sources` config `quiet_hours`: hours without a log after which a source is quiet (default: `24`) |
+| `DATADOG_EXPECTED_LOG_SOURCES` | No | `datadog_log_sources` config `expected_sources`: sources that should be sending, comma- or space-separated (default: none, so none is judged missing) |
 
 ## Creating a service account and API credentials
 
@@ -23,7 +26,7 @@ Datadog requires two separate credentials: an **API Key** (identifies the organi
 2. Navigate to **Organization Settings → Service Accounts**.
 3. Click **New Service Account**.
 4. Name it `paramify-evidence-fetchers`.
-5. Assign the **Datadog Read Only** role — all fetchers are read-only.
+5. Assign the **Datadog Read Only** role — all fetchers are read-only. Some fetchers need one more read permission ([below](#required-permissions)).
 6. Click **Create**.
 
 ### 2. Generate an application key
@@ -50,12 +53,19 @@ The service account role must include read access to:
 | Cloud SIEM | `security_monitoring_rules_read`, `security_monitoring_signals_read`, `security_monitoring_filters_read` (or `logs_read_index_data`) for the Cloud SIEM state check |
 | Cloud SIEM configuration (`datadog_siem_configuration`) | `security_monitoring_suppressions_read`, `security_monitoring_notification_profiles_read`, `integrations_read` |
 | Log Management | `logs_read_data`, `logs_read_index_data`, `logs_read_archives` |
+| Log sources (`datadog_log_sources`) | `logs_read_data`, `logs_read_index_data`, `logs_read_config`, `integrations_read` |
 | Infrastructure | `metrics_read`, `hosts_read` |
 | APM | `apm_read` |
 | Monitors | `monitors_read` |
 | Incidents | `incident_read` *(only if using Datadog Incident Management)* |
 
-The built-in **Datadog Read Only** role covers all of these. Verify in **Organization Settings → Roles** that the role includes these scopes before running fetchers.
+The built-in **Datadog Read Only** role covers these, except the ones below. Datadog's [permission reference](https://docs.datadoghq.com/account_management/rbac/permissions/) places each of them in a higher built-in role. Don't assign that role: create a custom role that holds only the permissions your fetchers need, and give it to the service account next to Datadog Read Only.
+
+| Permission | Lowest built-in role that has it | Fetchers |
+|---|---|---|
+| `integrations_read` | Datadog Standard | `datadog_log_sources`, `datadog_siem_configuration` |
+
+Verify in **Organization Settings → Roles** that the service account's roles include these permissions before running fetchers.
 
 ## Wiring into a manifest
 
@@ -100,6 +110,17 @@ paramify manifest add datadog_log_archives
 paramify manifest set-secret datadog_log_archives api_key DATADOG_API_KEY
 paramify manifest set-secret datadog_log_archives app_key DATADOG_APP_KEY
 paramify manifest set-secret datadog_log_archives base_url DATADOG_BASE_URL
+```
+
+**Log sources**
+
+```bash
+paramify manifest add datadog_log_sources
+paramify manifest set-secret datadog_log_sources api_key DATADOG_API_KEY
+paramify manifest set-secret datadog_log_sources app_key DATADOG_APP_KEY
+paramify manifest set-secret datadog_log_sources base_url DATADOG_BASE_URL
+# Optional: a longer window, and the sources that should be sending (see "Log sources" below)
+paramify manifest set-config datadog_log_sources lookback_days=14 expected_sources="cloudtrail,nginx"
 ```
 
 **Infrastructure**
@@ -195,6 +216,7 @@ If `valid` is `false` or you receive a 403, the credentials are invalid or the s
 | `datadog_siem_detection_rules` | Custom SIEM detection rules — enabled state, type, severity, detection method, queries and cases, last updated | `EVD-DD-SIEM-RULES` |
 | `datadog_siem_signals` | Security signals generated by detection rules within the lookback window — severity, triage state, rule | `EVD-DD-SIEM-SIGNALS` |
 | `datadog_siem_configuration` | Whether Cloud SIEM is active, suppression rules, signal notification rules and detection rule notification targets, and the webhooks those targets name (domains only) | `EVD-DD-SIEM-CONFIG` |
+| `datadog_log_sources` | Installed integrations, and each log source's log count and last log in a window | `EVD-DD-LOG-SOURCES` |
 | `datadog_log_pipelines` | Log processing pipeline configurations and filter queries | `EVD-DD-LOG-PIPELINES` |
 | `datadog_log_indexes` | Log index retention settings and per-index filter queries, with audit-index retention | `EVD-DD-LOG-INDEXES` |
 | `datadog_log_archives` | Long-term log archive destinations (S3, Azure, GCS) and state | `EVD-DD-LOG-ARCHIVES` |
@@ -219,6 +241,15 @@ appears in `summary.indexes_summary` with its retention. The audit figures
 
 Each index record has an `is_audit_index` flag, so the evidence shows which
 indexes the figures count.
+
+## Log sources
+
+`datadog_log_sources` counts indexed logs by their `source`, over the last `lookback_days` days. Read its figures with these limits in mind:
+
+- It counts what the indexes hold in the Standard Tier. Logs that an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted. An index that keeps logs for less than the window is named in `indexes_not_fully_counted`.
+- An organization that doesn't use Log Management is a normal answer: the run succeeds with `log_management_state: no_logs_in_window`, and the message says that the evidence shows no log coverage.
+- Datadog leaves out logs that a [restriction query](https://docs.datadoghq.com/logs/guide/logs-rbac-permissions/) hides from the service account, without saying so. Give the account unrestricted read access to logs, or the counts are too low.
+- A query that timed out, came back with a warning, or listed 1,000 sources (the most Datadog pages) is a failed read: the counts are `null` and the run exits 1.
 
 ## Shared code
 

@@ -1,0 +1,105 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_log_sources",
+  "fetcher_version": "0.1.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data.log_sources[]",
+      "records": 3,
+      "fields": {
+        "source": 3,
+        "log_events": 3,
+        "last_log_hour": 3,
+        "hours_since_last_log": 3,
+        "hours_with_logs": 3,
+        "quiet": 3
+      }
+    },
+    {
+      "path": "data.integrations[]",
+      "records": 10,
+      "fields": {
+        "id": 10,
+        "name": 10,
+        "collects_logs": 10
+      }
+    },
+    {
+      "path": "data.indexes[]",
+      "records": 3,
+      "fields": {
+        "name": 3,
+        "standard_retention_days": 3,
+        "counted": 3,
+        "is_rate_limited": 3
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "message": "Datadog indexed logs in the last 7 day(s). A source that sent none in that time is not listed.",
+    "api_endpoint": "https://api.datadog.example.invalid/api/v2/logs/analytics/aggregate",
+    "api_endpoints_additional": [
+      "https://api.datadog.example.invalid/api/v2/integrations",
+      "https://api.datadog.example.invalid/api/v1/logs/config/indexes"
+    ],
+    "record_count": 3,
+    "data": {
+      "log_sources": [
+        {
+          "source": "nginx",
+          "log_events": 400,
+          "last_log_hour": "2026-12-28T17:00:00Z",
+          "hours_since_last_log": 0,
+          "hours_with_logs": 40,
+          "quiet": false
+        }
+      ],
+      "integrations": [
+        {
+          "id": "int-0",
+          "name": "Integration 0",
+          "collects_logs": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "main",
+          "standard_retention_days": 15,
+          "counted": "full_window",
+          "is_rate_limited": false
+        }
+      ]
+    },
+    "summary": {
+      "log_management_state": "receiving_logs",
+      "window_start": "2026-12-21T18:09:58Z",
+      "window_end": "2026-12-28T18:09:58Z",
+      "total_log_events": 1350,
+      "total_sources": 3,
+      "log_events_without_source": 0,
+      "quiet_after_hours": 24,
+      "quiet_sources": [
+        "vault"
+      ],
+      "expected_sources": [],
+      "expected_sources_missing": null,
+      "integrations_listed": 40,
+      "integrations_installed": 10,
+      "installed_integrations_collecting_logs": 5,
+      "total_indexes": 3,
+      "indexes_rate_limited": [],
+      "indexes_not_fully_counted": [
+        "debug"
+      ]
+    },
+    "retrieved_at": "2026-12-28T18:09:58Z",
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    }
+  }
+}

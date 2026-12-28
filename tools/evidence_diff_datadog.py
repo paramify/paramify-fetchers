@@ -6,7 +6,8 @@ fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor), /
 (page/page_size), the page[number] lists (service definitions, security rules, suppressions), the
 incidents offset walk and each incident's timeline cells, the signals search (POST, cursor), and
 the single reads of the SIEM fetchers (notification rules, content pack states, webhooks) and the
-log configuration reads (archives, indexes, pipelines); any other path raises AssertionError and
+log configuration reads (archives, indexes, pipelines) and the log source reads (the integrations
+catalog and the count of logs by source); any other path raises AssertionError and
 is counted as UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
 fetcher's `except Exception` turns that AssertionError into an ordinary error. A 429 carries
 `X-RateLimit-Reset: 2`. time.sleep is replaced too, so a retry costs no time; the total wait
@@ -39,8 +40,8 @@ SCENARIOS = [
     "first_page_no_records", "later_page_no_records",
     "later_page_repeats_a_host", "later_page_repeats_and_skips_a_host", "hosts_with_blank_aws_id",
 ]
-# The signals search sends its time window, which the evidence repeats.
-VOLATILE = {"date_range"}
+# The signals search and the log count send their time window, which the evidence repeats.
+VOLATILE = {"date_range", "window_start", "window_end", "last_log_hour"}
 NO_RECORDS = {"first_page_no_records": 0, "later_page_no_records": 1}
 # Hosts the later pages count beyond the list: a joined host that sorts first is counted and never read.
 MOVED_HOSTS = {"later_page_repeats_a_host": 0, "later_page_repeats_and_skips_a_host": 1}
@@ -93,6 +94,17 @@ PIPELINES = [{"id": f"pl-{i}", "type": "pipeline", "name": f"pipeline {i}", "is_
               "is_read_only": i % 5 == 0, "filter": {"query": f"source:app{i}"},
               "processors": [{"type": "grok-parser", "name": "parse", "is_enabled": True}] * (i % 3)}
              for i in range(8)]
+INTEGRATIONS = [{"type": "integration", "id": f"int-{i}", "attributes": {
+    "title": f"Integration {i}", "description": "synthetic", "installed": i % 4 == 0,
+    "categories": ["Category::Log Collection"] if i % 8 == 0 else ["Category::Metrics"]}} for i in range(40)]
+
+
+def log_counts() -> list:
+    """Logs by source, as the aggregate call groups them: one source stopped sending 50 hours ago."""
+    hour = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    return [{"by": {"source": source}, "computes": {"c0": 10 * hours, "c1": [
+        {"time": (hour - timedelta(hours=last + h)).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "value": 10}
+        for h in range(hours)]}} for source, last, hours in [("nginx", 1, 40), ("cloudtrail", 1, 90), ("vault", 50, 5)]]
 
 
 class Response:
@@ -206,6 +218,10 @@ def fake_datadog(scenario: str, calls: dict):
             return failure(0) or records(0, {"indexes": [] if empty else LOG_INDEXES}, "indexes")
         if path == "/api/v1/logs/config/pipelines":
             return failure(0) or records(0, [] if empty else PIPELINES, None)
+        if path == "/api/v2/integrations":
+            return failure(0) or records(0, {"data": INTEGRATIONS})
+        if path == "/api/v2/logs/analytics/aggregate" and method == "POST":
+            return failure(0) or records(0, {"data": {"buckets": [] if empty else log_counts()}, "meta": {"status": "done"}})
         calls["unmodeled"] += 1
         raise AssertionError(f"the fake doesn't serve {method} {url}")
 
