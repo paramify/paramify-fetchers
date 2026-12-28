@@ -55,7 +55,7 @@ LIST_ROLES = "Datadog list roles"
 SEARCH_AUDIT = "Datadog search audit events"
 SEARCH_KEPT = "Datadog search audit events older than 7 days"
 
-# What each read gives, and the Datadog permission it needs.
+# The name of each read, and the Datadog permission it needs.
 SETTINGS = {
     LIST_CONFIGS: ("org_configs", "none"),
     LIST_ORGS: ("organizations", "org_management"),
@@ -65,7 +65,14 @@ SETTINGS = {
     SEARCH_AUDIT: ("audit_trail", "audit_logs_read"),
     SEARCH_KEPT: ("audit_trail", "audit_logs_read"),
 }
-ORG_MANAGEMENT_READS = (LIST_ORGS, GET_IP_ALLOWLIST, GET_DOMAIN_ALLOWLIST)
+# What each read that needs org_management would show, and which changes the audit trail evidence counts instead.
+ORG_MANAGEMENT_READS = {
+    LIST_ORGS: ("the SAML flags and widget sharing of each organization", "saml_configuration"),
+    GET_IP_ALLOWLIST: ("whether only listed networks can reach the Datadog UI and API, and which", "ip_allowlist"),
+    GET_DOMAIN_ALLOWLIST: ("whether only listed email domains can get notifications, and which", "domain_allowlist"),
+}
+SKIPPED_MESSAGE = ("Not read, because the read_org_management setting is false: the organization record (SAML flags and "
+                   "widget sharing), the IP allowlist and the domain allowlist. Every other read is complete.")
 NOT_COLLECTED = "not collected: the read_org_management setting is false"
 
 UI_ONLY = "Datadog's guide says this is managed in the Datadog UI or the identity provider, not through the API"
@@ -231,13 +238,19 @@ def get_org_security_settings() -> Dict[str, Any]:
     by_id = {r["id"]: r for r in records}
     judged = [by_id[i]["result"] for i in ("limit_admin_role", "use_custom_roles", "enable_audit_trail")]
     entries = None if ip_list is None else [network(e, changes_days, now) for e in ip_list["entries"]]
-    not_read = [{"setting": name, "permission": permission, "reason": NOT_COLLECTED
-                 if op in ORG_MANAGEMENT_READS and not read_org_management else reads.reason(op)}
-                for op, (name, permission) in SETTINGS.items()
-                if reads.failure(op) or (op in ORG_MANAGEMENT_READS and not read_org_management)]
+    skipped = () if read_org_management else tuple(ORG_MANAGEMENT_READS)
+    not_read = []
+    for op, (name, permission) in SETTINGS.items():
+        if op in skipped or reads.failure(op):
+            row = {"setting": name, "permission": permission, "reason": NOT_COLLECTED if op in skipped else reads.reason(op)}
+            if op in ORG_MANAGEMENT_READS:
+                shows, changes = ORG_MANAGEMENT_READS[op]
+                row.update(would_show=shows, changes_are_counted_in=f"EVD-DD-AUDIT-TRAIL, setting_changes.{changes}")
+            not_read.append(row)
 
     return reads.finish({
         "status": "success",
+        **({"message": SKIPPED_MESSAGE} if skipped else {}),
         "api_endpoint": f"{base_url}{ORG_CONFIGS_PATH}",
         "api_endpoints_additional": [f"{base_url}{p}" for p in (
             *((ORGS_PATH, IP_ALLOWLIST_PATH, DOMAIN_ALLOWLIST_PATH) if read_org_management else ()),
@@ -278,6 +291,7 @@ def get_org_security_settings() -> Dict[str, Any]:
                 name for name, recent in changed.items() if recent],
             "ip_allowlist_entries_changed_recently": None if entries is None else count_true(
                 e["changed_recently"] for e in entries),
+            "read_org_management": read_org_management,
             "settings_not_read": [s["setting"] for s in not_read],
         },
         "retrieved_at": current_timestamp(),

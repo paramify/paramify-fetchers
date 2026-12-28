@@ -7,7 +7,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
@@ -37,6 +37,7 @@ FIND_KEPT = "Datadog search audit events older than 7 days"
 SEARCH_EVENTS = "Datadog search audit events"
 SEARCH_VALUE_VIEWS = "Datadog search views of redacted values"
 SEARCH_KEY_VIEWS = "Datadog search views of keys"
+SEARCH_SETTINGS = "Datadog search changes to security settings"
 PAGE_SIZE = 1000  # Datadog's maximum for this search
 RECORDING_HOURS = 24
 
@@ -50,6 +51,27 @@ VALUE_VIEWS_QUERY = '@evt.name:"Sensitive Data Scanner" @asset.type:redacted_val
 KEY_VIEWS_QUERY = "@evt.name:Authentication @asset.type:(api_key OR application_key) @action:accessed"
 # Reads and log queries, which are use and not change.
 LEFT_OUT = ("@action:accessed", "@asset.type:logs_query")
+
+# Datadog's event name and asset types for a change to each setting, from its list of audit events.
+SETTING_EVENTS = {
+    "saml_configuration": ("Organization Management", ("saml_configuration",)),
+    "sign_in_methods": ("Access Management", ("identity_provider",)),
+    "sign_in_method_overrides": ("Security Notification", ("user",)),
+    "saml_role_mappings": ("Authentication", ("authn_mapping",)),
+    "user_mfa": ("Authentication", ("user_mfa",)),
+    "ip_allowlist": ("Access Management", ("ip_allowlist",)),
+    "domain_allowlist": ("Organization Management", ("email_domain_allowlist",)),
+    "audit_trail": ("Organization Management", ("audit_logs_settings",)),
+    "sensitive_data_scanner": ("Sensitive Data Scanner", (
+        "sensitive_data_scanner_scanning_rule", "sensitive_data_scanner_scanning_group",
+        "sensitive_data_scanner_scanning_group_list", "sensitive_data_scanner_targeted_obfuscation")),
+    "security_rules": ("Cloud Security Platform", ("security_rule",)),
+}
+SETTING_OF = {(name.lower(), asset): setting for setting, (name, assets) in SETTING_EVENTS.items() for asset in assets}
+SETTINGS_QUERY = "(" + " OR ".join(
+    f'(@evt.name:"{name}" @asset.type:({" OR ".join(assets)}))' for name, assets in SETTING_EVENTS.values()) + ")"
+# Reads, and test runs of a security rule.
+SETTINGS_LEFT_OUT = ("@action:accessed", "@action:validated")
 
 # The event names behind each category of the main search; configuration is every other name.
 CATEGORY_NAMES = {
@@ -124,6 +146,15 @@ def keep(item: Dict[str, Any], view: Optional[str] = None) -> Dict[str, Any]:
     return {**event, "category": view or category(event)}
 
 
+def keep_setting(item: Dict[str, Any]) -> Dict[str, Any]:
+    """An event from the settings search, with the setting it is about."""
+    event = keep(item)
+    setting = SETTING_OF.get((str(event["event"]).lower(), str(event["asset_type"]).lower()))
+    if setting is None:
+        raise ValueError("an event came back whose name and asset type were not searched for")
+    return {**event, "setting": setting}
+
+
 def searched_categories(names: List[str]) -> Dict[str, bool]:
     """Whether one of the event names searched feeds each category. A category nobody searched has no count."""
     wanted = {n.lower() for n in names}
@@ -145,13 +176,18 @@ def by_type(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return sorted(rows, key=lambda r: (-r["count"], str(r["event"]), str(r["action"]), str(r["asset_type"])))
 
 
-def newest(events: List[Dict[str, Any]], limit: int) -> List[Dict[str, Any]]:
-    """The newest `limit` events of each category, newest first."""
+def once(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Each event once: one can come on two pages, or from two searches."""
+    return list({e["id"] or f"#{i}": e for i, e in enumerate(events)}.values())
+
+
+def newest(events: List[Dict[str, Any]], limit: int, each: str = "category") -> List[Dict[str, Any]]:
+    """The newest `limit` events of each category, or of each value of another field, newest first."""
     kept: Counter = Counter()
     listed = []
     for e in sorted(events, key=lambda e: str(e["at"]), reverse=True):
-        kept[e["category"]] += 1
-        if kept[e["category"]] <= limit:
+        kept[e[each]] += 1
+        if kept[e[each]] <= limit:
             listed.append(e)
     return listed
 
@@ -169,19 +205,25 @@ def get_audit_trail() -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
     start, end = (d.strftime("%Y-%m-%dT%H:%M:%SZ") for d in (now - timedelta(days=lookback_days), now))
     reads = Reads(base_url, headers)
-    latest, answered = audit_event(reads, FIND_LATEST, start)
-    kept, kept_answered = event_older_than_7_days(reads, FIND_KEPT, now)
+    latest, _ = audit_event(reads, FIND_LATEST, start)
+    kept, _ = event_older_than_7_days(reads, FIND_KEPT, now)
 
-    def search(operation: str, text: str, view: Optional[str] = None) -> Optional[PagedRecords]:
+    asked = []
+
+    def search(operation: str, finds: str, leaves_out: Tuple[str, ...],
+               keeper: Callable[[Dict[str, Any]], Dict[str, Any]]) -> Optional[PagedRecords]:
+        asked.append({"finds": finds, "leaves_out": list(leaves_out)})
+        text = " ".join([finds, *(f"-{term}" for term in leaves_out)])
         body = {"filter": {"query": text, "from": start, "to": end}, "sort": "timestamp"}
-        return reads.search(operation, AUDIT_SEARCH_PATH, body, PAGE_SIZE, partial(keep, view=view))
+        return reads.search(operation, AUDIT_SEARCH_PATH, body, PAGE_SIZE, keeper)
 
-    changes = search(SEARCH_EVENTS, " ".join([query, *(f"-{term}" for term in LEFT_OUT)]))
-    value_views = search(SEARCH_VALUE_VIEWS, VALUE_VIEWS_QUERY, "redacted_value_views")
-    key_views = search(SEARCH_KEY_VIEWS, KEY_VIEWS_QUERY, "key_views")
+    changes = search(SEARCH_EVENTS, query, LEFT_OUT, keep)
+    value_views = search(SEARCH_VALUE_VIEWS, VALUE_VIEWS_QUERY, (), partial(keep, view="redacted_value_views"))
+    key_views = search(SEARCH_KEY_VIEWS, KEY_VIEWS_QUERY, (), partial(keep, view="key_views"))
+    setting_changes = search(SEARCH_SETTINGS, SETTINGS_QUERY, SETTINGS_LEFT_OUT, keep_setting)
     searches = (changes, value_views, key_views)
-    found = [e for s in searches for e in s or []]
-    events = list({e["id"] or f"#{i}": e for i, e in enumerate(found)}.values())
+    events = once([e for s in searches for e in s or []])
+    settings = None if setting_changes is None else once(setting_changes)
     known, all_known = complete(changes), all(complete(s) for s in searches)
     counts = Counter(e["category"] for e in events)
     # Without its action or asset type, an event can't be told apart between the first three categories.
@@ -196,20 +238,19 @@ def get_audit_trail() -> Dict[str, Any]:
 
     latest_time = parse_time(latest)
     hours = None if latest_time is None else round((now - latest_time).total_seconds() / 3600, 1)
-    settings_changes = None if changes is None else [e for e in changes if e["asset_type"] == "audit_logs_settings"]
+    by_setting = Counter(e["setting"] for e in settings or [])
     listed = newest(events, limit)
 
-    nothing = answered and kept_answered and all_known and not latest and not kept and not events
+    nothing = not (latest or kept or events or settings)
     return reads.finish({
         "status": "partial_or_empty" if nothing else "success",
         **({"message": f"No audit event in the last {lookback_days} days. This doesn't show that Audit Trail is off."}
            if nothing else {}),
         "api_endpoint": f"{base_url}{AUDIT_SEARCH_PATH}",
         "data": {
-            "searches": [{"finds": query, "leaves_out": list(LEFT_OUT)}, {"finds": VALUE_VIEWS_QUERY, "leaves_out": []},
-                         {"finds": KEY_VIEWS_QUERY, "leaves_out": []}],
+            "searches": asked,
             "event_types": by_type(events) if listable else None,
-            "audit_trail_setting_changes": settings_changes,
+            "setting_changes": None if settings is None else newest(settings, limit, "setting"),
             "events": listed if listable else None,
         },
         "summary": {
@@ -217,7 +258,7 @@ def get_audit_trail() -> Dict[str, Any]:
             "latest_event_at": latest,
             "hours_since_latest_event": hours,
             "event_older_than_7_days_at": kept,
-            "audit_trail_setting_changes": len(settings_changes) if settings_changes is not None and known else None,
+            "setting_changes": {s: by_setting[s] if complete(setting_changes) else None for s in SETTING_EVENTS},
             "lookback_days": lookback_days,
             "window": {"from": start, "to": end},
             "events_total": len(events) if all_known else None,

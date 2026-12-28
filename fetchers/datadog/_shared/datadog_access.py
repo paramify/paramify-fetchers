@@ -174,6 +174,8 @@ class Reads:
             return None
         if failure["status_code"] in (401, 403):
             return f"Datadog refused this read ({failure['status_code']})"
+        if failure["type"] in ("ValueError", "ShortWalk"):
+            return f"this read failed: {failure['message']}"
         return f"this read failed ({failure['status_code'] or failure['type']})"
 
     def one(self, operation: str, path: str, key: str, shape: type, *, method: str = "GET",
@@ -185,7 +187,7 @@ class Reads:
             if not isinstance(found, shape):
                 raise ValueError(f"expected {'a list' if shape is list else 'an object'} at {key}, "
                                  f"got {type(found).__name__}")
-            if shape is list and not all(isinstance(r, dict) for r in found):
+            if isinstance(found, list) and not all(isinstance(r, dict) for r in found):
                 raise ValueError(f"a record in {key} is not an object")
             if never_empty and not found:
                 raise ValueError(NEVER_EMPTY)

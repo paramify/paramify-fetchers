@@ -82,9 +82,9 @@
           "service_account": false,
           "mfa_enabled": true,
           "verified": true,
-          "created_at": "2026-03-03T18:50:19.000Z",
-          "modified_at": "2026-09-19T18:50:19.000Z",
-          "last_login_at": "2026-12-27T18:50:19.000Z",
+          "created_at": "2026-03-03T18:53:18.000Z",
+          "modified_at": "2026-09-19T18:53:18.000Z",
+          "last_login_at": "2026-12-27T18:53:18.000Z",
           "days_since_last_login": 1,
           "never_signed_in": false,
           "inactive": false,
@@ -105,8 +105,8 @@
           "name": "Datadog Admin Role",
           "managed": true,
           "receives_permissions_from": null,
-          "created_at": "2025-08-15T18:50:19.000Z",
-          "modified_at": "2026-06-11T18:50:19.000Z",
+          "created_at": "2025-08-15T18:53:18.000Z",
+          "modified_at": "2026-06-11T18:53:18.000Z",
           "user_count": 1,
           "members": [
             "user1@example.com"
@@ -132,8 +132,8 @@
           "role_id": "admin",
           "role": "Datadog Admin Role",
           "privileged": true,
-          "created_at": "2026-10-29T18:50:19.000Z",
-          "modified_at": "2026-12-24T18:50:19.000Z"
+          "created_at": "2026-10-29T18:53:18.000Z",
+          "modified_at": "2026-12-24T18:53:18.000Z"
         }
       ]
     },
@@ -180,7 +180,7 @@
       "roles_changed_recently": 1,
       "saml_mappings_changed_recently": 2
     },
-    "retrieved_at": "2026-12-28T18:50:19Z",
+    "retrieved_at": "2026-12-28T18:53:18Z",
     "metadata": {
       "partial_failure": false,
       "api_failures": []

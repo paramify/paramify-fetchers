@@ -134,6 +134,6 @@ evidence_set:
     - approved_users_not_found — List of the entries on that list that match no enabled account; null when it is not set or the users were not read
 
     Which SAML attributes give a role?
-    - saml_role_mappings — Number of SAML role mappings; null when not read
+    - saml_role_mappings — Number of SAML role mappings; null when not read. A mapping says what a SAML sign-in would give, not that anyone signs in with SAML
     - saml_mappings_to_privileged_roles — Number of mappings that give a privileged role; null when not read, or when a mapped role's permissions are not known
     - saml_mappings_changed_recently — Number of mappings created or changed in the last changes_days days, from Datadog's own dates; null when not read, or when a mapping comes without its dates

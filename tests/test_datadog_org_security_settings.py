@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import json
+import shutil
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qsl, urlparse
+
 import pytest
 import requests
 
+from framework import api
 from tests.datadog_access_fake import Datadog, ago, run
+from tests.local_http import serving
 
 SHORT = "org_security_settings"
 CONFIGS, ORGS = ("GET", "/api/v2/org_configs"), ("GET", "/api/v1/org")
@@ -159,15 +167,73 @@ def test_a_refused_read_fails_the_run_and_is_named(collect, route, setting, null
     assert others == ["max_admin_users"]
 
 
-def test_reads_that_need_org_management_can_be_skipped(monkeypatch, tmp_path):
-    fake = Datadog({k: v for k, v in routes().items() if k not in (ORGS, IP, DOMAINS)})
-    code, evidence, _ = run(monkeypatch, tmp_path, SHORT, fake, DATADOG_READ_ORG_MANAGEMENT="false")
+SKIPPED = ["organizations", "ip_allowlist", "domain_allowlist"]
 
-    assert code == 0
-    assert evidence["summary"]["settings_not_read"] == ["organizations", "ip_allowlist", "domain_allowlist"]
-    assert evidence["summary"]["ip_allowlist_enabled"] is None
-    assert {s["reason"] for s in evidence["data"]["settings_not_read"]} == {
-        "not collected: the read_org_management setting is false"}
+
+def assert_only_the_skipped_reads_are_missing(evidence, full):
+    """The run says what it didn't read and why, and every other figure is the one a full read gives."""
+    summary, of_skipped = evidence["summary"], ("organizations_", "ip_allowlist_", "domain_allowlist_")
+    about = {k for k in summary if k.startswith(of_skipped)}
+    assert (evidence["status"], evidence["metadata"]) == ("success", {"partial_failure": False, "api_failures": []})
+    assert (summary["read_org_management"], summary["settings_not_read"]) == (False, SKIPPED)
+    assert evidence["message"].startswith("Not read, because the read_org_management setting is false: ")
+    assert {summary[k] for k in about} == {None} and len(about) == 10
+    rest = {k: v for k, v in summary.items() if k not in about | {"read_org_management", "settings_not_read"}}
+    assert rest == {k: full["summary"][k] for k in rest} and None not in rest.values()
+    rows = evidence["data"]["settings_not_read"]
+    assert {r["reason"] for r in rows} == {"not collected: the read_org_management setting is false"}
+    assert [r["changes_are_counted_in"].split(".")[1] for r in rows] == [
+        "saml_configuration", "ip_allowlist", "domain_allowlist"]
+    assert "not collected" in result_of(evidence, "saml_configuration")["reason"]
+
+
+def test_reads_that_need_org_management_can_be_skipped(monkeypatch, tmp_path):
+    settings = {"DATADOG_MAX_ADMIN_USERS": "5"}
+    _, full, _ = run(monkeypatch, tmp_path, SHORT, Datadog(routes()), **settings)
+    fake = Datadog({k: v for k, v in routes().items() if k not in (ORGS, IP, DOMAINS)})  # any call to them fails
+    code, evidence, status = run(monkeypatch, tmp_path, SHORT, fake, DATADOG_READ_ORG_MANAGEMENT="false", **settings)
+
+    assert (code, status) == (0, None)
+    assert "message" not in full
+    assert_only_the_skipped_reads_are_missing(evidence, full)
+
+
+def test_the_runner_passes_a_run_without_org_management(monkeypatch, tmp_path):
+    _, full, _ = run(monkeypatch, tmp_path, SHORT, Datadog(routes()), DATADOG_MAX_ADMIN_USERS="5")
+    fake = Datadog({**routes(), ORGS: 403, IP: 403, DOMAINS: 403})
+
+    class Handler(BaseHTTPRequestHandler):
+        def answer(self):
+            size, url = int(self.headers.get("Content-Length") or 0), urlparse(self.path)
+            found = fake(self.command, self.path, params=dict(parse_qsl(url.query)),
+                         json=json.loads(self.rfile.read(size)) if size else None)
+            body = json.dumps(found.json()).encode()
+            self.send_response(found.status_code)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        do_GET = do_POST = answer
+
+        def log_message(self, *args):
+            pass
+
+    root, repo = tmp_path / "repo", Path(__file__).resolve().parent.parent  # a copy: no .env above it
+    for part in ("fetchers/_lib", "fetchers/datadog/_shared", f"fetchers/datadog/{SHORT}", "framework/schemas"):
+        shutil.copytree(repo / part, root / part, ignore=shutil.ignore_patterns("__pycache__"))
+    (root / "fetchers" / "_categories").mkdir()
+    shutil.copy(repo / "fetchers/_categories/datadog.yaml", root / "fetchers/_categories")
+    with serving(HTTPServer(("127.0.0.1", 0), Handler)) as base_url:
+        monkeypatch.setenv("DATADOG_BASE_URL", base_url)
+        ran = api.run({"run": {"output_dir": str(root / "out"), "fetchers": [{
+            "use": "datadog_org_security_settings",
+            "secrets": {n: f"${{env:DATADOG_{n.upper()}}}" for n in ("api_key", "app_key", "base_url")},
+            "config": {"read_org_management": False, "max_admin_users": 5}}]}}, root)
+
+    envelope = json.loads((Path(ran["run_dir"]) / "datadog_org_security_settings.json").read_text())
+    assert (envelope["metadata"]["status"], envelope["metadata"].get("error")) == ("success", None)
+    assert {c["path"] for c in fake.calls} == {r[1] for r in (CONFIGS, ROLES, AUDIT)}
+    assert_only_the_skipped_reads_are_missing(envelope["payload"], full)
 
 
 def test_every_read_refused_is_an_error(collect):
@@ -213,7 +279,9 @@ def test_a_setting_without_its_date_is_not_read_as_unchanged(collect):
 ])
 def test_an_answer_that_cant_be_whole_is_a_failed_read(collect, route, body, setting):
     code, evidence, _ = collect({route: body})
-    assert (code, evidence["summary"]["settings_not_read"]) == (1, [setting])
+    [row] = evidence["data"]["settings_not_read"]
+    assert (code, row["setting"]) == (1, setting)
+    assert row["reason"] == f"this read failed: {evidence['metadata']['api_failures'][0]['message']}"
 
 
 @pytest.mark.parametrize("roles", [
@@ -262,3 +330,13 @@ def test_a_bad_setting_fails_before_any_read(monkeypatch, tmp_path, env):
     fake = Datadog({})
     code, evidence, status = run(monkeypatch, tmp_path, SHORT, fake, **env)
     assert (code, status["code"], fake.calls) == (1, "bad_config", [])
+
+
+def test_only_named_fields_are_kept(collect):
+    planted, answer = "madeupsecret", routes()
+    answer[CONFIGS]["data"][0]["attributes"]["extra"] = planted
+    answer[ORGS]["orgs"][0].update(extra=planted, settings={**answer[ORGS]["orgs"][0]["settings"], "extra": planted})
+    answer[IP]["data"]["attributes"]["entries"][0]["data"]["attributes"]["extra"] = planted
+    answer[DOMAINS]["data"]["attributes"]["extra"] = planted
+    code, evidence, _ = collect(answer)
+    assert (code, planted in str(evidence)) == (0, False)

@@ -33,6 +33,13 @@ CHANGES = [
 VIEWS = [event("v1", "Sensitive Data Scanner", "accessed", "redacted_value")]
 KEY_VIEWS = [event("k1", "Authentication", "accessed", "api_key", "cat@example.com")]
 KEPT = [event("o1", "Request", "accessed", "api", at=80)]
+SETTING_CHANGES = [
+    CHANGES[4], event("s1", "Organization Management", "modified", "saml_configuration"),
+    event("s2", "Access Management", "modified", "ip_allowlist"),
+    event("s3", "Access Management", "deleted", "ip_allowlist", at=2),
+    event("s4", "Cloud Security Platform", "modified", "security_rule"),
+    event("s5", "Sensitive Data Scanner", "deleted", "sensitive_data_scanner_scanning_group"),
+]
 NEWEST = [event("r1", "Request", "accessed", "api", at=0.01)]
 
 
@@ -43,11 +50,12 @@ def paged(events, call, size=4):
     return {"data": events[start:after], "meta": meta}
 
 
-def audit(newest=NEWEST, older=KEPT, changes=CHANGES, views=VIEWS, key_views=KEY_VIEWS):
+def audit(newest=NEWEST, older=KEPT, changes=CHANGES, views=VIEWS, key_views=KEY_VIEWS,
+          settings=SETTING_CHANGES):
     """One answer for each search: a list to page through, or a status or body to return as is."""
     def answer(call):
         query, until = call["body"]["filter"]["query"], call["body"]["filter"]["to"]
-        found = (older if until == "now-8d" else newest) if query == "*" else \
+        found = (older if until == "now-8d" else newest) if query == "*" else settings if query[0] == "(" else \
             views if "redacted_value" in query else key_views if "@action:accessed" in query.split(" -")[0] else changes
         found = found(call) if callable(found) else found
         return paged(found, call) if isinstance(found, list) else found
@@ -74,11 +82,15 @@ def test_a_full_read(collect, assert_summary_documented):
     assert summary["events_by_category"] == {
         "sign_ins": 2, "keys_and_tokens": 2, "people_and_access": 1, "organization": 1, "configuration": 2,
         "redacted_value_views": 1, "key_views": 1, "security_notifications": 1}
-    assert (summary["audit_trail_setting_changes"], summary["actors_total"]) == (1, 3)
-    assert summary["events_without_actor"] == 0
+    assert (summary["events_without_actor"], summary["actors_total"]) == (0, 3)
+    assert summary["setting_changes"] == {
+        "saml_configuration": 1, "sign_in_methods": 0, "sign_in_method_overrides": 0, "saml_role_mappings": 0,
+        "user_mfa": 0, "ip_allowlist": 2, "domain_allowlist": 0, "audit_trail": 1, "sensitive_data_scanner": 1,
+        "security_rules": 1}
     assert "Integration" in summary["event_names_with_no_events"]
     assert "Monitor" not in summary["event_names_with_no_events"]
-    assert evidence["data"]["audit_trail_setting_changes"][0]["id"] == "e5"
+    assert [(e["id"], e["setting"]) for e in evidence["data"]["setting_changes"]][-2:] == [
+        ("s3", "ip_allowlist"), ("e5", "audit_trail")]
     assert_summary_documented("datadog/audit_trail", summary)
 
 
@@ -99,7 +111,8 @@ def test_the_searches_share_one_window_and_leave_out_reads(monkeypatch, tmp_path
     assert {c["body"]["page"]["limit"] for c in fake.calls[2:]} == {1000}
     searches = evidence["data"]["searches"]
     assert searches[0]["leaves_out"] == ["@action:accessed", "@asset.type:logs_query"]
-    assert [" -".join([s["finds"], *s["leaves_out"]]) for s in searches] == [f["query"] for f in filters[2:3] + filters[5:]]
+    assert [" -".join([s["finds"], *s["leaves_out"]]) for s in searches] == list(
+        dict.fromkeys(f["query"] for f in filters[2:]))
 
 
 def test_nothing_that_can_hold_a_secret_is_kept(collect):
@@ -125,7 +138,7 @@ def test_the_fields_of_an_event(collect):
 
 
 def test_no_event_at_all_is_not_read_as_off(collect):
-    code, evidence, status = collect(newest=[], older=[], changes=[], views=[], key_views=[])
+    code, evidence, status = collect(newest=[], older=[], changes=[], views=[], key_views=[], settings=[])
     assert (code, status, evidence["status"]) == (0, None, "partial_or_empty")
     assert (evidence["summary"]["audit_trail_recording"], evidence["summary"]["events_total"]) == (None, 0)
     assert "doesn't show that Audit Trail is off" in evidence["message"]
@@ -139,15 +152,15 @@ def test_an_old_newest_event_does_not_show_that_it_records_now(collect):
 @pytest.mark.parametrize("status, code", [(401, "auth_failed"), (403, "not_authorized")])
 def test_a_refused_search_is_not_an_empty_one(collect, status, code):
     exit_code, evidence, status_file = collect(newest=status, older=status, changes=status, views=status,
-                                               key_views=status)
+                                               key_views=status, settings=status)
     summary = evidence["summary"]
     assert (exit_code, evidence["status"], status_file["code"]) == (1, "error", code)
-    assert (summary["events_total"], summary["audit_trail_recording"], summary["audit_trail_setting_changes"]) == (
-        None, None, None)
+    assert (summary["events_total"], summary["audit_trail_recording"]) == (None, None)
+    assert set(summary["setting_changes"].values()) == {None}
     assert set(summary["events_by_category"].values()) == {None}
     assert (summary["events_listed"], summary["event_older_than_7_days_at"]) == (None, None)
     assert {k: v for k, v in evidence["data"].items() if k != "searches"} == {
-        "event_types": None, "audit_trail_setting_changes": None, "events": None}
+        "event_types": None, "setting_changes": None, "events": None}
 
 
 @pytest.mark.parametrize("which", ["changes", "views", "key_views"])
@@ -155,7 +168,30 @@ def test_one_refused_search_is_not_an_empty_list(collect, which):
     quiet = {"changes": [], "views": [], "key_views": [], which: 403}
     code, evidence, _ = collect(**quiet)
     assert (code, evidence["data"]["events"], evidence["data"]["event_types"]) == (1, None, None)
-    assert (evidence["data"]["audit_trail_setting_changes"] is None) == (which == "changes")
+    assert evidence["summary"]["setting_changes"]["ip_allowlist"] == 2
+
+
+@pytest.mark.parametrize("settings", [
+    403, {"data": SETTING_CHANGES[:1], "meta": {"status": "timeout"}},
+    [event("odd", "Organization Management", "modified", "made_up_setting")],
+])
+def test_an_unread_settings_search_is_not_read_as_no_change(collect, settings):
+    code, evidence, _ = collect(settings=settings)
+    assert (code, evidence["data"]["setting_changes"]) == (1, None)
+    assert set(evidence["summary"]["setting_changes"].values()) == {None}
+    assert evidence["summary"]["events_total"] == 11
+
+
+def test_setting_changes_are_counted_whatever_event_names_are_chosen(monkeypatch, tmp_path):
+    fake = Datadog(audit(changes=[CHANGES[8]]))
+    _, evidence, _ = run(monkeypatch, tmp_path, SHORT, fake, DATADOG_AUDIT_EVENT_NAMES="Monitor",
+                         DATADOG_AUDIT_EVENTS_LISTED="1")
+    assert evidence["summary"]["setting_changes"]["ip_allowlist"] == 2
+    # One for each setting, though e5 and s1 share a category.
+    assert {e["id"] for e in evidence["data"]["setting_changes"]} == {"e5", "s1", "s2", "s4", "s5"}
+    [query] = {c["body"]["filter"]["query"] for c in fake.calls if c["body"]["filter"]["query"][0] == "("}
+    assert query.endswith(") -@action:accessed -@action:validated")
+    assert '(@evt.name:"Organization Management" @asset.type:(email_domain_allowlist))' in query
 
 
 @pytest.mark.parametrize("later", [
@@ -195,7 +231,10 @@ def test_the_list_is_cut_by_category_and_the_counts_are_not(collect):
 
 
 def test_an_event_on_two_pages_counts_once(collect):
-    assert collect(changes=[*CHANGES[:4], CHANGES[3], *CHANGES[4:]])[1]["summary"]["events_total"] == 11
+    _, evidence, _ = collect(changes=[*CHANGES[:4], CHANGES[3], *CHANGES[4:]],
+                             settings=[*SETTING_CHANGES[:4], SETTING_CHANGES[3], *SETTING_CHANGES[4:]])
+    assert evidence["summary"]["events_total"] == 11
+    assert evidence["summary"]["setting_changes"]["ip_allowlist"] == 2
 
 
 @pytest.mark.parametrize("older", [[], 403, [event("o", "Request", "accessed", "api", at=1)]])

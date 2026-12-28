@@ -8,10 +8,10 @@
   "collections": [
     {
       "path": "data.searches[]",
-      "records": 3,
+      "records": 4,
       "fields": {
-        "finds": 3,
-        "leaves_out": 1
+        "finds": 4,
+        "leaves_out": 2
       }
     },
     {
@@ -29,22 +29,23 @@
       }
     },
     {
-      "path": "data.audit_trail_setting_changes[]",
-      "records": 1,
+      "path": "data.setting_changes[]",
+      "records": 6,
       "fields": {
-        "id": 1,
-        "at": 1,
-        "event": 1,
-        "action": 1,
-        "asset_type": 1,
-        "asset_id": 1,
-        "asset_name": 1,
-        "actor_type": 1,
-        "actor": 1,
-        "actor_id": 1,
-        "client_ip": 1,
-        "status": 1,
-        "category": 1
+        "id": 6,
+        "at": 6,
+        "event": 6,
+        "action": 6,
+        "asset_type": 6,
+        "asset_id": 6,
+        "asset_name": 6,
+        "actor_type": 6,
+        "actor": 6,
+        "actor_id": 6,
+        "client_ip": 6,
+        "status": 6,
+        "category": 6,
+        "setting": 6
       }
     },
     {
@@ -88,31 +89,32 @@
           "asset_type": "user",
           "count": 2,
           "actors": 2,
-          "first_at": "2026-12-19T18:50:19.000Z",
-          "last_at": "2026-12-27T18:50:19.000Z"
+          "first_at": "2026-12-19T18:54:05.000Z",
+          "last_at": "2026-12-27T18:54:05.000Z"
         }
       ],
-      "audit_trail_setting_changes": [
+      "setting_changes": [
         {
-          "id": "e5",
-          "at": "2026-12-23T18:50:19.000Z",
+          "id": "s1",
+          "at": "2026-12-27T18:54:05.000Z",
           "event": "Organization Management",
           "action": "modified",
-          "asset_type": "audit_logs_settings",
-          "asset_id": "id-e5",
-          "asset_name": "asset e5",
+          "asset_type": "saml_configuration",
+          "asset_id": "id-s1",
+          "asset_name": "asset s1",
           "actor_type": "USER",
           "actor": "user1@example.com",
           "actor_id": "u-ada",
           "client_ip": "10.0.0.1",
           "status": "info",
-          "category": "organization"
+          "category": "organization",
+          "setting": "saml_configuration"
         }
       ],
       "events": [
         {
           "id": "e2",
-          "at": "2026-12-27T18:50:19.000Z",
+          "at": "2026-12-27T18:54:05.000Z",
           "event": "Authentication",
           "action": "login",
           "asset_type": "user",
@@ -129,14 +131,25 @@
     },
     "summary": {
       "audit_trail_recording": true,
-      "latest_event_at": "2026-12-28T18:35:55.000Z",
+      "latest_event_at": "2026-12-28T18:39:41.000Z",
       "hours_since_latest_event": 0.2,
-      "event_older_than_7_days_at": "2026-10-09T18:50:19.000Z",
-      "audit_trail_setting_changes": 1,
+      "event_older_than_7_days_at": "2026-10-09T18:54:05.000Z",
+      "setting_changes": {
+        "saml_configuration": 1,
+        "sign_in_methods": 0,
+        "sign_in_method_overrides": 0,
+        "saml_role_mappings": 0,
+        "user_mfa": 0,
+        "ip_allowlist": 2,
+        "domain_allowlist": 0,
+        "audit_trail": 1,
+        "sensitive_data_scanner": 1,
+        "security_rules": 1
+      },
       "lookback_days": 30,
       "window": {
-        "from": "2026-11-28T18:50:19Z",
-        "to": "2026-12-28T18:50:19Z"
+        "from": "2026-11-28T18:54:05Z",
+        "to": "2026-12-28T18:54:05Z"
       },
       "events_total": 11,
       "events_by_category": {
@@ -164,7 +177,7 @@
       "events_listed": 11,
       "events_not_listed": 0
     },
-    "retrieved_at": "2026-12-28T18:50:19Z",
+    "retrieved_at": "2026-12-28T18:54:05Z",
     "metadata": {
       "partial_failure": false,
       "api_failures": []

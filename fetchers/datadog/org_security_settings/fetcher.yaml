@@ -84,13 +84,13 @@ evidence_set:
 
     Commands Executed:
     - GET /api/v2/org_configs — every organization setting Datadog lists, with its value and the date it last changed
-    - GET /api/v1/org — SAML flags and widget sharing for each organization
-    - GET /api/v2/ip_allowlist — whether only listed networks can reach the Datadog UI and API, and which
-    - GET /api/v2/domain_allowlist — whether only listed email domains can get notifications, and which
+    - GET /api/v1/org — SAML flags and widget sharing for each organization (only when read_org_management is true)
+    - GET /api/v2/ip_allowlist — whether only listed networks can reach the Datadog UI and API, and which (only when read_org_management is true)
+    - GET /api/v2/domain_allowlist — whether only listed email domains can get notifications, and which (only when read_org_management is true)
     - GET /api/v2/roles — number of users with the Datadog Admin Role and with each custom role
     - POST /api/v2/audit/events/search — the newest audit event in the last 24 hours, and the oldest from 8 to 90 days ago
 
-    Output: datadog_org_security_settings.json — one record for each recommendation in Datadog's guide (https://docs.datadoghq.com/account_management/guide/secure-configuration/), with the setting's value and a result, then the organization settings themselves. The guide has no recommendation for the IP allowlist, the domain allowlist or the other settings, so they are reported as facts with no result. SSO setup, MFA enforcement and the password policy always read not_readable: Datadog manages them outside its API. enable_audit_trail reads meets only when Datadog still holds an audit event older than 7 days: with Audit Trail disabled, the retention is 7 days, and enabled it is 90 unless your organization chose 3, 7, 15 or 30. So a trail enabled in the last days, or with a retention of 3 or 7 days, reads not_judged. Datadog doesn't say how soon older events go once the trail is turned off, so one turned off in the last days can still read meets.
+    Output: datadog_org_security_settings.json — one record for each recommendation in Datadog's guide (https://docs.datadoghq.com/account_management/guide/secure-configuration/), with the setting's value and a result, then the organization settings themselves. With read_org_management false, the message says which three reads were left out and why, every other figure is complete, and data.settings_not_read gives for each what it would show and where the audit trail evidence counts its changes. The guide has no recommendation for the IP allowlist, the domain allowlist or the other settings, so they are reported as facts with no result. SSO setup, MFA enforcement and the password policy always read not_readable: Datadog manages them outside its API. enable_audit_trail reads meets only when Datadog still holds an audit event older than 7 days: with Audit Trail disabled, the retention is 7 days, and enabled it is 90 unless your organization chose 3, 7, 15 or 30. So a trail enabled in the last days, or with a retention of 3 or 7 days, reads not_judged. Datadog doesn't say how soon older events go once the trail is turned off, so one turned off in the last days can still read meets.
 
     Summary fields:
 
@@ -126,4 +126,5 @@ evidence_set:
     - ip_allowlist_entries_changed_recently — Number of IP allowlist entries added or changed in that window; null when not read, or when an entry comes without its dates. A removed entry leaves no date; the audit trail records it
 
     What could not be read?
+    - read_org_management — True if the three reads that need the org_management permission were made (the read_org_management setting); false if they were left out on purpose, and then their figures are null
     - settings_not_read — List of the settings with no value because the read failed or was skipped; data.settings_not_read gives the permission and the reason for each

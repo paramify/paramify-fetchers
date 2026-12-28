@@ -18,7 +18,8 @@ schemas and the `paramify` CLI — not the internal code.
   setup, MFA enforcement and the password policy are always `not_readable`, because Datadog keeps them out of its API.
   It also lists the organization settings, IP allowlist, domain allowlist and SAML flags, and those changed in the last
   `changes_days`. Three of its reads need `org_management`, which can also change settings: a refused read fails the
-  run, and `read_org_management: false` skips them and names the gap. Maps to KSI-CNA-IBP.
+  run, and `read_org_management: false` skips them. That run passes, says what it left out and why, and keeps every
+  other figure. Maps to KSI-CNA-IBP.
 - **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for
   each API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active,
   disabled or gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back
@@ -36,7 +37,8 @@ schemas and the `paramify` CLI — not the internal code.
   and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,
   request or old and new values. No event never reads as "off": `audit_trail_recording` is true or null. Datadog
   documents a 7-day retention with Audit Trail disabled, so only an older event (`event_older_than_7_days_at`) shows
-  that it was enabled. A search that stops early, or that Datadog marks as timed out or partial, gives null counts and
+  that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
+  Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or partial, gives null counts and
   fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
