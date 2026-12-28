@@ -639,10 +639,20 @@ def collect_raw_instances(project, creds, collector: Collector) -> list[dict] | 
     def _list():
         client = compute_v1.InstancesClient(credentials=creds)
         out = []
+        left_out = []
         # One paged call covers every zone; empty zones return an empty scoped list.
-        for _zone, scoped in client.aggregated_list(project=project):
+        for scope, scoped in client.aggregated_list(project=project):
+            # A zone the API could not reach comes back as an empty scope with a warning, inside a 200.
+            # Its instances are missing from the answer, so the list is not the project's instances.
+            warning = getattr(getattr(scoped, "warning", None), "code", None)
+            if str(warning or "") in _INCOMPLETE_SCOPE_WARNINGS:
+                left_out.append(str(scope))
             for instance in getattr(scoped, "instances", []) or []:
                 out.append(compute_v1.Instance.to_dict(instance))
+        if left_out:
+            raise IncompleteList(
+                f"the instance list left out scopes it could not reach: {', '.join(sorted(left_out))}"
+            )
         return out
 
     return collector.guard("compute.instances.aggregatedList", _list, tolerate=service_disabled)

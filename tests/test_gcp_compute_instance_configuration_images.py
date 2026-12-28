@@ -769,6 +769,35 @@ def test_a_disk_list_that_left_a_zone_out_is_not_a_complete_list(compute, monkey
     assert {r["boot_image_status"] for r in records} == {"not_collected"}
 
 
+def test_an_instance_list_that_left_a_zone_out_fails_the_run(compute, monkeypatch, tmp_path):
+    # 0.1 kept whatever zones answered. A VM in the zone that did not answer was missing, and every count read clean.
+    instances, disks, images = standard_project(compute)
+    FakeCompute(compute, monkeypatch, instances, disks, images)
+
+    class Instances:
+        def __init__(self, credentials=None):
+            pass
+
+        def aggregated_list(self, project):
+            scoped = {scope: compute.InstancesScopedList(instances=[compute.Instance(**i) for i in items])
+                      for scope, items in instances.items() if scope != "zones/us-east4-b"}
+            scoped["zones/us-east4-b"] = compute.InstancesScopedList(
+                warning=compute.Warning(code="UNREACHABLE", message="Scope zones/us-east4-b is unreachable."))
+            # An empty zone carries a warning too, and that one is not a problem.
+            scoped["zones/us-west1-a"] = compute.InstancesScopedList(
+                warning=compute.Warning(code="NO_RESULTS_ON_PAGE", message="No results for the scope."))
+            return iter(scoped.items())
+
+    monkeypatch.setattr(compute, "InstancesClient", Instances)
+    code, text, status = run_main(monkeypatch, tmp_path)
+    evidence = json.loads(text)
+    assert code == 1 and status["code"] == "target_unreachable"
+    assert evidence["metadata"]["partial_failure"] is True
+    failure = evidence["metadata"]["api_failures"][0]
+    assert failure["operation"] == "compute.instances.aggregatedList" and "us-east4-b" in failure["message"]
+    assert evidence["summary"]["compute_api_readable"] is False and evidence["results"]["instances"] == []
+
+
 def test_a_record_that_cannot_be_built_fails_the_run_and_still_writes_evidence(compute, monkeypatch, tmp_path):
     # 0.1 built each record inside the guarded list call. A surprise in one instance is a recorded failure, not a crash.
     instances, disks, images = standard_project(compute)
