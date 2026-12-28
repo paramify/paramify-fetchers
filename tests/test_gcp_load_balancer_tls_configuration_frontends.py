@@ -12,8 +12,11 @@ from datetime import datetime, timezone
 import pytest
 
 from tests.gcp_compute_fake import (
+    API_ROOT,
+    FakeCompute,
     aggregated,
     compute_fake_fixture,  # noqa: F401
+    filled,
     listed,
 )
 from tests.gcp_fake import (
@@ -251,6 +254,97 @@ def test_a_private_service_connect_endpoint_and_a_classic_vpn_rule_are_named_for
     assert (vpn["target"], vpn["target_kind"], vpn["target_scope"], vpn["external"]) == ("classic-gw", "target_vpn_gateway", "us-east4", True)
 
 
+EAST = f"{API}/regions/us-east4"
+# One external entry point of every kind Google Cloud has, and the kinds that are not one.
+ENTRY_POINTS = [
+    ("global external Application LB", {"loadBalancingScheme": "EXTERNAL_MANAGED", "IPAddress": "34.0.0.1",
+                                        "target": f"{API}/global/targetHttpsProxies/p"}, True, "target_https_proxy"),
+    ("classic Application LB", {"loadBalancingScheme": "EXTERNAL", "IPAddress": "34.0.0.2",
+                                "target": f"{API}/global/targetHttpProxies/p"}, True, "target_http_proxy"),
+    ("regional external Application LB", {"loadBalancingScheme": "EXTERNAL_MANAGED", "region": EAST,
+                                          "IPAddress": "34.0.0.3", "target": f"{EAST}/targetHttpsProxies/p"},
+     True, "target_https_proxy"),
+    ("external proxy Network LB (TCP)", {"loadBalancingScheme": "EXTERNAL", "IPAddress": "34.0.0.4",
+                                         "target": f"{API}/global/targetTcpProxies/p"}, True, "target_tcp_proxy"),
+    ("external proxy Network LB (SSL)", {"loadBalancingScheme": "EXTERNAL_MANAGED", "IPAddress": "34.0.0.5",
+                                         "target": f"{API}/global/targetSslProxies/p"}, True, "target_ssl_proxy"),
+    ("passthrough Network LB, backend service", {"loadBalancingScheme": "EXTERNAL", "region": EAST, "IPAddress": "34.0.0.6",
+                                                 "backendService": f"{EAST}/backendServices/nlb"}, True, "backend_service"),
+    ("passthrough Network LB, target pool", {"loadBalancingScheme": "EXTERNAL", "region": EAST, "IPAddress": "34.0.0.7",
+                                             "target": f"{EAST}/targetPools/pool"}, True, "target_pool"),
+    ("protocol forwarding to one VM", {"loadBalancingScheme": "EXTERNAL", "region": EAST, "IPAddress": "34.0.0.8",
+                                       "target": f"{API}/zones/us-east4-a/targetInstances/vm"}, True, "target_instance"),
+    ("external IPv6 passthrough", {"loadBalancingScheme": "EXTERNAL", "region": EAST, "ipVersion": "IPV6",
+                                   "IPAddress": "2600:1901:0:1234::/96", "backendService": f"{EAST}/backendServices/v6"},
+     True, "backend_service"),
+    ("a scheme added after this code", {"loadBalancingScheme": "EXTERNAL_SOMETHING_NEW", "IPAddress": "34.0.0.9",
+                                        "target": f"{API}/global/targetHttpsProxies/p"}, True, "target_https_proxy"),
+    ("no scheme, public address", {"IPAddress": "34.0.0.10", "region": EAST, "target": f"{EAST}/targetPools/pool"},
+     True, "target_pool"),
+    ("no scheme, public IPv6 range", {"IPAddress": "2600:1901::/96", "region": EAST, "target": f"{EAST}/targetPools/pool"},
+     True, "target_pool"),
+    ("Private Service Connect endpoint, Google APIs", {"IPAddress": "10.0.9.9", "target": "all-apis"}, False, None),
+    ("Private Service Connect endpoint, a published service", {
+        "IPAddress": "10.0.9.10", "region": EAST,
+        "target": "https://www.googleapis.com/compute/v1/projects/producer/regions/us-east4/serviceAttachments/sa"},
+     False, None),
+    ("internal Application LB", {"loadBalancingScheme": "INTERNAL_MANAGED", "region": EAST, "IPAddress": "10.0.0.7",
+                                 "target": f"{EAST}/targetHttpsProxies/p"}, False, None),
+    ("internal with a privately used public address", {"loadBalancingScheme": "INTERNAL", "region": EAST,
+                                                       "IPAddress": "34.0.0.11"}, False, None),
+    ("internal IPv6", {"loadBalancingScheme": "INTERNAL", "region": EAST, "IPAddress": "fd20:1:2:3::/96"}, False, None),
+]
+
+
+@pytest.mark.parametrize("what, raw, external, kind", ENTRY_POINTS, ids=[e[0] for e in ENTRY_POINTS])
+def test_every_kind_of_external_forwarding_rule_is_an_external_entry_point(what, raw, external, kind):
+    """An address that takes traffic from the internet must be in the external list whatever it targets, and also
+    when its scheme is one this code does not know: then the address itself decides."""
+    name = "rule"
+    assert unknown_fields("compute", "v1", "ForwardingRule", raw) == []
+    rule = fetcher.forwarding_rule_record({"name": name, **raw})
+    assert rule["external"] is external, what
+    scope = "us-east4" if raw.get("region") else "global"
+    summary = fetcher.summarize([], [], forwarding_rules=[rule])
+    assert summary["external_forwarding_rules"] == ([f"{scope}/{name}"] if external else [])
+    assert summary["external_forwarding_rule_count"] == int(external)
+    if external:
+        assert summary["external_forwarding_rule_target_kinds"] == [kind]
+        assert summary["external_forwarding_rule_addresses"] == [raw["IPAddress"]]
+
+
+@pytest.mark.parametrize("address, expected", [
+    ("34.1.2.3", True), ("2600:1901:0:1234::/96", True), ("10.0.0.5", False), ("192.168.1.1", False),
+    ("100.64.0.1", False), ("169.254.1.1", False), ("fd20:1:2:3::/96", False), ("0.0.0.0", False),
+    (None, None), ("", None), ("projects/p/regions/r/addresses/a", None),
+])
+def test_an_address_is_public_private_or_not_an_address(address, expected):
+    assert fetcher.address_is_public(address) is expected
+    rule = fetcher.forwarding_rule_record({"name": "r", "IPAddress": address})
+    assert rule["address_is_public"] is expected
+    assert rule["exposure"] == ("external" if expected else "unspecified")
+
+
+def test_a_rule_with_no_known_scheme_stays_named_whichever_way_its_address_puts_it():
+    public = fetcher.forwarding_rule_record({"name": "odd", "IPAddress": "34.0.0.10"})
+    private = fetcher.forwarding_rule_record(FR_PSC)
+    summary = fetcher.summarize([], [], forwarding_rules=[public, private])
+    assert summary["forwarding_rules_with_unspecified_scheme"] == ["global/odd", "global/psc-apis"]
+    assert summary["external_forwarding_rules"] == ["global/odd"]
+
+
+def test_plain_http_that_does_not_go_through_an_http_proxy_shows_in_the_target_kinds():
+    """Port 80 on a TCP proxy or a passthrough rule serves whatever the backend serves. The redirect list judges
+    target HTTP proxies only, so the kinds list is what shows these."""
+    rules = [fetcher.forwarding_rule_record({"name": "tcp-80", "loadBalancingScheme": "EXTERNAL", "portRange": "80-80",
+                                             "IPAddress": "34.0.0.4", "target": f"{API}/global/targetTcpProxies/p"}),
+             fetcher.forwarding_rule_record(FR_HTTPS)]
+    summary = fetcher.summarize([], [], forwarding_rules=rules, http_proxies=[], url_maps=[])
+    assert summary["external_http_forwarding_rules_not_redirecting_to_https"] == []
+    assert summary["external_forwarding_rule_target_kinds"] == ["target_https_proxy", "target_tcp_proxy"]
+    assert summary["external_forwarding_rules_not_to_an_http_or_https_proxy"] == ["global/tcp-80"]
+
+
 @pytest.mark.parametrize("url, expected", [
     (f"{API}/global/urlMaps/m", ("global", "urlMaps", "m")),
     ("projects/p/regions/us-east4/urlMaps/m", ("us-east4", "urlMaps", "m")),
@@ -425,6 +519,61 @@ def test_a_proxy_with_only_an_active_managed_certificate_passes_and_an_unset_kee
     assert ssl_proxy["forwarding_rules"] == [] and ssl_proxy["externally_exposed"] is False
 
 
+def test_an_active_managed_certificate_that_has_expired_is_not_a_pass():
+    """The status and the expiry are two fields. If renewal stalls, the status can still read ACTIVE after expireTime."""
+    stale = {"name": "stale", "type": "MANAGED", "managed": {"status": "ACTIVE"}, "expireTime": "2026-12-20T00:00:00Z"}
+    certs = [fetcher.certificate_record(stale, now=NOW)]
+    assert (certs[0]["managed_status"], certs[0]["expired"]) == ("ACTIVE", True)
+    proxy = fetcher.proxy_record({"name": "p", "sslCertificates": [f"{API}/global/sslCertificates/stale"]},
+                                 "target_https_proxy", POLICIES, certificates=by_key(certs))
+    assert proxy["all_certificates_managed_and_active"] is False
+    summary = fetcher.summarize([], [proxy], certificates=fetcher.with_certificate_usage(certs, [proxy]))
+    assert summary["proxies_with_all_certificates_managed_and_active"] == 0
+    assert summary["proxies_with_certificates_not_managed_or_not_active"] == ["global/p"]
+    assert summary["ssl_certificates_expired"] == ["global/stale"]
+
+
+@pytest.mark.parametrize("status", ["RENEWAL_FAILED", "PROVISIONING_FAILED", "PROVISIONING_FAILED_PERMANENTLY",
+                                    "PROVISIONING", "MANAGED_CERTIFICATE_STATUS_UNSPECIFIED", None])
+def test_a_managed_certificate_in_any_state_but_active_is_not_a_pass(status, gcp_enums):
+    assert status is None or status in gcp_enums("SslCertificateManagedSslCertificate", "status")
+    raw = {"name": "c", "type": "MANAGED", "managed": {"status": status} if status else {},
+           "expireTime": "2027-03-02T00:00:00Z"}
+    certs = [fetcher.certificate_record(raw, now=NOW)]
+    proxy = fetcher.proxy_record({"name": "p", "sslCertificates": [f"{API}/global/sslCertificates/c"]},
+                                 "target_https_proxy", POLICIES, certificates=by_key(certs))
+    assert proxy["all_certificates_managed_and_active"] is False
+    summary = fetcher.summarize([], [proxy], certificates=certs)
+    assert summary["managed_ssl_certificates_not_active"] == ["global/c"]
+
+
+def test_the_thirty_day_window_is_split_so_a_renewing_managed_certificate_is_not_a_finding():
+    """Google issues managed certificates for 45 or 90 days and renews with about a third of the life left, so a
+    healthy one is inside 30 days much of the time. Nobody renews a self-managed one: that list is the finding."""
+    healthy = {"name": "short-lived", "type": "MANAGED", "managed": {"status": "ACTIVE"},
+               "expireTime": "2027-01-21T00:00:00Z"}  # 20 days left of a 45-day certificate
+    certs = [fetcher.certificate_record(c, now=NOW) for c in (healthy, SELF_MANAGED_CERT, MANAGED_CERT, EXPIRED_CERT)]
+    summary = fetcher.summarize([], [], certificates=certs)
+    assert summary["ssl_certificates_expiring_within_30_days"] == ["global/old-cert", "global/short-lived"]
+    assert summary["self_managed_ssl_certificates_expiring_within_30_days"] == ["global/old-cert"]
+    assert summary["managed_ssl_certificates_expiring_within_30_days"] == ["global/short-lived"]
+    assert summary["managed_ssl_certificates_not_active"] == []
+
+
+def test_a_proxy_whose_certificates_could_not_be_judged_is_named_not_passed():
+    """Certificate Manager is not read, so "no certificate is expired" says nothing about a proxy that uses it."""
+    data = build()
+    summary = summary_of(data)
+    assert summary["proxies_with_certificate_status_unknown"] == ["global/map-proxy", "us-east4/regional-proxy"]
+    # All four are unknown when the certificate list itself was not read.
+    unread = [fetcher.proxy_record(p, "target_https_proxy", POLICIES)
+              for p in (HTTPS_PROXY, HTTPS_PROXY_CERT_MAP, HTTPS_PROXY_REGIONAL_CM)]
+    summary = fetcher.summarize([], unread)
+    assert summary["ssl_certificates_readable"] is False
+    assert summary["proxies_with_certificate_status_unknown"] == ["global/map-proxy", "global/web-proxy", "us-east4/regional-proxy"]
+    assert summary["proxies_with_certificates_not_managed_or_not_active"] == []
+
+
 def test_certificate_manager_is_named_but_never_judged():
     with_map, regional = build()["proxies"][1:3]
     assert with_map["certificate_map"] == "edge" and with_map["uses_certificate_manager"] is True
@@ -519,6 +668,7 @@ def test_the_summary_answers_each_question_directly():
         "external_forwarding_rules": ["global/legacy-http", "global/web-http", "global/web-https", "us-east4/vpn-esp"],
         "external_forwarding_rule_addresses": ["34.1.2.3", "34.9.9.9", "35.5.5.5"],
         "external_forwarding_rule_target_kinds": ["target_http_proxy", "target_https_proxy", "target_vpn_gateway"],
+        "external_forwarding_rules_not_to_an_http_or_https_proxy": ["us-east4/vpn-esp"],
         "internal_forwarding_rule_count": 1,
         "forwarding_rules_with_unspecified_scheme": ["global/psc-apis"],
         "external_https_forwarding_rules": ["global/web-https"],
@@ -538,13 +688,17 @@ def test_the_summary_answers_each_question_directly():
         "certificate_expiry_window_days": 30,
         "ssl_certificates_expired": ["global/dead-cert"],
         "ssl_certificates_expiring_within_30_days": ["global/old-cert"],
+        "self_managed_ssl_certificates_expiring_within_30_days": ["global/old-cert"],
+        "managed_ssl_certificates_expiring_within_30_days": [],
         "ssl_certificates_with_unknown_expiry": ["us-east4/new-cert"],
         "min_days_until_ssl_certificate_expiry": -7,
         "ssl_certificates_not_attached": ["global/dead-cert", "us-east4/new-cert"],
         "proxies_with_all_certificates_managed_and_active": 1,
         "proxies_with_certificates_not_managed_or_not_active": ["global/web-proxy"],
         "proxies_using_certificate_manager": ["global/map-proxy", "us-east4/regional-proxy"],
+        "proxies_with_certificate_status_unknown": ["global/map-proxy", "us-east4/regional-proxy"],
         "https_proxies_with_keep_alive_timeout_set": 1,
+        "https_proxies_without_keep_alive_timeout_set": ["global/map-proxy", "us-east4/regional-proxy"],
         "http_keep_alive_timeouts_sec": [300],
         "max_http_keep_alive_timeout_sec": 300,
         "backend_services_readable": True,
@@ -561,6 +715,18 @@ def test_the_summary_answers_each_question_directly():
         "backend_services_with_security_policy": 1,
         "backend_services_with_iap": 1,
     }
+
+
+def test_the_largest_keep_alive_set_is_not_the_largest_in_force_when_a_proxy_sets_none():
+    """A proxy with no keep-alive timeout runs Google's default of 610 seconds, more than any value shown as the
+    maximum here. The proxies that set none are named so that a check on the maximum cannot pass over them."""
+    proxies = [fetcher.proxy_record({"name": "tight", "httpKeepAliveTimeoutSec": 120}, "target_https_proxy", POLICIES),
+               fetcher.proxy_record({"name": "default"}, "target_https_proxy", POLICIES),
+               fetcher.proxy_record({"name": "tls-only"}, "target_ssl_proxy", POLICIES)]
+    summary = fetcher.summarize([], proxies)
+    assert summary["max_http_keep_alive_timeout_sec"] == 120
+    assert summary["https_proxies_without_keep_alive_timeout_set"] == ["global/default"]  # SSL proxies have no such setting
+    assert summary["https_proxies_with_keep_alive_timeout_set"] == 1
 
 
 def test_the_0_1_0_summary_fields_keep_their_values_whatever_else_was_read():
@@ -673,6 +839,91 @@ def test_every_record_is_the_same_from_the_rest_shape_and_from_gapic_to_dict(com
             from_rest = record_functions[message](fixture)
             from_gapic = record_functions[message](gapic_dict(compute_v1, message, fixture))
             assert from_gapic == from_rest, f"{message} {fixture['name']}"
+
+
+# Fields that hold key material, a credential or a value an operator may have put a credential in (custom headers).
+SECRET_MARKERS = ("privatekey", "certificate", "secret", "accesskey", "headervalue", "customrequestheaders",
+                  "customresponseheaders", "signedurlkey")
+# Matched by a word above, but a name or a setting, not a secret.
+NOT_SECRET = ("sslCertificates[]", "certificateMap", "signedUrlKeyNames[]", "accessKeyId", "accessKeyVersion")
+
+
+def _markers(value, found=None):
+    found = set() if found is None else found
+    if isinstance(value, dict):
+        for child in value.values():
+            _markers(child, found)
+    elif isinstance(value, list):
+        for child in value:
+            _markers(child, found)
+    elif isinstance(value, str) and value.startswith("<<"):
+        found.add(value[2:-2])
+    return found
+
+
+@pytest.mark.parametrize("message, to_record, expected_secret_count", [
+    ("SslCertificate", lambda raw: fetcher.certificate_record(raw, now=NOW), 4),
+    ("BackendService", lambda raw: fetcher.backend_service_record(raw, negs={}), 5),
+    ("UrlMap", lambda raw: fetcher.url_map_record(raw), None),
+    ("TargetHttpsProxy", lambda raw: fetcher.proxy_record(raw, "target_https_proxy", {}), 0),
+    ("TargetSslProxy", lambda raw: fetcher.proxy_record(raw, "target_ssl_proxy", {}), 0),
+    ("TargetHttpProxy", lambda raw: fetcher.http_proxy_record(raw), 0),
+    ("ForwardingRule", lambda raw: fetcher.forwarding_rule_record(raw), 0),
+    ("NetworkEndpointGroup", lambda raw: fetcher.network_endpoint_group_record(raw), 0),
+    ("SslPolicy", lambda raw: fetcher.ssl_policy_record(raw), 0),
+])
+def test_no_secret_bearing_field_of_any_resource_reaches_the_evidence(compute_v1, message, to_record, expected_secret_count):
+    """Each resource with every field the API defines set to a marker of its own path, through the client library
+    and the record function: no marker of a field that can hold key material or a credential comes out."""
+    rest = filled(message)
+    secret = {p for p in _markers(rest)   # judged by the field path, without the resource's own name
+              if any(word in p.split(".", 1)[1].lower() for word in SECRET_MARKERS) and not p.endswith(NOT_SECRET)}
+    if expected_secret_count is not None:
+        assert len(secret) == expected_secret_count, sorted(secret)
+    else:
+        assert secret, "a URL map's header actions are expected among the secret-bearing fields"
+    through_library = gapic_dict(compute_v1, message, rest)
+    assert secret <= _markers(through_library), "the client library does hand these over"
+    for shape in (rest, through_library):
+        record = to_record(shape)
+        assert not _markers(record) & secret, f"{message}: {sorted(_markers(record) & secret)} reached the evidence"
+        blob = json.dumps(record)
+        for path in secret:
+            assert path not in blob
+
+
+# --- the fake itself: what it refuses ---
+
+def test_the_fake_refuses_a_canned_answer_with_a_field_the_api_does_not_define(compute_fake, monkeypatch, tmp_path):
+    """The client library drops a misspelled field without a word, so the fake has to be the one that objects."""
+    route(compute_fake, aggregated__urlMaps=aggregated("UrlMapsScopedList", [{**REDIRECT_MAP, "defaultUrlRedirct": {}}]))
+    compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    with pytest.raises(AssertionError, match="defaultUrlRedirct"):
+        compute_fake.assert_clean()
+
+
+def test_the_fake_refuses_a_page_asked_for_without_the_previous_token():
+    pytest.importorskip("requests")
+    fake = FakeCompute().on(r"/global/routes", listed([], next_page_token="t2"), listed([]))
+    fake._request(None, "GET", API_ROOT + "projects/p/global/routes", params=[])
+    fake._request(None, "GET", API_ROOT + "projects/p/global/routes", params=[])  # the token was not sent
+    assert fake.method_ids == ["compute.routes.list", "compute.routes.list"]
+    with pytest.raises(AssertionError, match="pageToken=t2"):
+        fake.assert_clean()
+    good = FakeCompute().on(r"/global/routes", listed([], next_page_token="t2"), listed([]))
+    good._request(None, "GET", API_ROOT + "projects/p/global/routes", params=[])
+    good._request(None, "GET", API_ROOT + "projects/p/global/routes", params=[("pageToken", "t2")])
+    good.assert_clean()
+
+
+def test_the_fake_records_the_scopes_asked_for_and_names_an_unknown_method(compute_fake, monkeypatch, tmp_path):
+    route(compute_fake)
+    compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert compute_fake.scopes_asked == [None]  # the 0.1.0 default scope, unchanged
+    compute_fake._request(None, "GET", API_ROOT + "projects/p/global/noSuchThings", params=[])
+    with pytest.raises(AssertionError):
+        compute_fake.assert_clean()
+    assert compute_fake.unknown_methods == ["GET projects/p/global/noSuchThings"]
 
 
 # --- main() through the real Compute clients, with canned HTTP answers (needs the gcp extra) ---
@@ -799,6 +1050,49 @@ def test_a_second_page_that_fails_keeps_no_partial_list(compute_fake, monkeypatc
     assert evidence["results"]["backend_services"] == [] and evidence["summary"]["backend_services_readable"] is False
     assert evidence["summary"]["backend_services_plain_http"] == []
     assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["compute.backendServices.aggregatedList"]
+
+
+def test_a_region_compute_could_not_reach_fails_the_list_instead_of_shortening_it(compute_fake, monkeypatch, tmp_path):
+    """An aggregated list can answer 200 with a region marked UNREACHABLE: its forwarding rules are then unknown,
+    and an entry point missing from the list must not read as "not exposed"."""
+    partial = aggregated("ForwardingRulesScopedList", [FR_HTTPS, FR_INTERNAL])
+    partial["items"]["regions/us-west9"] = {"warning": {"code": "UNREACHABLE", "message": "Scope 'regions/us-west9' is unreachable."}}
+    route(compute_fake, aggregated__forwardingRules=partial)
+    code, evidence, status = compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and "compute.forwardingRules.aggregatedList" in status["error"] and "us-west9" in status["error"]
+    assert status["code"] == "target_unreachable"
+    assert evidence["summary"]["forwarding_rules_readable"] is False and evidence["results"]["forwarding_rules"] == []
+
+
+def test_a_role_with_only_the_0_1_0_permissions_fails_and_keeps_the_0_1_0_evidence(compute_fake, monkeypatch, tmp_path):
+    new_calls = ["aggregated__sslCertificates", "aggregated__urlMaps", "aggregated__forwardingRules",
+                 "global__forwardingRules", "aggregated__targetHttpProxies", "aggregated__networkEndpointGroups",
+                 "aggregated__backendServices"]
+    route(compute_fake, **{key: permission_denied("compute.x.list") for key in new_calls})
+    code, evidence, status = compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status["code"] == "not_authorized"
+    assert sorted(f["operation"] for f in evidence["metadata"]["api_failures"]) == sorted(set(METHODS) - {
+        "compute.sslPolicies.aggregatedList", "compute.targetHttpsProxies.aggregatedList", "compute.targetSslProxies.list"})
+    summary = evidence["summary"]
+    assert summary["compute_api_readable"] is True and (summary["total_proxies"], summary["total_ssl_policies"]) == (4, 1)
+    web = [p for p in evidence["results"]["proxies"] if p["name"] == "web-proxy"][0]
+    assert (web["effective_min_tls_version"], web["ssl_certificates"]) == ("TLS_1_2", ["old-cert", "web-cert"])
+    # Nothing that depended on the unread lists is claimed.
+    assert web["all_certificates_managed_and_active"] is None and web["externally_exposed"] is None
+    for key in ("forwarding_rules_readable", "http_proxies_readable", "url_maps_readable", "ssl_certificates_readable",
+                "backend_services_readable", "network_endpoint_groups_readable"):
+        assert summary[key] is False
+
+
+def test_a_certificate_is_not_called_unattached_when_one_kind_of_proxy_was_not_read(compute_fake, monkeypatch, tmp_path):
+    """web-cert and old-cert are presented by an HTTPS proxy. With the HTTPS proxy list denied and the SSL proxy list
+    read, "no proxy presents it" is not known for any certificate."""
+    route(compute_fake, aggregated__targetHttpsProxies=permission_denied("compute.targetHttpsProxies.list"))
+    code, evidence, _status = compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1
+    assert [p["name"] for p in evidence["results"]["proxies"]] == ["tcp-tls"]  # 0.1.0 behaviour: the half that was read
+    assert {c["attached"] for c in evidence["results"]["ssl_certificates"]} == {None}
+    assert evidence["summary"]["ssl_certificates_not_attached"] == []
 
 
 def test_a_misnamed_scope_field_fails_instead_of_reading_as_none(compute_v1):

@@ -64,12 +64,21 @@ evidence_set:
     whether Google or a user created that route.
     A peering is counted as service networking when its name is
     servicenetworking-googleapis-com and its peer network is named
-    servicenetworking; the peer project is reported beside it.
+    servicenetworking. Both are names a customer could also choose, so
+    summary.service_networking_peer_projects lists the peer projects to check
+    against Google's tenant project.
     summary.network_paths_out names each kind of connection found:
-    default_internet_route, custom_static_route, nat_gateway, vpn_tunnel,
+    default_internet_route, custom_static_route, dynamic_route (a BGP or
+    transit route that routes.list did return), nat_gateway, vpn_tunnel,
     vpn_gateway, interconnect_attachment, bgp_peer, service_networking_peering,
-    other_peering. summary.network_paths_out_complete is false when one of the
-    lists behind it could not be read.
+    other_peering. A route to another destination through the default internet
+    gateway is a custom_static_route. summary.network_paths_out_complete is
+    false when the networks or one of the lists behind it could not be read.
+    Each list added in version 0.2.0 has a summary field ending in _readable
+    that is false when that list could not be read.
     No VPN shared secret or its hash, BGP MD5 key or Interconnect pairing key is
-    written. Shared VPC, Private Service Connect endpoints and serverless VPC
-    connectors are not read.
+    written. Not read, and so not covered by network_paths_out even when it is
+    complete: Shared VPC (a service project uses networks of its host project,
+    which are not in this evidence), Private Service Connect endpoints,
+    serverless VPC connectors, Network Connectivity Center hubs and
+    policy-based routes.

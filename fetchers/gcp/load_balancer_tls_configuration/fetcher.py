@@ -22,6 +22,7 @@ NOT ported from Prowler: its GCP provider reads no SSL policies or target proxie
 so the field list comes from the Compute Engine v1 resources directly.
 """
 
+import ipaddress
 import logging
 import os
 import re
@@ -35,6 +36,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 from gcp_common import (  # noqa: E402
     Collector,
+    IncompleteList,
     basename,
     build_payload,
     coverage_percentage,
@@ -197,15 +199,38 @@ def exposure_of(scheme) -> str:
     return "unspecified"
 
 
+def address_is_public(address) -> bool | None:
+    """True for an internet-routable address, false for a private or reserved one, None when not an address.
+
+    A forwarding rule's address is a literal ("34.1.2.3") or, for IPv6, a range
+    ("2600:1901:0:1234::/96"); the range is judged by its first address.
+    """
+    text = str(address or "").strip()
+    if not text:
+        return None
+    try:
+        return ipaddress.ip_interface(text).ip.is_global
+    except ValueError:
+        return None
+
+
 def forwarding_rule_record(rule: dict) -> dict:
     """Normalize one forwarding rule (global or regional) into an evidence record.
 
     GAPIC `to_dict()` spells the address and protocol `I_p_address` / `I_p_protocol`
     (checked against google-cloud-compute in the tests); REST spells them
     `IPAddress` / `IPProtocol`.
+
+    `exposure` comes from the scheme. Only when the scheme says nothing (absent, or a
+    value this code does not know) does the address decide: a public address is then an
+    external entry point, so a rule of an unexpected kind cannot drop out of the list.
     """
     scheme = first(rule, "loadBalancingScheme", "load_balancing_scheme")
+    address = first(rule, "IPAddress", "I_p_address", "ip_address")
+    public = address_is_public(address)
     exposure = exposure_of(scheme)
+    if exposure == "unspecified" and public:
+        exposure = "external"
     target_url = first(rule, "target")
     if target_url and str(target_url) in _GOOGLE_API_BUNDLES:
         target = {"scope": None, "collection": None, "name": str(target_url)}
@@ -219,7 +244,8 @@ def forwarding_rule_record(rule: dict) -> dict:
         "id": first(rule, "id"),
         "scope": scope_of(rule),
         "description": first(rule, "description"),
-        "ip_address": first(rule, "IPAddress", "I_p_address", "ip_address"),
+        "ip_address": address,
+        "address_is_public": public,
         "ip_protocol": first(rule, "IPProtocol", "I_p_protocol", "ip_protocol"),
         "ip_version": first(rule, "ipVersion", "ip_version"),
         "port_range": first(rule, "portRange", "port_range"),
@@ -507,7 +533,7 @@ def certificate_detail(url, certificates: dict | None, default_scope: str = "glo
 def certificates_managed_and_active(
     details: list[dict], uses_certificate_manager: bool, certificates_read: bool
 ) -> bool | None:
-    """True when every certificate a proxy presents is Google-managed and ACTIVE.
+    """True when every certificate a proxy presents is Google-managed, ACTIVE and not expired.
 
     Null when that cannot be known from what was read: the proxy uses Certificate
     Manager (a certificate map or Certificate Manager certificates), or the
@@ -517,7 +543,11 @@ def certificates_managed_and_active(
         return None
     if not details:
         return False
-    return all(d["resolved"] and d["type"] == "MANAGED" and d["managed_status"] == "ACTIVE" for d in details)
+    # An expired certificate is not a pass whatever its status still says.
+    return all(
+        d["resolved"] and d["type"] == "MANAGED" and d["managed_status"] == "ACTIVE" and d["expired"] is not True
+        for d in details
+    )
 
 
 def with_certificate_usage(certificates: list[dict], proxies: list[dict] | None) -> list[dict]:
@@ -832,10 +862,18 @@ def _summarize_frontends(forwarding_rules, http_proxies, url_maps) -> dict:
         "external_forwarding_rule_target_kinds": sorted(
             {str(r["target_kind"] or ("backend_service" if r["backend_service"] else "none")) for r in external}
         ),
+        # External entry points that are not an Application Load Balancer front end: a
+        # TCP or SSL proxy, a passthrough rule, protocol forwarding, a Classic VPN rule.
+        # The redirect verdict below judges target HTTP proxies only, so plain HTTP
+        # served through one of these shows here and nowhere else.
+        "external_forwarding_rules_not_to_an_http_or_https_proxy": _ids(
+            r for r in external if r["target_kind"] not in ("target_http_proxy", "target_https_proxy")
+        ),
         "internal_forwarding_rule_count": sum(1 for r in rules if r["exposure"] == "internal"),
         # No scheme (a Private Service Connect endpoint) or one this code does not know.
+        # Such a rule with a public address is also counted as external above.
         "forwarding_rules_with_unspecified_scheme": _ids(
-            r for r in rules if r["exposure"] == "unspecified"
+            r for r in rules if exposure_of(r["load_balancing_scheme"]) == "unspecified"
         ),
         "external_https_forwarding_rules": _ids(
             r for r in external if r["target_kind"] == "target_https_proxy"
@@ -877,6 +915,16 @@ def _summarize_certificates(proxies, certificates) -> dict:
         "ssl_certificates_expiring_within_30_days": _ids(
             c for c in certs if c["expires_within_30_days"] is True
         ),
+        # The same list in two parts. Nobody renews a self-managed certificate
+        # automatically, so that part is the finding. A healthy managed certificate is
+        # often in the other part: Google issues them for 45 or 90 days and renews with
+        # about a third of the life left; its status and the expired list judge it.
+        "self_managed_ssl_certificates_expiring_within_30_days": _ids(
+            c for c in certs if c["expires_within_30_days"] is True and not c["managed"]
+        ),
+        "managed_ssl_certificates_expiring_within_30_days": _ids(
+            c for c in certs if c["expires_within_30_days"] is True and c["managed"]
+        ),
         # No expireTime yet (a managed certificate still provisioning) or an unreadable one.
         "ssl_certificates_with_unknown_expiry": _ids(c for c in certs if c["expired"] is None),
         "min_days_until_ssl_certificate_expiry": min(known_days, default=None),
@@ -890,6 +938,12 @@ def _summarize_certificates(proxies, certificates) -> dict:
         # Certificate Manager is another API that this fetcher does not read.
         "proxies_using_certificate_manager": _ids(
             p for p in proxies if p.get("uses_certificate_manager")
+        ),
+        # Proxies whose certificates this evidence cannot judge: they use Certificate
+        # Manager, or the certificate list was not read. The expiry and status fields
+        # above say nothing about these.
+        "proxies_with_certificate_status_unknown": _ids(
+            p for p in proxies if p.get("all_certificates_managed_and_active") is None
         ),
     }
 
@@ -912,6 +966,12 @@ def _summarize_timeouts_and_backends(proxies, backend_services, network_endpoint
         # --- idle connections ---
         "https_proxies_with_keep_alive_timeout_set": sum(
             1 for p in https if p.get("http_keep_alive_timeout_set")
+        ),
+        # A proxy that sets none runs Google's default (610 seconds in the API
+        # reference), which is longer than any value a proxy is likely to set: the two
+        # fields below describe only the proxies that set one.
+        "https_proxies_without_keep_alive_timeout_set": _ids(
+            p for p in https if not p.get("http_keep_alive_timeout_set")
         ),
         "http_keep_alive_timeouts_sec": keep_alive,
         "max_http_keep_alive_timeout_sec": max(keep_alive, default=None),
@@ -1017,16 +1077,41 @@ def collect_proxies(
     )
 
 
+# Warning codes on one scope of an aggregatedList that mean its resources are missing
+# from the answer. NO_RESULTS_ON_PAGE, the usual one, only says the scope holds none.
+_PARTIAL_SCOPE_WARNINGS = frozenset(
+    {"UNREACHABLE", "PARTIAL_SUCCESS", "NOT_CRITICAL_ERROR", "LIST_OVERHEAD_QUOTA_EXCEED"}
+)
+
+
+def refuse_partial_scope(scope, scoped) -> None:
+    """Raise when Compute marks one scope of an aggregatedList as not fully read.
+
+    The call is made without returnPartialSuccess, so Google documents a failure in
+    that case; this is for the answer that comes back 200 with the scope marked anyway.
+    A short list must never be taken for the whole one.
+    """
+    warning = getattr(scoped, "warning", None)
+    code = str(getattr(warning, "code", "") or "")
+    if code in _PARTIAL_SCOPE_WARNINGS:
+        raise IncompleteList(
+            f"the aggregated list is incomplete: scope {scope} answered {code}"
+            f" ({getattr(warning, 'message', '') or 'no message'})"
+        )
+
+
 def _aggregated(client, project: str, attr: str, message) -> list[dict]:
     """Every resource of one kind from an aggregatedList, as `to_dict()` dicts.
 
     `attr` is the field of the per-scope entry that holds the resources. It is read
     with a plain getattr, so a wrong name raises instead of reading as "none".
-    A scope Compute cannot reach fails the call (returnPartialSuccess is left off),
-    so a short list is never mistaken for the whole one.
+    A scope Compute cannot reach fails the call (returnPartialSuccess is left off, and
+    a scope that comes back marked unreachable is refused), so a short list is never
+    mistaken for the whole one.
     """
     out = []
-    for _scope, scoped in client.aggregated_list(project=project):
+    for scope, scoped in client.aggregated_list(project=project):
+        refuse_partial_scope(scope, scoped)
         for item in getattr(scoped, attr):
             out.append(message.to_dict(item))
     return out
@@ -1157,7 +1242,13 @@ def main() -> int:
             lambda raw: backend_service_record(raw, negs=_by_key(negs)),
         )
         if certificates is not None:
-            certificates = with_certificate_usage(certificates, proxies)
+            # "No proxy presents it" needs both kinds of proxy: collect_proxies keeps
+            # the half it could read when the other failed or was skipped.
+            proxy_calls = {"compute.targetHttpsProxies.aggregatedList", "compute.targetSslProxies.list"}
+            proxies_complete = proxies is not None and not any(
+                call["operation"] in proxy_calls for call in collector.failures + collector.skipped
+            )
+            certificates = with_certificate_usage(certificates, proxies if proxies_complete else None)
     elif not project:
         collector.record(
             "resolve_project",

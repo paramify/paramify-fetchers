@@ -63,21 +63,43 @@ evidence_set:
     A forwarding rule is external when its loadBalancingScheme is EXTERNAL,
     EXTERNAL_MANAGED or EXTERNAL_PASSTHROUGH, internal when it is INTERNAL,
     INTERNAL_MANAGED or INTERNAL_SELF_MANAGED, and unspecified otherwise (a
-    Private Service Connect endpoint has no scheme).
+    Private Service Connect endpoint has no scheme). A rule with no scheme, or
+    one not in those lists, is also counted as external when its address is a
+    public one, and stays named in
+    summary.forwarding_rules_with_unspecified_scheme either way.
+    summary.external_forwarding_rule_target_kinds and
+    summary.external_forwarding_rules_not_to_an_http_or_https_proxy show the
+    external entry points that are not an Application Load Balancer front end
+    (TCP or SSL proxy, passthrough rule, protocol forwarding, Classic VPN).
     A URL map redirects all to HTTPS only when every route in it (its default,
     and each path matcher's default, path rules and route rules) is a URL
     redirect with httpsRedirect true and names no backend.
     summary.external_http_forwarding_rules_not_redirecting_to_https lists each
     external forwarding rule whose target HTTP proxy is not known to do that.
+    It judges target HTTP proxies only: plain HTTP served through a TCP proxy
+    or a passthrough rule is not in it.
     A certificate is expired when its expireTime is at or before the collection
     time, and expiring when it is within 30 days of it; days_until_expiry is
-    whole days, rounded down. Google renews a managed certificate when about a
-    third of its life is left, so read the managed status and the day count
-    beside the 30-day flag.
+    whole days, rounded down. Both are measured at collection time, so they
+    change from one run to the next. Google issues a managed certificate for 45
+    or 90 days and renews it when about a third of its life is left, so a
+    healthy one is often inside the 30-day window:
+    summary.ssl_certificates_expiring_within_30_days is split into
+    self_managed_ssl_certificates_expiring_within_30_days (nothing renews
+    these; the finding) and managed_ssl_certificates_expiring_within_30_days
+    (judge these by managed_ssl_certificates_not_active and
+    ssl_certificates_expired).
+    all_certificates_managed_and_active is true when every certificate the
+    proxy presents is Google-managed, has status ACTIVE and is not expired.
     Certificate Manager certificates and certificate maps are named but not
-    read; a proxy that uses them has all_certificates_managed_and_active null.
+    read; a proxy that uses them has all_certificates_managed_and_active null
+    and is listed in summary.proxies_with_certificate_status_unknown, and the
+    certificate counts and expiry lists say nothing about it.
     http_keep_alive_timeout_sec is null when the proxy sets none; Google's API
     reference gives 610 seconds as the default that then applies.
+    summary.max_http_keep_alive_timeout_sec is the largest value a proxy sets;
+    summary.https_proxies_without_keep_alive_timeout_set names the HTTPS
+    proxies that set none and so run the default.
     summary.backend_services_plain_http lists backend services whose protocol
     is HTTP or H2C; backend_services_plain_http_not_all_serverless leaves out
     those whose backends are all serverless network endpoint groups.

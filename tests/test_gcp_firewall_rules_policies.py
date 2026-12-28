@@ -167,7 +167,6 @@ def test_the_goto_next_rules_every_policy_ends_with_expose_nothing(raw):
     (rule(1, "EGRESS", "allow", dst=["0.0.0.0/0"]), "egress"),
     (NET_DISABLED_OPEN, "disabled"),
     (NET_ALLOW_IAP, "a narrow source range"),
-    (NET_INSPECT, "sent to inspection, which is not allow"),
     (INTERNAL_ANY, "an any-address range limited to VPC networks"),
     (rule(1, "INGRESS", "allow", src=["0.0.0.0/0"], match={"srcNetworkType": "NON_INTERNET"}), "non-internet only"),
     (rule(1, "INGRESS", "allow", src=["0.0.0.0/0"], match={"srcNetworkType": "INTRA_VPC"}), "intra-VPC only"),
@@ -195,6 +194,85 @@ def test_a_port_range_is_expanded_the_same_way_as_for_vpc_rules():
     record = on_network(REGIONAL_ALLOW_DB)
     assert record["internet_exposed_sensitive_services"] == ["postgresql", "vnc"]
     assert record["source_secure_tags"] == ["tagValues/99"]
+
+
+def test_a_rule_with_no_layer4_config_matches_every_protocol_and_port():
+    """Google: "If you omit Layer 4 configuration information, the firewall policy rule applies to all protocols and
+    all destination ports." An empty list must not read as "no port is exposed"."""
+    raw = {"priority": 10, "direction": "INGRESS", "action": "allow", "match": {"srcIpRanges": ["0.0.0.0/0"]}}
+    record = on_network(raw)
+    assert record["layer4_configs"] == [] and record["all_protocols_and_ports"] is True
+    assert record["open_to_internet"] is True and record["exposes_all_ports"] is True
+    assert {"ssh", "rdp"} <= set(record["internet_exposed_sensitive_services"])
+    # The same rule with a layer 4 config that names one port is narrower.
+    narrow = on_network(rule(10, "INGRESS", "allow", src=["0.0.0.0/0"], l4=[{"ipProtocol": "tcp", "ports": ["443"]}]))
+    assert narrow["all_protocols_and_ports"] is False and narrow["exposes_all_ports"] is False
+    assert narrow["internet_exposed_sensitive_services"] == []
+    evidence = fetcher.assemble_policy_evidence(
+        [{"name": "p", "rules": [raw, *PREDEFINED], "associations": [{"name": "a", "attachmentTarget": VPC}]}], [])
+    summary = fetcher.summarize_policies([], evidence["network_firewall_policies"], [], evidence["firewall_policy_rules"],
+                                         policies_readable=True, effective_readable=True)
+    assert summary["policy_ssh_open_to_internet"] is True and summary["policy_rdp_open_to_internet"] is True
+    assert summary["policy_rules_exposing_all_ports_to_internet"] == 1
+
+
+@pytest.mark.parametrize("protocol, ports, expected", [
+    ("6", ["22"], ["ssh"]),          # 6 is TCP
+    ("6", [], None),                 # TCP with no port list: every port
+    ("17", ["22"], []),              # UDP: the sensitive ports are TCP services
+    ("TCP", ["3389"], ["rdp"]),
+])
+def test_a_protocol_given_by_its_number_is_judged_like_its_name(protocol, ports, expected):
+    """Google's description of ipProtocol / IPProtocol: one of the well known strings "or the IP protocol number"."""
+    everything = sorted(set(fetcher.SENSITIVE_PORTS.values()))
+    l4 = {"ipProtocol": protocol, **({"ports": ports} if ports else {})}
+    policy_rule = on_network(rule(10, "INGRESS", "allow", src=["0.0.0.0/0"], l4=[l4]))
+    assert policy_rule["internet_exposed_sensitive_services"] == (everything if expected is None else expected)
+    vpc_rule = fetcher.firewall_record({
+        "name": "by-number", "direction": "INGRESS", "sourceRanges": ["0.0.0.0/0"],
+        "allowed": [{"IPProtocol": protocol, **({"ports": ports} if ports else {})}]})
+    assert vpc_rule["internet_exposed_sensitive_services"] == (everything if expected is None else expected)
+    # The raw protocol is kept as the API gave it.
+    assert vpc_rule["allowed"][0]["protocol"] == protocol and policy_rule["layer4_configs"][0]["protocol"] == protocol
+
+
+def test_a_rule_that_sends_any_address_to_inspection_still_lets_it_in():
+    """apply_security_profile_group intercepts the connection for layer 7 inspection and then delivers it unless a
+    threat is found. From 0.0.0.0/0 that is an open rule; only deny and goto_next expose nothing."""
+    record = on_network(NET_INSPECT)
+    assert record["action"] == "apply_security_profile_group"
+    assert record["open_to_internet"] is True and record["exposes_all_ports"] is True
+    # An action this code has never seen is not assumed to be harmless either.
+    assert on_network(rule(1, "INGRESS", "something_new", src=["0.0.0.0/0"]))["open_to_internet"] is True
+    assert on_network(rule(1, "INGRESS", "DENY", src=["0.0.0.0/0"]))["open_to_internet"] is False
+    assert on_network(rule(1, "INGRESS", "GOTO_NEXT", src=["0.0.0.0/0"]))["open_to_internet"] is False
+
+
+def test_an_inspection_rule_with_sources_named_by_country_is_counted_with_the_unjudged_rules():
+    geo_inspect = rule(5, "INGRESS", "apply_security_profile_group", match={"srcRegionCodes": ["US", "CA"]})
+    evidence = fetcher.assemble_policy_evidence(
+        [{"name": "p", "rules": [geo_inspect, *PREDEFINED], "associations": [{"name": "a", "attachmentTarget": VPC}]}], [])
+    summary = fetcher.summarize_policies([], evidence["network_firewall_policies"], [], evidence["firewall_policy_rules"],
+                                         policies_readable=True, effective_readable=True)
+    assert summary["policy_rules_open_to_internet"] == 0
+    assert summary["policy_ingress_allow_rules_with_sources_not_named_by_range"] == 1
+
+
+@pytest.mark.parametrize("ranges, expected", [
+    (["0.0.0.0/0"], True), (["::/0"], True), (["0::0/0"], True), (["10.0.0.0/8", " 0.0.0.0/0 "], True),
+    (["0.0.0.0/1"], False), (["not-a-range"], False), ([], False),
+])
+def test_the_any_address_range_is_recognized_however_it_is_spelled(ranges, expected):
+    assert on_network(rule(1, "INGRESS", "allow", src=ranges))["source_includes_internet"] is expected
+
+
+def test_a_rule_that_targets_a_load_balancer_does_not_apply_to_all_instances():
+    raw = rule(10, "INGRESS", "allow", src=["0.0.0.0/0"], targetType="INTERNAL_MANAGED_LB",
+               targetForwardingRules=[f"{API}/regions/us-east4/forwardingRules/ilb"])
+    record = on_network(raw)
+    assert record["target_type"] == "INTERNAL_MANAGED_LB" and record["target_forwarding_rules"] == ["ilb"]
+    assert record["applies_to_all_instances"] is False
+    assert on_network(rule(10, "INGRESS", "allow", src=["0.0.0.0/0"], targetType="INSTANCES"))["applies_to_all_instances"] is True
 
 
 def test_a_rule_of_a_policy_that_reaches_no_network_enforces_nothing():
@@ -295,7 +373,7 @@ def test_a_global_policy_the_effective_answer_left_out_is_taken_from_the_policy_
         [], evidence["network_firewall_policies"], evidence["network_effective_firewalls"],
         evidence["firewall_policy_rules"], policies_readable=True, effective_readable=True)
     assert summary["any_firewall_policy_applies"] is True and summary["networks_with_firewall_policies"] == ["vpc"]
-    assert summary["policy_rules_open_to_internet"] == 1
+    assert summary["policy_rules_open_to_internet"] == 2  # allow-all-v6 and the inspection rule
 
 
 def test_without_the_effective_answer_the_listed_rules_are_all_kept():
@@ -334,16 +412,17 @@ def test_the_policy_summary_answers_each_question_directly():
         "policy_other_action_rules": 1,
         "policy_disabled_rules": 1,
         # org-allow-ssh on two networks, allow-all-v6 on one, the regional 5000-6000 rule on two.
-        "policy_rules_open_to_internet": 5,
-        "policy_rules_exposing_sensitive_ports_to_internet": 5,
+        # ... and the inspection rule (apply_security_profile_group from 0.0.0.0/0) on one.
+        "policy_rules_open_to_internet": 6,
+        "policy_rules_exposing_sensitive_ports_to_internet": 6,
         "policy_internet_exposed_sensitive_services": sorted(set(fetcher.SENSITIVE_PORTS.values())),
         "policy_ssh_open_to_internet": True,
         "policy_rdp_open_to_internet": True,
-        "policy_rules_exposing_all_ports_to_internet": 1,
-        "policy_internet_open_rules_applying_to_all_instances": 5,
+        "policy_rules_exposing_all_ports_to_internet": 2,
+        "policy_internet_open_rules_applying_to_all_instances": 6,
         "policy_ingress_allow_rules_with_sources_not_named_by_range": 1,
         "policy_rules_with_logging_enabled": 2,
-        "open_to_internet_rules_including_policies": 6,
+        "open_to_internet_rules_including_policies": 7,
         "ssh_open_to_internet_including_policies": True,
         "rdp_open_to_internet_including_policies": True,
     }
@@ -522,8 +601,8 @@ def test_main_reads_policies_and_each_networks_effective_firewalls(compute_fake,
     assert (org_ssh["policy_kind"], org_ssh["open_to_internet"], org_ssh["logging_enabled"]) == ("hierarchical", True, True)
     assert SUMMARY_KEYS_0_1_0 <= set(summary)
     assert (summary["total_rules"], summary["rules_open_to_internet"], summary["rdp_open_to_internet"]) == (2, 1, True)
-    assert summary["any_firewall_policy_applies"] is True and summary["policy_rules_open_to_internet"] == 5
-    assert summary["open_to_internet_rules_including_policies"] == 6
+    assert summary["any_firewall_policy_applies"] is True and summary["policy_rules_open_to_internet"] == 6
+    assert summary["open_to_internet_rules_including_policies"] == 7
     assert summary["hierarchical_firewall_policies_applying"] == ["org-baseline"]
     metadata = evidence["metadata"]
     assert (metadata["project"], metadata["environment"]) == ("proj-a", "prod")
@@ -593,3 +672,27 @@ def test_a_denied_policy_list_still_reports_what_the_effective_firewalls_show(co
     assert summary["firewall_policies_readable"] is False and summary["effective_firewalls_readable"] is True
     assert summary["any_firewall_policy_applies"] is True  # the hierarchical policy was still seen
     assert summary["regional_network_policy_rules"] == 0 and evidence["results"]["network_firewall_policies"] == []
+
+
+def test_a_region_compute_could_not_reach_fails_the_policy_list(compute_fake, monkeypatch, tmp_path):
+    """An aggregated list can answer 200 with a region marked UNREACHABLE: its regional policies are then unknown."""
+    partial = aggregated("FirewallPoliciesScopedList", [GLOBAL_POLICY])
+    partial["items"]["regions/us-west9"] = {"warning": {"code": "UNREACHABLE", "message": "Scope 'regions/us-west9' is unreachable."}}
+    route(compute_fake, replace={"policy_list": partial})
+    code, evidence, status = compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and "compute.networkFirewallPolicies.aggregatedList" in status["error"]
+    assert evidence["summary"]["firewall_policies_readable"] is False
+    assert evidence["results"]["network_firewall_policies"] == []
+
+
+def test_a_role_with_only_the_0_1_0_permission_fails_and_keeps_the_0_1_0_evidence(compute_fake, monkeypatch, tmp_path):
+    route(compute_fake, replace={"policy_list": permission_denied("compute.firewallPolicies.list"),
+                                 "network_list": permission_denied("compute.networks.list")})
+    code, evidence, status = compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status["code"] == "not_authorized"
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == [
+        "compute.networkFirewallPolicies.aggregatedList", "compute.networks.list"]
+    summary = evidence["summary"]
+    assert summary["compute_api_readable"] is True and (summary["total_rules"], summary["rules_open_to_internet"]) == (2, 1)
+    assert summary["any_firewall_policy_applies"] is None and summary["effective_firewalls_readable"] is False
+    assert [r["name"] for r in evidence["results"]["firewall_rules"]] == ["allow-iap-ssh", "open-rdp"]

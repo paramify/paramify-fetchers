@@ -66,11 +66,20 @@ evidence_set:
     policy once per network it is associated with, and the rules of any policy
     associated with no network (network null, which enforces nothing).
     A policy rule is open to the internet when it applies to a network, is
-    enabled, is INGRESS, has the action allow, and its source IP ranges hold
-    0.0.0.0/0 or ::/0 without a source network type of NON_INTERNET, INTRA_VPC
-    or VPC_NETWORKS. A goto_next rule is never open; every policy ends with
-    goto_next rules from 0.0.0.0/0 and ::/0 that Google adds. A policy rule is
-    one record per network it reaches and is counted once per network.
+    enabled, is INGRESS, has an action other than deny or goto_next, and its
+    source IP ranges hold 0.0.0.0/0 or ::/0 without a source network type of
+    NON_INTERNET, INTRA_VPC or VPC_NETWORKS. So allow counts, and so does
+    apply_security_profile_group, which inspects a connection and then
+    delivers it. A goto_next rule is never open; every policy ends with
+    goto_next rules from 0.0.0.0/0 and ::/0 that Google adds. A policy rule
+    with no layer 4 configuration matches every protocol and port and is
+    judged that way (all_protocols_and_ports true). The verdict does not judge
+    a rule whose sources are named only by country, FQDN, address group or
+    threat list: summary.policy_ingress_allow_rules_with_sources_not_named_by_range
+    counts those. A policy rule is one record per network it reaches and is
+    counted once per network.
+    For VPC rules and policy rules alike, the sensitive-port fields read the
+    protocol number 6 as tcp.
     summary.any_firewall_policy_applies is true when a hierarchical, global
     network or regional network firewall policy reaches a network of the
     project, false when none does, and null when a read failed so none cannot
@@ -79,4 +88,6 @@ evidence_set:
     ignores rule priority.
     summary.network_firewall_policies_listed_without_rules should be empty; a
     policy named there was listed without its rules, so they are missing.
-    Regional system firewall policies are not read.
+    Regional system firewall policies are not read. Only this project's own
+    networks are checked: a Shared VPC service project uses networks of its
+    host project, whose rules and policies are in the host project's evidence.

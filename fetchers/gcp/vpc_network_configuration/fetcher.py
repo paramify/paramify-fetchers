@@ -30,6 +30,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 from gcp_common import (  # noqa: E402
     Collector,
+    IncompleteList,
     basename,
     build_payload,
     coverage_percentage,
@@ -435,8 +436,13 @@ def summarize_connectivity(
     vpn_gateways: list[dict] | None,
     routers: list[dict] | None,
     interconnect_attachments: list[dict] | None,
+    networks_readable: bool = True,
 ) -> dict:
-    """What connects the project's networks to anything else. A list is None when it was not read."""
+    """What connects the project's networks to anything else. A list is None when it was not read.
+
+    `networks_readable` is false when the network list itself was not read: the peerings
+    come with it, so the paths out are then not complete whatever else was read.
+    """
     peerings = [
         (n["name"], p) for n in networks for p in (n.get("peering_details") or [])
     ]
@@ -447,6 +453,7 @@ def summarize_connectivity(
     route_list = routes or []
     internet_routes = [r for r in route_list if r["default_internet_route"]]
     static_routes = [r for r in route_list if r["category"] == "static"]
+    dynamic_routes = [r for r in route_list if r["category"] == "dynamic"]
     tunnels = vpn_tunnels or []
     gateways = vpn_gateways or []
     router_list = routers or []
@@ -461,6 +468,9 @@ def summarize_connectivity(
     paths = {
         "default_internet_route": bool(internet_routes),
         "custom_static_route": bool(static_routes),
+        # A learned route that the route list did return: a way out even when the
+        # router that learned it is not one of this project's (so no BGP peer shows).
+        "dynamic_route": bool(dynamic_routes),
         "nat_gateway": bool(nats),
         "vpn_tunnel": bool(tunnels),
         "vpn_gateway": bool(gateways),
@@ -469,12 +479,20 @@ def summarize_connectivity(
         "service_networking_peering": any(p["service_networking"] for _n, p in peerings),
         "other_peering": any(not p["service_networking"] for _n, p in peerings),
     }
-    all_read = None not in (routes, vpn_tunnels, vpn_gateways, routers, interconnect_attachments)
+    all_read = networks_readable and None not in (
+        routes, vpn_tunnels, vpn_gateways, routers, interconnect_attachments
+    )
     return {
         # --- peerings (read with the networks) ---
         "total_peerings": len(peerings),
         "active_peerings": sum(1 for _n, p in peerings if p["active"]),
         "service_networking_peerings": sum(1 for _n, p in peerings if p["service_networking"]),
+        # The verdict above goes by the peering's name and the peer network's name, which
+        # a customer could also choose. The peer projects are Google's tenant projects
+        # when the peering is the real one; a validator can pin them.
+        "service_networking_peer_projects": sorted(
+            {str(p["peer_project"]) for _n, p in peerings if p["service_networking"] and p["peer_project"]}
+        ),
         "peerings_not_service_networking": peering_ids(lambda p: not p["service_networking"]),
         "peerings_exporting_custom_routes": peering_ids(lambda p: p["export_custom_routes"] is True),
         "peerings_importing_custom_routes": peering_ids(lambda p: p["import_custom_routes"] is True),
@@ -489,7 +507,7 @@ def summarize_connectivity(
         "total_routes": len(route_list),
         "subnet_routes": sum(1 for r in route_list if r["category"] == "subnet"),
         "peering_routes": sum(1 for r in route_list if r["category"] == "peering"),
-        "dynamic_routes_listed": sum(1 for r in route_list if r["category"] == "dynamic"),
+        "dynamic_routes_listed": len(dynamic_routes),
         "default_internet_routes": len(internet_routes),
         "networks_with_default_internet_route": internet_networks,
         "networks_without_default_internet_route": (
@@ -532,7 +550,8 @@ def summarize_connectivity(
         # reaches Google's service network shows ["service_networking_peering"] (plus
         # "default_internet_route" if that route was left in place).
         "network_paths_out": sorted(kind for kind, present in paths.items() if present),
-        # False when one of the lists above was not read: the list of paths may be short.
+        # False when the networks or one of the lists above was not read: the list of
+        # paths may be short.
         "network_paths_out_complete": all_read,
     }
 
@@ -634,6 +653,7 @@ def summarize(
     subnets: list[dict],
     *,
     api_readable: bool = True,
+    networks_readable: bool = True,
     routes: list[dict] | None = None,
     vpn_tunnels: list[dict] | None = None,
     vpn_gateways: list[dict] | None = None,
@@ -651,6 +671,7 @@ def summarize(
         vpn_gateways=vpn_gateways,
         routers=routers,
         interconnect_attachments=interconnect_attachments,
+        networks_readable=networks_readable,
     )
     return {
         # False when compute.googleapis.com is disabled or a list call failed —
@@ -756,6 +777,29 @@ def collect_routes(project, creds, collector: Collector) -> list[dict] | None:
     )
 
 
+# Warning codes on one scope of an aggregatedList that mean its resources are missing
+# from the answer. NO_RESULTS_ON_PAGE, the usual one, only says the scope holds none.
+_PARTIAL_SCOPE_WARNINGS = frozenset(
+    {"UNREACHABLE", "PARTIAL_SUCCESS", "NOT_CRITICAL_ERROR", "LIST_OVERHEAD_QUOTA_EXCEED"}
+)
+
+
+def refuse_partial_scope(scope, scoped) -> None:
+    """Raise when Compute marks one scope of an aggregatedList as not fully read.
+
+    The call is made without returnPartialSuccess, so Google documents a failure in
+    that case; this is for the answer that comes back 200 with the scope marked anyway.
+    A short list must never be taken for the whole one.
+    """
+    warning = getattr(scoped, "warning", None)
+    code = str(getattr(warning, "code", "") or "")
+    if code in _PARTIAL_SCOPE_WARNINGS:
+        raise IncompleteList(
+            f"the aggregated list is incomplete: scope {scope} answered {code}"
+            f" ({getattr(warning, 'message', '') or 'no message'})"
+        )
+
+
 def collect_regional(
     project, creds, collector: Collector, operation: str, client_name: str, attr: str,
     message_name: str, to_record,
@@ -764,7 +808,8 @@ def collect_regional(
 
     `attr` is the field of each per-region entry that holds the resources. It is read
     with a plain getattr so that a wrong name raises instead of reading as "none".
-    A region Compute cannot reach fails the call (returnPartialSuccess is left off).
+    A region Compute cannot reach fails the call (returnPartialSuccess is left off, and
+    a region that comes back marked unreachable is refused).
     """
     from google.cloud import compute_v1
 
@@ -772,7 +817,8 @@ def collect_regional(
         client = getattr(compute_v1, client_name)(credentials=creds)
         message = getattr(compute_v1, message_name)
         out = []
-        for _region, scoped in client.aggregated_list(project=project):
+        for region, scoped in client.aggregated_list(project=project):
+            refuse_partial_scope(region, scoped)
             for item in getattr(scoped, attr):
                 out.append(to_record(message.to_dict(item)))
         return out
@@ -858,6 +904,7 @@ def main() -> int:
             networks or [],
             subnets or [],
             api_readable=networks is not None and subnets is not None,
+            networks_readable=networks is not None,
             routes=routes,
             vpn_tunnels=vpn_tunnels,
             vpn_gateways=vpn_gateways,

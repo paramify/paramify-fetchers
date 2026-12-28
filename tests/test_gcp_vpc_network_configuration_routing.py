@@ -13,6 +13,7 @@ import pytest
 from tests.gcp_compute_fake import (
     aggregated,
     compute_fake_fixture,  # noqa: F401
+    filled,
     listed,
 )
 from tests.gcp_fake import (
@@ -366,6 +367,7 @@ def test_the_summary_names_every_path_out():
         "total_peerings": 2,
         "active_peerings": 1,
         "service_networking_peerings": 1,
+        "service_networking_peer_projects": ["a1b2c3d4e5-tp"],
         "peerings_not_service_networking": ["vpc/to-partner"],
         "peerings_exporting_custom_routes": ["vpc/to-partner"],
         "peerings_importing_custom_routes": ["vpc/to-partner"],
@@ -445,6 +447,45 @@ def test_one_unread_list_makes_the_paths_incomplete():
     assert "nat_gateway" not in summary["network_paths_out"] and summary["total_nat_gateways"] == 0
 
 
+def test_the_paths_are_not_complete_when_the_networks_were_not_read():
+    """Peerings come with the networks. Every other list read and the networks not: the paths out are not known."""
+    data = records()
+    summary = fetcher.summarize([], [], api_readable=False, networks_readable=False,
+                                **{k: [] for k in ("routes", "vpn_tunnels", "vpn_gateways", "routers",
+                                                   "interconnect_attachments")})
+    assert summary["network_paths_out"] == [] and summary["network_paths_out_complete"] is False
+    # Subnets alone failing leaves the paths complete: no path out is read from the subnets.
+    lists = {k: data[k] for k in ("routes", "vpn_tunnels", "vpn_gateways", "routers", "interconnect_attachments")}
+    assert fetcher.summarize(data["networks"], [], api_readable=False, **lists)["network_paths_out_complete"] is True
+
+
+def test_a_listed_dynamic_route_is_a_path_out_even_with_no_bgp_peer_in_this_project():
+    """A route learned from somewhere else (BGP or transit, for example through a Network Connectivity Center hub
+    whose router lives in another project) leaves the network although this project shows no BGP peer."""
+    network = fetcher.network_record({**NETWORK, "peerings": []})
+    hub_route = {"name": "from-hub", "network": VPC, "destRange": "172.16.0.0/12", "routeType": "TRANSIT",
+                 "nextHopHub": "projects/hub-proj/locations/global/hubs/core"}
+    for raw in (ROUTE_BGP, hub_route):
+        data = {"networks": [network], "routes": [fetcher.route_record(raw)], "vpn_tunnels": [], "vpn_gateways": [],
+                "routers": [], "interconnect_attachments": []}
+        summary = summary_of(data)
+        assert (summary["dynamic_routes_listed"], summary["total_bgp_peers"]) == (1, 0)
+        assert summary["network_paths_out"] == ["dynamic_route"], raw["name"]
+
+
+def test_the_peer_projects_of_service_networking_peerings_are_named_in_the_summary():
+    """The service networking verdict goes by two names a customer could also choose, so the peer project is given
+    beside it: Google's tenant project, which a validator can pin."""
+    lookalike = {"name": "servicenetworking-googleapis-com", "state": "ACTIVE",
+                 "network": "https://www.googleapis.com/compute/v1/projects/someone-else/global/networks/servicenetworking"}
+    assert fetcher.peering_record(lookalike)["service_networking"] is True  # the limit of a name test
+    networks = [fetcher.network_record({**NETWORK, "peerings": [SERVICE_PEERING]}),
+                fetcher.network_record({"name": "other", "autoCreateSubnetworks": False, "peerings": [lookalike]})]
+    summary = fetcher.summarize(networks, [])
+    assert summary["service_networking_peerings"] == 2
+    assert summary["service_networking_peer_projects"] == ["a1b2c3d4e5-tp", "someone-else"]
+
+
 # --- against Google's own definitions (needs the gcp extra) ---
 
 @pytest.fixture(name="gcp_enums")
@@ -496,6 +537,61 @@ def test_the_api_does_return_the_secret_fields_this_fetcher_drops(compute_v1):
                        fetcher.interconnect_attachment_record(attachment)])
     for secret in ("correct-horse-battery-staple", "Zm9vYmFyHASH", "bgp-session-password", "7e51371e"):
         assert secret not in blob
+
+
+# Every field of these resources that holds a secret or key material, by its path in the API description.
+SECRET_FIELDS = {
+    "VpnTunnel": ["VpnTunnel.sharedSecret", "VpnTunnel.sharedSecretHash"],
+    "Router": ["Router.md5AuthenticationKeys[].key"],
+    "InterconnectAttachment": ["InterconnectAttachment.pairingKey"],
+}
+SECRET_NAME = ("secret", "password", "privatekey", "pairingkey", "md5authenticationkeys[].key", "hash")
+# Fields whose name matches SECRET_NAME but that hold no secret: fingerprints (optimistic-locking tokens) and settings.
+NOT_SECRET = ("fingerprint", "labelFingerprint", "md5AuthenticationKeyName", "bgpMd5")
+
+
+def _paths(value, found=None):
+    """Every "<<path>>" marker in a filled resource."""
+    found = set() if found is None else found
+    if isinstance(value, dict):
+        for child in value.values():
+            _paths(child, found)
+    elif isinstance(value, list):
+        for child in value:
+            _paths(child, found)
+    elif isinstance(value, str) and value.startswith("<<"):
+        found.add(value[2:-2])
+    return found
+
+
+@pytest.mark.parametrize("message, to_record", [
+    ("VpnTunnel", lambda raw: fetcher.vpn_tunnel_record(raw)),
+    ("Router", lambda raw: fetcher.router_record(raw)),
+    ("InterconnectAttachment", lambda raw: fetcher.interconnect_attachment_record(raw)),
+    ("VpnGateway", lambda raw: fetcher.vpn_gateway_record(raw, "ha")),
+    ("TargetVpnGateway", lambda raw: fetcher.vpn_gateway_record(raw, "classic")),
+    ("Route", lambda raw: fetcher.route_record(raw)),
+    ("Network", lambda raw: fetcher.network_record(raw)),
+    ("Subnetwork", lambda raw: fetcher.subnet_record(raw)),
+])
+def test_no_secret_bearing_field_of_any_resource_reaches_the_evidence(compute_v1, message, to_record):
+    """Each resource with every field the API defines set to a marker of its own path, through the client library
+    and through the record function. No marker of a secret-bearing field may come out, by either spelling."""
+    rest = filled(message)
+    every_path = _paths(rest)
+    secret = {p for p in every_path
+              if any(word in p.replace("_", "").lower() for word in SECRET_NAME)
+              and not p.endswith(NOT_SECRET)}
+    assert secret == set(SECRET_FIELDS.get(message, [])), "the list of secret fields above is out of date"
+    # The installed client library does carry each of them (so the record function is what keeps them out).
+    through_library = gapic_dict(compute_v1, message, rest)
+    assert secret <= _paths(through_library)
+    for shape in (rest, through_library):
+        written = _paths(to_record(shape))
+        assert not written & secret, f"{message}: {sorted(written & secret)} reached the evidence"
+        blob = json.dumps(to_record(shape))
+        for path in secret:
+            assert path not in blob
 
 
 def test_gapic_to_dict_spells_the_fields_the_way_the_record_functions_read_them(compute_v1):
@@ -654,6 +750,43 @@ def test_a_second_page_that_fails_keeps_no_partial_list(compute_fake, monkeypatc
     assert code == 1
     assert evidence["results"]["vpn_tunnels"] == [] and evidence["summary"]["vpn_tunnels_readable"] is False
     assert "vpn_tunnel" not in evidence["summary"]["network_paths_out"]
+
+
+def test_a_region_compute_could_not_reach_fails_the_list_instead_of_shortening_it(compute_fake, monkeypatch, tmp_path):
+    """An aggregated list can answer 200 with a region marked UNREACHABLE. Its routers and NAT gateways are then
+    unknown, which must not read as "none"."""
+    partial = aggregated("RoutersScopedList", [NAT_ROUTER])
+    partial["items"]["regions/us-west9"] = {"warning": {"code": "UNREACHABLE", "message": "Scope 'regions/us-west9' is unreachable."}}
+    route(compute_fake, routers=partial)
+    code, evidence, status = compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and "compute.routers.aggregatedList" in status["error"] and "us-west9" in status["error"]
+    assert status["code"] == "target_unreachable"
+    summary = evidence["summary"]
+    assert summary["routers_readable"] is False and summary["network_paths_out_complete"] is False
+    assert evidence["results"]["routers"] == [] and "nat_gateway" not in summary["network_paths_out"]
+
+
+def test_a_denied_network_list_leaves_the_paths_incomplete(compute_fake, monkeypatch, tmp_path):
+    route(compute_fake, networks=permission_denied("compute.networks.list"))
+    code, evidence, _status = compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1
+    summary = evidence["summary"]
+    assert summary["compute_api_readable"] is False and summary["routes_readable"] is True
+    # The peerings were not read, so the list of paths may be short.
+    assert summary["network_paths_out_complete"] is False and summary["total_peerings"] == 0
+
+
+def test_a_role_with_only_the_0_1_0_permissions_fails_and_keeps_the_0_1_0_evidence(compute_fake, monkeypatch, tmp_path):
+    new_calls = ["routes", "vpn_tunnels", "vpn_gateways", "target_vpn_gateways", "routers", "interconnect_attachments"]
+    route(compute_fake, **{key: permission_denied(f"compute.{key}.list") for key in new_calls})
+    code, evidence, status = compute_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status["code"] == "not_authorized"
+    assert sorted(f["operation"] for f in evidence["metadata"]["api_failures"]) == sorted(set(METHODS) - {
+        "compute.networks.list", "compute.subnetworks.aggregatedList"})
+    summary = evidence["summary"]
+    assert summary["compute_api_readable"] is True and (summary["total_networks"], summary["total_subnets"]) == (2, 1)
+    assert [n["name"] for n in evidence["results"]["networks"]] == ["isolated", "vpc"]
+    assert summary["network_paths_out_complete"] is False
 
 
 def test_a_misnamed_region_field_fails_instead_of_reading_as_none(compute_fake, monkeypatch):

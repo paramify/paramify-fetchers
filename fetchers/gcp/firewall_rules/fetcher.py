@@ -20,6 +20,7 @@ Ported from Prowler's GCP compute service (Apache-2.0). The firewall policy part
 not in Prowler; its fields come from the Compute Engine v1 resources directly.
 """
 
+import ipaddress
 import logging
 import os
 import sys
@@ -31,6 +32,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 from gcp_common import (  # noqa: E402
     Collector,
+    IncompleteList,
     basename,
     build_payload,
     coverage_percentage,
@@ -75,8 +77,9 @@ SENSITIVE_PORTS = {
 }
 
 # Protocols a port number is meaningful for; `all` is handled separately. Every
-# SENSITIVE_PORTS entry is TCP, matching Prowler's tcp-only port matching.
-_PORT_PROTOCOLS = ("tcp",)
+# SENSITIVE_PORTS entry is TCP, matching Prowler's tcp-only port matching. The API
+# takes a protocol by name "or the IP protocol number", so TCP is also "6".
+_PORT_PROTOCOLS = ("tcp", "6")
 
 
 # --- pure transforms ---
@@ -246,6 +249,26 @@ def layer4_config(entry: dict) -> dict:
     }
 
 
+def is_any_address(cidr) -> bool:
+    """True for a range that holds every address: 0.0.0.0/0, ::/0, or another spelling of either."""
+    text = str(cidr or "").strip()
+    if text in INTERNET_RANGES:
+        return True
+    try:
+        return ipaddress.ip_network(text, strict=False).prefixlen == 0
+    except ValueError:
+        return False
+
+
+# Actions that hand a packet on or drop it. Every other action lets the connection in:
+# "allow", and "apply_security_profile_group", which sends it through layer 7 inspection
+# and then delivers it. An action this code does not know is not assumed to be harmless.
+_NON_ADMITTING_ACTIONS = frozenset({"deny", "goto_next"})
+
+# What a rule with no layer 4 configuration matches: every protocol and every port.
+_ALL_PROTOCOLS = {"protocol": "all", "ports": [], "all_ports": True}
+
+
 def _secure_tags(tags) -> list[str]:
     return sorted(str(first(t, "name")) for t in (tags or []) if first(t, "name"))
 
@@ -265,16 +288,22 @@ def policy_rule_record(
     `network` is the network of this project the rule reaches; None for a rule of a
     policy that is associated with no network, which enforces nothing.
 
-    The exposure fields are computed as for a VPC rule: an enabled INGRESS rule whose
-    action is exactly "allow" and whose source IP ranges hold 0.0.0.0/0 or ::/0. Two
-    things differ, both because the API differs. "goto_next" (and
-    "apply_security_profile_group") is not "allow": every policy ends in goto_next
-    rules from 0.0.0.0/0 that only hand the packet on. And a source network type of
-    NON_INTERNET, INTRA_VPC or VPC_NETWORKS keeps the rule off the internet even with
-    an any-address range.
+    The exposure fields are computed as for a VPC rule: an enabled INGRESS rule that
+    lets connections in and whose source IP ranges hold 0.0.0.0/0 or ::/0. Three
+    things differ, because the API differs. "goto_next" lets nothing in: every policy
+    ends in goto_next rules from 0.0.0.0/0 that only hand the packet on. Every action
+    other than "deny" and "goto_next" does let the connection in, so
+    "apply_security_profile_group" (layer 7 inspection, then delivery) counts like
+    "allow". A source network type of NON_INTERNET, INTRA_VPC or VPC_NETWORKS keeps the
+    rule off the internet even with an any-address range. And a rule with no layer 4
+    configuration matches every protocol and port (Google: "If you omit Layer 4
+    configuration information, the firewall policy rule applies to all protocols and
+    all destination ports"), so it is judged as protocol "all".
     """
     match = first(rule, "match") or {}
     layer4 = [layer4_config(c) for c in (first(match, "layer4Configs", "layer4_configs") or [])]
+    # What the port verdicts are computed from; `layer4_configs` keeps the list as returned.
+    effective_layer4 = layer4 or [_ALL_PROTOCOLS]
     source_ranges = sorted(first(match, "srcIpRanges", "src_ip_ranges") or [])
     destination_ranges = sorted(first(match, "destIpRanges", "dest_ip_ranges") or [])
     source_network_type = first(
@@ -293,17 +322,21 @@ def policy_rule_record(
     target_service_accounts = sorted(
         first(rule, "targetServiceAccounts", "target_service_accounts") or []
     )
+    target_type = first(rule, "targetType", "target_type")
+    target_forwarding_rules = sorted(
+        basename(r) for r in (first(rule, "targetForwardingRules", "target_forwarding_rules") or [])
+    )
     direction = first(rule, "direction")
     action = first(rule, "action")
     disabled = bool(first(rule, "disabled"))
     applies = network is not None
 
     ingress = str(direction or "").upper() == "INGRESS"
-    allow = str(action or "").lower() == "allow"
-    from_internet = bool(INTERNET_RANGES & set(source_ranges)) and (
+    admits = str(action or "").lower() not in _NON_ADMITTING_ACTIONS
+    from_internet = any(is_any_address(r) for r in source_ranges) and (
         str(source_network_type or "").upper() not in _NON_INTERNET_NETWORK_TYPES
     )
-    exposing = ingress and allow and from_internet and not disabled and applies
+    exposing = ingress and admits and from_internet and not disabled and applies
 
     return {
         # --- where the rule comes from ---
@@ -323,6 +356,11 @@ def policy_rule_record(
         "enforced": applies and not disabled,
         "action": action,
         "layer4_configs": layer4,
+        # True when the rule is not limited by protocol or port: no layer 4
+        # configuration at all, or one whose protocol is "all".
+        "all_protocols_and_ports": any(
+            str(c["protocol"] or "").lower() == "all" for c in effective_layer4
+        ),
         "source_ranges": source_ranges,
         "destination_ranges": destination_ranges,
         "source_secure_tags": _secure_tags(first(match, "srcSecureTags", "src_secure_tags")),
@@ -345,8 +383,16 @@ def policy_rule_record(
         "target_service_accounts": target_service_accounts,
         # A hierarchical rule can be limited to named networks; empty means all of them.
         "target_resources": sorted(first(rule, "targetResources", "target_resources") or []),
-        "target_type": first(rule, "targetType", "target_type"),
-        "applies_to_all_instances": not target_secure_tags and not target_service_accounts,
+        # INSTANCES (the default when absent) or INTERNAL_MANAGED_LB: the proxies of
+        # internal load balancers, narrowed by target_forwarding_rules when given.
+        "target_type": target_type,
+        "target_forwarding_rules": target_forwarding_rules,
+        "applies_to_all_instances": (
+            not target_secure_tags
+            and not target_service_accounts
+            and not target_forwarding_rules
+            and str(target_type or "INSTANCES").upper() == "INSTANCES"
+        ),
         "source_includes_internet": from_internet,
         # Sources named some other way than by IP range. The any-address test above
         # cannot see these, and a country list or an FQDN can still be most of the internet.
@@ -355,12 +401,12 @@ def policy_rule_record(
             or str(source_network_type or "").upper() == "INTERNET"
         ),
         "open_to_internet": exposing,
-        "exposes_all_ports": exposing and rules_cover_every_port(layer4),
+        "exposes_all_ports": exposing and rules_cover_every_port(effective_layer4),
         "internet_exposed_sensitive_services": sorted(
             {
                 service
                 for port, service in SENSITIVE_PORTS.items()
-                if rules_cover_port(layer4, port)
+                if rules_cover_port(effective_layer4, port)
             }
         )
         if exposing
@@ -661,14 +707,15 @@ def summarize_policies(
         "policy_internet_open_rules_applying_to_all_instances": sum(
             1 for r in applying if r["open_to_internet"] and r["applies_to_all_instances"]
         ),
-        # Enabled ingress allow rules that name a source by country, FQDN, address
-        # group, threat list or the INTERNET network type: exposure the range test cannot see.
+        # Enabled ingress rules that let connections in (any action but deny and
+        # goto_next) and name a source by country, FQDN, address group, threat list or
+        # the INTERNET network type: exposure the range test cannot see.
         "policy_ingress_allow_rules_with_sources_not_named_by_range": sum(
             1
             for r in applying
             if r["enforced"]
             and str(r["direction"] or "").upper() == "INGRESS"
-            and str(r["action"] or "").lower() == "allow"
+            and str(r["action"] or "").lower() not in _NON_ADMITTING_ACTIONS
             and r["source_named_other_than_by_range"]
         ),
         "policy_rules_with_logging_enabled": sum(1 for r in applying if r["logging_enabled"]),
@@ -733,6 +780,29 @@ def collect_firewall_rules(project, creds, collector: Collector) -> list[dict] |
     return sorted(records, key=lambda r: (r.get("network") or "", r.get("name") or ""))
 
 
+# Warning codes on one scope of an aggregatedList that mean its resources are missing
+# from the answer. NO_RESULTS_ON_PAGE, the usual one, only says the scope holds none.
+_PARTIAL_SCOPE_WARNINGS = frozenset(
+    {"UNREACHABLE", "PARTIAL_SUCCESS", "NOT_CRITICAL_ERROR", "LIST_OVERHEAD_QUOTA_EXCEED"}
+)
+
+
+def refuse_partial_scope(scope, scoped) -> None:
+    """Raise when Compute marks one scope of an aggregatedList as not fully read.
+
+    The call is made without returnPartialSuccess, so Google documents a failure in
+    that case; this is for the answer that comes back 200 with the scope marked anyway.
+    A short list must never be taken for the whole one.
+    """
+    warning = getattr(scoped, "warning", None)
+    code = str(getattr(warning, "code", "") or "")
+    if code in _PARTIAL_SCOPE_WARNINGS:
+        raise IncompleteList(
+            f"the aggregated list is incomplete: scope {scope} answered {code}"
+            f" ({getattr(warning, 'message', '') or 'no message'})"
+        )
+
+
 def collect_network_firewall_policies(project, creds, collector: Collector) -> list[dict] | None:
     """Every network firewall policy of the project, global and regional, as raw dicts with their rules.
 
@@ -744,7 +814,8 @@ def collect_network_firewall_policies(project, creds, collector: Collector) -> l
     def _list():
         client = compute_v1.NetworkFirewallPoliciesClient(credentials=creds)
         out = []
-        for _scope, scoped in client.aggregated_list(project=project):
+        for scope, scoped in client.aggregated_list(project=project):
+            refuse_partial_scope(scope, scoped)
             # Plain attribute access: a wrong field name must raise, not read as "none".
             for policy in scoped.firewall_policies:
                 out.append(compute_v1.FirewallPolicy.to_dict(policy))

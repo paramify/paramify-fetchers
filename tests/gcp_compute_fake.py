@@ -6,6 +6,19 @@ and parses each answer: a method that does not exist, a wrong URL, a REST field 
 exercised. Every request is also matched to a method of Google's API description, which is how a test says exactly
 which API methods a fetcher called.
 
+What it also checks, because the client library would not: every canned 200 answer holds only fields that the
+method's response schema defines (the library silently drops a misspelled field, which would then read as "not set"),
+and a request that follows a page with a nextPageToken carries that token.
+
+What it cannot check, so a test built on it can pass where the real API would not:
+  - which scopes (global, regions, zones) a real aggregatedList returns: `aggregated()` files an item under whatever
+    its own `region` / `zone` says, for every resource kind;
+  - the OAuth scope: the credentials are anonymous. `scopes_asked` records what the fetcher asked for, and
+    `assert_clean()` does not compare it with the scopes the method lists (cloud-platform.read-only is in none of
+    the Compute lists, and the 0.1.0 fetchers ran with it);
+  - IAM: an answer is whatever the test routes, whatever permission the real call would need;
+  - values: an enum value or a URL shape the API never sends is served as given.
+
 Needs the gcp extra. Take the `compute_fake` fixture below (import it into the test module), which skips without it.
 The discovery-client counterpart is tests/gcp_fake.py.
 """
@@ -19,18 +32,68 @@ from urllib.parse import urlencode, urlsplit
 
 import pytest
 
-from tests.gcp_fake import ApiError, _document, _methods
+from tests.gcp_fake import ApiError, _document, _methods, unknown_fields
 
 API_ROOT = "https://compute.googleapis.com/compute/v1/"
 
 
-def _method_patterns() -> list[tuple[re.Pattern, str, str]]:
-    """(path regex, HTTP method, method id) for every Compute v1 method, longest path first."""
+def _method_patterns() -> list[tuple[re.Pattern, str, str, str | None]]:
+    """(path regex, HTTP method, method id, response schema) for every Compute v1 method, longest path first."""
     found = []
     for method_id, method in _methods("compute", "v1").items():
         path = re.sub(r"\\\{[^}]+\\\}", "[^/]+", re.escape(method["path"]))
-        found.append((re.compile(f"^{path}$"), method["httpMethod"], method_id))
+        response = (method.get("response") or {}).get("$ref")
+        found.append((re.compile(f"^{path}$"), method["httpMethod"], method_id, response))
     return sorted(found, key=lambda item: -len(item[0].pattern))
+
+
+def filled(schema: str, *, max_depth: int = 6) -> dict:
+    """A REST resource of `schema` with every field the API description defines set, nested ones included.
+
+    Each free string is "<<path>>" (its own path in the resource), so a test can say exactly which field a value in
+    the evidence came from, and prove that a secret-bearing field never gets there. Enums take their first value.
+    """
+    schemas = _document("compute", "v1")["schemas"]
+
+    def value(spec: dict, path: str, depth: int):
+        if "$ref" in spec:
+            return obj(spec["$ref"], path, depth + 1) if depth < max_depth else None
+        kind = spec.get("type")
+        if kind == "string":
+            if spec.get("enum"):
+                return spec["enum"][0]
+            if spec.get("format") in ("int64", "uint64"):
+                return "7"
+            if spec.get("format") == "byte":
+                return "PDw="
+            return f"<<{path}>>"
+        if kind == "boolean":
+            return True
+        if kind in ("integer", "number"):
+            return 7
+        if kind == "array":
+            item = value(spec["items"], f"{path}[]", depth)
+            return [] if item is None else [item]
+        if kind == "object":
+            extra = spec.get("additionalProperties")
+            if spec.get("properties"):
+                return {k: v for k, v in ((k, value(sub, f"{path}.{k}", depth + 1)) for k, sub in spec["properties"].items())
+                        if v is not None} if depth < max_depth else None
+            if extra:
+                item = value(extra, f"{path}{{}}", depth)
+                return {} if item is None else {"key": item}
+            return {}
+        return None
+
+    def obj(name: str, path: str, depth: int) -> dict:
+        out = {}
+        for key, spec in schemas[name].get("properties", {}).items():
+            item = value(spec, f"{path}.{key}", depth)
+            if item is not None:
+                out[key] = item
+        return out
+
+    return obj(schema, schema, 0)
 
 
 def scoped_list_key(scoped_list_schema: str) -> str:
@@ -88,6 +151,10 @@ class FakeCompute:
         self.method_ids: list[str] = []    # discovery method ids in call order, e.g. "compute.routes.list"
         self.unrouted: list[str] = []
         self.unknown_methods: list[str] = []
+        self.unknown_response_fields: list[str] = []   # canned fields the method's response schema does not define
+        self.paging_errors: list[str] = []             # a page asked for without the token the last page gave
+        self.scopes_asked: list[list[str] | None] = []  # recorded only; see the module docstring
+        self._next_token: dict[int, str | None] = {}
         self._patterns = _method_patterns()
 
     def on(self, pattern: str, *responses: Any) -> "FakeCompute":
@@ -104,20 +171,30 @@ class FakeCompute:
         path = urlsplit(url).path[len(urlsplit(API_ROOT).path):]
         call = f"{path}?{query}" if query else path
         self.calls.append(call)
-        for regex, http_method, method_id in self._patterns:
+        response_schema = None
+        for regex, http_method, method_id, schema in self._patterns:
             if http_method == method and regex.match(path):
                 self.method_ids.append(method_id)
+                response_schema = schema
                 break
         else:
             self.unknown_methods.append(f"{method} {path}")
-        for pattern, responses in self._routes:
+        for index, (pattern, responses) in enumerate(self._routes):
             if pattern.search(call):
                 canned = responses.pop(0) if len(responses) > 1 else responses[0]
+                expected = self._next_token.get(index)
+                sent = dict(params).get("pageToken") if not isinstance(params, dict) else params.get("pageToken")
+                if expected and sent != expected:
+                    self.paging_errors.append(f"{call}: expected pageToken={expected}")
+                self._next_token[index] = canned.get("nextPageToken") if isinstance(canned, dict) else None
                 break
         else:
             self.unrouted.append(call)
             canned = ApiError(400, f"gcp_compute_fake has no route for {method} {call}")
         status, payload = (canned.status, canned.body) if isinstance(canned, ApiError) else (200, canned)
+        if status == 200 and response_schema:
+            self.unknown_response_fields += [
+                f"{self.method_ids[-1]}: {field}" for field in unknown_fields("compute", "v1", response_schema, payload)]
         response = requests.Response()
         response.status_code = status
         response._content = json.dumps(payload).encode()
@@ -131,7 +208,12 @@ class FakeCompute:
 
         fake = self
         monkeypatch.setattr(AuthorizedSession, "request", lambda session, method, url, **kw: fake._request(session, method, url, **kw))
-        monkeypatch.setattr(module, "credentials", lambda scopes=None: AnonymousCredentials())
+
+        def credentials(scopes=None):
+            fake.scopes_asked.append(list(scopes) if scopes else None)
+            return AnonymousCredentials()
+
+        monkeypatch.setattr(module, "credentials", credentials)
         return self
 
     def run_main(self, module, monkeypatch, tmp_path, project: str | None = "proj-a", environment: str | None = None):
@@ -155,9 +237,13 @@ class FakeCompute:
         return code, evidence, status
 
     def assert_clean(self) -> None:
-        """Every request had a route and is a method of the Compute v1 API description."""
+        """Every request had a route and is a method of the Compute v1 API description, every canned answer used
+        only fields its response schema defines, and every later page was asked for with the token of the one before."""
         assert not self.unrouted, f"requests with no route: {self.unrouted}"
         assert not self.unknown_methods, f"requests that match no Compute v1 method: {self.unknown_methods}"
+        assert not self.unknown_response_fields, (
+            f"canned answers hold fields the API does not define: {sorted(set(self.unknown_response_fields))}")
+        assert not self.paging_errors, f"pages asked for without the previous page's token: {self.paging_errors}"
 
 
 @pytest.fixture(name="compute_fake")
