@@ -1,5 +1,5 @@
 name: aws_eks_least_privilege
-version: 0.2.0
+version: 0.2.1
 description: For each EKS cluster, collects the logging settings, add-ons and the IAM roles that workloads get through IRSA trust policies and pod-identity associations, with an account summary.
 category: aws
 

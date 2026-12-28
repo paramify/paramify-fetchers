@@ -36,9 +36,6 @@ _RESP="$(mktemp -t aws_secrets_manager_rotation_resp.XXXXXX)"
 _POLICIES="$(mktemp -t aws_secrets_manager_rotation_policies.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_API_FAILURES" "$_ERR" "$_ARNS" "$_RESP" "$_POLICIES"' EXIT
 
-log_info() { printf '%s INFO aws_secrets_manager_rotation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_secrets_manager_rotation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 # record_failure <operation> <reason> -- one failed call, for the runner and for
 # metadata.api_failures. The error text is what the call left in $_ERR.
 record_failure() {

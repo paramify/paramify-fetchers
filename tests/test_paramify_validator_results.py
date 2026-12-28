@@ -445,6 +445,32 @@ def test_an_evidence_set_with_no_id_fails_the_read(api, tmp_path):
     assert evidence["summary"]["failing_results"] is None
 
 
+def test_ids_are_sent_as_one_path_segment(api, tmp_path):
+    api.validators.append({"id": "../../projects?", "name": "V", "type": "AUTOMATED"})
+    api.validator_tags["..%2F..%2Fprojects%3F"] = ["Security"]
+    api.evidence_set("x/../../projects?", ["../../projects?"])
+    api.artifacts["x%2F..%2F..%2Fprojects%3F"] = [artifact("x", 1, {"../../projects?": "PASS"})]
+    rc, evidence, _ = run(tmp_path)
+    assert rc == 0
+    assert [c for c in api.calls if "projects" in c] == ["/custom-tags/validators/..%2F..%2Fprojects%3F",
+                                                        "/evidence/x%2F..%2F..%2Fprojects%3F/artifacts"]
+    assert [(r["validator_id"], r["evidence_set_id"], r["result"]) for r in evidence["results"]] == [
+        ("../../projects?", "x/../../projects?", "PASS")]
+
+
+@pytest.mark.parametrize("bad", [".", ".."])
+def test_a_dot_id_is_never_requested(api, tmp_path, bad):
+    api.validator("v", tags=["Security"])
+    api.validator(bad, tags=["Security"])
+    api.evidence_set("a", ["v"], artifacts=[artifact("x", 1, {"v": "PASS"})])
+    api.evidence_set(bad, ["v"])
+    rc, evidence, status = run(tmp_path)
+    assert rc == 1 and status["code"] == "partial_failure"
+    assert evidence["summary"]["validator_tags_unread"] == 1
+    assert evidence["summary"]["pairs_checked"] == 1
+    assert not [c for c in api.calls if f"/{bad}" in c]
+
+
 def one_pair(api, frequency, artifacts, vtype="AUTOMATED"):
     api.validator("v", tags=["Security"], vtype=vtype)
     api.evidence_set("s", ["v"], frequency=frequency, artifacts=artifacts)

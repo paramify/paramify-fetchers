@@ -36,7 +36,8 @@ log_info() { printf '%s INFO k8s_eks_pod_inventory %s\n' "$(date -u +'%Y-%m-%d %
 # Per-run kubeconfig, the CLI error text behind each failure, and the shared
 # failure path (report_failure writes the reason to $FETCHER_STATUS_FILE).
 source "$(dirname "$0")/../_shared/eks.sh"
-trap 'rm -f "$_FETCHER_TMP_JSON"; eks_cleanup' EXIT
+_CLUSTER_NAMES="$(mktemp -t k8s_eks_pod_inventory_cluster_names.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_CLUSTER_NAMES"; eks_cleanup' EXIT
 
 echo "[]" > "$OUTPUT_JSON"
 
@@ -48,6 +49,7 @@ fi
 any_cluster_successful=false
 error_occurred=false
 
+echo "$clusters" | jq -r '.[]' > "$_CLUSTER_NAMES"
 while read -r cluster; do
     log_info "Fetching pods for cluster $cluster"
 
@@ -74,7 +76,7 @@ while read -r cluster; do
     }]')
 
     jq --argjson newData "$pod_data" '. + $newData' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
-done < <(echo "$clusters" | jq -r '.[]')
+done < "$_CLUSTER_NAMES"
 
 if [ "$any_cluster_successful" = false ]; then
     eks_report_failure "No clusters were successfully processed" ""

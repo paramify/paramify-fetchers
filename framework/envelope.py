@@ -10,9 +10,10 @@ adds the envelope, not the fetcher. See docs/envelope_guide.md.
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, NoReturn
+from typing import Any, Dict, NoReturn, Optional
 
 from framework import inventory
+from framework.code_stamp import CodeStamp, unknown
 from framework.contract import Fetcher, InvocationResult, pipeline_dict
 
 logger = logging.getLogger("framework.envelope")
@@ -23,6 +24,7 @@ _ERROR_TAIL_CHARS = 4000
 # not just the boolean.
 ENVELOPE_KEYS = {"schema_version", "metadata", "payload"}
 _ENVELOPE_KEYS = ENVELOPE_KEYS  # back-compat for in-module use
+_NO_STAMP = unknown("the caller passed no code stamp")
 
 
 def _invalid_json_constant(value: str) -> NoReturn:
@@ -34,7 +36,9 @@ def is_enveloped(obj) -> bool:
     return isinstance(obj, dict) and _ENVELOPE_KEYS <= set(obj.keys())
 
 
-def build_metadata(result: InvocationResult, fetcher: Fetcher, run_id: str) -> dict:
+def build_metadata(
+    result: InvocationResult, fetcher: Fetcher, run_id: str, code: Optional[CodeStamp] = None,
+) -> dict:
     meta: Dict[str, Any] = {
         "fetcher_name": result.fetcher_name,
         "fetcher_version": result.fetcher_version,
@@ -77,12 +81,14 @@ def build_metadata(result: InvocationResult, fetcher: Fetcher, run_id: str) -> d
     # Only when a referenced list held no patterns, so a missing variable shows in the evidence, not only in the notes.
     if result.config_patterns_unread:
         meta["config_patterns_unread"] = result.config_patterns_unread
+    # Which code ran (framework/code_stamp.py). Last, so nothing above moves.
+    meta.update((code or _NO_STAMP).fields())
     return meta
 
 
 def wrap_outputs(
     result: InvocationResult, fetcher: Fetcher, run_id: str, run_dir: Path,
-    skip: frozenset = frozenset(),
+    skip: frozenset = frozenset(), code: Optional[CodeStamp] = None,
 ) -> None:
     """Wrap each JSON output file from one invocation in an envelope, in place.
 
@@ -106,7 +112,7 @@ def wrap_outputs(
     if fetcher.is_issue_report:
         return
 
-    meta = build_metadata(result, fetcher, run_id)
+    meta = build_metadata(result, fetcher, run_id, code)
     for name in result.outputs:
         if not name.endswith(".json") or name in skip:
             continue

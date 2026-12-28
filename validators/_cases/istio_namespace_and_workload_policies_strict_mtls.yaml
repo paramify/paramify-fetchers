@@ -1,0 +1,41 @@
+validator: istio_namespace_and_workload_policies_strict_mtls
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_checks": [{"namespace": "app", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}, {"namespace": "app", "policy": "webhook", "check": "policy_mode", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}, {"namespace": "web", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}], "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'
+
+  - name: port_exception_does_not_fail
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_checks": [{"namespace": "app", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}, {"namespace": "app", "policy": "webhook", "check": "policy_mode", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}, {"namespace": "app", "policy": "webhook", "check": "port_mode", "port": "8443", "mode": "PERMISSIVE", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": false}, {"namespace": "web", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}], "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'
+
+  - name: namespace_default_permissive
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_checks": [{"namespace": "app", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}, {"namespace": "web", "policy": "", "check": "namespace_default", "port": "", "mode": "PERMISSIVE", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": false}], "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'
+
+  - name: namespace_default_unknown
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_checks": [{"namespace": "app", "policy": "", "check": "namespace_default", "port": "", "mode": "UNKNOWN", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": false}, {"namespace": "web", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}], "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'
+
+  - name: workload_policy_permissive
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_checks": [{"namespace": "app", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}, {"namespace": "app", "policy": "webhook", "check": "policy_mode", "port": "", "mode": "PERMISSIVE", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": false}, {"namespace": "web", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}], "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'
+
+  - name: required_namespace_missing
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_checks": [{"namespace": "app", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}, {"namespace": "gone", "policy": "", "check": "namespace_exists", "port": "", "mode": "UNKNOWN", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": false}], "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'
+
+  - name: none_audited
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_checks": [], "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'
+
+  - name: list_unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_checks": null, "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'
+
+  - name: list_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_facts": [{"namespace": "app", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}, {"namespace": "web", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "passed": true}], "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'
+
+  - name: passed_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"collection_errors": [], "namespace_checks": [{"namespace": "app", "default_mode": "STRICT", "strict": true, "gaps": []}], "mtls_checks": [{"namespace": "app", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "ok": true}, {"namespace": "web", "policy": "", "check": "namespace_default", "port": "", "mode": "STRICT", "policy_default_mode": "STRICT", "selector_app": "", "selector_label_count": 0, "ok": true}], "scope": {"required_namespaces": []}, "summary": {"expected_namespaces": 2, "unapproved_port_count": 0}}}'

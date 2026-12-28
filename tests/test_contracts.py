@@ -240,7 +240,6 @@ TEXT_FORMAT_PENDING = (
     "aws/apigateway_tls_enforcement",
     "aws/athena_encryption_status",
     "aws/auto_scaling_high_availability",
-    "aws/backup_recovery_high_availability",
     "aws/block_storage_encryption_status",
     "aws/cloudformation_drift",
     "aws/cloudfront_distribution_security",
@@ -281,7 +280,6 @@ TEXT_FORMAT_PENDING = (
     "aws/inspector_vulnerability_scanning",
     "aws/kafka_encryption_status",
     "aws/kinesis_encryption_status",
-    "aws/load_balancer_encryption_status",
     "aws/load_balancer_high_availability",
     "aws/macie_data_discovery",
     "aws/memorydb_encryption_status",
@@ -332,10 +330,6 @@ TEXT_FORMAT_PENDING = (
     "datadog/incident_timelines",
     "datadog/incidents_list",
     "datadog/infra_agent_checks",
-    "datadog/log_archives",
-    "datadog/log_indexes",
-    "datadog/log_pipelines",
-    "datadog/monitors_list",
     "datadog/siem_configuration",
     "datadog/siem_detection_rules",
     "datadog/siem_signals",
@@ -397,7 +391,6 @@ TEXT_FORMAT_PENDING = (
     # k8s
     "k8s/eks_microservice_segmentation",
     "k8s/eks_pod_inventory",
-    "k8s/kubectl_security",
     # knowbe4
     "knowbe4/developer_specific_training",
     "knowbe4/discovery_beta",
@@ -422,7 +415,6 @@ TEXT_FORMAT_PENDING = (
     "rippling/current_employees",
     "rippling/devices",
     # sentinelone
-    "sentinelone/activities",
     "sentinelone/agents",
     "sentinelone/cloud_detection_rules",
     "sentinelone/user_config",

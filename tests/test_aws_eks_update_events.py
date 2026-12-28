@@ -17,9 +17,9 @@ import pytest
 
 from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 FETCHER = "eks_update_events"
 EVENT_NAMES = ["UpdateClusterVersion", "UpdateNodegroupVersion", "UpdateNodegroupConfig",

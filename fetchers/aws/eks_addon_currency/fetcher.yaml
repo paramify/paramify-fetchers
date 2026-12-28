@@ -1,5 +1,5 @@
 name: aws_eks_addon_currency
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: Reports each EKS managed add-on's version against the default version for its cluster's Kubernetes version, so add-ons cannot fall behind between cluster upgrades.
 category: aws

@@ -1,19 +1,18 @@
 key: zendesk_category_recent_article_created
-name: Zendesk Help Center Category New Article Within 30 Days
+name: Zendesk Help Center Category New Article In The Freshness Window
 type: AUTOMATED
 role: configuration
 statement: >-
-  Asserts that payload.summary.days_since_last_created is present as a
-  non-negative integer from 0 to 30, meaning at least one new public non-draft
-  article was created in the Zendesk Help Center category within the last 30
-  days (30-day release-notes cadence policy). Substantiates Documentation Update
-  After Change (SC-04-04-13-08) and KSI-CMT-LMC. Uses created_at rather than
-  updated_at so edits to older articles do not satisfy the check. Does not prove
-  that every transformative product change has a matching release note, that the
-  content is accurate or complete, or that the collection run succeeded (covered
-  by collection_succeeded).
+  Asserts that payload.summary.articles_created_in_window is a positive integer,
+  meaning at least one new public non-draft article was created in the Zendesk
+  Help Center category inside the freshness window the fetcher recorded. The
+  window is the run's freshness_window_days setting. Supports KSI-CMT-LMC. Uses
+  created_at rather than updated_at so edits to older articles do not satisfy
+  the check. Does not prove that every transformative product change has a
+  matching release note, that the content is accurate or complete, or that the
+  collection run succeeded (covered by collection_succeeded).
 
-regex: '"days_since_last_created":\s*(?<days_since_last_created>30|[12]?\d)(?![\d.])'
+regex: '"articles_created_in_window":\s*[1-9]'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

@@ -25,10 +25,8 @@ _FAILURE_LOG="$(mktemp -t aws_cloudtrail_configuration_fail.XXXXXX)"
 _API_FAILURES="$(mktemp -t aws_cloudtrail_configuration_apifail.XXXXXX)"
 _CALL_ERR="$(mktemp -t aws_cloudtrail_configuration_err.XXXXXX)"
 _SELECTORS="$(mktemp -t aws_cloudtrail_configuration_selectors.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_API_FAILURES" "$_CALL_ERR" "$_SELECTORS" "$_AWS_ERR_LOG"' EXIT
-
-log_info() { printf '%s INFO aws_cloudtrail_configuration %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_cloudtrail_configuration %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+_TRAIL_LIST="$(mktemp -t aws_cloudtrail_configuration_trail_list.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_API_FAILURES" "$_CALL_ERR" "$_SELECTORS" "$_AWS_ERR_LOG" "$_TRAIL_LIST"' EXIT
 
 # record_failure <operation> <label> -- log a failed call for aws_finish, and for
 # metadata.api_failures with the error text the call left in $_CALL_ERR.
@@ -112,6 +110,7 @@ summary_json='{"trails":{}}'
 
 # Process each trail if any exist
 if [ "$(echo "$trails" | jq 'length')" -gt 0 ]; then
+    echo "$trails" | jq -c '.[]' > "$_TRAIL_LIST"
     while read -r trail; do
         trail_name=$(echo "$trail" | jq -r '.[0]')
         trail_arn=$(echo "$trail" | jq -r '.[1]')
@@ -197,7 +196,7 @@ if [ "$(echo "$trails" | jq 'length')" -gt 0 ]; then
 
         # Add trail summary to summary_json
         summary_json=$(echo "$summary_json" | jq --arg name "$trail_name" --argjson trailsum "$trail_summary" '.trails[$name] = $trailsum')
-    done < <(echo "$trails" | jq -c '.[]')
+    done < "$_TRAIL_LIST"
 fi
 
 # After processing all trails, create overall summary

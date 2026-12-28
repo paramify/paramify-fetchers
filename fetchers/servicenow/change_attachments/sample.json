@@ -1,0 +1,77 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "servicenow_change_attachments",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-18",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "attachments[]",
+      "records": 1,
+      "fields": {
+        "attachment_id": 1,
+        "metadata": 1,
+        "content_path": 1,
+        "content": 1
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "include_text": false,
+      "max_attachment_bytes": 104857600,
+      "list_pages": 1,
+      "next_since": "2026-12-03T21:58:00Z",
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "total_attachments": 1,
+      "attachments_without_id": 0,
+      "attachments_retrieved": 1,
+      "attachments_failed": 0,
+      "attachments_skipped_too_large": 0,
+      "attachments_with_text": 1,
+      "attachments_without_text": 0,
+      "attachments_empty": 0,
+      "attachments_text_truncated": 0,
+      "attachments_text_omitted": 0,
+      "attachments_size_mismatch": 0,
+      "attachments_size_unknown": 0,
+      "retrieved_percentage": 100,
+      "all_attachments_retrieved": true
+    },
+    "attachments": [
+      {
+        "attachment_id": "00000000000000000000000000000001",
+        "metadata": {
+          "attachmentId": "00000000000000000000000000000001",
+          "fileName": "Test Attachment.docx",
+          "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "sizeBytes": 13181.0,
+          "createdAt": "2026-12-03T22:47:40Z",
+          "createdBy": "example.user",
+          "changeSysId": "00000000000000000000000000000002",
+          "changeNumber": "CHG0041048",
+          "closedAt": "2026-12-03T21:58:00Z",
+          "ciName": "ca-alb-external",
+          "ciClass": "cmdb_ci_cloud_load_balancer",
+          "suggestedTitle": "CHG0041048 - Test Attachment.docx",
+          "contentPath": "/api/g_example/paramify_itsm/change_attachments/00000000000000000000000000000001/content"
+        },
+        "content_path": "/00000000000000000000000000000001/content",
+        "content": {
+          "status": "retrieved",
+          "reply_content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "bytes": 13181,
+          "expected_bytes": 13181,
+          "size_matches": true,
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000003",
+          "text_readable": true,
+          "text_source": "docx"
+        }
+      }
+    ]
+  }
+}

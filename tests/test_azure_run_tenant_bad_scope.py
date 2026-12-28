@@ -111,7 +111,6 @@ def test_a_bad_value_in_dotenv_writes_bad_config_evidence(run, monkeypatch, tmp_
     monkeypatch.setenv("AZURE_TARGET_SUBSCRIPTION_ONLY", "placeholder")
     monkeypatch.delenv("AZURE_TARGET_SUBSCRIPTION_ONLY")  # restored to unset after the test, as load_dotenv sets it
     monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "no-repo")
     (tmp_path / ".env").write_text("AZURE_TARGET_SUBSCRIPTION_ONLY=maybe\n")
     assert_bad_config(run(AZURE_SUBSCRIPTION_ID=SUB, AZURE_TENANT_ID=TENANT), TENANT, SUB)
 

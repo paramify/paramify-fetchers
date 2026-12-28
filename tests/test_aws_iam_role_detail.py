@@ -21,9 +21,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "iam_role_detail" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 # Keyed on "service operation" plus the policy the call names, so each policy
 # can answer differently. A dict with "error" is a failed call; responses are

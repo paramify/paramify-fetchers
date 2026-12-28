@@ -2,7 +2,7 @@
 
 Walks `fetchers/<category>/<short_name>/fetcher.yaml` and
 `comparators/<category>/<short_name>/fetcher.yaml`, skipping any directory that
-starts with `_` (e.g. _shared, _categories, _template).
+starts with `_` (e.g. _shared, _categories, _template) or is litter (code_stamp.is_litter).
 """
 
 import copy
@@ -15,6 +15,7 @@ from typing import Dict, Optional, Tuple
 from jsonschema import Draft202012Validator
 
 from framework import yaml_io
+from framework.code_stamp import is_litter
 from framework.contract import (
     DEFAULT_EVIDENCE_FREQUENCY,
     ConfigField,
@@ -27,7 +28,7 @@ from framework.contract import (
     Secret,
     TargetField,
 )
-from framework.issue_reports import reserved_config_schema
+from framework.issue_reports import reserved_config_schema, reserved_target_schema
 
 
 def _parse_config_schema(raw: Optional[dict]) -> dict:
@@ -52,10 +53,10 @@ def _parse_config_schema(raw: Optional[dict]) -> dict:
 
 def _fetcher_dirs(tree_root: Path):
     for category_dir in sorted(tree_root.iterdir()):
-        if not category_dir.is_dir() or category_dir.name.startswith("_"):
+        if not category_dir.is_dir() or category_dir.name.startswith("_") or is_litter(category_dir.name):
             continue
         for fetcher_dir in sorted(category_dir.iterdir()):
-            if fetcher_dir.is_dir() and not fetcher_dir.name.startswith("_"):
+            if fetcher_dir.is_dir() and not fetcher_dir.name.startswith("_") and not is_litter(fetcher_dir.name):
                 yield fetcher_dir
 
 
@@ -177,15 +178,16 @@ def _parse_secrets(raw) -> list:
 
 
 def _check_per_target_set(f: Fetcher) -> None:
-    """A per-target set needs a fetcher that fans out and feeds no pipeline (a pipeline
-    reads one set), and targets that can always fill it."""
+    """A per-target set needs a fetcher that fans out and uploads to evidence sets (an
+    evidence fetcher or an inventory, whose pipeline is attached to each target's set),
+    and targets that can always fill it."""
     where = f.path / "fetcher.yaml"
     if not f.supports_targets:
         raise ValueError(f"{where}: evidence_set.reference_id names target fields, "
                          "but the fetcher does not set supports_targets: true")
-    if f.is_pipeline or f.kind != "evidence":
-        raise ValueError(f"{where}: only an evidence fetcher can give each target its own "
-                         "evidence set; a pipeline reads one set")
+    if f.kind not in ("evidence", "inventory"):
+        raise ValueError(f"{where}: only an evidence or inventory fetcher can give each target "
+                         "its own evidence set")
     problems = f.evidence_set.target_problems(f.target_schema) if f.evidence_set else []
     if problems:
         raise ValueError(f"{where}: " + "; ".join(problems))
@@ -245,6 +247,10 @@ def _parse_fetcher(data: dict, path: Path) -> Fetcher:
         # The fetcher's own config wins on a name clash, matching every other
         # merge in the loader.
         config_schema = {**reserved_config_schema(), **config_schema}
+        if data.get("supports_targets"):
+            # Each target can name its own assessment, over the entry's.
+            target_schema = {**target_schema, **{n: f for n, f in reserved_target_schema().items()
+                                                 if n not in target_schema}}
 
     fetcher = Fetcher(
         name=data["name"],

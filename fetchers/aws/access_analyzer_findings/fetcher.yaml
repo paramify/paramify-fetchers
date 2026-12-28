@@ -1,5 +1,5 @@
 name: aws_access_analyzer_findings
-version: 0.3.0
+version: 0.3.1
 description: Lists IAM Access Analyzer analyzers with their type and status, the active external-access findings, and the active unused-access findings with the configured unused-access age.
 category: aws
 

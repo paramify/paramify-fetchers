@@ -75,3 +75,27 @@ def test_a_run_records_each_module_and_each_slow_test(tmp_path):
     assert set(recorded) == {"modules", "tests"}
     assert set(recorded["modules"]) | {t.split("::")[0] for t in recorded["tests"]} == {TARGET}
     assert all(seconds >= 1.0 for seconds in recorded["tests"].values())
+
+
+def _merge_tool():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("merge_shard_durations", REPO_ROOT / "tools" / "merge_shard_durations.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_shards_of_main_merge_into_one_file():
+    """Main records the deployed Python in two shards; a module split over both adds up."""
+    first = {"modules": {"tests/test_a.py": 1.25, "tests/test_b.py": 2.0}, "tests": {"tests/test_a.py::slow": 3.0}}
+    second = {"modules": {"tests/test_a.py": 0.75, "tests/test_c.py": 4.0}, "tests": {"tests/test_c.py::slow": 1.5}}
+
+    merged = _merge_tool().merge([first, second])
+
+    assert merged == {
+        "modules": {"tests/test_a.py": 2.0, "tests/test_b.py": 2.0, "tests/test_c.py": 4.0},
+        "tests": {"tests/test_a.py::slow": 3.0, "tests/test_c.py::slow": 1.5},
+    }
+    # The merged file is what --shard-durations reads.
+    assert list(merged) == ["modules", "tests"]

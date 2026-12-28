@@ -497,11 +497,13 @@ def fetchers():
     # manifest valid. One with required config that has no default (a portal URL,
     # a course list) would still be invalid, so it is skipped. The catalog lists a
     # category's secrets on each fetcher, but the category's config only in its
-    # platform block, so both lists are checked.
+    # platform block, so both lists are checked. At least one secret must be
+    # required: a fetcher whose secrets are all optional (AWS, which can use an
+    # instance role or profile) is valid with none set.
     with_secret = next(
         (
             f for cat_ in cat["categories"] for f in cat_["fetchers"]
-            if f["secrets"] and not f["supports_targets"]
+            if any(s.get("required") for s in f["secrets"]) and not f["supports_targets"]
             and not any(
                 c.get("required") and c.get("default") is None
                 for c in [*f["config"], *((cat_.get("platform") or {}).get("config") or [])]
@@ -742,6 +744,24 @@ def test_human_run_printer_emits_contract(capsys):
     assert "[FAIL] exit=1" in out and "target=t1" in out
     assert "_run_metadata.json → /tmp/run/_run_metadata.json" in out
     assert "SKIP  f3 (missing secret)" in err  # skips/errors go to stderr
+
+
+def test_run_shows_only_the_fetcher_lines_marked_notice(capsys):
+    from framework.cli import _human_run_printer, _print_notice
+    for cb in (_human_run_printer(), _print_notice):  # the second is what --json uses
+        for line in ("NOTICE: read the terms", "[region=a] NOTICE: hello", "working", "saw NOTICE: inline"):
+            cb({"event": "log_line", "fetcher": "f1", "line": line})
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert [ln.strip() for ln in captured.err.splitlines()] == ["NOTICE: read the terms", "[region=a] NOTICE: hello"]
+
+
+def test_human_run_printer_notes_an_unknown_code_stamp(capsys):
+    from framework.cli import _human_run_printer
+    cb = _human_run_printer()
+    cb({"event": "run_start", "run_id": "R1", "run_dir": "/tmp/run", "code_note": "code stamp unknown: why"})
+    cb({"event": "run_start", "run_id": "R2", "run_dir": "/tmp/run"})
+    assert capsys.readouterr().err.count("NOTE  code stamp unknown: why") == 1
 
 
 def test_human_run_printer_says_why_an_invocation_failed(capsys):

@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, Literal, Optional
 
+from framework.code_stamp import note_token
 from framework.contract import (
     DEFAULT_EVIDENCE_FREQUENCY,
     EVIDENCE_FREQUENCIES,
@@ -175,6 +176,9 @@ def artifact_note(metadata: Dict, *, entry_key: Optional[str] = None) -> str:
         f"run_id={metadata.get('run_id')}",
         f"status={metadata.get('status')}",
     ]
+    code = note_token(metadata)
+    if code:
+        parts.append(code)
     target = metadata.get("target")
     if target:
         parts.append(f"target={json.dumps(target, separators=(',', ':'))}")

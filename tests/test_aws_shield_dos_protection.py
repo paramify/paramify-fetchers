@@ -16,9 +16,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER = REPO_ROOT / "fetchers" / "aws" / "shield_dos_protection" / "fetcher.sh"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 # state: subscription ("ACTIVE", "INACTIVE", "none" for SubscriptionRequiredException,
 # "denied"), protections, attack_pages (a list of pages), attacks_denied, and

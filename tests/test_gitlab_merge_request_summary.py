@@ -310,6 +310,17 @@ def test_an_exact_heading_wins_over_an_earlier_partial_match():
     assert section["selected"] == ["C2"] and section["text"] is None
 
 
+def test_a_heading_or_rule_in_a_code_block_does_not_end_or_start_a_section():
+    settings = mrs.Settings(classification_heading="Change Classification",
+                            impact_analysis_heading="Security Impact Analysis")
+    description = ("~~~\n## Change Classification\n~~~\n\n## Security Impact Analysis\nThe check:\n\n```sh\n"
+                   "# no new ports\n---\n```\n\nNo new data flows.\n\n## Change Classification\n- [x] C3\n")
+    sections = mrs.read_description(description, settings)
+    assert sections["security_impact_analysis"]["text"] == (
+        "The check:\n\n```sh\n# no new ports\n---\n```\n\nNo new data flows.")
+    assert sections["classification"]["selected"] == ["C3"]
+
+
 @pytest.mark.parametrize("key, filled_in", [
     ("classification", False), ("security_impact_analysis", True), ("emergency_justification", True)])
 def test_none_answers_an_analysis_but_not_a_classification(key, filled_in):

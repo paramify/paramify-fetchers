@@ -36,7 +36,8 @@ log_info() { printf '%s INFO k8s_eks_microservice_segmentation %s\n' "$(date -u 
 # Per-run kubeconfig, the CLI error text behind each failure, and the shared
 # failure path (report_failure writes the reason to $FETCHER_STATUS_FILE).
 source "$(dirname "$0")/../_shared/eks.sh"
-trap 'rm -f "$_FETCHER_TMP_JSON"; eks_cleanup' EXIT
+_CLUSTER_NAMES="$(mktemp -t k8s_eks_microservice_segmentation_cluster_names.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_CLUSTER_NAMES"; eks_cleanup' EXIT
 
 echo '{
   "metadata": {
@@ -70,6 +71,7 @@ fi
 any_cluster_successful=false
 error_occurred=false
 
+echo "$clusters" | jq -r '.[]' > "$_CLUSTER_NAMES"
 while read -r cluster_name; do
     log_info "Processing cluster $cluster_name"
 
@@ -155,7 +157,7 @@ while read -r cluster_name; do
         jq '.summary.clusters.with_security_groups += 1' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
     fi
 
-done < <(echo "$clusters" | jq -r '.[]')
+done < "$_CLUSTER_NAMES"
 
 jq --arg total "$(echo "$clusters" | jq -r '. | length')" \
    '.summary.clusters.total = ($total | tonumber)' \

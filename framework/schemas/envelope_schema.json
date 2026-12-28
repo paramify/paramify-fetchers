@@ -94,6 +94,24 @@
           "type": "object",
           "description": "The pattern lists whose ${env:VAR} reference held no patterns, so the fetcher received each as an empty list, keyed by field: what the variable held. unset: the variable isn't set; empty: it is set to nothing, or only separators; none: it holds the word none, written to mean no patterns on purpose. Present only when at least one such list applies. See docs/config_injection_guide.md.",
           "additionalProperties": { "type": "string", "enum": ["unset", "empty", "none"] }
+        },
+        "code_commit": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|unknown)$",
+          "description": "The newest commit of the code that ran that is on github.com/paramify/paramify-fetchers: the merge-base of HEAD with the tracked branch on that repo, else with its main. Never a commit that is only local. Worked out by install.sh, paramify update or an image build, not by the run. unknown when no stamp was stored, or when the code has changed since it was stamped (code_dirty is then true). See docs/envelope_guide.md."
+        },
+        "code_local_commits": {
+          "description": "How many commits on top of code_commit touch fetchers/, comparators/ or framework/. unknown when code_commit is.",
+          "oneOf": [{ "type": "integer", "minimum": 0 }, { "const": "unknown" }]
+        },
+        "code_dirty": {
+          "description": "With a known code_commit: true when fetchers/, comparators/ or framework/ held uncommitted changes or files that are not in git, ignored ones included, when the code was stamped. With code_commit unknown: true when those folders have changed since the stamp, or when the framework that ran is not the one in this clone; else unknown.",
+          "oneOf": [{ "type": "boolean" }, { "const": "unknown" }]
+        },
+        "code_tag": {
+          "type": "string",
+          "pattern": "^v\\d+\\.\\d+\\.\\d+(-(alpha|beta|rc)(\\.\\d+)?)?$",
+          "description": "The release tag at code_commit (vX.Y.Z, or vX.Y.Z-beta, -alpha or -rc with an optional .N), without a paramify/ prefix. Present only when HEAD is code_commit itself. In a private copy, only a paramify/v* tag counts."
         }
       }
     },

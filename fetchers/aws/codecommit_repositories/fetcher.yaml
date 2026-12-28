@@ -1,5 +1,5 @@
 name: aws_codecommit_repositories
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: Lists every AWS CodeCommit repository in the region with its description, default branch, clone URLs, encryption key and creation and last-modified dates.
 category: aws

@@ -1,5 +1,5 @@
 name: splunk_alert_rules
-version: 0.1.0
+version: 0.1.1
 description: >-
   Every alert on a Splunk deployment: what it watches for, who it notifies, and
   how often it ran and fired.

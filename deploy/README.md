@@ -61,6 +61,11 @@ Three options, in order of preference:
    PARAMIFY_SECRETS_ID=paramify/fetchers/beta
    AWS_REGION=us-east-1
    ```
+   Each key must be a plain variable name (letters, digits and `_`), and each
+   value a string, number, boolean or null. The container stops at startup if a
+   key isn't one, or if it changes how programs run (`PATH`, `LD_*`, `BASH_ENV`,
+   `PYTHONPATH` and the like); set those on the container instead.
+
    The role needs `secretsmanager:GetSecretValue` on that secret. (The same role
    also serves as the AWS *fetchers'* identity — they don't use SM, they use the
    role directly via `auth.passthrough_env`.)
@@ -73,21 +78,44 @@ Three options, in order of preference:
 
 > Caveats for the long-running `scheduler`: SM is read once at container start, so
 > rotated secrets need a restart; and on the Debian image the cron env-snapshot
-> writes secrets to a file inside the container (`/tmp`). Both are reasons to
+> writes secrets to a file inside the container (in `/tmp`, readable only by the
+> container's user). Both are reasons to
 > prefer option 2 for production. The Wolfi image writes no snapshot (see
 > [Two images](#two-images-debian-and-wolfi)).
 
 ## 2. Build
 
 ```bash
-docker compose -f deploy/docker-compose.yml build
+PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+  docker compose -f deploy/docker-compose.yml build
 ```
+
+The first line stamps the image with the code it holds. The image has no `.git`,
+so the build passes in your clone's stamp: its newest commit on
+github.com/paramify/paramify-fetchers, the count of local commits on top, and
+whether `fetchers/`, `comparators/` or `framework/` have changes you haven't
+committed. Every envelope the image writes carries it (`code_commit` in the
+[envelope guide](../docs/envelope_guide.md)). The host needs `python3`, but not
+the project's virtualenv.
+
+Without that line, the image uses the stamp that `install.sh` or `paramify update`
+last stored in your clone, if the code hasn't changed since. If there is no stamp or
+the code has changed, the image still works, and each run says `code stamp unknown`
+and why. The build logs a warning too, but the default terminal view hides it; CI logs
+and `--progress=plain` show it, unless the step is cached. Rebuild after each pull or commit, so the image runs
+your code (and says so). Don't put `PARAMIFY_CODE_STAMP` in `deploy/.env`: compose
+would use it for every build and every run, and it would go stale.
+
+PowerShell can't run the two-line command above; use WSL or Git Bash. A plain
+`docker compose … build` still works in PowerShell: the image uses the stored stamp
+described above, or an unknown one.
 
 First build pulls `aws-cli`, `kubectl`, and (by default) `checkov`, so it takes a
 few minutes. For a faster local image without the checkov scanners:
 
 ```bash
-docker compose -f deploy/docker-compose.yml build --build-arg INSTALL_EXTRAS=tui
+PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+  docker compose -f deploy/docker-compose.yml build --build-arg INSTALL_EXTRAS=tui
 ```
 
 ### Two images: Debian and Wolfi
@@ -107,7 +135,8 @@ the same commands:
 To build the Wolfi image, set `PARAMIFY_DOCKERFILE` before you build:
 
 ```bash
-PARAMIFY_DOCKERFILE=Dockerfile.wolfi docker compose -f deploy/docker-compose.yml build
+PARAMIFY_DOCKERFILE=Dockerfile.wolfi PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+  docker compose -f deploy/docker-compose.yml build
 ```
 
 You can also put `PARAMIFY_DOCKERFILE=Dockerfile.wolfi` in `deploy/.env`. Both
@@ -216,8 +245,8 @@ EOF
 aws configure export-credentials --format env-no-export >> deploy/.env
 # deploy/.env is gitignored and never enters the image — injected at run time only.
 
-# 3. Build.
-pf build
+# 3. Build, with the code stamp (see "2. Build").
+PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" pf build
 
 # 4. Verify secret hydration BEFORE running anything real (prints presence, not the value).
 pf run --rm collector bash -lc '[ -n "$PARAMIFY_UPLOAD_API_TOKEN" ] && echo "secret loaded ✅" || echo "MISSING ❌"'
@@ -272,9 +301,11 @@ You don't SSH in — use Docker:
 | `Cannot connect to the Docker daemon` | Start Docker Desktop |
 | `[entrypoint] ERROR: cannot read secret …` | AWS creds expired → re-run the `aws configure export-credentials` line; or wrong `AWS_REGION` |
 | `AccessDenied … GetSecretValue` | Your identity lacks `secretsmanager:GetSecretValue` on that secret |
-| `secret … must be a flat JSON object` | The secret isn't `{"VAR":"value", …}` — fix its shape |
+| `secret … must be a flat JSON object` | The secret isn't `{"VAR":"value", …}` — fix its shape. Lists and nested objects are not accepted as values |
+| `… is not a valid variable name` / `… changes how programs run` | A key in the secret can't be used as an environment variable. Rename or remove the key that the message names |
 | Fetcher exits with "missing secret" | A `${env:VAR}` in the manifest has no matching key in the secret — align the names |
 | Evidence not on host | Run from the repo root so `./evidence` maps correctly |
+| `code stamp unknown: …` | The image was built without a stamp, with one made for other code, or on a host that couldn't stamp, or your clone has no stamp; the note says which. To see why, run `python3 -I framework/code_stamp.py` on the host. If it reports no stamp file, the folder isn't a git clone (for example a downloaded zip), so clone the repo and build from the clone. Then rebuild with the command in [2. Build](#2-build) |
 | `unzip` / `bad CRC` during image build (aws-cli step) | Corrupted download of the ~50MB AWS CLI zip — common on fresh Docker Desktop installs. Retry the build; if it persists, `docker builder prune -f` then rebuild. The Dockerfile retries and tests the zip before installing. |
 
 ## Running this in production

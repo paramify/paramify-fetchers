@@ -14,6 +14,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 QUALYS = ROOT / "fetchers/qualys"
 sys.path.insert(0, str(QUALYS / "_shared"))
+import qualys_was as qw  # noqa: E402
 from qualys_client import QualysError  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("qualys_was_findings_test", QUALYS / "was_findings/fetcher.py")
@@ -21,7 +22,7 @@ was = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(was)
 
 BASE = "https://qualysapi.qualys.com"
-FILTERS = was.criteria(["ACTIVE", "NEW"], ["VULNERABILITY"], [])
+FILTERS = qw.criteria(["ACTIVE", "NEW"], ["VULNERABILITY"], [])
 
 
 def finding(fid, status="ACTIVE", ignored=False, webapp=7):
@@ -69,7 +70,7 @@ def ok(**fields):
 
 def client(responses, sleeps=None):
     session = Session(responses)
-    c = was.WasClient(BASE, "user", "pass", session=session, retries=2, interval=0,
+    c = qw.WasClient(BASE, "user", "pass", session=session, retries=2, interval=0,
                       sleep=(sleeps.append if sleeps is not None else lambda _s: None))
     return c, session
 
@@ -80,10 +81,10 @@ def test_collects_every_page_and_sorts_by_id():
         ok(count=2, hasMoreRecords="true", lastId=20, data=[finding(20), finding(10)]),
         ok(count=1, hasMoreRecords="false", data=[finding(30)]),
     ])
-    findings, expected = was.collect(c, FILTERS, 2, 10, 100)
+    findings, expected = qw.collect(c, FILTERS, 2, 10, 100)
     assert expected == 3
     assert [f["Finding"]["id"] for f in findings] == [10, 20, 30]
-    assert session.calls[0][0].endswith(was.COUNT)
+    assert session.calls[0][0].endswith(qw.COUNT)
     page2 = session.calls[2][1]["ServiceRequest"]["filters"]["Criteria"]
     assert {"field": "id", "operator": "GREATER", "value": "20"} in page2
     assert session.calls[1][1]["ServiceRequest"]["preferences"]["limitResults"] == "2"
@@ -92,40 +93,40 @@ def test_collects_every_page_and_sorts_by_id():
 def test_count_mismatch_fails():
     c, _ = client([ok(count=2), ok(count=1, hasMoreRecords="false", data=[finding(1)])])
     with pytest.raises(QualysError, match="counted 2"):
-        was.collect(c, FILTERS, 10, 10, 100)
+        qw.collect(c, FILTERS, 10, 10, 100)
 
 
 def test_cursor_must_advance():
     c, _ = client([ok(count=4), ok(hasMoreRecords="true", lastId=5, data=[finding(5)]),
                    ok(hasMoreRecords="true", lastId=5, data=[finding(6)])])
     with pytest.raises(QualysError, match="did not advance"):
-        was.collect(c, FILTERS, 1, 10, 100)
+        qw.collect(c, FILTERS, 1, 10, 100)
 
 
 def test_duplicate_finding_fails():
     c, _ = client([ok(count=2), ok(hasMoreRecords="true", lastId=5, data=[finding(5)]),
                    ok(hasMoreRecords="false", data=[finding(5)])])
     with pytest.raises(QualysError, match="twice"):
-        was.collect(c, FILTERS, 1, 10, 100)
+        qw.collect(c, FILTERS, 1, 10, 100)
 
 
 def test_page_limit_writes_nothing():
     c, _ = client([ok(count=9), ok(hasMoreRecords="true", lastId=1, data=[finding(1)])])
     with pytest.raises(QualysError, match="page limit"):
-        was.collect(c, FILTERS, 1, 1, 100)
+        qw.collect(c, FILTERS, 1, 1, 100)
 
 
 def test_rate_limit_waits_for_qualys_hint():
     sleeps = []
     c, _ = client([Resp(409, headers={"X-RateLimit-ToWait-Sec": "17"}), ok(count=0)], sleeps)
-    assert c.post(was.COUNT, {})["count"] == 0
+    assert c.post(qw.COUNT, {})["count"] == 0
     assert 17 in sleeps
 
 
 def test_long_rate_limit_fails_for_a_later_run():
     c, _ = client([Resp(409, headers={"X-RateLimit-ToWait-Sec": "600"})])
     with pytest.raises(QualysError, match="exceeds 60"):
-        c.post(was.COUNT, {})
+        c.post(qw.COUNT, {})
 
 
 @pytest.mark.parametrize("code,status", [("INVALID_CREDENTIALS", "auth_failed"),
@@ -136,14 +137,14 @@ def test_long_rate_limit_fails_for_a_later_run():
 def test_response_codes_map_to_statuses(code, status):
     c, _ = client([Resp(body={"ServiceResponse": {"responseCode": code}})])
     with pytest.raises(QualysError) as err:
-        c.post(was.COUNT, {})
+        c.post(qw.COUNT, {})
     assert err.value.code == status
 
 
 def test_network_errors_retry_then_fail():
     c, session = client([requests.ConnectionError("boom")] * 3)
     with pytest.raises(QualysError) as err:
-        c.post(was.COUNT, {})
+        c.post(qw.COUNT, {})
     assert err.value.code == "target_unreachable"
     assert len(session.calls) == 3
 
@@ -151,13 +152,13 @@ def test_network_errors_retry_then_fail():
 def test_non_json_response_fails():
     c, _ = client([Resp(body=b"<html>login</html>")])
     with pytest.raises(QualysError, match="not ServiceResponse JSON"):
-        c.post(was.COUNT, {})
+        c.post(qw.COUNT, {})
 
 
 def test_web_ui_and_foreign_hosts_are_refused_before_credentials_leave():
     for url in ("https://qualysguard.qualys.com", "https://example.com", "http://qualysapi.qualys.com"):
         with pytest.raises(QualysError):
-            was.WasClient(url, "u", "p", session=Session([]))
+            qw.WasClient(url, "u", "p", session=Session([]))
 
 
 def test_report_keeps_the_api_shape_and_is_stable(tmp_path):
@@ -207,23 +208,23 @@ def test_existing_report_is_never_overwritten(tmp_path):
 
 def test_config_validation():
     with pytest.raises(QualysError):
-        was.keyword_list("S", "ACTIVE,BOGUS", was.STATUSES)
+        qw.keyword_list("S", "ACTIVE,BOGUS", qw.STATUSES)
     with pytest.raises(QualysError):
-        was.tag_list("1,x")
-    assert was.keyword_list("S", "new, active", was.STATUSES) == ["ACTIVE", "NEW"]
-    assert was.criteria(["ACTIVE"], ["VULNERABILITY"], ["4"])[-1]["field"] == "webApp.tags.id"
+        qw.tag_list("1,x")
+    assert qw.keyword_list("S", "new, active", qw.STATUSES) == ["ACTIVE", "NEW"]
+    assert qw.criteria(["ACTIVE"], ["VULNERABILITY"], ["4"])[-1]["field"] == "webApp.tags.id"
 
 
 @pytest.mark.parametrize("raw,tags", [("", []), ("4", ["4"]), ("4,5", ["4", "5"]), ("5, 4", ["4", "5"]),
                                       (" 4 ,5,4, ", ["4", "5"])])
 def test_tag_ids_accept_spaces_like_the_other_lists(raw, tags):
-    assert was.tag_list(raw) == tags
+    assert qw.tag_list(raw) == tags
 
 
 @pytest.mark.parametrize("raw", [",", "4, x", "0", "4 5", "-4"])
 def test_tag_ids_refuse_anything_but_ids(raw):
     with pytest.raises(QualysError) as err:
-        was.tag_list(raw)
+        qw.tag_list(raw)
     assert err.value.code == "bad_config"
 
 
@@ -250,7 +251,7 @@ def test_main_failure_writes_no_file(tmp_path, monkeypatch):
 def test_page_count_must_match_its_findings():
     c, _ = client([ok(count=2), ok(count=2, hasMoreRecords="false", data=[finding(1)])])
     with pytest.raises(QualysError, match="says 2 findings but holds 1") as err:
-        was.collect(c, FILTERS, 10, 10, 100)
+        qw.collect(c, FILTERS, 10, 10, 100)
     assert err.value.code == "partial_failure"
 
 
@@ -258,31 +259,31 @@ def test_page_count_must_match_its_findings():
 def test_page_without_a_findings_list_fails(data):
     c, _ = client([ok(count=1), ok(hasMoreRecords="false", data=data)])
     with pytest.raises(QualysError, match="no list of findings"):
-        was.collect(c, FILTERS, 10, 10, 100)
+        qw.collect(c, FILTERS, 10, 10, 100)
 
 
 @pytest.mark.parametrize("count", [None, "", "x", -1, True])
 def test_count_must_be_a_number(count):
     c, _ = client([ok(count=count)])
     with pytest.raises(QualysError, match="no numeric count"):
-        was.collect(c, FILTERS, 10, 10, 100)
+        qw.collect(c, FILTERS, 10, 10, 100)
 
 
 def test_full_page_without_paging_flag_fails():
     c, _ = client([ok(count=2), ok(count=2, data=[finding(1), finding(2)])])
     with pytest.raises(QualysError, match="is full but does not say"):
-        was.collect(c, FILTERS, 2, 10, 100)
+        qw.collect(c, FILTERS, 2, 10, 100)
 
 
 def test_short_last_page_without_paging_flag_is_complete():
     c, _ = client([ok(count=1), ok(count=1, data=[finding(1)])])
-    findings, expected = was.collect(c, FILTERS, 2, 10, 100)
+    findings, expected = qw.collect(c, FILTERS, 2, 10, 100)
     assert expected == 1 and len(findings) == 1
 
 
 def test_empty_account_reads_as_complete_and_empty():
     c, _ = client([ok(count=0), ok(count=0, hasMoreRecords="false")])
-    assert was.collect(c, FILTERS, 10, 10, 100) == ([], 0)
+    assert qw.collect(c, FILTERS, 10, 10, 100) == ([], 0)
 
 
 def test_short_read_fails_even_when_empty_is_allowed(tmp_path, monkeypatch):
@@ -306,12 +307,12 @@ def test_empty_read_writes_an_empty_report_only_when_allowed(tmp_path, monkeypat
     assert json.loads((tmp_path / was.OUTPUT).read_text())["ServiceResponse"]["data"] == []
 
 
-@pytest.mark.parametrize("name", was.HOST_LIMITS)
+@pytest.mark.parametrize("name", qw.HOST_LIMITS)
 def test_host_limits_are_refused_before_any_call(tmp_path, monkeypatch, name):
     session = Session([])
     status = run_main(tmp_path, monkeypatch, session, **{name: "101"})
     assert status["code"] == "bad_config"
-    assert f"{was.HOST_LIMITS[name]} ({name})" in status["error"] and 'Set each to ""' in status["error"]
+    assert f"{qw.HOST_LIMITS[name]} ({name})" in status["error"] and 'Set each to ""' in status["error"]
     assert session.calls == []
 
 
@@ -333,11 +334,11 @@ def test_example_manifest_sets_the_host_limits_to_empty_on_the_was_entry_only(mo
         fetcher = fetchers[entry.use]
         envs[entry.use] = {}
         _apply_config(envs[entry.use], fetcher, platform_for(fetcher, platforms), parsed.platforms.get("qualys"), entry)
-    assert {name: envs["qualys_was_findings"][name] for name in was.HOST_LIMITS} == dict.fromkeys(was.HOST_LIMITS, "")
-    assert all(envs["qualys_vmdr_vulnerability_findings"][name] for name in was.HOST_LIMITS)
-    for name in was.HOST_LIMITS:
+    assert {name: envs["qualys_was_findings"][name] for name in qw.HOST_LIMITS} == dict.fromkeys(qw.HOST_LIMITS, "")
+    assert all(envs["qualys_vmdr_vulnerability_findings"][name] for name in qw.HOST_LIMITS)
+    for name in qw.HOST_LIMITS:
         monkeypatch.setenv(name, envs["qualys_was_findings"][name])
-    was.refuse_host_limits()
+    qw.refuse_host_limits()
 
 
 @pytest.mark.parametrize("http,code", [(401, "auth_failed"), (403, "not_authorized")])
@@ -362,14 +363,14 @@ def run_main(tmp_path, monkeypatch, session, **env):
     """Run main() against `session`; the status file's record on failure, None on success."""
     tmp_path.mkdir(parents=True, exist_ok=True)
     status_file = tmp_path.parent / f"{tmp_path.name}.status.json"
-    monkeypatch.setattr(was.requests, "Session", lambda: session)
-    for name in (*was.HOST_LIMITS, "QUALYS_ALLOW_EMPTY", "QUALYS_PAGE_SIZE"):
+    monkeypatch.setattr(qw.requests, "Session", lambda: session)
+    for name in (*qw.HOST_LIMITS, "QUALYS_ALLOW_EMPTY", "QUALYS_PAGE_SIZE"):
         monkeypatch.delenv(name, raising=False)
     for key, val in {"QUALYS_API_URL": BASE, "QUALYS_USERNAME": "u", "QUALYS_PASSWORD": "p",
                      "EVIDENCE_DIR": str(tmp_path), "QUALYS_MIN_REQUEST_INTERVAL": "0", "QUALYS_RETRIES": "2",
                      "FETCHER_STATUS_FILE": str(status_file), **env}.items():
         monkeypatch.setenv(key, val)
-    monkeypatch.setattr(was.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(qw.time, "sleep", lambda _s: None)
     if was.main() == 0:
         return None
     return json.loads(status_file.read_text())

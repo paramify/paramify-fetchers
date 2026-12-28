@@ -91,7 +91,14 @@ def target_suffix() -> str:
 def base_url() -> str:
     raw = os.environ.get("TENABLE_API_BASE_URL", "").strip() or DEFAULT_BASE_URL
     parts = urlsplit(raw)
-    if (parts.scheme != "https" or not parts.hostname or parts.username or parts.password
+    _LOCALHOST = {"127.0.0.1", "::1", "localhost"}
+    # _TENABLE_ALLOW_HTTP lets tests use an http://localhost server without real keys.
+    allow_http = (
+        os.environ.get("_TENABLE_ALLOW_HTTP", "").strip() == "1"
+        and parts.hostname in _LOCALHOST
+    )
+    if ((parts.scheme not in ("https", "http") if allow_http else parts.scheme != "https")
+            or not parts.hostname or parts.username or parts.password
             or parts.query or parts.fragment):
         # The API keys go to this host in a header, so never over plaintext.
         raise TenableError(f"api_base_url must be a plain https:// URL (got {raw!r})", "bad_config")

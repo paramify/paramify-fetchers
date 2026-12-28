@@ -4,12 +4,15 @@
 #   source "$(dirname "$0")/../_shared/eks.sh"
 #   trap 'eks_cleanup' EXIT
 #   clusters=$(eks_list_clusters) || { eks_report_failure "Failed to list EKS clusters" ""; exit 1; }
+#   # Read the loop from a temp file, not `< <(...)`: process substitution needs
+#   # /dev/fd, and a runner such as AWS Lambda has none.
+#   echo "$clusters" | jq -r '.[]' > "$_CLUSTER_NAMES"
 #   while read -r cluster; do
 #       eks_use_cluster "$cluster" || { error_occurred=true; continue; }
 #       if ! pods=$(kubectl get pods -A -o json); then
 #           eks_record_failure "$cluster" "kubectl get pods" "$(eks_last_kubectl_error)"
 #           ...
-#   done < <(echo "$clusters" | jq -r '.[]')
+#   done < "$_CLUSTER_NAMES"
 #   eks_report_failure "No clusters were successfully processed"
 #
 # Why this file exists: every k8s fetcher ran `aws eks update-kubeconfig ...
@@ -159,19 +162,20 @@ eks_use_cluster() {
     return 0
 }
 
-# _eks_classify_code -- the contract code for this run's recorded failures. AWS
-# error text first (it also covers the `aws eks get-token` text that kubectl
-# relays when the credentials themselves are bad), then the kubectl wordings.
+# _eks_classify_code [file] -- the contract code for the error text in <file>
+# (default: this run's recorded failures). AWS error text first (it also covers
+# the `aws eks get-token` text that kubectl relays when the credentials
+# themselves are bad), then the kubectl wordings.
 _eks_classify_code() {
-    local code
-    code="$(aws_classify_code "$_EKS_FAILURES")"
+    local code f="${1:-$_EKS_FAILURES}"
+    code="$(aws_classify_code "$f")"
     if [ "$code" != "partial_failure" ]; then
         printf '%s' "$code"
-    elif grep -qiE 'You must be logged in to the server|\(Unauthorized\)|\(Forbidden\)|is forbidden' "$_EKS_FAILURES"; then
+    elif grep -qiE 'You must be logged in to the server|\(Unauthorized\)|\(Forbidden\)|is forbidden' "$f"; then
         printf 'not_authorized'
-    elif grep -qiE 'getting credentials: exec' "$_EKS_FAILURES"; then
+    elif grep -qiE 'getting credentials: exec' "$f"; then
         printf 'auth_failed'
-    elif grep -qiE 'Unable to connect to the server|i/o timeout|connection refused|no such host|TLS handshake timeout' "$_EKS_FAILURES"; then
+    elif grep -qiE 'Unable to connect to the server|i/o timeout|connection refused|no such host|TLS handshake timeout' "$f"; then
         printf 'target_unreachable'
     else
         printf 'partial_failure'

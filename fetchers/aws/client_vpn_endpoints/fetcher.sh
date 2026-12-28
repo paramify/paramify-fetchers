@@ -3,7 +3,8 @@
 # AWS — Client VPN endpoints
 #
 # Per endpoint: split tunnel, VPC and subnet associations, authorization rules
-# and pushed routes. Does not read active client sessions.
+# and pushed routes, with a summary of the destinations they open. Does not read
+# active client sessions.
 #
 # Output: $EVIDENCE_DIR/aws_client_vpn_endpoints_<target>.json
 # Optional env (else the AWS CLI ambient identity/region): AWS_PROFILE, AWS_DEFAULT_REGION
@@ -24,9 +25,6 @@ _TMP="$(mktemp -d -t aws_client_vpn.XXXXXX)"
 _FAILURE_LOG="$_TMP/failures"
 : > "$_FAILURE_LOG"
 trap 'rm -rf "$_TMP" "$_AWS_ERR_LOG"' EXIT
-
-log_info() { printf '%s INFO aws_client_vpn_endpoints %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_client_vpn_endpoints %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
 
 fail() {
     echo "$1" >> "$_FAILURE_LOG"
@@ -135,21 +133,50 @@ if ! jq -n \
   | ($networks[0] // {}) as $networks
   | ($rules[0] // {}) as $rules
   | ($routes[0] // {}) as $routes
+  | def any_destination: . == "0.0.0.0/0" or . == "::/0";
+  # count <lists> <filter>: null when any list is unread, else the matches across all of them.
+  def count(lists; f): if any(lists[]; . == null) then null else [lists[][] | select(f)] | length end;
+  (if $endpoints_ok then [
+      $endpoints[] | . + {
+        Name: (.Name // ""),
+        TargetNetworks: $networks[.Id],
+        AuthorizationRules: $rules[.Id],
+        Routes: $routes[.Id]
+      }
+    ] else null end) as $eps
   | {
       metadata: {profile: $profile, region: $region, datetime: $datetime, account_id: $account_id, arn: $arn},
-      results: (if $endpoints_ok then [
-        $endpoints[] | . + {
-          Name: (.Name // ""),
-          TargetNetworks: $networks[.Id],
-          AuthorizationRules: $rules[.Id],
-          Routes: $routes[.Id]
-        }
-      ] else null end)
+      results: {
+        client_vpn_endpoints: $eps,
+        summary: (if $eps == null then {
+            total_endpoints: null, split_tunnel_endpoints: null,
+            total_authorization_rules: null, rules_to_any_destination: null,
+            rules_authorizing_all_groups: null, endpoints_without_authorization_rules: null,
+            total_routes: null, routes_to_any_destination: null,
+            endpoints_with_unread_lists: null
+          } else
+            ([$eps[].AuthorizationRules]) as $r | ([$eps[].Routes]) as $t
+            | {
+                total_endpoints: ($eps | length),
+                split_tunnel_endpoints: ([$eps[] | select(.SplitTunnel == true)] | length),
+                total_authorization_rules: count($r; true),
+                rules_to_any_destination: count($r; .DestinationCidr | any_destination),
+                rules_authorizing_all_groups: count($r; .AuthorizeAllGroups == true),
+                endpoints_without_authorization_rules:
+                  (if any($r[]; . == null) then null else [$r[] | select(. == [])] | length end),
+                total_routes: count($t; true),
+                routes_to_any_destination: count($t; .DestinationCidr | any_destination),
+                endpoints_with_unread_lists: ([$eps[]
+                  | select(.TargetNetworks == null or .AuthorizationRules == null or .Routes == null)] | length)
+              }
+          end)
+      }
     }' > "$_TMP/out.json"; then
     fail "building the evidence JSON failed"
     jq -n --arg profile "$PROFILE" --arg region "$REGION" --arg datetime "$DATETIME" \
         --arg account_id "$ACCOUNT_ID" --arg arn "$ARN" \
-        '{metadata: {profile: $profile, region: $region, datetime: $datetime, account_id: $account_id, arn: $arn}, results: null}' \
+        '{metadata: {profile: $profile, region: $region, datetime: $datetime, account_id: $account_id, arn: $arn},
+          results: {client_vpn_endpoints: null, summary: null}}' \
         > "$_TMP/out.json"
 fi
 mv "$_TMP/out.json" "$OUTPUT_JSON"

@@ -23,9 +23,9 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 AWS_FETCHERS = REPO_ROOT / "fetchers" / "aws"
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 FAKE_AWS = r"""#!/usr/bin/env python3
 import json, os, sys

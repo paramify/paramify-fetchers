@@ -108,3 +108,14 @@ def test_a_launched_child_has_the_network_guard(demo_workspace, no_network, cli_
         proc.stdout + proc.stderr)
     assert len(no_network.log.read_text().splitlines()) == len(names)
     no_network.log.unlink()  # expected attempts
+
+
+def test_the_tui_remembers_the_framework_it_started_with(monkeypatch):
+    """So a run after an update, before a restart, isn't stamped as the new code."""
+    from framework import code_stamp
+    from framework.tui import __main__ as entry
+
+    monkeypatch.setattr(code_stamp, "_loaded", None)
+    monkeypatch.setattr(entry, "FetcherApp", lambda **kw: type("App", (), {"run": lambda self: None})())
+    entry.launch()
+    assert code_stamp._loaded == code_stamp.fingerprint(code_stamp._RUNNING, ("framework",))

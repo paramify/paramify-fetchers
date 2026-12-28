@@ -31,9 +31,6 @@ _TABLE_NAMES="$(mktemp -t aws_dynamodb_pitr_status_names.XXXXXX)"
 _TABLE_BACKUPS="$(mktemp -t aws_dynamodb_pitr_status_backups.XXXXXX.json)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_TABLE_NAMES" "$_TABLE_BACKUPS"' EXIT
 
-log_info() { printf '%s INFO aws_dynamodb_pitr_status %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_dynamodb_pitr_status %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"

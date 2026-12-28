@@ -1,0 +1,86 @@
+name: k8s_admission_policies
+version: 0.1.0
+status: beta
+description: Lists the admission policies of each EKS cluster from ValidatingAdmissionPolicy, Kyverno (legacy and CEL) and OPA Gatekeeper, their allowed image registries, and each namespace's Pod Security Admission labels.
+category: k8s
+
+supports_targets: false
+
+runtime:
+  type: bash
+  entry: fetcher.sh
+
+output:
+  type: json
+  path: k8s_admission_policies.json
+
+# No secrets: AWS identity/region come from the credential chain (EKS IRSA,
+# Pod Identity, instance role) or AWS_PROFILE/AWS_DEFAULT_REGION via the k8s
+# category's passthrough_env.
+secrets: []
+
+ksis:
+  - KSI-CNA-DFP
+  - KSI-SCR-MIT
+
+evidence_set:
+  reference_id: EVD-K8S-ADMISSION-POLICIES
+  name: Kubernetes Admission Policies
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/k8s/admission_policies/fetcher.sh
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/k8s/_shared/eks.sh — lists the clusters, writes the per-run kubeconfig, and records why each AWS or kubectl call failed and the failure code
+
+    Access: AWS eks:ListClusters and eks:DescribeCluster, and an EKS access entry for the identity on each cluster. In each cluster, a ClusterRole that allows list on validatingadmissionpolicies and validatingadmissionpolicybindings (admissionregistration.k8s.io), clusterpolicies, policies and policyexceptions (kyverno.io), validatingpolicies, namespacedvalidatingpolicies, imagevalidatingpolicies, namespacedimagevalidatingpolicies and policyexceptions (policies.kyverno.io), constrainttemplates (templates.gatekeeper.sh), all resources in constraints.gatekeeper.sh, and namespaces, and get on the non-resource URLs /apis, /apis/* and /version. Kubernetes gives every signed-in user the discovery URLs and /version by default. The fetcher makes no write call and reads no Secret. It does not copy Kyverno generate or mutate rules, or Kyverno context entries, because they can hold secret values. A list that the role does not allow reads null and the run fails.
+
+    Commands Executed:
+    - aws eks list-clusters — every EKS cluster in the region
+    - aws eks update-kubeconfig (per cluster) — writes the cluster's entry to a kubeconfig file that is used only for this run
+    - kubectl get --raw /version (per cluster) — checks that the API server accepts the identity before the other reads
+    - kubectl get --raw /apis/(group) and /apis/(group)/(version) (per cluster) — which admission engines the cluster serves, and at which API version
+    - kubectl get --raw /apis/admissionregistration.k8s.io/(version)/validatingadmissionpolicies and validatingadmissionpolicybindings (per cluster) — the native policies and their bindings, from v1, else v1beta1
+    - kubectl get --raw /apis/kyverno.io/(version)/clusterpolicies, policies and policyexceptions (per cluster) — the Kyverno policies, rules and exceptions
+    - kubectl get --raw /apis/policies.kyverno.io/(version)/validatingpolicies, namespacedvalidatingpolicies, imagevalidatingpolicies, namespacedimagevalidatingpolicies and policyexceptions (per cluster) — the Kyverno CEL policies and their exceptions, each kind at the version that the server prefers
+    - kubectl get --raw /apis/templates.gatekeeper.sh/(version)/constrainttemplates (per cluster) — the Gatekeeper templates and the constraint kind each creates
+    - kubectl get --raw /apis/constraints.gatekeeper.sh/(version)/(kind) (per cluster, per constraint kind) — every Gatekeeper constraint, its enforcement action, parameters and audit violations
+    - kubectl get --raw /api/v1/namespaces (per cluster) — the Pod Security Admission labels of each namespace
+
+    Output: k8s_admission_policies.json — one record per cluster in results, with a block for validating_admission_policy, kyverno, gatekeeper and pod_security_admission. Each engine block has installed (true, false when the cluster does not serve its API, null when discovery failed), the API version read, its policies and counts. A ValidatingAdmissionPolicy has its failure policy, match constraints, validations (expression and message) and param kind; a binding has its policy name, validation actions, match resources and param ref. A Kyverno ClusterPolicy or Policy has its validation failure action, background setting and each rule's name, type, failure action, image references and image patterns. A validate or verifyImages rule also has the raw rule, without its context entries. A generate or mutate rule has only its name and type, because it can hold a Secret or an environment value. An exception has the policies and rules it exempts and its match. The kyverno block also has cel_policies_served (true, false when the cluster does not serve ValidatingPolicy or ImageValidatingPolicy in policies.kyverno.io, null when discovery failed) and the Kyverno CEL policies. A ValidatingPolicy or NamespacedValidatingPolicy has its validation actions, failure policy, evaluation settings, match constraints and conditions, variables, validations and audit annotations. An ImageValidatingPolicy or NamespacedImageValidatingPolicy has the same fields and its match image references, images, attestors, attestations and validation configurations; its credentials are not copied. In a policy or exception whose CEL uses the http library, the string literals of each expression that uses it, and of each variable that such an expression uses, are replaced with "REDACTED" and its comments are removed, because a request header can hold a token. A CEL policy exception has its policy refs, match conditions, images and expiry. A Gatekeeper template has the constraint kind it creates; a constraint has its enforcement action, match, parameters and totalViolations from the last audit. A constraint with no totalViolations was not audited: it is counted in constraints_not_audited, and the cluster's total_violations is null. Each policy and constraint (but not an image policy) has allowed_registries, a best-effort list of the registries it allows, copied from Kyverno image patterns (a plain image key or an =(image) anchor, split at | and &) and NotIn conditions, Gatekeeper repos parameters, and CEL startsWith, matches and in literals in expressions about images. A negated CEL expression (!, == false, a size that must be 0) and the variables it uses give no registries, and a matches pattern counts only when it starts with a host name and has a "/". The raw rule, expression or parameters are kept beside it, so check them when the list is empty. Each namespace has its enforce, audit and warn levels and versions, null when the label is not set. A list that could not be read is null, not empty, and is in metadata.api_failures. When no cluster was read because of a failure, every summary count is null. Unset fields keep the engine's own default: Kyverno background is true and Gatekeeper enforcementAction is deny. The fetcher does not read Kyverno MutatingPolicy, GeneratingPolicy or DeletingPolicy, ValidatingAdmissionPolicy v1alpha1, or the params resources and ConfigMaps that a policy gets its values from.
+
+    Summary fields:
+
+    Which clusters were read?
+    - clusters — Number of clusters read
+    - clusters_unreadable — List of clusters that could not be reached, or whose API responses could not be processed; they are not in the counts below
+
+    Which admission engines are installed?
+    - vap_clusters — Number of clusters that serve the ValidatingAdmissionPolicy API; null if discovery failed on a cluster
+    - kyverno_clusters — Number of clusters that serve the Kyverno ClusterPolicy API (kyverno.io); null if discovery failed on a cluster
+    - kyverno_cel_clusters — Number of clusters that serve the Kyverno ValidatingPolicy or ImageValidatingPolicy API (policies.kyverno.io); null if discovery failed on a cluster
+    - gatekeeper_clusters — Number of clusters that serve the Gatekeeper ConstraintTemplate API; null if discovery failed on a cluster
+
+    Which policies exist?
+    - validating_admission_policies — Number of ValidatingAdmissionPolicies; null if a cluster's list could not be read, as are the counts below
+    - validating_admission_policy_bindings — Number of ValidatingAdmissionPolicyBindings
+    - kyverno_cluster_policies — Number of Kyverno ClusterPolicies
+    - kyverno_policies — Number of Kyverno namespaced Policies
+    - kyverno_policy_exceptions — Number of Kyverno PolicyExceptions (kyverno.io)
+    - kyverno_validating_policies — Number of Kyverno ValidatingPolicies and NamespacedValidatingPolicies
+    - kyverno_image_validating_policies — Number of Kyverno ImageValidatingPolicies and NamespacedImageValidatingPolicies
+    - kyverno_cel_policy_exceptions — Number of Kyverno PolicyExceptions for the CEL policy types (policies.kyverno.io)
+    - gatekeeper_constraint_templates — Number of Gatekeeper ConstraintTemplates
+    - gatekeeper_constraints — Number of Gatekeeper constraints of every kind
+    - gatekeeper_total_violations — Number of violations that the last Gatekeeper audit found, added over all constraints; null if a constraint has no audit result
+    - gatekeeper_constraints_not_audited — Number of Gatekeeper constraints with no totalViolations, so the audit has not checked them
+
+    Do policies restrict image registries?
+    - policies_with_allowed_registries — Number of ValidatingAdmissionPolicies, Kyverno policies and ValidatingPolicies, and Gatekeeper constraints with a non-empty allowed_registries list; best effort, so 0 does not prove that no policy restricts registries, and a listed registry is copied from the policy text, not checked
+
+    Which namespaces enforce Pod Security Standards?
+    - namespaces — Number of namespaces
+    - namespaces_by_enforce_level — Number of namespaces for each pod-security.kubernetes.io/enforce level:
+      - privileged (no restrictions)
+      - baseline (blocks known privilege escalations)
+      - restricted (follows current pod hardening practice)
+      - unset (no enforce label, so the cluster default applies)
