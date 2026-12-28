@@ -12,6 +12,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_ses_email_identities` 0.1.0: SES identity authentication and account sending posture.** Lists every SES
+  identity in a region and records verification, DKIM status and key length, and custom MAIL FROM, plus account sending,
+  production access, enforcement, and bounce and complaint suppression. If the identity list cannot be read, the
+  identity counts are null, not zero. `aws_discovery_beta` now lists SES email
+  identities (`ses_email_identity`) per region.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub
