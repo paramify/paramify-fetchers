@@ -1,0 +1,1800 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "service_status": "available",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": 0,
+     "hsms": 0,
+     "clusters_with_hsms_in_multiple_azs": 0
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_clusters_key": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeClusters",
+       "type": "partial_failure",
+       "message": "aws cloudhsmv2 describe-clusters returned a page that is not a JSON object"
+      }
+     ]
+    },
+    "service_status": "read_failed",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": null,
+     "hsms": null,
+     "clusters_with_hsms_in_multiple_azs": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-clusters returned a page that is not a JSON object"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_backups_key": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeBackups",
+       "type": "partial_failure",
+       "message": "aws cloudhsmv2 describe-backups returned a page that is not a JSON object"
+      }
+     ]
+    },
+    "service_status": "available",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": 3,
+     "hsms": 7,
+     "clusters_with_hsms_in_multiple_azs": 1
+    },
+    "results": [
+     {
+      "cluster_id": "cluster-a",
+      "state": "DEGRADED",
+      "state_message": null,
+      "hsm_type": null,
+      "mode": null,
+      "vpc_id": null,
+      "subnet_mapping": null,
+      "security_group": null,
+      "network_type": null,
+      "create_timestamp": null,
+      "backup_policy": null,
+      "backup_retention_policy": null,
+      "source_backup_id": null,
+      "certificates_present": {
+       "cluster_csr": false,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": false,
+       "manufacturer_hardware_certificate": true,
+       "cluster_certificate": true
+      },
+      "hsms": [
+       {
+        "hsm_id": "hsm-6",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-7",
+        "availability_zone": "us-gov-west-1b",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "DELETED",
+        "state_message": null
+       }
+      ],
+      "hsm_availability_zones": [
+       "us-gov-west-1a"
+      ],
+      "backups": null
+     },
+     {
+      "cluster_id": "cluster-b",
+      "state": "ACTIVE",
+      "state_message": "Cluster is active.",
+      "hsm_type": "hsm2m.medium",
+      "mode": "FIPS",
+      "vpc_id": "vpc-1",
+      "subnet_mapping": {
+       "us-gov-west-1b": "subnet-b",
+       "us-gov-west-1a": "subnet-a"
+      },
+      "security_group": "sg-1",
+      "network_type": "DUALSTACK",
+      "create_timestamp": "2026-01-02T03:04:05.123000-07:00",
+      "backup_policy": "DEFAULT",
+      "backup_retention_policy": {
+       "type": "DAYS",
+       "value": "90"
+      },
+      "source_backup_id": "backup-0",
+      "certificates_present": {
+       "cluster_csr": true,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": true,
+       "manufacturer_hardware_certificate": false,
+       "cluster_certificate": false
+      },
+      "hsms": [
+       {
+        "hsm_id": "hsm-1",
+        "availability_zone": "us-gov-west-1b",
+        "subnet_id": "subnet-b",
+        "eni_id": "eni-1",
+        "eni_ip": "10.0.0.1",
+        "eni_ipv6": "2001:db8::1",
+        "state": "ACTIVE",
+        "state_message": "Up"
+       },
+       {
+        "hsm_id": "hsm-2",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-3",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-4",
+        "availability_zone": "us-gov-west-1c",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "DEGRADED",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-5",
+        "availability_zone": null,
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       }
+      ],
+      "hsm_availability_zones": [
+       "us-gov-west-1a",
+       "us-gov-west-1b"
+      ],
+      "backups": null
+     },
+     {
+      "cluster_id": "cluster-c",
+      "state": null,
+      "state_message": null,
+      "hsm_type": null,
+      "mode": null,
+      "vpc_id": null,
+      "subnet_mapping": null,
+      "security_group": null,
+      "network_type": null,
+      "create_timestamp": null,
+      "backup_policy": null,
+      "backup_retention_policy": {
+       "type": "DAYS",
+       "value": null
+      },
+      "source_backup_id": null,
+      "certificates_present": {
+       "cluster_csr": false,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": false,
+       "manufacturer_hardware_certificate": false,
+       "cluster_certificate": false
+      },
+      "hsms": [],
+      "hsm_availability_zones": [],
+      "backups": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-backups returned a page that is not a JSON object"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_backups",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "clusterIds": [
+       "cluster-a",
+       "cluster-b",
+       "cluster-c"
+      ]
+     }
+    }
+   ],
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "service_status": "available",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": 3,
+     "hsms": 7,
+     "clusters_with_hsms_in_multiple_azs": 1
+    },
+    "results": [
+     {
+      "cluster_id": "cluster-a",
+      "state": "DEGRADED",
+      "state_message": null,
+      "hsm_type": null,
+      "mode": null,
+      "vpc_id": null,
+      "subnet_mapping": null,
+      "security_group": null,
+      "network_type": null,
+      "create_timestamp": null,
+      "backup_policy": null,
+      "backup_retention_policy": null,
+      "source_backup_id": null,
+      "certificates_present": {
+       "cluster_csr": false,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": false,
+       "manufacturer_hardware_certificate": true,
+       "cluster_certificate": true
+      },
+      "hsms": [
+       {
+        "hsm_id": "hsm-6",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-7",
+        "availability_zone": "us-gov-west-1b",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "DELETED",
+        "state_message": null
+       }
+      ],
+      "hsm_availability_zones": [
+       "us-gov-west-1a"
+      ],
+      "backups": {
+       "total": 1,
+       "ready": 0,
+       "latest": [
+        {
+         "backup_id": "backup-x",
+         "backup_state": "DELETED",
+         "create_timestamp": null,
+         "never_expires": null,
+         "delete_timestamp": null
+        }
+       ]
+      }
+     },
+     {
+      "cluster_id": "cluster-b",
+      "state": "ACTIVE",
+      "state_message": "Cluster is active.",
+      "hsm_type": "hsm2m.medium",
+      "mode": "FIPS",
+      "vpc_id": "vpc-1",
+      "subnet_mapping": {
+       "us-gov-west-1b": "subnet-b",
+       "us-gov-west-1a": "subnet-a"
+      },
+      "security_group": "sg-1",
+      "network_type": "DUALSTACK",
+      "create_timestamp": "2026-01-02T03:04:05.123000-07:00",
+      "backup_policy": "DEFAULT",
+      "backup_retention_policy": {
+       "type": "DAYS",
+       "value": "90"
+      },
+      "source_backup_id": "backup-0",
+      "certificates_present": {
+       "cluster_csr": true,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": true,
+       "manufacturer_hardware_certificate": false,
+       "cluster_certificate": false
+      },
+      "hsms": [
+       {
+        "hsm_id": "hsm-1",
+        "availability_zone": "us-gov-west-1b",
+        "subnet_id": "subnet-b",
+        "eni_id": "eni-1",
+        "eni_ip": "10.0.0.1",
+        "eni_ipv6": "2001:db8::1",
+        "state": "ACTIVE",
+        "state_message": "Up"
+       },
+       {
+        "hsm_id": "hsm-2",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-3",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-4",
+        "availability_zone": "us-gov-west-1c",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "DEGRADED",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-5",
+        "availability_zone": null,
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       }
+      ],
+      "hsm_availability_zones": [
+       "us-gov-west-1a",
+       "us-gov-west-1b"
+      ],
+      "backups": {
+       "total": 13,
+       "ready": 12,
+       "latest": [
+        {
+         "backup_id": "backup-mst",
+         "backup_state": "PENDING_DELETION",
+         "create_timestamp": "2026-11-09T20:00:00-07:00",
+         "never_expires": true,
+         "delete_timestamp": "2026-12-05T00:00:00+00:00"
+        },
+        {
+         "backup_id": "backup-tie-b",
+         "backup_state": "READY",
+         "create_timestamp": "2026-11-10T02:00:00.100000+00:00",
+         "never_expires": null,
+         "delete_timestamp": null
+        },
+        {
+         "backup_id": "backup-tie-a",
+         "backup_state": "READY",
+         "create_timestamp": "2026-11-10T02:00:00.900000+00:00",
+         "never_expires": null,
+         "delete_timestamp": null
+        },
+        {
+         "backup_id": "backup-09",
+         "backup_state": "READY",
+         "create_timestamp": "2026-11-09T12:00:00+00:00",
+         "never_expires": false,
+         "delete_timestamp": null
+        },
+        {
+         "backup_id": "backup-08",
+         "backup_state": "READY",
+         "create_timestamp": "2026-11-08T12:00:00+00:00",
+         "never_expires": false,
+         "delete_timestamp": null
+        },
+        {
+         "backup_id": "backup-07",
+         "backup_state": "READY",
+         "create_timestamp": "2026-11-07T12:00:00+00:00",
+         "never_expires": false,
+         "delete_timestamp": null
+        },
+        {
+         "backup_id": "backup-06",
+         "backup_state": "READY",
+         "create_timestamp": "2026-11-06T12:00:00+00:00",
+         "never_expires": false,
+         "delete_timestamp": null
+        },
+        {
+         "backup_id": "backup-05",
+         "backup_state": "READY",
+         "create_timestamp": "2026-11-05T12:00:00+00:00",
+         "never_expires": false,
+         "delete_timestamp": null
+        },
+        {
+         "backup_id": "backup-04",
+         "backup_state": "READY",
+         "create_timestamp": "2026-11-04T12:00:00+00:00",
+         "never_expires": false,
+         "delete_timestamp": null
+        },
+        {
+         "backup_id": "backup-03",
+         "backup_state": "READY",
+         "create_timestamp": "2026-11-03T12:00:00+00:00",
+         "never_expires": false,
+         "delete_timestamp": null
+        }
+       ]
+      }
+     },
+     {
+      "cluster_id": "cluster-c",
+      "state": null,
+      "state_message": null,
+      "hsm_type": null,
+      "mode": null,
+      "vpc_id": null,
+      "subnet_mapping": null,
+      "security_group": null,
+      "network_type": null,
+      "create_timestamp": null,
+      "backup_policy": null,
+      "backup_retention_policy": {
+       "type": "DAYS",
+       "value": null
+      },
+      "source_backup_id": null,
+      "certificates_present": {
+       "cluster_csr": false,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": false,
+       "manufacturer_hardware_certificate": false,
+       "cluster_certificate": false
+      },
+      "hsms": [],
+      "hsm_availability_zones": [],
+      "backups": {
+       "total": 0,
+       "ready": 0,
+       "latest": []
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_backups",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "clusterIds": [
+       "cluster-a",
+       "cluster-b",
+       "cluster-c"
+      ]
+     }
+    }
+   ],
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_backups": {
+  "exit": 0,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "service_status": "available",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": 1,
+     "hsms": 0,
+     "clusters_with_hsms_in_multiple_azs": 0
+    },
+    "results": [
+     {
+      "cluster_id": "cluster-c",
+      "state": null,
+      "state_message": null,
+      "hsm_type": null,
+      "mode": null,
+      "vpc_id": null,
+      "subnet_mapping": null,
+      "security_group": null,
+      "network_type": null,
+      "create_timestamp": null,
+      "backup_policy": null,
+      "backup_retention_policy": {
+       "type": "DAYS",
+       "value": null
+      },
+      "source_backup_id": null,
+      "certificates_present": {
+       "cluster_csr": false,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": false,
+       "manufacturer_hardware_certificate": false,
+       "cluster_certificate": false
+      },
+      "hsms": [],
+      "hsm_availability_zones": [],
+      "backups": {
+       "total": 0,
+       "ready": 0,
+       "latest": []
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_backups",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "clusterIds": [
+       "cluster-c"
+      ]
+     }
+    }
+   ],
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeClusters",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the DescribeClusters operation: example message"
+      }
+     ]
+    },
+    "service_status": "read_failed",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": null,
+     "hsms": null,
+     "clusters_with_hsms_in_multiple_azs": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-clusters failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeClusters",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the DescribeClusters operation: example message"
+      }
+     ]
+    },
+    "service_status": "read_failed",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": null,
+     "hsms": null,
+     "clusters_with_hsms_in_multiple_azs": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-clusters failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "backups_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeBackups",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the DescribeBackups operation: example message"
+      }
+     ]
+    },
+    "service_status": "available",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": 3,
+     "hsms": 7,
+     "clusters_with_hsms_in_multiple_azs": 1
+    },
+    "results": [
+     {
+      "cluster_id": "cluster-a",
+      "state": "DEGRADED",
+      "state_message": null,
+      "hsm_type": null,
+      "mode": null,
+      "vpc_id": null,
+      "subnet_mapping": null,
+      "security_group": null,
+      "network_type": null,
+      "create_timestamp": null,
+      "backup_policy": null,
+      "backup_retention_policy": null,
+      "source_backup_id": null,
+      "certificates_present": {
+       "cluster_csr": false,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": false,
+       "manufacturer_hardware_certificate": true,
+       "cluster_certificate": true
+      },
+      "hsms": [
+       {
+        "hsm_id": "hsm-6",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-7",
+        "availability_zone": "us-gov-west-1b",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "DELETED",
+        "state_message": null
+       }
+      ],
+      "hsm_availability_zones": [
+       "us-gov-west-1a"
+      ],
+      "backups": null
+     },
+     {
+      "cluster_id": "cluster-b",
+      "state": "ACTIVE",
+      "state_message": "Cluster is active.",
+      "hsm_type": "hsm2m.medium",
+      "mode": "FIPS",
+      "vpc_id": "vpc-1",
+      "subnet_mapping": {
+       "us-gov-west-1b": "subnet-b",
+       "us-gov-west-1a": "subnet-a"
+      },
+      "security_group": "sg-1",
+      "network_type": "DUALSTACK",
+      "create_timestamp": "2026-01-02T03:04:05.123000-07:00",
+      "backup_policy": "DEFAULT",
+      "backup_retention_policy": {
+       "type": "DAYS",
+       "value": "90"
+      },
+      "source_backup_id": "backup-0",
+      "certificates_present": {
+       "cluster_csr": true,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": true,
+       "manufacturer_hardware_certificate": false,
+       "cluster_certificate": false
+      },
+      "hsms": [
+       {
+        "hsm_id": "hsm-1",
+        "availability_zone": "us-gov-west-1b",
+        "subnet_id": "subnet-b",
+        "eni_id": "eni-1",
+        "eni_ip": "10.0.0.1",
+        "eni_ipv6": "2001:db8::1",
+        "state": "ACTIVE",
+        "state_message": "Up"
+       },
+       {
+        "hsm_id": "hsm-2",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-3",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-4",
+        "availability_zone": "us-gov-west-1c",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "DEGRADED",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-5",
+        "availability_zone": null,
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       }
+      ],
+      "hsm_availability_zones": [
+       "us-gov-west-1a",
+       "us-gov-west-1b"
+      ],
+      "backups": null
+     },
+     {
+      "cluster_id": "cluster-c",
+      "state": null,
+      "state_message": null,
+      "hsm_type": null,
+      "mode": null,
+      "vpc_id": null,
+      "subnet_mapping": null,
+      "security_group": null,
+      "network_type": null,
+      "create_timestamp": null,
+      "backup_policy": null,
+      "backup_retention_policy": {
+       "type": "DAYS",
+       "value": null
+      },
+      "source_backup_id": null,
+      "certificates_present": {
+       "cluster_csr": false,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": false,
+       "manufacturer_hardware_certificate": false,
+       "cluster_certificate": false
+      },
+      "hsms": [],
+      "hsm_availability_zones": [],
+      "backups": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-backups failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_backups",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "clusterIds": [
+       "cluster-a",
+       "cluster-b",
+       "cluster-c"
+      ]
+     }
+    }
+   ],
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "backups_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeBackups",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the DescribeBackups operation: example message"
+      }
+     ]
+    },
+    "service_status": "available",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": 3,
+     "hsms": 7,
+     "clusters_with_hsms_in_multiple_azs": 1
+    },
+    "results": [
+     {
+      "cluster_id": "cluster-a",
+      "state": "DEGRADED",
+      "state_message": null,
+      "hsm_type": null,
+      "mode": null,
+      "vpc_id": null,
+      "subnet_mapping": null,
+      "security_group": null,
+      "network_type": null,
+      "create_timestamp": null,
+      "backup_policy": null,
+      "backup_retention_policy": null,
+      "source_backup_id": null,
+      "certificates_present": {
+       "cluster_csr": false,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": false,
+       "manufacturer_hardware_certificate": true,
+       "cluster_certificate": true
+      },
+      "hsms": [
+       {
+        "hsm_id": "hsm-6",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-7",
+        "availability_zone": "us-gov-west-1b",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "DELETED",
+        "state_message": null
+       }
+      ],
+      "hsm_availability_zones": [
+       "us-gov-west-1a"
+      ],
+      "backups": null
+     },
+     {
+      "cluster_id": "cluster-b",
+      "state": "ACTIVE",
+      "state_message": "Cluster is active.",
+      "hsm_type": "hsm2m.medium",
+      "mode": "FIPS",
+      "vpc_id": "vpc-1",
+      "subnet_mapping": {
+       "us-gov-west-1b": "subnet-b",
+       "us-gov-west-1a": "subnet-a"
+      },
+      "security_group": "sg-1",
+      "network_type": "DUALSTACK",
+      "create_timestamp": "2026-01-02T03:04:05.123000-07:00",
+      "backup_policy": "DEFAULT",
+      "backup_retention_policy": {
+       "type": "DAYS",
+       "value": "90"
+      },
+      "source_backup_id": "backup-0",
+      "certificates_present": {
+       "cluster_csr": true,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": true,
+       "manufacturer_hardware_certificate": false,
+       "cluster_certificate": false
+      },
+      "hsms": [
+       {
+        "hsm_id": "hsm-1",
+        "availability_zone": "us-gov-west-1b",
+        "subnet_id": "subnet-b",
+        "eni_id": "eni-1",
+        "eni_ip": "10.0.0.1",
+        "eni_ipv6": "2001:db8::1",
+        "state": "ACTIVE",
+        "state_message": "Up"
+       },
+       {
+        "hsm_id": "hsm-2",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-3",
+        "availability_zone": "us-gov-west-1a",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-4",
+        "availability_zone": "us-gov-west-1c",
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "DEGRADED",
+        "state_message": null
+       },
+       {
+        "hsm_id": "hsm-5",
+        "availability_zone": null,
+        "subnet_id": null,
+        "eni_id": null,
+        "eni_ip": null,
+        "eni_ipv6": null,
+        "state": "ACTIVE",
+        "state_message": null
+       }
+      ],
+      "hsm_availability_zones": [
+       "us-gov-west-1a",
+       "us-gov-west-1b"
+      ],
+      "backups": null
+     },
+     {
+      "cluster_id": "cluster-c",
+      "state": null,
+      "state_message": null,
+      "hsm_type": null,
+      "mode": null,
+      "vpc_id": null,
+      "subnet_mapping": null,
+      "security_group": null,
+      "network_type": null,
+      "create_timestamp": null,
+      "backup_policy": null,
+      "backup_retention_policy": {
+       "type": "DAYS",
+       "value": null
+      },
+      "source_backup_id": null,
+      "certificates_present": {
+       "cluster_csr": false,
+       "hsm_certificate": false,
+       "aws_hardware_certificate": false,
+       "manufacturer_hardware_certificate": false,
+       "cluster_certificate": false
+      },
+      "hsms": [],
+      "hsm_availability_zones": [],
+      "backups": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-backups failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_backups",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "clusterIds": [
+       "cluster-a",
+       "cluster-b",
+       "cluster-c"
+      ]
+     }
+    }
+   ],
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: example message"
+      },
+      {
+       "operation": "cloudhsm:DescribeClusters",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the DescribeClusters operation: example message"
+      }
+     ]
+    },
+    "service_status": "read_failed",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": null,
+     "hsms": null,
+     "clusters_with_hsms_in_multiple_azs": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws cloudhsmv2 describe-clusters failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unsupported": {
+  "exit": 0,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "service_status": "unsupported",
+    "service_status_detail": "Could not connect to the endpoint URL: \"https://cloudhsmv2.us-gov-west-1.amazonaws.com\"",
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": 0,
+     "hsms": 0,
+     "clusters_with_hsms_in_multiple_azs": 0
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsm/regions"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsmv2/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unsupported_listed_as_cloudhsm": {
+  "exit": 0,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "service_status": "unsupported",
+    "service_status_detail": "Could not connect to the endpoint URL: \"https://cloudhsmv2.us-gov-west-1.amazonaws.com\"",
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": 0,
+     "hsms": 0,
+     "clusters_with_hsms_in_multiple_azs": 0
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsm/regions"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsmv2/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unsupported_and_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "bad_config",
+       "message": "An error occurred (InvalidInput) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "service_status": "unsupported",
+    "service_status_detail": "Could not connect to the endpoint URL: \"https://cloudhsmv2.us-gov-west-1.amazonaws.com\"",
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": 0,
+     "hsms": 0,
+     "clusters_with_hsms_in_multiple_azs": 0
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "bad_config",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsm/regions"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsmv2/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unreachable_but_offered": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeClusters",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://cloudhsmv2.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "service_status": "read_failed",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": null,
+     "hsms": null,
+     "clusters_with_hsms_in_multiple_azs": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-clusters failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsmv2/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unreachable_but_offered_as_cloudhsm": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeClusters",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://cloudhsmv2.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "service_status": "read_failed",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": null,
+     "hsms": null,
+     "clusters_with_hsms_in_multiple_azs": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-clusters failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsm/regions"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsmv2/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unreachable_and_no_list": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeClusters",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://cloudhsmv2.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "service_status": "read_failed",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": null,
+     "hsms": null,
+     "clusters_with_hsms_in_multiple_azs": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-clusters failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsm/regions"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsmv2/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unreachable_and_lists_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeClusters",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://cloudhsmv2.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "service_status": "read_failed",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": null,
+     "hsms": null,
+     "clusters_with_hsms_in_multiple_azs": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-clusters failed"
+  },
+  "requests": [
+   [
+    "cloudhsmv2",
+    "describe_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsm/regions"
+    }
+   ],
+   [
+    "ssm",
+    "get_parameters_by_path",
+    "us-gov-west-1",
+    {
+     "Path": "/aws/service/global-infrastructure/services/cloudhsmv2/regions"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_cloudhsm_clusters_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "cloudhsm:DescribeClusters",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "service_status": "read_failed",
+    "service_status_detail": null,
+    "backups_per_cluster_limit": 10,
+    "summary": {
+     "clusters": null,
+     "hsms": null,
+     "clusters_with_hsms_in_multiple_azs": null
+    },
+    "results": null
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws cloudhsmv2 describe-clusters failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

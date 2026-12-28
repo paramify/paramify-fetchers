@@ -4,26 +4,23 @@ The cluster ids must stay exactly as AWS returns them, because a validator joins
 them to cloud_hsm_cluster_id in the aws_kms_key_rotation evidence. A region
 without CloudHSM is "unsupported", which is not a failure, and a call that fails
 leaves its field null and fails the run. Each test runs the real fetcher against
-the fake `aws` in aws_cli_fake.py.
+the fake AWS in aws_fake.py.
 """
 from __future__ import annotations
 
 import json
-import shutil
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
+pytest.importorskip("boto3")
 
-pytestmark = pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+from tests import aws_parity  # noqa: E402
+from tests.aws_fake import FakeAws, on  # noqa: E402
 
-FETCHER = "cloudhsm_clusters"
 REGION = "us-gov-west-1"
-DENIED = "An error occurred (AccessDeniedException) when calling the {} operation: User is not authorized"
-NO_ENDPOINT = 'Could not connect to the endpoint URL: "https://cloudhsmv2.{}.amazonaws.com/"'
+CLUSTERS, BACKUPS = ("cloudhsmv2", "describe_clusters"), ("cloudhsmv2", "describe_backups")
+NO_ENDPOINT = 'Could not connect to the endpoint URL: "https://{}"'
 CERTIFICATE = "-----BEGIN CERTIFICATE-----EXAMPLE-----END CERTIFICATE-----"
 PRECO_PASSWORD = "example-preco-password"
 
@@ -52,7 +49,8 @@ def _cluster(cluster_id: str, hsms: list[dict], **extra) -> dict:
 MULTI_AZ = _cluster("cluster-1a23b4cdefg", [_hsm("hsm-aaaaaaaaaaa", f"{REGION}a", "subnet-0a"),
                                             _hsm("hsm-bbbbbbbbbbb", f"{REGION}b", "subnet-0b")])
 SINGLE_AZ = _cluster("cluster-2z98y7xwvut", [_hsm("hsm-ccccccccccc", f"{REGION}a", "subnet-0a")],
-                     SourceBackupId="backup-0example0000", Mode=None)
+                     SourceBackupId="backup-0example0000")
+del SINGLE_AZ["Mode"]
 NO_HSMS = _cluster("cluster-3noh5msyet0", [], State="UNINITIALIZED")
 del NO_HSMS["Certificates"]
 
@@ -80,23 +78,39 @@ SINGLE_AZ_BACKUPS = [
 ]
 
 
-def _pages(op: str, key: str, pages: list[list]) -> list[dict]:
-    """Rules for every page of `op`. The rules for later pages come first, as the first match wins."""
-    rules = []
-    for i in range(len(pages) - 1, 0, -1):
-        body = {key: pages[i]} | ({"NextToken": f"tok{i + 1}"} if i + 1 < len(pages) else {})
-        rules.append({"match": [op, f"--starting-token tok{i}"], "body": body})
-    rules.append({"match": [op], "body": {key: pages[0]} | ({"NextToken": "tok1"} if len(pages) > 1 else {})})
-    return rules
+@pytest.fixture
+def sent(monkeypatch):
+    """Every request sent, each page of a list too: [operation, parameters]."""
+    requests: list = []
+    answer = FakeAws.answer
+
+    def spy(fake, client, name, params):
+        requests.append([name, dict(params)])
+        return answer(fake, client, name, params)
+
+    monkeypatch.setattr(FakeAws, "answer", spy)
+    return requests
 
 
-def _run(tmp_path, *, cluster_pages=None, backup_pages=None, first=None, region=REGION):
+class Run:
+    """One fetcher run, with the evidence it wrote."""
+
+    def __init__(self, outcome: dict) -> None:
+        self.exit, self.stderr, self.status = outcome["exit"], outcome["stderr"], outcome["failure"]
+        self.requests = outcome["requests"]
+        ((self.name, self.evidence),) = outcome["files"].items()
+        self.metadata, self.summary = self.evidence["metadata"], self.evidence["summary"]
+
+    def called(self, operation: str) -> bool:
+        return any(request[1] == operation for request in self.requests)
+
+
+def _run(tmp_path, *, cluster_pages=None, backup_pages=None, first=None, region=REGION, env=None) -> Run:
     cluster_pages = [[MULTI_AZ, SINGLE_AZ, NO_HSMS]] if cluster_pages is None else cluster_pages
     backup_pages = [MULTI_AZ_BACKUPS + SINGLE_AZ_BACKUPS] if backup_pages is None else backup_pages
-    rules = [*(first or []), IDENTITY_RULE,
-             *_pages("cloudhsmv2 describe-clusters", "Clusters", cluster_pages),
-             *_pages("cloudhsmv2 describe-backups", "Backups", backup_pages)]
-    return run_fetcher(FETCHER, tmp_path, rules, region=region)
+    rules = [*(first or []), on(*CLUSTERS, *({"Clusters": page} for page in cluster_pages)),
+             on(*BACKUPS, *({"Backups": page} for page in backup_pages))]
+    return Run(aws_parity.run_python("cloudhsm_clusters", aws_parity.case(*rules, region=region, env=env), tmp_path))
 
 
 def _by_id(run) -> dict:
@@ -105,8 +119,8 @@ def _by_id(run) -> dict:
 
 def test_each_cluster_and_hsm_is_recorded_without_the_certificates(tmp_path, assert_summary_documented):
     run = _run(tmp_path)
-    assert run.proc.returncode == 0, run.proc.stderr
-    assert run.path.name == f"aws_cloudhsm_clusters_ambient_{REGION}.json"
+    assert run.exit == 0, run.stderr
+    assert run.name == f"aws_cloudhsm_clusters_ambient_{REGION}.json"
     assert run.evidence["service_status"] == "available"
     assert run.evidence["service_status_detail"] is None
     assert run.metadata["partial_failure"] is False and run.metadata["api_failures"] == []
@@ -138,7 +152,7 @@ def test_each_cluster_and_hsm_is_recorded_without_the_certificates(tmp_path, ass
     assert empty["hsms"] == [] and empty["hsm_availability_zones"] == []
     assert set(empty["certificates_present"].values()) == {False}
 
-    written = json.dumps(run.evidence) + run.proc.stderr
+    written = json.dumps(run.evidence) + run.stderr
     assert "CERTIFICATE" not in written and PRECO_PASSWORD not in written
 
     assert run.summary == {"clusters": 3, "hsms": 3, "clusters_with_hsms_in_multiple_azs": 1}
@@ -152,7 +166,7 @@ def test_only_active_hsms_count_for_the_availability_zones(tmp_path, state):
     down = _hsm("hsm-bbbbbbbbbbb", f"{REGION}b", "subnet-0b") | {"State": state, "StateMessage": "HSM is down."}
     cluster = _cluster("cluster-1a23b4cdefg", [_hsm("hsm-aaaaaaaaaaa", f"{REGION}a", "subnet-0a"), down])
     run = _run(tmp_path, cluster_pages=[[cluster]], backup_pages=[MULTI_AZ_BACKUPS])
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.exit == 0, run.stderr
     (result,) = run.evidence["results"]
     assert [(h["hsm_id"], h["state"]) for h in result["hsms"]] == [
         ("hsm-aaaaaaaaaaa", "ACTIVE"), ("hsm-bbbbbbbbbbb", state)]
@@ -160,7 +174,7 @@ def test_only_active_hsms_count_for_the_availability_zones(tmp_path, state):
     assert run.summary == {"clusters": 1, "hsms": 2, "clusters_with_hsms_in_multiple_azs": 0}
 
 
-def test_backups_are_counted_and_the_newest_ten_are_kept(tmp_path):
+def test_backups_are_counted_and_the_newest_ten_are_kept(tmp_path, sent):
     run = _run(tmp_path)
     clusters = _by_id(run)
     backups = clusters["cluster-1a23b4cdefg"]["backups"]
@@ -168,7 +182,7 @@ def test_backups_are_counted_and_the_newest_ten_are_kept(tmp_path):
     assert (backups["total"], backups["ready"]) == (12, 12)
     assert [b["backup_id"] for b in backups["latest"]] == [f"backup-{n:011d}" for n in range(12, 2, -1)]
     assert backups["latest"][0] == {"backup_id": "backup-00000000012", "backup_state": "READY",
-                                    "create_timestamp": "2026-12-12T12:00:00.500+00:00", "never_expires": False,
+                                    "create_timestamp": "2026-12-12T12:00:00.500000+00:00", "never_expires": False,
                                     "delete_timestamp": None}
     assert backups["latest"][1]["create_timestamp"] == "2026-12-12T04:00:00-07:00"
 
@@ -179,37 +193,35 @@ def test_backups_are_counted_and_the_newest_ten_are_kept(tmp_path):
     assert clusters["cluster-3noh5msyet0"]["backups"] == {"total": 0, "ready": 0, "latest": []}
 
     # One call for the backups of all clusters, filtered to the clusters found.
-    (call,) = [c for c in run.calls if "describe-backups" in c]
-    assert json.loads(call.split("--filters ", 1)[1].split(" --max-items")[0]) == {
+    (call,) = [parameters for name, parameters in sent if name == "DescribeBackups"]
+    assert call["Filters"] == {
         "clusterIds": ["cluster-1a23b4cdefg", "cluster-2z98y7xwvut", "cluster-3noh5msyet0"]}
 
 
 def test_no_clusters_is_an_empty_list_and_not_a_failure(tmp_path):
     run = _run(tmp_path, cluster_pages=[[]])
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.exit == 0, run.stderr
     assert run.evidence["service_status"] == "available"
     assert run.evidence["results"] == []
     assert run.summary == {"clusters": 0, "hsms": 0, "clusters_with_hsms_in_multiple_azs": 0}
-    assert not run.called("describe-backups")
+    assert not run.called("describe_backups")
     assert run.status is None
 
 
-def test_every_page_of_clusters_and_backups_is_read(tmp_path):
+def test_every_page_of_clusters_and_backups_is_read(tmp_path, sent):
     run = _run(tmp_path, cluster_pages=[[MULTI_AZ], [SINGLE_AZ], [NO_HSMS]],
                backup_pages=[MULTI_AZ_BACKUPS[:5], MULTI_AZ_BACKUPS[5:], SINGLE_AZ_BACKUPS])
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.exit == 0, run.stderr
     assert run.summary["clusters"] == 3
     assert _by_id(run)["cluster-1a23b4cdefg"]["backups"]["total"] == 12
     assert _by_id(run)["cluster-2z98y7xwvut"]["backups"]["total"] == 2
-    assert sum("describe-clusters" in c for c in run.calls) == 3
-    assert sum("describe-backups" in c for c in run.calls) == 3
-    assert not any("--no-paginate" in c for c in run.calls)
+    assert [name for name, _ in sent].count("DescribeClusters") == 3
+    assert [name for name, _ in sent].count("DescribeBackups") == 3
 
 
 def test_denied_clusters_are_null_and_fail_the_run(tmp_path):
-    run = _run(tmp_path, first=[{"match": ["cloudhsmv2 describe-clusters"],
-                                 "error": DENIED.format("DescribeClusters")}])
-    assert run.proc.returncode == 1
+    run = _run(tmp_path, first=[on(*CLUSTERS, error="AccessDeniedException")])
+    assert run.exit == 1
     assert run.evidence["service_status"] == "read_failed"
     assert run.evidence["results"] is None
     assert run.summary == {"clusters": None, "hsms": None, "clusters_with_hsms_in_multiple_azs": None}
@@ -217,32 +229,34 @@ def test_denied_clusters_are_null_and_fail_the_run(tmp_path):
     (failure,) = run.metadata["api_failures"]
     assert (failure["operation"], failure["type"]) == ("cloudhsm:DescribeClusters", "not_authorized")
     assert run.status["code"] == "not_authorized"
-    assert not run.called("describe-backups")
+    assert not run.called("describe_backups")
 
 
 def test_a_failed_later_page_leaves_the_clusters_unread_not_short(tmp_path):
-    run = _run(tmp_path, cluster_pages=[[MULTI_AZ], [SINGLE_AZ]],
-               first=[{"match": ["describe-clusters", "--starting-token tok1"],
-                       "error": "An error occurred (ThrottlingException) when calling the DescribeClusters "
-                                "operation: Rate exceeded"}])
-    assert run.proc.returncode == 1
+    run = _run(tmp_path, first=[on(*CLUSTERS, {"Clusters": [MULTI_AZ]}, error="ThrottlingException", on_page=1)])
+    assert run.exit == 1
     assert run.evidence["results"] is None
     assert run.summary["clusters"] is None
     assert run.status["code"] == "rate_limited"
 
 
-def test_a_repeated_page_token_fails_the_run(tmp_path):
-    loop = {"match": ["describe-clusters"], "body": {"Clusters": [MULTI_AZ], "NextToken": "tok1"}}
-    run = _run(tmp_path, first=[loop])
-    assert run.proc.returncode == 1
+def test_a_repeated_page_token_fails_the_run(tmp_path, monkeypatch):
+    answer = FakeAws.answer
+
+    def loop(fake, client, name, params):
+        body = answer(fake, client, name, {k: v for k, v in params.items() if k != "NextToken"})
+        return body | {"NextToken": "tok1"} if name == "DescribeClusters" else body
+
+    monkeypatch.setattr(FakeAws, "answer", loop)
+    run = _run(tmp_path, cluster_pages=[[MULTI_AZ]])
+    assert run.exit == 1
     assert run.evidence["results"] is None
-    assert "same page token" in run.metadata["api_failures"][0]["message"]
+    assert "same next token" in run.metadata["api_failures"][0]["message"]
 
 
 def test_denied_backups_are_null_and_fail_the_run_but_keep_the_clusters(tmp_path):
-    run = _run(tmp_path, first=[{"match": ["cloudhsmv2 describe-backups"],
-                                 "error": DENIED.format("DescribeBackups")}])
-    assert run.proc.returncode == 1
+    run = _run(tmp_path, first=[on(*BACKUPS, error="AccessDeniedException")])
+    assert run.exit == 1
     assert run.evidence["service_status"] == "available"
     assert {c["cluster_id"]: c["backups"] for c in run.evidence["results"]} == {
         "cluster-1a23b4cdefg": None, "cluster-2z98y7xwvut": None, "cluster-3noh5msyet0": None}
@@ -258,63 +272,62 @@ NO_HSM_REGION = "ap-southeast-4"
 
 def _offered(name: str, regions) -> dict:
     """The answer of the public SSM parameter that lists the regions that offer a service."""
-    match = ["ssm get-parameters-by-path", f"/aws/service/global-infrastructure/services/{name}/regions"]
+    path = {"Path": f"/aws/service/global-infrastructure/services/{name}/regions"}
     if isinstance(regions, str):
-        return {"match": match, "error": regions}
-    return {"match": match, "body": regions}
+        return on("ssm", "get_parameters_by_path", error=regions, when=path)
+    return on("ssm", "get_parameters_by_path", {"Parameters": [{"Value": region} for region in regions]}, when=path)
 
 
 @pytest.mark.parametrize("lists", [
     [_offered("cloudhsmv2", OFFERED), _offered("cloudhsm", [])],
     [_offered("cloudhsmv2", []), _offered("cloudhsm", OFFERED)],
-    [_offered("cloudhsmv2", DENIED.format("GetParametersByPath")), _offered("cloudhsm", OFFERED)],
+    [_offered("cloudhsmv2", "AccessDeniedException"), _offered("cloudhsm", OFFERED)],
 ], ids=["listed-as-cloudhsmv2", "listed-as-cloudhsm", "one-list-unreadable"])
 def test_a_region_without_cloudhsm_is_unsupported_and_not_a_failure(tmp_path, lists):
     run = _run(tmp_path, region=NO_HSM_REGION, first=[
-        {"match": ["cloudhsmv2 describe-clusters"], "error": NO_ENDPOINT.format(NO_HSM_REGION), "exit": 255},
-        *lists])
-    assert run.proc.returncode == 0, run.proc.stderr
+        on(*CLUSTERS, error="EndpointConnectionError"), *lists])
+    assert run.exit == 0, run.stderr
     assert run.evidence["service_status"] == "unsupported"
-    assert run.evidence["service_status_detail"] == NO_ENDPOINT.format(NO_HSM_REGION)
+    assert run.evidence["service_status_detail"] == NO_ENDPOINT.format(f"cloudhsmv2.{NO_HSM_REGION}.amazonaws.com")
     assert run.evidence["results"] == []
     assert run.summary == {"clusters": 0, "hsms": 0, "clusters_with_hsms_in_multiple_azs": 0}
     assert run.metadata["partial_failure"] is False and run.metadata["api_failures"] == []
     assert run.status is None
 
 
-@pytest.mark.parametrize("host", [
-    "cloudhsmv2-fips.{}.amazonaws.com", "cloudhsmv2.{}.api.aws", "cloudhsmv2-fips.{}.api.aws",
+@pytest.mark.parametrize("host, settings", [
+    ("cloudhsmv2-fips.{}.amazonaws.com", ["FIPS"]), ("cloudhsmv2.{}.api.aws", ["DUALSTACK"]),
+    ("cloudhsmv2-fips.{}.api.aws", ["FIPS", "DUALSTACK"]),
 ], ids=["fips", "dual-stack", "fips-dual-stack"])
-def test_a_fips_or_dual_stack_endpoint_in_a_region_without_cloudhsm_is_unsupported(tmp_path, host):
-    error = f'Could not connect to the endpoint URL: "https://{host.format(NO_HSM_REGION)}/"'
+def test_a_fips_or_dual_stack_endpoint_in_a_region_without_cloudhsm_is_unsupported(tmp_path, host, settings):
     run = _run(tmp_path, region=NO_HSM_REGION, first=[
-        {"match": ["cloudhsmv2 describe-clusters"], "error": error, "exit": 255},
-        _offered("cloudhsmv2", OFFERED), _offered("cloudhsm", [])])
-    assert run.proc.returncode == 0, run.proc.stderr
+        on(*CLUSTERS, error="EndpointConnectionError"), _offered("cloudhsmv2", OFFERED), _offered("cloudhsm", [])],
+        env={f"AWS_USE_{setting}_ENDPOINT": "true" for setting in settings})
+    assert run.exit == 0, run.stderr
     assert run.evidence["service_status"] == "unsupported"
-    assert run.evidence["service_status_detail"] == error
+    assert run.evidence["service_status_detail"] == NO_ENDPOINT.format(host.format(NO_HSM_REGION))
     assert run.evidence["results"] == []
     assert run.status is None
 
 
 @pytest.mark.parametrize("first", [
     # AWS lists the region, so the endpoint should be there: the network is the cause.
-    [{"match": ["cloudhsmv2 describe-clusters"], "error": NO_ENDPOINT.format(REGION)},
+    [on(*CLUSTERS, error="EndpointConnectionError"),
      _offered("cloudhsmv2", OFFERED), _offered("cloudhsm", [])],
     # The availability could not be read, so "not offered" is not confirmed.
-    [{"match": ["cloudhsmv2 describe-clusters"], "error": NO_ENDPOINT.format(REGION)},
-     _offered("cloudhsmv2", DENIED.format("GetParametersByPath")),
-     _offered("cloudhsm", DENIED.format("GetParametersByPath"))],
+    [on(*CLUSTERS, error="EndpointConnectionError"),
+     _offered("cloudhsmv2", "AccessDeniedException"),
+     _offered("cloudhsm", "AccessDeniedException")],
     # No list names the service at all.
-    [{"match": ["cloudhsmv2 describe-clusters"], "error": NO_ENDPOINT.format(REGION)},
+    [on(*CLUSTERS, error="EndpointConnectionError"),
      _offered("cloudhsmv2", []), _offered("cloudhsm", [])],
     # The endpoint exists but did not answer in time.
-    [{"match": ["cloudhsmv2 describe-clusters"],
-      "error": 'Connect timeout on endpoint URL: "https://cloudhsmv2.us-gov-west-1.amazonaws.com/"'}],
+    [on(*CLUSTERS, error="ConnectTimeout",
+        message='Connect timeout on endpoint URL: "https://cloudhsmv2.us-gov-west-1.amazonaws.com/"')],
 ], ids=["region-is-listed", "availability-unreadable", "no-list", "connect-timeout"])
 def test_an_unreachable_endpoint_is_a_failure_unless_aws_says_the_region_has_no_cloudhsm(tmp_path, first):
     run = _run(tmp_path, first=first)
-    assert run.proc.returncode == 1
+    assert run.exit == 1
     assert run.evidence["service_status"] == "read_failed"
     assert run.evidence["results"] is None
     (failure,) = run.metadata["api_failures"]

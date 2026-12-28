@@ -1,0 +1,4491 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_codebuild_pipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codebuild",
+    "list_projects",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_projects_key": {
+  "exit": 0,
+  "files": {
+   "aws_codebuild_pipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codebuild",
+    "list_projects",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_codebuild_pipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "full",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/full",
+      "serviceRole": "arn:aws-us-gov:iam::111122223333:role/build",
+      "projectVisibility": "PRIVATE",
+      "source": {
+       "type": "GITHUB",
+       "location": "https://github.com/example/app",
+       "buildspec": "version: 0.2\n",
+       "gitCloneDepth": 1
+      },
+      "environment": {
+       "type": "LINUX_CONTAINER",
+       "image": "aws/codebuild/standard:7.0",
+       "computeType": "BUILD_GENERAL1_SMALL",
+       "privilegedMode": true,
+       "imagePullCredentialsType": "CODEBUILD"
+      },
+      "artifacts": {
+       "type": "S3",
+       "location": "artifacts",
+       "encryptionDisabled": true
+      },
+      "encryptionKey": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "ENABLED",
+        "groupName": "/build",
+        "streamName": "app"
+       },
+       "s3Logs": {
+        "status": "ENABLED",
+        "location": "logs/app",
+        "encryptionDisabled": true
+       }
+      }
+     },
+     {
+      "name": "bare",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/bare",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "off",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/off",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": "NO_SOURCE",
+       "location": null,
+       "buildspec": "",
+       "gitCloneDepth": 0
+      },
+      "environment": {
+       "type": "ARM_CONTAINER",
+       "image": "img",
+       "computeType": "BUILD_GENERAL1_LARGE",
+       "privilegedMode": false,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": "NO_ARTIFACTS",
+       "location": null,
+       "encryptionDisabled": false
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": false
+       }
+      }
+     },
+     {
+      "name": "logs",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/logs",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "ENABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codebuild",
+    "batch_get_projects",
+    "us-gov-west-1",
+    {
+     "names": [
+      "full",
+      "bare",
+      "off",
+      "logs"
+     ]
+    }
+   ],
+   [
+    "codebuild",
+    "list_projects",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "project_gone": {
+  "exit": 0,
+  "files": {
+   "aws_codebuild_pipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "full",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/full",
+      "serviceRole": "arn:aws-us-gov:iam::111122223333:role/build",
+      "projectVisibility": "PRIVATE",
+      "source": {
+       "type": "GITHUB",
+       "location": "https://github.com/example/app",
+       "buildspec": "version: 0.2\n",
+       "gitCloneDepth": 1
+      },
+      "environment": {
+       "type": "LINUX_CONTAINER",
+       "image": "aws/codebuild/standard:7.0",
+       "computeType": "BUILD_GENERAL1_SMALL",
+       "privilegedMode": true,
+       "imagePullCredentialsType": "CODEBUILD"
+      },
+      "artifacts": {
+       "type": "S3",
+       "location": "artifacts",
+       "encryptionDisabled": true
+      },
+      "encryptionKey": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "ENABLED",
+        "groupName": "/build",
+        "streamName": "app"
+       },
+       "s3Logs": {
+        "status": "ENABLED",
+        "location": "logs/app",
+        "encryptionDisabled": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codebuild",
+    "batch_get_projects",
+    "us-gov-west-1",
+    {
+     "names": [
+      "gone",
+      "full"
+     ]
+    }
+   ],
+   [
+    "codebuild",
+    "list_projects",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "none_found": {
+  "exit": 0,
+  "files": {
+   "aws_codebuild_pipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codebuild",
+    "batch_get_projects",
+    "us-gov-west-1",
+    {
+     "names": [
+      "gone"
+     ]
+    }
+   ],
+   [
+    "codebuild",
+    "list_projects",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_codebuild_pipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws codebuild list-projects failed"
+  },
+  "requests": [
+   [
+    "codebuild",
+    "list_projects",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_codebuild_pipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws codebuild list-projects failed"
+  },
+  "requests": [
+   [
+    "codebuild",
+    "list_projects",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "batch_denied": {
+  "exit": 1,
+  "files": {
+   "aws_codebuild_pipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws codebuild batch-get-projects (full off) failed"
+  },
+  "requests": [
+   [
+    "codebuild",
+    "batch_get_projects",
+    "us-gov-west-1",
+    {
+     "names": [
+      "full",
+      "off"
+     ]
+    }
+   ],
+   [
+    "codebuild",
+    "list_projects",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "three_batches_one_fails": {
+  "exit": 1,
+  "files": {
+   "aws_codebuild_pipeline_config_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "p-000",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-000",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-001",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-001",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-002",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-002",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-003",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-003",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-004",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-004",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-005",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-005",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-006",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-006",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-007",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-007",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-008",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-008",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-009",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-009",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-010",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-010",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-011",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-011",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-012",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-012",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-013",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-013",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-014",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-014",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-015",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-015",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-016",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-016",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-017",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-017",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-018",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-018",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-019",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-019",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-020",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-020",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-021",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-021",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-022",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-022",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-023",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-023",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-024",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-024",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-025",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-025",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-026",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-026",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-027",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-027",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-028",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-028",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-029",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-029",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-030",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-030",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-031",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-031",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-032",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-032",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-033",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-033",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-034",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-034",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-035",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-035",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-036",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-036",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-037",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-037",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-038",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-038",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-039",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-039",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-040",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-040",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-041",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-041",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-042",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-042",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-043",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-043",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-044",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-044",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-045",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-045",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-046",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-046",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-047",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-047",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-048",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-048",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-049",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-049",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-050",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-050",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-051",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-051",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-052",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-052",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-053",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-053",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-054",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-054",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-055",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-055",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-056",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-056",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-057",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-057",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-058",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-058",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-059",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-059",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-060",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-060",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-061",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-061",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-062",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-062",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-063",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-063",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-064",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-064",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-065",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-065",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-066",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-066",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-067",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-067",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-068",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-068",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-069",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-069",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-070",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-070",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-071",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-071",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-072",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-072",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-073",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-073",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-074",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-074",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-075",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-075",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-076",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-076",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-077",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-077",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-078",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-078",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-079",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-079",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-080",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-080",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-081",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-081",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-082",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-082",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-083",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-083",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-084",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-084",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-085",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-085",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-086",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-086",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-087",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-087",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-088",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-088",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-089",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-089",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-090",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-090",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-091",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-091",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-092",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-092",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-093",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-093",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-094",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-094",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-095",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-095",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-096",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-096",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-097",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-097",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-098",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-098",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-099",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-099",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     },
+     {
+      "name": "p-200",
+      "arn": "arn:aws-us-gov:codebuild:us-gov-west-1:111122223333:project/p-200",
+      "serviceRole": null,
+      "projectVisibility": null,
+      "source": {
+       "type": null,
+       "location": null,
+       "buildspec": null,
+       "gitCloneDepth": null
+      },
+      "environment": {
+       "type": null,
+       "image": null,
+       "computeType": null,
+       "privilegedMode": null,
+       "imagePullCredentialsType": null
+      },
+      "artifacts": {
+       "type": null,
+       "location": null,
+       "encryptionDisabled": null
+      },
+      "encryptionKey": null,
+      "logsConfig": {
+       "cloudWatchLogs": {
+        "status": "DISABLED",
+        "groupName": null,
+        "streamName": null
+       },
+       "s3Logs": {
+        "status": "DISABLED",
+        "location": null,
+        "encryptionDisabled": null
+       }
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws codebuild batch-get-projects (p-100 p-101 p-102 p-103 p-104 p-105 p-106 p-107 p-108 p-109 p-110 p-111 p-112 p-113 p-114 p-115 p-116 p-117 p-118 p-119 p-120 p-121 p-122 p-123 p-124 p-125 p-126 p-127 p-128 p-129 p-130 p-131 p-132 p-133 p-134 p-135 p-136 p-137 p-138 p-139 p-140 p-141 p-142 p-143 p-144 p-145 p-146 p-147 p-148 p-149 p-150 p-151 p-152 p-153 p-154 p-155 p-156 p-157 p-158 p-159 p-160 p-161 p-162 p-163 p-164 p-165 p-166 p-167 p-168 p-169 p-170 p-171 p-172 p-173 p-174 p-175 p-176 p-177 p-178 p-179 p-180 p-181 p-182 p-183 p-184 p-185 p-186 p-187 p-188 p-189 p-190 p-191 p-192 p-193 p-194 p-195 p-196 p-197 p-198 p-199) failed"
+  },
+  "requests": [
+   [
+    "codebuild",
+    "batch_get_projects",
+    "us-gov-west-1",
+    {
+     "names": [
+      "p-000",
+      "p-001",
+      "p-002",
+      "p-003",
+      "p-004",
+      "p-005",
+      "p-006",
+      "p-007",
+      "p-008",
+      "p-009",
+      "p-010",
+      "p-011",
+      "p-012",
+      "p-013",
+      "p-014",
+      "p-015",
+      "p-016",
+      "p-017",
+      "p-018",
+      "p-019",
+      "p-020",
+      "p-021",
+      "p-022",
+      "p-023",
+      "p-024",
+      "p-025",
+      "p-026",
+      "p-027",
+      "p-028",
+      "p-029",
+      "p-030",
+      "p-031",
+      "p-032",
+      "p-033",
+      "p-034",
+      "p-035",
+      "p-036",
+      "p-037",
+      "p-038",
+      "p-039",
+      "p-040",
+      "p-041",
+      "p-042",
+      "p-043",
+      "p-044",
+      "p-045",
+      "p-046",
+      "p-047",
+      "p-048",
+      "p-049",
+      "p-050",
+      "p-051",
+      "p-052",
+      "p-053",
+      "p-054",
+      "p-055",
+      "p-056",
+      "p-057",
+      "p-058",
+      "p-059",
+      "p-060",
+      "p-061",
+      "p-062",
+      "p-063",
+      "p-064",
+      "p-065",
+      "p-066",
+      "p-067",
+      "p-068",
+      "p-069",
+      "p-070",
+      "p-071",
+      "p-072",
+      "p-073",
+      "p-074",
+      "p-075",
+      "p-076",
+      "p-077",
+      "p-078",
+      "p-079",
+      "p-080",
+      "p-081",
+      "p-082",
+      "p-083",
+      "p-084",
+      "p-085",
+      "p-086",
+      "p-087",
+      "p-088",
+      "p-089",
+      "p-090",
+      "p-091",
+      "p-092",
+      "p-093",
+      "p-094",
+      "p-095",
+      "p-096",
+      "p-097",
+      "p-098",
+      "p-099"
+     ]
+    }
+   ],
+   [
+    "codebuild",
+    "batch_get_projects",
+    "us-gov-west-1",
+    {
+     "names": [
+      "p-100",
+      "p-101",
+      "p-102",
+      "p-103",
+      "p-104",
+      "p-105",
+      "p-106",
+      "p-107",
+      "p-108",
+      "p-109",
+      "p-110",
+      "p-111",
+      "p-112",
+      "p-113",
+      "p-114",
+      "p-115",
+      "p-116",
+      "p-117",
+      "p-118",
+      "p-119",
+      "p-120",
+      "p-121",
+      "p-122",
+      "p-123",
+      "p-124",
+      "p-125",
+      "p-126",
+      "p-127",
+      "p-128",
+      "p-129",
+      "p-130",
+      "p-131",
+      "p-132",
+      "p-133",
+      "p-134",
+      "p-135",
+      "p-136",
+      "p-137",
+      "p-138",
+      "p-139",
+      "p-140",
+      "p-141",
+      "p-142",
+      "p-143",
+      "p-144",
+      "p-145",
+      "p-146",
+      "p-147",
+      "p-148",
+      "p-149",
+      "p-150",
+      "p-151",
+      "p-152",
+      "p-153",
+      "p-154",
+      "p-155",
+      "p-156",
+      "p-157",
+      "p-158",
+      "p-159",
+      "p-160",
+      "p-161",
+      "p-162",
+      "p-163",
+      "p-164",
+      "p-165",
+      "p-166",
+      "p-167",
+      "p-168",
+      "p-169",
+      "p-170",
+      "p-171",
+      "p-172",
+      "p-173",
+      "p-174",
+      "p-175",
+      "p-176",
+      "p-177",
+      "p-178",
+      "p-179",
+      "p-180",
+      "p-181",
+      "p-182",
+      "p-183",
+      "p-184",
+      "p-185",
+      "p-186",
+      "p-187",
+      "p-188",
+      "p-189",
+      "p-190",
+      "p-191",
+      "p-192",
+      "p-193",
+      "p-194",
+      "p-195",
+      "p-196",
+      "p-197",
+      "p-198",
+      "p-199"
+     ]
+    }
+   ],
+   [
+    "codebuild",
+    "batch_get_projects",
+    "us-gov-west-1",
+    {
+     "names": [
+      "p-200"
+     ]
+    }
+   ],
+   [
+    "codebuild",
+    "list_projects",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

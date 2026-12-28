@@ -7,25 +7,36 @@ group, subnet and VPC IDs as AWS gives them. They also hold it to the failure
 rules: a denied call is null and fails the run, a region that does not offer
 WorkSpaces is "unsupported" and does not, and the clipboard and printing
 settings that the API cannot read are recorded as such rather than invented.
-The tests run the real fetcher against a fake `aws` on PATH.
+The tests run the real fetcher against the fake AWS in aws_fake.py.
 """
 from __future__ import annotations
 
-import shutil
-
 import pytest
 
-from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
+pytest.importorskip("boto3")
 
-pytestmark = pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+from tests import aws_parity  # noqa: E402
+from tests.aws_fake import on  # noqa: E402
 
-FETCHER = "workspaces"
-DENIED = ("An error occurred (AccessDeniedException) when calling the DescribeWorkspaceDirectories operation: "
-          "User is not authorized to perform: workspaces:DescribeWorkspaceDirectories")
-NO_ENDPOINT = 'Could not connect to the endpoint URL: "https://workspaces.us-west-1.amazonaws.com/"'
-OFFERED = "us-east-1\tus-west-2\tus-gov-west-1"
+DIRECTORIES, GROUPS = ("workspaces", "describe_workspace_directories"), ("workspaces", "describe_ip_groups")
+WORKSPACES, CLIENTS = ("workspaces", "describe_workspaces"), ("workspaces", "describe_client_properties")
+SUBNETS_CALL = ("ec2", "describe_subnets")
+NO_ENDPOINT = on(*DIRECTORIES, error="EndpointConnectionError")
+OFFERED = on("ssm", "get_parameters_by_path", {"Parameters": [{"Value": r} for r in ("us-east-1", "us-west-2", "us-gov-west-1")]},
+             when={"Path": "/aws/service/global-infrastructure/services/workspaces/regions"})
+
+
+class Run:
+    """One fetcher run, with the evidence it wrote."""
+
+    def __init__(self, outcome: dict) -> None:
+        self.exit, self.stderr, self.status = outcome["exit"], outcome["stderr"], outcome["failure"]
+        self.requests = outcome["requests"]
+        ((self.name, self.evidence),) = outcome["files"].items()
+        self.metadata, self.summary = self.evidence["metadata"], self.evidence["summary"]
+
+    def called(self, operation: str) -> bool:
+        return any(request[1] == operation for request in self.requests)
 
 
 def _directory(directory_id: str, **extra) -> dict:
@@ -83,28 +94,29 @@ CLIENT = {"ClientPropertiesList": [{"ResourceId": "d-1111111111", "ClientPropert
     "ReconnectEnabled": "DISABLED", "LogUploadEnabled": "ENABLED"}}]}
 
 
+def _run(tmp_path, rules: list[dict], region: str = "us-gov-west-1") -> Run:
+    return Run(aws_parity.run_python("workspaces", aws_parity.case(*rules, region=region), tmp_path))
+
+
 def _rules(directories=None, ip_groups=None, workspaces=None, *, client=CLIENT, subnets=SUBNETS) -> list[dict]:
     return [
-        IDENTITY_RULE,
-        {"match": ["describe-workspace-directories"],
-         "body": {"Directories": [_directory("d-1111111111")] if directories is None else directories}},
-        {"match": ["describe-ip-groups"], "body": {"Result": [IP_GROUP] if ip_groups is None else ip_groups}},
-        {"match": ["describe-workspaces"],
-         "body": {"Workspaces": [_workspace("ws-1")] if workspaces is None else workspaces}},
-        {"match": ["describe-client-properties"], "body": client},
-        {"match": ["ec2 describe-subnets"], "body": subnets},
+        on(*DIRECTORIES, {"Directories": [_directory("d-1111111111")] if directories is None else directories}),
+        on(*GROUPS, {"Result": [IP_GROUP] if ip_groups is None else ip_groups}),
+        on(*WORKSPACES, {"Workspaces": [_workspace("ws-1")] if workspaces is None else workspaces}),
+        on(*CLIENTS, client),
+        on(*SUBNETS_CALL, {"Subnets": subnets}),
     ]
 
 
 def test_directories_ip_groups_and_workspaces_are_recorded(tmp_path, assert_summary_documented):
-    run = run_fetcher(FETCHER, tmp_path, _rules(
+    run = _run(tmp_path, _rules(
         directories=[_directory("d-1111111111"), _directory("d-2222222222", State="DEREGISTERED")],
         workspaces=[_workspace("ws-1"), _workspace("ws-2", "STOPPED", encrypted=False)]))
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.exit == 0, run.stderr
     ev = run.evidence
     assert ev["region_status"] == "available"
     assert ev["metadata"]["partial_failure"] is False and ev["metadata"]["api_failures"] == []
-    assert run.path.name == "aws_workspaces_ambient_us-gov-west-1.json"
+    assert run.name == "aws_workspaces_ambient_us-gov-west-1.json"
 
     registered, deregistered = ev["directories"]
     # The join keys stay exactly as AWS gives them.
@@ -120,7 +132,7 @@ def test_directories_ip_groups_and_workspaces_are_recorded(tmp_path, assert_summ
     assert registered["SamlProperties"]["Status"] == "ENABLED"
     assert registered["CertificateBasedAuthProperties"] == {"Status": "DISABLED"}
     assert registered["EndpointEncryptionMode"] == "FIPS_VALIDATED"
-    assert "RegistrationCode" not in registered and "SLiad" not in run.path.read_text()
+    assert "RegistrationCode" not in registered and "SLiad" not in str(ev)
     assert registered["ClientPropertiesStatus"] == "read"
     assert registered["ClientProperties"] == {"ReconnectEnabled": "DISABLED", "LogUploadEnabled": "ENABLED"}
     # Personal: clipboard and printing are in Group Policy, which the API cannot read.
@@ -130,7 +142,7 @@ def test_directories_ip_groups_and_workspaces_are_recorded(tmp_path, assert_summ
     assert deregistered["ClientPropertiesStatus"] == "not-registered"
     assert deregistered["ClientProperties"] is None
     # Only the registered directory is asked for its client properties.
-    (client_call,) = [c for c in run.calls if "describe-client-properties" in c]
+    (client_call,) = [r[3]["ResourceIds"] for r in run.requests if r[1] == "describe_client_properties"]
     assert "d-1111111111" in client_call and "d-2222222222" not in client_call
 
     (group,) = ev["ip_groups"]
@@ -161,8 +173,8 @@ def test_pools_directory_reports_its_streaming_user_settings(tmp_path):
         "UserSettings": [{"Action": "CLIPBOARD_COPY_FROM_LOCAL_DEVICE", "Permission": "DISABLED"},
                          {"Action": "CLIPBOARD_COPY_TO_LOCAL_DEVICE", "Permission": "DISABLED"},
                          {"Action": "PRINTING_TO_LOCAL_DEVICE", "Permission": "ENABLED"}]})
-    run = run_fetcher(FETCHER, tmp_path, _rules(directories=[pools], client={"ClientPropertiesList": []}))
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _run(tmp_path, _rules(directories=[pools], client={"ClientPropertiesList": []}))
+    assert run.exit == 0, run.stderr
     (d,) = run.evidence["directories"]
     assert d["DataTransferSettings"] == {
         "Source": "streaming-properties", "ClipboardCopyFromLocalDevice": "DISABLED",
@@ -173,21 +185,21 @@ def test_pools_directory_reports_its_streaming_user_settings(tmp_path):
 
 
 def test_no_workspaces_is_an_empty_result_not_a_failure(tmp_path):
-    run = run_fetcher(FETCHER, tmp_path, _rules(directories=[], ip_groups=[], workspaces=[]))
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _run(tmp_path, _rules(directories=[], ip_groups=[], workspaces=[]))
+    assert run.exit == 0, run.stderr
     ev = run.evidence
     assert (ev["directories"], ev["ip_groups"], ev["workspaces"]) == ([], [], [])
     assert ev["summary"]["directories"] == 0 and ev["summary"]["workspaces"] == 0
     assert ev["summary"]["workspaces_by_state"] == {}
-    assert not run.called("describe-client-properties") and not run.called("describe-subnets")
+    assert not run.called("describe_client_properties") and not run.called("describe_subnets")
     assert run.status is None
 
 
 def test_denied_directories_are_null_and_fail_the_run(tmp_path):
     rules = _rules()
-    rules.insert(1, {"match": ["describe-workspace-directories"], "error": DENIED})
-    run = run_fetcher(FETCHER, tmp_path, rules)
-    assert run.proc.returncode == 1
+    rules.insert(0, on(*DIRECTORIES, error="AccessDeniedException"))
+    run = _run(tmp_path, rules)
+    assert run.exit == 1
     ev = run.evidence
     assert ev["directories"] is None
     assert ev["summary"]["directories"] is None and ev["summary"]["directories_registered"] is None
@@ -201,39 +213,28 @@ def test_denied_directories_are_null_and_fail_the_run(tmp_path):
     assert failure["type"] == "not_authorized" and "AccessDeniedException" in failure["message"]
     assert run.status["code"] == "not_authorized"
     assert "describe-workspace-directories" in run.status["error"]
-    assert not run.called("describe-client-properties")
+    assert not run.called("describe_client_properties")
 
 
 def test_denied_subnets_leave_vpc_ids_null(tmp_path):
     rules = _rules()
-    rules.insert(1, {"match": ["ec2 describe-subnets"],
-                     "error": "An error occurred (UnauthorizedOperation) when calling the DescribeSubnets operation"})
-    run = run_fetcher(FETCHER, tmp_path, rules)
-    assert run.proc.returncode == 1
+    rules.insert(0, on(*SUBNETS_CALL, error="UnauthorizedOperation"))
+    run = _run(tmp_path, rules)
+    assert run.exit == 1
     (d,) = run.evidence["directories"]
     assert d["VpcIds"] is None and d["SubnetIds"] == ["subnet-0a1", "subnet-0b2"]
     assert run.status["code"] == "not_authorized"
 
 
 def test_every_page_is_read(tmp_path):
-    rules = [
-        IDENTITY_RULE,
-        {"match": ["describe-workspace-directories", "--starting-token dir-2"],
-         "body": {"Directories": [_directory("d-2222222222")]}},
-        {"match": ["describe-workspace-directories"],
-         "body": {"Directories": [_directory("d-1111111111")], "NextToken": "dir-2"}},
-        {"match": ["describe-ip-groups", "--starting-token ipg-2"],
-         "body": {"Result": [{**IP_GROUP, "groupId": "wsipg-two"}]}},
-        {"match": ["describe-ip-groups"], "body": {"Result": [IP_GROUP], "NextToken": "ipg-2"}},
-        {"match": ["describe-workspaces", "--starting-token ws-3"], "body": {"Workspaces": [_workspace("ws-3")]}},
-        {"match": ["describe-workspaces", "--starting-token ws-2"],
-         "body": {"Workspaces": [_workspace("ws-2")], "NextToken": "ws-3"}},
-        {"match": ["describe-workspaces"], "body": {"Workspaces": [_workspace("ws-1")], "NextToken": "ws-2"}},
-        {"match": ["describe-client-properties"], "body": CLIENT},
-        {"match": ["ec2 describe-subnets"], "body": SUBNETS},
-    ]
-    run = run_fetcher(FETCHER, tmp_path, rules)
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _run(tmp_path, [
+        on(*DIRECTORIES, {"Directories": [_directory("d-1111111111")]}, {"Directories": [_directory("d-2222222222")]}),
+        on(*GROUPS, {"Result": [IP_GROUP]}, {"Result": [{**IP_GROUP, "groupId": "wsipg-two"}]}),
+        on(*WORKSPACES, *({"Workspaces": [_workspace(f"ws-{n}")]} for n in (1, 2, 3))),
+        on(*CLIENTS, CLIENT),
+        on(*SUBNETS_CALL, {"Subnets": SUBNETS}),
+    ])
+    assert run.exit == 0, run.stderr
     ev = run.evidence
     assert [d["DirectoryId"] for d in ev["directories"]] == ["d-1111111111", "d-2222222222"]
     assert [g["groupId"] for g in ev["ip_groups"]] == ["wsipg-admins", "wsipg-two"]
@@ -243,64 +244,47 @@ def test_every_page_is_read(tmp_path):
 
 def test_a_failed_page_fails_the_whole_list(tmp_path):
     rules = _rules()
-    rules[3:3] = [
-        {"match": ["describe-workspaces", "--starting-token ws-2"],
-         "error": "An error occurred (ThrottlingException) when calling the DescribeWorkspaces operation: Rate exceeded"},
-        {"match": ["describe-workspaces"], "body": {"Workspaces": [_workspace("ws-1")], "NextToken": "ws-2"}},
-    ]
-    run = run_fetcher(FETCHER, tmp_path, rules)
-    assert run.proc.returncode == 1
+    rules.insert(0, on(*WORKSPACES, {"Workspaces": [_workspace("ws-1")]}, error="ThrottlingException", on_page=1))
+    run = _run(tmp_path, rules)
+    assert run.exit == 1
     assert run.evidence["workspaces"] is None and run.evidence["summary"]["workspaces"] is None
     assert run.status["code"] == "rate_limited"
 
 
 def test_client_properties_are_read_25_directories_at_a_time(tmp_path):
     directories = [_directory(f"d-{n:010d}") for n in range(26)]
-    run = run_fetcher(FETCHER, tmp_path, _rules(directories=directories, client={"ClientPropertiesList": [
+    run = _run(tmp_path, _rules(directories=directories, client={"ClientPropertiesList": [
         {"ResourceId": d["DirectoryId"], "ClientProperties": {"ReconnectEnabled": "DISABLED"}}
         for d in directories]}))
-    assert run.proc.returncode == 0, run.proc.stderr
-    calls = [c for c in run.calls if "describe-client-properties" in c]
-    assert [c.count(" d-") for c in calls] == [25, 1]
+    assert run.exit == 0, run.stderr
+    calls = [r[3]["ResourceIds"] for r in run.requests if r[1] == "describe_client_properties"]
+    assert sorted(map(len, calls), reverse=True) == [25, 1]
     assert {d["ClientPropertiesStatus"] for d in run.evidence["directories"]} == {"read"}
 
 
 def test_region_without_workspaces_is_unsupported_not_failed(tmp_path):
-    rules = [
-        IDENTITY_RULE,
-        {"match": ["describe-workspace-directories"], "error": NO_ENDPOINT},
-        {"match": ["ssm get-parameters-by-path", "/services/workspaces/regions"], "body": OFFERED},
-    ]
-    run = run_fetcher(FETCHER, tmp_path, rules, region="us-west-1")
-    assert run.proc.returncode == 0, run.proc.stderr
+    rules = [NO_ENDPOINT, OFFERED]
+    run = _run(tmp_path, rules, region="us-west-1")
+    assert run.exit == 0, run.stderr
     ev = run.evidence
     assert ev["region_status"] == "unsupported"
     assert (ev["directories"], ev["ip_groups"], ev["workspaces"]) == ([], [], [])
     assert ev["metadata"]["api_failures"] == []
-    assert not run.called("describe-workspaces ") and not run.called("describe-ip-groups")
+    assert not run.called("describe_workspaces") and not run.called("describe_ip_groups")
     assert run.status is None
 
 
 def test_unreachable_endpoint_in_an_offered_region_is_a_failure(tmp_path):
-    rules = _rules()
-    rules[1:1] = [
-        {"match": ["describe-workspace-directories"], "error": NO_ENDPOINT.replace("us-west-1", "us-west-2")},
-        {"match": ["ssm get-parameters-by-path"], "body": OFFERED},
-    ]
-    run = run_fetcher(FETCHER, tmp_path, rules, region="us-west-2")
-    assert run.proc.returncode == 1
+    rules = [NO_ENDPOINT, OFFERED, *_rules()]
+    run = _run(tmp_path, rules, region="us-west-2")
+    assert run.exit == 1
     assert run.evidence["region_status"] == "available"
     assert run.evidence["directories"] is None
     assert run.status["code"] == "target_unreachable"
 
 
 def test_unreachable_endpoint_without_the_region_list_is_a_failure(tmp_path):
-    rules = [
-        IDENTITY_RULE,
-        {"match": ["describe-workspace-directories"], "error": NO_ENDPOINT},
-        {"match": ["ssm get-parameters-by-path"],
-         "error": "An error occurred (AccessDeniedException) when calling the GetParametersByPath operation"},
-    ]
-    run = run_fetcher(FETCHER, tmp_path, rules, region="us-west-1")
-    assert run.proc.returncode == 1
+    rules = [NO_ENDPOINT, on("ssm", "get_parameters_by_path", error="AccessDeniedException")]
+    run = _run(tmp_path, rules, region="us-west-1")
+    assert run.exit == 1
     assert run.evidence["region_status"] == "available" and run.evidence["directories"] is None
