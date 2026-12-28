@@ -40,6 +40,7 @@ permissions:
 [Kubernetes (any cluster)](../fetchers/kubernetes/README.md) ·
 [Istio](../fetchers/istio/README.md) ·
 [Keycloak](../fetchers/keycloak/README.md) ·
+[Alertmanager](../fetchers/alertmanager/README.md) ·
 [Rippling](../fetchers/rippling/README.md) ·
 [Paramify](../fetchers/paramify/README.md) ·
 [Checkov](../fetchers/checkov/README.md) ·
