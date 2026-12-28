@@ -35,6 +35,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from framework.code_stamp import CodeStamp, unknown
 from framework.contract import ConfigField, Fetcher, InvocationResult, TargetField
+from framework.run_files import write_text_atomic
 
 logger = logging.getLogger("framework.issue_reports")
 
@@ -344,26 +345,10 @@ def _invocation(
 
 
 def _atomic_write_json(path: Path, data: Any) -> None:
-    """Write `data` to `path` so a reader (or a crash) never sees a half-written file.
-
-    Temp file in the same directory (same filesystem, so os.replace is atomic),
-    flushed to disk, then renamed over the target. A killed run leaves either the
-    old index or the new one, never a truncated one.
-    """
+    """Write `data` to `path` atomically. A killed run leaves either the old index
+    or the new one, never a truncated one."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    try:
-        with tmp.open("w") as fh:
-            fh.write(json.dumps(data, indent=2, default=str))
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            tmp.unlink()
-        except OSError:
-            pass
-        raise
+    write_text_atomic(path, json.dumps(data, indent=2, default=str))
 
 
 def _write_index(run_dir: Path, run_id: str, added: List[dict], invocation: dict,

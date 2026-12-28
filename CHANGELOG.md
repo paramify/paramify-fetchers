@@ -190,6 +190,12 @@ schemas and the `paramify` CLI — not the internal code.
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
   How to build a Splunk fetcher is now in its own guide, `docs/splunk_fetchers_guide.md`.
+- **The container entrypoint treats loaded secrets as data, and cron jobs get multi-line values intact.** With
+  `PARAMIFY_SECRETS_ID`, each key must be a valid variable name and must not change how programs run (`PATH`, `LD_*`,
+  `BASH_ENV`, `PYTHONPATH` and similar). Otherwise the container stops at startup and names the key, never the value.
+  A list as a value is refused, as a nested object already was. On the Debian image, the scheduler's environment
+  snapshot keeps quotes and newlines, so a PEM key reaches each job unchanged, and only the container's user can read
+  the file.
 - **`azure_key_vault_key_rotation` 0.8.0: keys and secrets of vaults that refuse ARM come from the data plane.**
   When a vault's network rules (a private endpoint with public network access disabled) make ARM answer `ForbiddenByConnection` to
   `keys.list()` or `secrets.list()`, the fetcher lists that vault's keys with `KeyClient.list_properties_of_keys()`
@@ -211,6 +217,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Significant change descriptions are read in linear time, and a malformed package URI no longer ends the run.** The
+  Markdown parser shared by `github_significant_change_notifications` 0.2.2, `gitlab_significant_change_notifications`
+  0.1.3, `gitlab_merge_request_summary`, `gitlab_incidents` and `gitlab_access_tickets` could take minutes on a
+  description with a very long line or a long run of blank lines. No length limit is added and the output is the same.
+  A Certification Package Overview URI that cannot be parsed is now a validation error on its own notification, so the
+  other notifications are still collected.
 - **`knowbe4_security_awareness_training`, `knowbe4_developer_specific_training`, `knowbe4_high_risk_training` and
   `knowbe4_module_based_summary` 0.1.2 pace and retry their API calls.** The four run back to back and had no pacing or
   retry, so one failed call ended paging early, kept a partial enrollment list and failed the run. They now request 500
@@ -262,6 +274,10 @@ schemas and the `paramify` CLI — not the internal code.
   `truncated: false`. A `---` line in a code block did the same. Now the parser ignores headings and rules between
   fences, and keeps the code block as written in the text. A heading in a code block also no longer starts a section.
   `gitlab_access_tickets` and `gitlab_incidents` use the same parser.
+- **Run-directory logs are written atomically and never through a symlink.** `upload_log.json`, `_intake_log.json` and
+  `_issue_reports.json` are written to a new temp file and renamed into place, so an interrupted write leaves the
+  previous file whole and a link at that name is replaced. An upload whose `_upload.lock` is a symlink stops and names
+  the file to delete. A run directory that is itself reached through a link works as before.
 
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking
