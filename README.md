@@ -89,18 +89,6 @@ If you have a question about this repo, ask DeepWiki. It answers in plain Englis
 
 More integrations are in progress. To ask for a new platform or fetcher, post in [Fetcher requests](https://github.com/paramify/paramify-fetchers/discussions/categories/fetcher-requests) in Discussions. Upvote the requests that you want built next.
 
-<div align="center">
-
-<table>
-  <tr>
-    <td align="center" width="128"><img src="fetchers/logos/qualys.svg" alt="SSL Labs" width="48" height="48"><br><sub>SSL Labs</sub></td>
-  </tr>
-</table>
-
-<sub>and more</sub>
-
-</div>
-
 ---
 
 ## Try it in a minute
