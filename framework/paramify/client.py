@@ -215,6 +215,10 @@ class Client:
             except requests.ConnectionError as exc:
                 reason = f"{type(exc).__name__}: {exc}"
                 retryable = safe_to_retry or _never_connected(exc)
+            except requests.exceptions.InvalidHeader as exc:
+                # Its text quotes the header, which holds the token.
+                reason = f"{type(exc).__name__}: the API token is not a valid header value; check it for a line break"
+                retryable = False
             except requests.RequestException as exc:
                 reason = f"{type(exc).__name__}: {exc}"
                 retryable = safe_to_retry and isinstance(exc, requests.Timeout)

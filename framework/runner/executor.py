@@ -90,12 +90,15 @@ _TIMEOUT_EXIT_CODE = 124
 # to a front-end. The runner is the only place that knows the exact values it
 # injected, so we redact those literals — not patterns/guesses. Values shorter
 # than _MIN_SECRET_LEN_TO_MASK are left alone so a trivial secret like "1"/"true"
-# can't blank out unrelated text and corrupt the evidence. This masks only what
-# the runner injected verbatim; a secret the fetcher DERIVES at runtime or
-# transforms (encodes/truncates) won't match, so fetchers must still never print
-# secrets.
+# can't blank out unrelated text and corrupt the evidence. This masks what the
+# runner injected, and the forms of it in _masked_forms; a secret the fetcher
+# DERIVES at runtime or transforms another way (encodes/truncates) won't match,
+# so fetchers must still never print secrets.
 _REDACTION_PLACEHOLDER = "***REDACTED***"
 _MIN_SECRET_LEN_TO_MASK = 5
+# One line of a multi-line secret is masked on its own only from this length: a
+# short line of a key file or a JSON credential can be ordinary text.
+_MIN_SECRET_LINE_LEN_TO_MASK = 16
 
 # Env var naming the path a fetcher writes its failure report to. Deliberately
 # OUTSIDE EVIDENCE_DIR: outputs are discovered by diffing that directory, so a
@@ -174,14 +177,28 @@ def _clobber_reason(overwritten: List[str], deleted: List[str]) -> Optional[str]
             "Give each entry its own target, or remove the duplicate entry.")
 
 
+def _masked_forms(value: str) -> Set[str]:
+    """`value` and the other ways output can quote it: without the whitespace
+    around it (a file-made secret often ends in a newline), on one line as
+    report_failure writes it, escaped as repr() or JSON writes it, and each long
+    line of a multi-line value. The minimum length applies to every form."""
+    forms = {value, value.strip(), " ".join(value.split())}
+    for form in list(forms):
+        forms.update(quoted[1:-1] for quoted in (
+            repr(form), ascii(form), json.dumps(form), json.dumps(form, ensure_ascii=False)))
+    lines = [line.strip() for line in value.splitlines()]
+    forms.update(line for line in lines if len(line) >= _MIN_SECRET_LINE_LEN_TO_MASK)
+    return {form for form in forms if len(form) >= _MIN_SECRET_LEN_TO_MASK}
+
+
 def _redact(text: str, secret_values) -> str:
-    """Replace each known secret value in `text` with a placeholder. Longest
-    first, so a value that contains another is fully masked before its substring
-    is processed. Safe on empty/None inputs."""
+    """Replace each known secret value in `text`, in any of its _masked_forms,
+    with a placeholder. Longest first, so a value that contains another is fully
+    masked before its substring is processed. Safe on empty/None inputs."""
     if not text or not secret_values:
         return text
     maskable = sorted(
-        (s for s in secret_values if isinstance(s, str) and len(s) >= _MIN_SECRET_LEN_TO_MASK),
+        {form for s in secret_values if isinstance(s, str) for form in _masked_forms(s)},
         key=len,
         reverse=True,
     )
