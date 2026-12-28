@@ -91,6 +91,7 @@ from framework.paramify.pipelines import (  # noqa: E402
     job_summary,
     wait_for_jobs,
 )
+from framework.run_files import write_text_atomic  # noqa: E402
 
 logger = logging.getLogger("paramify_issues_uploader")
 
@@ -240,7 +241,7 @@ def write_intake_log(
     body = {"updated_at": utc_now(), "uploaded": uploaded, "jobs": jobs}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(body, indent=2))
+        write_text_atomic(path, json.dumps(body, indent=2))
     except OSError as e:
         logger.error(
             "could not write %s (%s) — a re-run will duplicate these uploads", path, e

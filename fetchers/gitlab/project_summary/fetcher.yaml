@@ -1,5 +1,5 @@
 name: gitlab_project_summary
-version: 0.2.0
+version: 0.2.1
 description: >-
   FedRAMP KSI-PIY-GIV evidence. Inventories configuration files (Terraform, Dockerfiles,
   YAML configs, etc.) in a GitLab project repository. Records which build inputs are

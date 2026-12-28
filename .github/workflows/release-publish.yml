@@ -26,6 +26,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # fetch-depth 0 with the default refspec brings every tag and
+      # origin/release/next, which the push lease needs. No credential stays on
+      # disk: the steps up to the install run with a read-only token at most.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Only what tools/release.py imports, by hash, and no cache: the CI jobs on
+      # main can write the caches that a job here would read.
+      - run: >-
+          python -m pip install --no-cache-dir --only-binary :all:
+          --require-hashes -r tools/release-requirements.txt
       # The App needs Workflows read and write too: a rebuild force-pushes release/next
       # from an old main to a new one, and GitHub refuses that push if main changed
       # .github/workflows in between.
@@ -34,32 +49,22 @@ jobs:
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-      # The App token, not GITHUB_TOKEN, so the pushes and the release PR start
-      # CI. ci-ok must report on the release PR. fetch-depth 0 with the default
-      # refspec brings every tag and origin/release/next, which the push lease needs.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          token: ${{ steps.app-token.outputs.token }}
-          fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: pyproject.toml
-          cache-suffix: release-publish
-      - run: uv pip install --system -e .
-      - name: git identity is the release App
+      # Git pushes with the App token, not GITHUB_TOKEN, so the pushes and the
+      # release PR start CI. ci-ok must report on the release PR. setup-git makes
+      # gh git's credential helper; it reads GH_TOKEN in each step that sets it.
+      - name: git identity and credentials are the release App
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           SLUG: ${{ steps.app-token.outputs.app-slug }}
         run: |
+          gh auth setup-git
           id=$(gh api "/users/${SLUG}[bot]" --jq .id)
           git config user.name "${SLUG}[bot]"
           git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
       # After a squash merge, a checkout of main does not hold the PR head.
       - name: fetch the reviewed commit
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: git fetch origin ${{ github.event.pull_request.head.sha }}
       - name: tag and publish
         env:
