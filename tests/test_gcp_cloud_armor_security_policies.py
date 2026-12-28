@@ -155,6 +155,17 @@ def test_waf_call_options():
      "!request.headers[\"x-cdn\"].contains('[REDACTED]') && origin.region_code == 'US'"),
     ("request.headers['cookie'].contains('session=s3cret')", "request.headers['cookie'].contains('[REDACTED]')"),
     ("request.query.contains('api_key=s3cret')", "request.query.contains('[REDACTED]')"),
+    ("request.params['token'] == 's3cret'", "request.params['token'] == '[REDACTED]'"),
+    ("request.body.matches('s3cret') || origin.asn == 64500", "request.body.matches('[REDACTED]') || origin.asn == 64500"),
+    ("request.params.exists(k, k == 'a' && true && k.contains('s3cret'))",
+     "request.params.exists(k, k == '[REDACTED]' && true && k.contains('[REDACTED]'))"),
+    ("request.query.matches(r'token\\=s3cret')", "request.query.matches('[REDACTED]')"),
+    ("int(request.headers['x-k']) == 90210", "int(request.headers['x-k']) == [REDACTED]"),
+    ("request.path.matches(r'\\d\\') && request.headers['x-k'] == 's3cret'",
+     "request.path.matches(r'\\d\\') && request.headers['x-k'] == '[REDACTED]'"),
+    ("request.headers['x-k'] == '''a's3cret'b'''", "request.headers['x-k'] == '[REDACTED]'"),
+    ("request.headers['x-k'] == (request.path == '/' || true ? 's3cret' : 'b')",
+     "request.headers['x-k'] == (request.path == '[REDACTED]' || true ? '[REDACTED]' : '[REDACTED]')"),
     ("request.headers['x-a'].matches('a||s3cret')", "request.headers['x-a'].matches('[REDACTED]')"),
 ])
 def test_values_that_may_be_secret_are_left_out(expression, expected):
@@ -171,8 +182,15 @@ def test_other_expressions_are_written_as_they_are(expression):
     assert fetcher.redact_expression(expression) == (expression, False)
 
 
-def test_an_expression_that_cannot_be_read_is_left_out():
-    assert fetcher.redact_expression("request.headers['x-cdn'] == 's3cret") == (None, True)
+@pytest.mark.parametrize("expression", ["request.headers['x-cdn'] == 's3cret", "true // s3cret is old"])
+def test_an_expression_that_cannot_be_read_is_left_out(expression):
+    assert fetcher.redact_expression(expression) == (None, True)
+
+
+def test_the_query_string_of_an_excluded_uri_is_left_out():
+    record = fetcher.rule_record(rule(1, expr=XSS, preconfiguredWafConfig={"exclusions": [
+        {"targetRuleSet": "xss-v33-stable", "requestUrisToExclude": [{"op": "EQUALS", "val": "/cb?token=s3cret"}]}]}))
+    assert record["waf_exclusions"][0]["excluded_fields"] == {"request_uris": [{"op": "EQUALS", "value": "/cb"}]}
 
 
 def test_header_values_and_redirect_paths_are_left_out():
@@ -188,7 +206,9 @@ def test_header_values_and_redirect_paths_are_left_out():
 
 def test_a_rule_that_matches_everyone_hides_the_waf_behind_it():
     for first_rule in (rule(1, "allow"), rule(1, "allow", ranges=["0.0.0.0/0"]), rule(1, "throttle"),
-                       rule(1, "allow", expr="true"), rule(1, "allow", expr="inIpRange(origin.ip, '0.0.0.0/0')")):
+                       rule(1, "allow", expr="true"), rule(1, "allow", expr="inIpRange(origin.ip, '0.0.0.0/0')"),
+                       rule(1, "allow", ranges=["0.0.0.0/1", "128.0.0.0/1"]), rule(1, "allow", expr="((true))"),
+                       rule(1, "allow", expr="(inIpRange(origin.ip, r'0.0.0.0/0'))")):
         made = fetcher.policy_record(policy("p", first_rule, rule(10, expr=XSS), DEFAULT_ALLOW))
         assert made["waf_blocks"] is False
         assert [r["reachable"] for r in made["rules"]] == [True, False, False]
@@ -197,7 +217,7 @@ def test_a_rule_that_matches_everyone_hides_the_waf_behind_it():
 def test_a_preview_rule_hides_nothing_and_blocks_nothing():
     made = fetcher.policy_record(policy("p", rule(1, "allow", preview=True), rule(10, expr=XSS), DEFAULT_ALLOW))
     assert made["waf_blocks"] is True
-    assert made["rules_that_let_requests_skip_the_waf"] == 0
+    assert made["rules_that_skip_the_waf"] == []
     made = fetcher.policy_record(policy("p", rule(10, expr=XSS, preview=True), DEFAULT_ALLOW))
     assert (made["waf_blocks"], made["waf_families_blocking"]) == (False, [])
 
@@ -212,10 +232,44 @@ def test_priority_zero_is_left_out_by_the_api_and_comes_first():
     del first_rule["priority"]
     made = fetcher.policy_record(policy("p", rule(10, expr=XSS), first_rule, DEFAULT_ALLOW))
     assert [r["priority"] for r in made["rules"]] == [0, 10, 2147483647]
-    assert made["rules_that_let_requests_skip_the_waf"] == 1
+    assert made["rules_that_skip_the_waf"] == [0]
+
+
+@pytest.mark.parametrize("before", [
+    rule(5, "allow", expr="request.path.startsWith('/')"), rule(5, "throttle", expr="request.path.startsWith('/')"),
+    rule(5, "allow", ranges=["::/0"]), rule(5, "allow", expr="has(request.headers['host'])"), rule(5, "new_action", ranges=["10.0.0.0/8"]),
+])
+@pytest.mark.parametrize("waf", [XSS, f"origin.region_code == 'US' && {XSS}"])
+def test_a_rule_before_any_waf_rule_is_reported_for_the_policy_and_the_backend(before, waf):
+    held = policy("web", rule(1, expr=SQLI), before, rule(10, expr=waf), DEFAULT_ALLOW)
+    summary, made, _ = summary_of(held, services=[service("app", "global/securityPolicies/web")])
+    assert made[0]["rules_that_skip_the_waf"] == [5]
+    assert summary["policies_with_rules_that_skip_the_waf"] == ["global/web"]
+    assert summary["external_http_backends_where_rules_skip_the_waf"] == ["global/app"]
+
+
+@pytest.mark.parametrize("exclusion, blocks", [
+    ({"targetRuleSet": "xss-v33-stable", "requestBodiesToExclude": [{"op": "EQUALS_ANY"}]}, False),
+    ({"targetRuleSet": "*", "requestUrisToExclude": [{"op": "EQUALS_ANY"}]}, False),
+    ({"targetRuleSet": "xss-v33-stable", "targetRuleIds": ["id-1"], "requestBodiesToExclude": [{"op": "EQUALS_ANY"}]}, True),
+    ({"targetRuleSet": "xss-v33-stable", "requestCookiesToExclude": [{"op": "EQUALS", "val": "theme"}]}, True),
+])
+def test_a_waf_that_skips_a_whole_kind_of_field_is_not_a_full_one(exclusion, blocks):
+    made = fetcher.policy_record(policy("p", rule(10, expr=XSS, preconfiguredWafConfig={"exclusions": [exclusion]}), DEFAULT_ALLOW))
+    assert made["waf_blocks"] is blocks
+    assert made["rules"][0]["waf_blocks_some_requests"] is not blocks
 
 
 # --- the join ---
+
+@pytest.mark.parametrize("kind", ["CLOUD_ARMOR_V2", "CLOUD_ARMOR_EDGE"])
+def test_only_a_backend_policy_makes_a_backend_protected(kind):
+    held = policy("web", rule(10, expr=XSS), DEFAULT_ALLOW, type=kind)
+    summary, _, _ = summary_of(held, services=[service("app", "global/securityPolicies/web")])
+    assert summary["external_http_backends_with_blocking_waf"] == 0
+    assert (summary["cloud_armor_in_use"], summary["attached_policies"]) == (True, 1)
+    assert summary["other_policies"] == (1 if kind.endswith("V2") else 0)
+
 
 def test_a_regional_policy_is_not_taken_for_the_global_one_of_the_same_name():
     summary, _, back = summary_of(WEB, services=[service("r", "regions/us-east4/securityPolicies/web", region="us-east4")])
@@ -225,7 +279,7 @@ def test_a_regional_policy_is_not_taken_for_the_global_one_of_the_same_name():
     assert summary["external_http_backends_without_blocking_waf"] == ["us-east4/r"]
 
 
-@pytest.mark.parametrize("project, found", [("proj-a", True), ("123456789", True), ("proj-b", False)])
+@pytest.mark.parametrize("project, found", [("proj-a", True), ("123456789", False), ("proj-b", False)])
 def test_a_policy_of_another_project_is_not_this_one(project, found):
     svc = service("s")
     svc["securityPolicy"] = f"https://www.googleapis.com/compute/v1/projects/{project}/global/securityPolicies/web"
@@ -269,12 +323,13 @@ def test_main(gcp_fake, monkeypatch, tmp_path, assert_summary_documented):  # no
     assert summary == {
         "security_policies_readable": True, "backend_services_readable": True, "backend_buckets_readable": True,
         "cloud_armor_in_use": True, "total_security_policies": 5, "backend_policies": 3, "edge_policies": 1,
-        "network_policies": 1, "attached_policies": 3, "unattached_policies": ["global/spare"],
+        "network_policies": 1, "other_policies": 0, "attached_policies": 3, "unattached_policies": ["global/spare"],
         "external_http_backend_services": 4, "external_http_backends_with_policy": 2,
         "external_http_backends_without_policy": ["global/open"],
         "external_http_backends_with_policy_not_found": ["global/gone"],
         "external_http_backends_with_blocking_waf": 1,
         "external_http_backends_without_blocking_waf": ["global/gone", "global/open", "us-east4/regional"],
+        "external_http_backends_where_rules_skip_the_waf": ["global/app"],
         "backend_buckets": 2, "backend_buckets_without_edge_policy": ["global/downloads"],
         "enforced_rules": 6, "preview_rules": 1, "unreachable_rules": 1, "deny_rules": 2, "rate_limit_rules": 1,
         "policies_denying_by_default": 1, "policies_allowing_by_default": 2,
@@ -343,11 +398,21 @@ def test_a_short_list_fails_the_run(gcp_fake, monkeypatch, tmp_path, answer):  #
     assert evidence["summary"]["external_http_backends_without_policy"] is None
 
 
-def test_a_policy_answered_without_rules_fails_the_run(gcp_fake, monkeypatch, tmp_path):  # noqa: F811
-    gcp_fake.on(r"/global/securityPolicies/web\?", without_rules(WEB))
+@pytest.mark.parametrize("answer", [
+    without_rules(WEB), {**WEB, "rules": [None]}, {**WEB, "rules": [rule(1, "allow")]}, {**WEB, "name": None},
+    {**WEB, "name": {}}, {**WEB, "rules": [{**DEFAULT_ALLOW, "priority": "2147483647"}]},
+])
+def test_a_policy_that_is_not_whole_fails_the_run(gcp_fake, monkeypatch, tmp_path, answer):  # noqa: F811
+    gcp_fake.on(r"/global/securityPolicies/web\?", answer)
     code, evidence, _ = routes(gcp_fake).run_main(fetcher, monkeypatch, tmp_path)
     assert code == 1
     assert evidence["summary"]["total_security_policies"] is None
+
+
+def test_a_backend_without_a_name_fails_the_run(gcp_fake, monkeypatch, tmp_path):  # noqa: F811
+    gcp_fake.on(r"/aggregated/backendServices\?", {"items": {"global": {"backendServices": [None]}}})
+    code, evidence, _ = routes(gcp_fake).run_main(fetcher, monkeypatch, tmp_path)
+    assert (code, evidence["summary"]["external_http_backend_services"]) == (1, None)
 
 
 def test_no_project(gcp_fake, monkeypatch, tmp_path, assert_summary_documented):  # noqa: F811

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Cloud Armor security policies in one project: their rules, what is enforced, and the backends each one protects."""
 
+import ipaddress
 import logging
 import os
 import re
@@ -54,17 +55,34 @@ PUBLIC_HEADERS = {
     "connection", "content-encoding", "content-length", "content-type", "host", "method", "origin", "referer", "te",
     "transfer-encoding", "upgrade", "user-agent", "via", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto",
 }
-REDACTED = "'[REDACTED]'"
+REDACTED = "[REDACTED]"
 
 
 # --- pure transforms: rule expressions ---
 
-_STRING = r"""(?:'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")"""
-_PIECE = re.compile(rf"(?P<str>{_STRING})|(?P<bool>&&|\|\|)|(?P<other>[^'\"&|]+|[&|])", re.DOTALL)
-_HEADER = re.compile(rf"\bheaders\s*\[\s*({_STRING})\s*\]", re.DOTALL)
-_SECRET_PARAMETER = re.compile(r"(?i)(token|key|secret|passw|pwd|sig|auth|credential|session)[\w.\-]*(=|%3d)")
+# A CEL string literal: raw (no escapes) or not, bytes or not, in one or three quotes of either kind.
+_STRING = r"""(?<![\w])(?:
+    (?:[bB]?[rR][bB]?)(?:'''.*?'''|\"\"\".*?\"\"\"|'[^'\n]*'|"[^"\n]*")
+  | [bB]?(?:'''(?:\\.|[^\\])*?'''|\"\"\"(?:\\.|[^\\])*?\"\"\"|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")
+)"""
+_FLAGS = re.DOTALL | re.VERBOSE
+_LITERAL = re.compile(_STRING, _FLAGS)
+_PIECE = re.compile(rf"(?P<str>{_STRING})|(?P<bool>&&|\|\|)|(?P<other>(?:(?!{_STRING})[^'\"&|])+|[&|])", _FLAGS)
+_HEADER = re.compile(rf"\bheaders\s*\[\s*({_STRING})\s*\]", _FLAGS)
+_FIELD_KEY = re.compile(r"\b(headers|cookies|params)\s*\[\s*$")
+# Parts of a request whose compared value can be a credential.
+_PRIVATE_FIELD = re.compile(r"\b(cookies|params|query|body)\b")
+_MACRO = re.compile(r"\.\s*(exists|exists_one|all|filter|map)\s*\(")
 _WAF_CALL = re.compile(r"\b(evaluatePreconfiguredWaf|evaluatePreconfiguredExpr|evaluateManagedRules)\s*\(")
-_EVERY_IP_RANGE = re.compile(r"""^inIpRange\(\s*origin\.(?:user_)?ip\s*,\s*['"](?:\*|0\.0\.0\.0/0)['"]\s*\)$""")
+_EVERY_IP_RANGE = re.compile(
+    r"""inIpRange\(\s*origin\.(?:user_)?ip\s*,\s*[rR]?['"](?:\*|(?:\d+\.){3}\d+/0)['"]\s*\)""")
+
+
+def _content(literal: str) -> str:
+    """The text between the quotes of a string literal."""
+    text = literal.lstrip("bBrR")
+    quotes = 3 if text[:3] in ("'''", '"""') and len(text) >= 6 else 1
+    return text[quotes:-quotes]
 
 
 def _pieces(expression: str) -> list[tuple[str, str]] | None:
@@ -79,55 +97,60 @@ def _pieces(expression: str) -> list[tuple[str, str]] | None:
     return found
 
 
-def _redact_clause(clause: list[tuple[str, str]]) -> tuple[str, bool]:
-    """One term between && and ||, without the values it compares a private header, a cookie or a credential-like
-    query parameter with. Header names stay."""
+def _is_private(clause: list[tuple[str, str]]) -> bool:
+    """True when a term reads a private header, a cookie, a query, a parameter or the body."""
     text = "".join(value for _kind, value in clause)
-    names = [m.group(1) for m in _HEADER.finditer(text)]
     code = "".join(value for kind, value in clause if kind != "str")
-    headers = [n[1:-1].strip().lower() for n in names]
-    private = (
-        any(h not in PUBLIC_HEADERS for h in headers)
-        or code.count("headers") > len(headers)  # a header read in a form not known here
-        or "cookies" in code
-        or any(kind == "str" and _SECRET_PARAMETER.search(value) for kind, value in clause)
-    )
-    if not private:
-        return text, False
-    out, changed, before = [], False, ""
+    headers = [_content(m.group(1)).strip().lower() for m in _HEADER.finditer(text)]
+    return (any(h not in PUBLIC_HEADERS for h in headers)
+            or len(re.findall(r"\bheaders\b", code)) > len(headers)  # a header read in a form not known here
+            or bool(_PRIVATE_FIELD.search(code)))
+
+
+def _redact_term(clause: list[tuple[str, str]]) -> str:
+    """One term without its literals, strings and numbers. The names of headers, cookies and parameters stay."""
+    out, before = [], ""
     for kind, value in clause:
-        if kind == "str" and not re.search(r"(headers|cookies)\s*\[\s*$", before):
-            out.append(REDACTED)
-            changed = True
+        if kind == "str":
+            out.append(value if _FIELD_KEY.search(before) else f"'{REDACTED}'")
+        elif kind == "other":
+            out.append(re.sub(r"(?<![\w.])\d[\w.]*", REDACTED, value))
         else:
             out.append(value)
-        before = value if kind != "str" else ""
-    return "".join(out), changed
+        before = value if kind == "other" else ""
+    return "".join(out)
 
 
 def redact_expression(expression) -> tuple[str | None, bool]:
-    """(expression, True when a value was left out of it)."""
+    """(expression, True when a value was left out of it).
+
+    A term between && and || that reads a private part of the request loses its literals. When the terms cannot be told
+    apart (a conditional, or a macro over headers or parameters), every term does. None when it cannot be read at all.
+    """
     if not isinstance(expression, str):
         return None, False
     pieces = _pieces(expression)
-    if pieces is None:
+    code = "".join(value for kind, value in pieces or [] if kind != "str")
+    if pieces is None or "//" in code:  # an open quote, or a comment, which can say anything
         return None, True
-    out, clause, redacted = [], [], False
-    for kind, value in [*pieces, ("bool", "")]:
-        if kind != "bool":
-            clause.append((kind, value))
-            continue
-        text, changed = _redact_clause(clause)
-        out += [text, value]
-        clause, redacted = [], redacted or changed
-    return "".join(out), redacted
+    terms: list[list[tuple[str, str]]] = [[]]
+    for piece in pieces:
+        if piece[0] == "bool":
+            terms += [[piece], []]
+        else:
+            terms[-1].append(piece)
+    private = [_is_private(term) for term in terms]
+    if any(private) and ("?" in code or _MACRO.search(code)):
+        private = [True] * len(terms)
+    text = "".join(_redact_term(t) if hide else "".join(v for _k, v in t) for t, hide in zip(terms, private))
+    return text, text != expression
 
 
 def _call_end(expression: str, start: int) -> int | None:
     """Index after the ')' that closes the '(' at `start`, reading over string literals."""
     depth, pos = 0, start
     while pos < len(expression):
-        literal = re.compile(_STRING, re.DOTALL).match(expression, pos)
+        literal = _LITERAL.match(expression, pos)
         if literal:
             pos = literal.end()
             continue
@@ -163,7 +186,7 @@ def waf_calls(expression) -> tuple[list[dict], str | None]:
     if not isinstance(expression, str):
         return [], None
     # Blank out the literals first, so a function name inside a string is not a call.
-    blanked = re.sub(_STRING, lambda m: "'" + "_" * (len(m.group()) - 2) + "'", expression, flags=re.DOTALL)
+    blanked = _LITERAL.sub(lambda m: "'" + "_" * (len(m.group()) - 2) + "'", expression)
     calls, rest, pos = [], "", 0
     for match in _WAF_CALL.finditer(blanked):
         if match.start() < pos:
@@ -172,8 +195,8 @@ def waf_calls(expression) -> tuple[list[dict], str | None]:
         if end is None:
             return calls, "unclear" if calls else None
         arguments = expression[match.end():end - 1]
-        named = re.match(rf"\s*({_STRING})", arguments, re.DOTALL)
-        name = named.group(1)[1:-1] if named else None
+        named = _LITERAL.match(arguments.lstrip())
+        name = _content(named.group()) if named else None
         rest += expression[pos:match.start()]
         pos = end
         if name and name.startswith("sourceiplist-"):  # a named list of IP addresses, not WAF signatures
@@ -264,7 +287,9 @@ def _exclusions(config) -> list[dict]:
             "rule_ids": sorted(first(item, "targetRuleIds") or []),
             "every_signature": not first(item, "targetRuleIds"),
             "excluded_fields": {
-                label: [{"op": p.get("op"), "value": p.get("val")} for p in first(item, key) or []]
+                # A URI is cut at its query string, which can carry a credential.
+                label: [{"op": p.get("op"), "value": str(p.get("val") or "").split("?")[0] or None}
+                        for p in first(item, key) or []]
                 for label, key in (
                     ("request_headers", "requestHeadersToExclude"), ("request_cookies", "requestCookiesToExclude"),
                     ("request_query_params", "requestQueryParamsToExclude"), ("request_uris", "requestUrisToExclude"),
@@ -275,17 +300,44 @@ def _exclusions(config) -> list[dict]:
     return found
 
 
+def _covers_every_ipv4(ranges) -> bool:
+    if "*" in ranges:
+        return True
+    networks = []
+    for text in ranges:
+        try:
+            network = ipaddress.ip_network(str(text), strict=False)
+        except ValueError:
+            continue
+        if network.version == 4:
+            networks.append(network)
+    # Two halves are the whole.
+    return any(n.prefixlen == 0 for n in ipaddress.collapse_addresses(networks))
+
+
 def _matches_every_address(priority, ranges, expression, network) -> bool:
+    """True when the condition holds for every IPv4 address, as far as its form shows. An expression that is always
+    true in another way, such as a path that starts with /, is not recognized."""
     if priority == DEFAULT_RULE_PRIORITY:
         return True
     if ranges:
-        return "*" in ranges or "0.0.0.0/0" in ranges
+        return _covers_every_ipv4(ranges)
     if isinstance(expression, str):
         text = expression.strip()
-        return text == "true" or bool(_EVERY_IP_RANGE.match(text))
+        while text.startswith("(") and _call_end(text, 0) == len(text):
+            text = text[1:-1].strip()
+        return text == "true" or bool(_EVERY_IP_RANGE.fullmatch(text))
     if network is not None:
         return all(not value or value == ["*"] for value in network.values())
     return False
+
+
+def _skips_a_field(calls, exclusions) -> bool:
+    """True when an exclusion takes every value of a kind of field away from every signature of a rule set in use."""
+    return any(
+        e["every_signature"] and e["rule_set"] in ("*", *(c["rule_set"] for c in calls))
+        and any(f["op"] == "EQUALS_ANY" for fields in e["excluded_fields"].values() for f in fields)
+        for e in exclusions)
 
 
 def rule_record(rule: dict) -> dict:
@@ -297,6 +349,9 @@ def rule_record(rule: dict) -> dict:
     raw_expression = first(first(match, "expr"), "expression")
     expression, redacted = redact_expression(raw_expression)
     calls, applies_to = waf_calls(raw_expression)
+    exclusions = _exclusions(first(rule, "preconfiguredWafConfig"))
+    if applies_to and _skips_a_field(calls, exclusions):
+        applies_to = "unclear"
     action = first(rule, "action")
     return {
         "priority": priority,
@@ -313,7 +368,7 @@ def rule_record(rule: dict) -> dict:
         "matches_every_address": _matches_every_address(priority, ranges, raw_expression, network),
         "waf_rule_sets": calls,
         "waf_applies_to": applies_to,
-        "waf_exclusions": _exclusions(first(rule, "preconfiguredWafConfig")),
+        "waf_exclusions": exclusions,
         "rate_limit": _rate_limit(first(rule, "rateLimitOptions")),
         "redirect": _redirect(first(rule, "redirectOptions")),
         # Names only: a header added for the backend can hold a shared secret.
@@ -348,6 +403,7 @@ def _families(rules) -> list[str]:
 def policy_record(policy: dict) -> dict:
     rules = order_rules([rule_record(r) for r in first(policy, "rules") or []])
     blocking = [r for r in rules if r["waf_blocks"]]
+    last_waf = max((r["priority"] for r in rules if r["waf_blocks"] or r["waf_blocks_some_requests"]), default=-1)
     default = next((r for r in rules if r["default_rule"]), None)
     kind = first(policy, "type") or "CLOUD_ARMOR"
     advanced = first(policy, "advancedOptionsConfig") or {}
@@ -367,10 +423,11 @@ def policy_record(policy: dict) -> dict:
         "rules": rules,
         "waf_blocks": bool(blocking),
         "waf_families_blocking": _families(blocking),
-        # An allow or a rate limit that comes first ends the evaluation, so the requests it matches skip the WAF.
-        "rules_that_let_requests_skip_the_waf": sum(
-            1 for r in rules if r["enforced"] and r["effect"] in ("allow", "rate_limit", "other")
-            and r["priority"] < blocking[0]["priority"]) if blocking else None,
+        # An allow or a rate limit ends the evaluation, so the requests it matches skip every WAF rule after it. An
+        # action this fetcher does not know is counted too.
+        "rules_that_skip_the_waf": [
+            r["priority"] for r in rules
+            if r["enforced"] and r["effect"] in ("allow", "rate_limit", "other") and r["priority"] < last_waf],
         "adaptive_protection_enabled": bool(first(layer7, "enable")),
         "json_parsing": first(advanced, "jsonParsing"),
         "log_level": first(advanced, "logLevel"),
@@ -420,10 +477,8 @@ def join_records(policies: list[dict] | None, services: list[dict] | None, bucke
 
     def found(reference):
         policy = by_key.get((reference["scope"], reference["name"])) if reference else None
-        # A project is written by id in one place and by number in another, so only two ids, or two numbers, can differ.
         named, own = (reference or {}).get("project"), (policy or {}).get("project")
-        other_project = named and own and named != own and named.isdigit() == own.isdigit()
-        return None if other_project else policy
+        return None if named and own and named != own else policy
 
     for record, attached, keys in (
             [(s, "attached_backend_services", ("security_policy", "edge_security_policy")) for s in services or []]
@@ -436,7 +491,9 @@ def join_records(policies: list[dict] | None, services: list[dict] | None, bucke
         if "security_policy" in keys:
             policy = found(record["security_policy"])
             # No policy is a plain no. A policy that was named and not found is unknown.
-            record["waf_blocks"] = policy["waf_blocks"] if policy else None if record["security_policy"] else False
+            record["waf_blocks"] = (policy["waf_blocks"] and policy["kind"] == "backend" if policy
+                                    else None if record["security_policy"] else False)
+            record["rules_that_skip_the_waf"] = policy["rules_that_skip_the_waf"] if policy else []
     for policy in policies or []:
         lists = [policy["attached_backend_services"], policy["attached_backend_buckets"]]
         # Network and service mesh policies attach to resources this fetcher does not read.
@@ -452,7 +509,7 @@ def summarize(policies: list[dict] | None, services: list[dict] | None, buckets:
     """Numbers that depend on a list that was not read are None, never 0."""
     held = policies or []
     # A policy that filters HTTP requests; a network policy filters packets and is counted on its own.
-    in_force = [p for p in held if p["attached"] and p["kind"] in ("backend", "edge")]
+    in_force = [p for p in held if p["attached"] and p["kind"] != "network"]
     rules = [r for p in in_force for r in p["rules"]]
     enforced = [r for r in rules if r["enforced"]]
     waf = [r for r in rules if r["waf_rule_sets"]]
@@ -472,6 +529,7 @@ def summarize(policies: list[dict] | None, services: list[dict] | None, buckets:
         "backend_policies": when(know_policies, sum(1 for p in held if p["kind"] == "backend")),
         "edge_policies": when(know_policies, sum(1 for p in held if p["kind"] == "edge")),
         "network_policies": when(know_policies, sum(1 for p in held if p["kind"] == "network")),
+        "other_policies": when(know_policies, sum(1 for p in held if p["kind"] in ("internal_service", "other"))),
         "attached_policies": when(know_attached, len(in_force)),
         "unattached_policies": when(know_attached, _names(p for p in held if p["attached"] is False)),
         "external_http_backend_services": when(know_services, len(http)),
@@ -484,6 +542,8 @@ def summarize(policies: list[dict] | None, services: list[dict] | None, buckets:
             know_policies and know_services, sum(1 for s in http if s["waf_blocks"])),
         "external_http_backends_without_blocking_waf": when(
             know_policies and know_services, _names(s for s in http if not s["waf_blocks"])),
+        "external_http_backends_where_rules_skip_the_waf": when(
+            know_policies and know_services, _names(s for s in http if s["rules_that_skip_the_waf"])),
         "backend_buckets": when(buckets is not None, len(buckets or [])),
         "backend_buckets_without_edge_policy": when(
             buckets is not None, _names(b for b in buckets or [] if not b["edge_security_policy"])),
@@ -504,7 +564,7 @@ def summarize(policies: list[dict] | None, services: list[dict] | None, buckets:
             sum(1 for r in waf if r["waf_exclusions"] or any(c["opt_out_rule_ids"] for c in r["waf_rule_sets"]))),
         "waf_families_blocking": when(know_attached, sorted({f for p in in_force for f in p["waf_families_blocking"]})),
         "policies_with_rules_that_skip_the_waf": when(
-            know_attached, _names(p for p in in_force if p["rules_that_let_requests_skip_the_waf"])),
+            know_attached, _names(p for p in in_force if p["rules_that_skip_the_waf"])),
         "policies_with_adaptive_protection": when(
             know_attached, sum(1 for p in in_force if p["adaptive_protection_enabled"])),
     }
@@ -536,6 +596,24 @@ def aggregated_items(request_for_page, items_key: str) -> list[dict]:
         seen.add(token)
 
 
+def _checked(item, what: str) -> dict:
+    """The item, or an error for an answer that is not a named resource: it must not pass for one."""
+    if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not item["name"]:
+        raise IncompleteList(f"the list of {what} holds an item with no name")
+    return item
+
+
+def _checked_policy(policy, name: str) -> dict:
+    """The policy, or an error when its rules are not the whole set: every policy has a default rule."""
+    rules = _checked(policy, "security policies").get("rules")
+    if not isinstance(rules, list) or not all(isinstance(r, dict) for r in rules):
+        raise IncompleteList(f"security policy {name!r} was answered without its rules")
+    priorities = [r.get("priority", 0) for r in rules]
+    if any(type(p) is not int for p in priorities) or DEFAULT_RULE_PRIORITY not in priorities:
+        raise IncompleteList(f"security policy {name!r} was answered without its default rule")
+    return policy
+
+
 def _by_name(records) -> list[dict]:
     return sorted(records, key=lambda r: (r["scope"], r["name"] or ""))
 
@@ -548,14 +626,10 @@ def collect_policies(compute, project, collector: Collector) -> list[dict] | Non
             lambda token: compute.securityPolicies().aggregatedList(project=project, pageToken=token), "securityPolicies")
         full = []
         for policy in listed:
-            region, name = basename(first(policy, "region")), first(policy, "name")
-            request = (compute.regionSecurityPolicies().get(project=project, region=region, securityPolicy=name) if region
-                       else compute.securityPolicies().get(project=project, securityPolicy=name))
-            got = execute(request)
-            if not (got or {}).get("rules"):
-                # Every policy has a default rule, so an answer with no rules is not the whole policy.
-                raise IncompleteList(f"security policy {name!r} was answered without its rules")
-            full.append(policy_record(got))
+            region, name = basename(first(_checked(policy, "security policies"), "region")), policy["name"]
+            full.append(policy_record(_checked_policy(execute(
+                compute.regionSecurityPolicies().get(project=project, region=region, securityPolicy=name) if region
+                else compute.securityPolicies().get(project=project, securityPolicy=name)), name)))
         return _by_name(full)
 
     return collector.guard("compute.securityPolicies (aggregatedList, get)", _read, tolerate=service_disabled)
@@ -564,7 +638,7 @@ def collect_policies(compute, project, collector: Collector) -> list[dict] | Non
 def collect_backends(compute, project, collector: Collector, resource: str, record) -> list[dict] | None:
     def _read():
         method = getattr(compute, resource)()
-        return _by_name(record(i) for i in aggregated_items(
+        return _by_name(record(_checked(i, resource)) for i in aggregated_items(
             lambda token: method.aggregatedList(project=project, pageToken=token), resource))
 
     return collector.guard(f"compute.{resource}.aggregatedList", _read, tolerate=service_disabled)
