@@ -115,7 +115,12 @@ from framework.sync import upload as _sync_upload
 from framework.sync.model import Plan
 from framework.sync.providers.delivery_routing import PIPELINE_DIRECT
 from framework.sync.providers.desired import override_evidence_set
-from framework.targets import entry_evidence_sets, resolved_target, set_label
+from framework.targets import (
+    entry_evidence_sets,
+    resolved_target,
+    set_label,
+    target_collisions,
+)
 
 _STDERR_TAIL_CHARS = 4000
 
@@ -1611,6 +1616,10 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, struc
             errors += [f"{key}: {setting}: direct is not allowed on a pipeline fetcher; {PIPELINE_DIRECT}"
                        for setting in ("delivery", "no_request") if paramify.get(setting) == "direct"]
 
+    # Read with no environment for `structure`, so a target named by a reference is not compared.
+    collisions = target_collisions(zip(manifest_loader.entry_keys(parsed.entries), parsed.entries), fetchers,
+                                   secret_vars, {} if structure else None)
+    errors += [f"{key} target[{j}]: {problem}" for (key, j), problem in collisions.items()]
     errors += [f"platforms.{cat}.config: {problem} (for {', '.join(uses)})" for (cat, problem), uses in shared.items()]
     # A registry validator is not associated with a pipeline set. A validator already
     # attached in the app does not refuse the upload. Only manifests with a pipeline
@@ -1844,6 +1853,7 @@ def run(
     in_manifest = {e.use for e in entries}
     collected: Dict[str, List[dict]] = {}
     problems = dependency_graph.problems(fetchers)
+    collisions = target_collisions([(keys[id(e)], e) for e in entries], fetchers, secret_vars)
 
     start_event = {
         "event": "run_start",
@@ -1939,6 +1949,7 @@ def run(
                 secret_vars=secret_vars,
                 entry_key=key,
                 running=running,
+                refused={i: why for (k, i), why in collisions.items() if k == key},
             )
         except (RuntimeError, ValueError) as e:
             return None, e, assessment

@@ -47,7 +47,8 @@ Splunk docs: [Define roles with capabilities](https://help.splunk.com/en/splunk-
 - **Rename your fields to the names in the [column guides](#the-columns).** For example: `| rename dest_ip as ip_address`.
 - **Write `sort 0`, not `sort`.** Without the 0, Splunk keeps 10,000 rows and shows no message.
 - **For a long query, use a saved search.** The Splunk team can then own it.
-- **To join tables, use `stats` or `lookup`.** Splunk cuts a subsearch (`append`, `join`) at 50,000 rows.
+- **To join tables, use `stats` or `lookup`.** Splunk cuts a subsearch (`append`, `join`) at 50,000 rows, or at its time limit.
+- **Only read.** The fetchers refuse a query that writes, such as `outputlookup`, `collect` or `delete`. They cannot see a write inside a saved search or a macro until it has run, so do not use one that writes.
 
 If the fields of your JSON events are missing, add `| spath` before the first command that uses them.
 
@@ -71,6 +72,8 @@ run:
 ```
 
 **Do not change a `name` later.** A new name sends the data to a new evidence set.
+
+**Give each target a name with different letters or digits.** `net-devices` and `net devices` give the same evidence set, so `paramify validate` refuses them.
 
 | Target field | Required | Description |
 |---|---|---|
@@ -201,6 +204,9 @@ Missing rows do damage: Paramify archives the missing assets and closes the miss
 |---|---|
 | `` `sort host` keeps only some rows `` | Write `sort 0 host`. The `sort` can be inside a saved search or a macro. |
 | `Subsearch produced ... truncating to maxout` | Replace `append` or `join` with `stats` or `lookup`. |
+| `The search auto-finalized after it reached its time limit` | The same. |
+| `` the query runs `outputlookup`, which writes data `` | Remove the command. It can be inside a saved search or a macro. |
+| `has the same output file` or `has the same evidence set` | Two targets have names that are too similar. Change one of them. |
 | `the token cannot search: vulns` | Add the index to the role, or correct its name. |
 | `the search returned no rows` | Run the query in Splunk as the collection user. If zero rows is correct, set `allow_empty: true`. |
 | `requires a .csv or KV store lookup definition` | The lookup does not exist, or the role cannot read it. |
@@ -214,5 +220,6 @@ Missing rows do damage: Paramify archives the missing assets and closes the miss
 ## Limits
 
 - Tested on one Splunk Enterprise 10.4.3 instance. Splunk Cloud and distributed deployments are not tested.
+- A search of 75,656 raw events in an index returned all of them.
 - A search job returned 600,000 of 600,000 rows in a local test. Uploads of that size to Paramify are not tested.
 - Each run reads the full dataset. There are no incremental pulls.

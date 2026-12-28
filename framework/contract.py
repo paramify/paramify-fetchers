@@ -100,6 +100,10 @@ FREQUENCY_WORDS = {
 }
 
 
+# A target field in output.path: splunk_search_<name>.json.
+_PATH_FIELD = re.compile(r"<([A-Za-z_][A-Za-z0-9_]*)>")
+
+
 # A placeholder in a per-target evidence set's reference_id or name: {field},
 # or {field|other} for the first of the named target fields that has a value.
 _PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*(?:\|[A-Za-z_][A-Za-z0-9_]*)*)\}")
@@ -320,6 +324,19 @@ class Fetcher:
         values = {n: f.default for n, f in self.target_schema.items() if f.default is not None}
         values.update(target or {})
         return es.for_target(values)
+
+    def output_file_for(self, target: Optional[Mapping[str, Any]]) -> Optional[str]:
+        """The file this target writes, when output.path names target fields as `<field>`.
+        The fetcher must build it the same way: each character other than A-Z, a-z, 0-9,
+        `_` and `-` as `_`. None when the path names no target field, or one has no value."""
+        fields = _PATH_FIELD.findall(self.output_path)
+        if not fields or any(n not in self.target_schema for n in fields):
+            return None
+        values = {n: f.default for n, f in self.target_schema.items()}
+        values.update(target or {})
+        if any(values[n] in (None, "") for n in fields):
+            return None
+        return _PATH_FIELD.sub(lambda m: re.sub(r"[^A-Za-z0-9_-]", "_", str(values[m.group(1)])), self.output_path)
 
     @property
     def per_target_sets(self) -> bool:

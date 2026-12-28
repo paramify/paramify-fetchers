@@ -186,10 +186,13 @@ class SplunkClient:
             return None
         return resp
 
-    def _json(self, method: str, path: str, operation: str, **kwargs: Any) -> Optional[dict]:
+    def _json(self, method: str, path: str, operation: str, empty_ok: bool = False, **kwargs: Any) -> Optional[dict]:
+        """The JSON body. With `empty_ok`, a 204 is {}; without it, an empty body is a failure."""
         resp = self._send(method, path, operation, **kwargs)
         if resp is None:
             return None
+        if empty_ok and resp.status_code == 204:
+            return {}
         try:
             return resp.json()
         except ValueError:

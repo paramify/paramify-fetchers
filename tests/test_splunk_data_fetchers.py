@@ -16,6 +16,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from framework.config_loader import discover_fetchers
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SPLUNK = REPO_ROOT / "fetchers" / "splunk"
 NAMES = ["search", "inventory", "vulnerability_report"]
@@ -55,8 +57,9 @@ class FakeJobs:
     """A requests.Session stand-in for the search job API. `answers` maps a query to its rows;
     `job` overrides fields of every job, and `lost` drops rows from what the results call returns."""
 
-    def __init__(self, answers, job=None, lost=0, searchable=("vulns",)):
+    def __init__(self, answers, job=None, lost=0, searchable=("vulns",), page=None, queued=0):
         self.answers, self.job, self.lost, self.searchable = answers, job or {}, lost, searchable
+        self.page, self.queued = page or {}, queued  # extra keys of a results page; status calls that answer 204
         self.headers, self.verify, self.jobs, self.deleted, self.pages = {}, True, [], [], []
 
     def request(self, method, url, timeout=None, params=None, data=None):
@@ -81,7 +84,11 @@ class FakeJobs:
         if rest == "results":
             self.pages.append(params["offset"])
             kept = rows[:len(rows) - self.lost]
-            return _Resp(200, {"results": kept[params["offset"]:params["offset"] + params["count"]]})
+            return _Resp(200, {"results": kept[params["offset"]:params["offset"] + params["count"]],
+                               **self.page})
+        if self.queued:
+            self.queued -= 1
+            return _Resp(204, None)
         return _Resp(200, {"entry": [{"content": {"isDone": True, "isFailed": False, "isFinalized": False,
                                                   "resultCount": len(rows), "optimizedSearch": query,
                                                   "messages": [], **self.job}}]})
@@ -160,6 +167,10 @@ LOSSES = {
     "warning": dict(job={"messages": [{"type": "WARN", "text": "Search filters restricted results"}]}),
     "subsearch cut, reported as INFO": dict(job={"messages": [
         {"type": "INFO", "text": "[subsearch]: Subsearch produced 60000 results, truncating to maxout 50000."}]}),
+    "subsearch out of time, reported as INFO": dict(job={"messages": [
+        {"type": "INFO", "text": "[subsearch]: The search auto-finalized after it reached its time limit: 2 seconds."}]}),
+    "an error on a results page": dict(page={"messages": [{"type": "ERROR", "text": "Results file is damaged"}]}),
+    "a write inside a saved search": dict(job={"optimizedSearch": "| inputlookup a.csv | outputlookup b.csv"}),
     "messages as a dict": dict(job={"messages": {"error": ["The lookup table 'a.csv' does not exist."]}}),
     "sort inside a saved search": dict(job={"optimizedSearch": "| inputlookup a.csv | sort host"}),
     "an index the token cannot search": dict(job={"optimizedSearch": "| search index=private"}),
@@ -188,6 +199,50 @@ def test_an_empty_result_fails_unless_the_target_allows_it(name, monkeypatch, tm
     assert code != 0 and "allow_empty" in error
     code, files, _ = _run(name, monkeypatch, tmp_path / "2", fake, SPLUNK_SEARCH_ALLOW_EMPTY="true")
     assert code == 0 and len(files) == 1
+
+
+def test_a_queued_job_that_answers_204_is_read_again(monkeypatch, tmp_path):
+    fake = FakeJobs({"| inputlookup a.csv": ASSETS}, queued=2)
+    code, files, _ = _run("inventory", monkeypatch, tmp_path, fake)
+    assert code == 0 and len(_records(files)) == 3 and fake.queued == 0
+
+
+def test_a_job_that_stays_queued_times_out(monkeypatch, tmp_path):
+    fake = FakeJobs({"| inputlookup a.csv": ASSETS}, queued=10**6)
+    code, files, error = _run("inventory", monkeypatch, tmp_path, fake, SPLUNK_SEARCH_MAX_WAIT_MINUTES="0")
+    assert code != 0 and "still running" in error and _records(files) == [] and fake.deleted == ["0"]
+
+
+@pytest.mark.parametrize("spl, writes", [
+    ("| inputlookup a.csv | outputlookup b.csv", ["outputlookup"]),
+    ("search index=a |COLLECT index=b", ["collect"]),
+    ("search index=a | delete", ["delete"]),
+    ("search index=a [| inputlookup b.csv | outputcsv c]", ["outputcsv"]),
+    ('| inputlookup a.csv | map search="search index=$i$ | collect index=b"', ["collect"]),
+    ('| inputlookup a.csv | rex field=x "(?<y>add|delete)"', []),
+    ("| inputlookup collect | rename delete as run | search run=script", []),
+])
+def test_the_writes_in_a_query(spl, writes):
+    assert sj.writing_commands(spl) == writes
+
+
+@pytest.mark.parametrize("env", [{"query": "| inputlookup a.csv | outputlookup b.csv"},
+                                 {"SPLUNK_SEARCH_COUNT_SEARCH": "search index=vulns | delete"}])
+def test_a_query_that_writes_is_never_sent(env, monkeypatch, tmp_path):
+    fake = FakeJobs({"| inputlookup a.csv": ASSETS})
+    code, files, error = _run("inventory", monkeypatch, tmp_path, fake, **env)
+    assert code != 0 and "writes data" in error and _records(files) == []
+    assert not any("outputlookup" in j["search"] or "delete" in j["search"] for j in fake.jobs)
+
+
+@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("target", ["prod.eu", "Priority Cases / é", "a_b-C"])
+def test_the_file_is_the_one_output_path_declares(name, target, monkeypatch, tmp_path):
+    """`paramify validate` compares targets by this name, so the two must agree."""
+    fetcher = discover_fetchers(REPO_ROOT)[f"splunk_{name}"]
+    fake = FakeJobs({"| inputlookup a.csv": ROWS[name]})
+    _, [path], _ = _run(name, monkeypatch, tmp_path, fake, SPLUNK_TARGET_NAME=target)
+    assert path.name == fetcher.output_file_for({"name": target})
 
 
 def test_a_search_splunk_refuses_reports_the_reason(monkeypatch, tmp_path):

@@ -124,6 +124,12 @@ run of other characters than letters and digits to one hyphen. In `name`, the
 runner uses the value as written. `{a|b}` uses the first of the fields that has
 a value.
 
+Two targets that give the same set are refused by `paramify validate` and
+`paramify run`. Write `output.path` with the target field too, as
+`servicenow_scripted_rest_<name>.json`, and they also refuse two targets that
+give the same file. The fetcher must build that name the same way: each character
+other than A-Z, a-z, 0-9, `_` and `-` becomes `_`.
+
 An inventory fetcher can do this too. Paramify archives assets separately in each
 set, so one pipeline can be attached to the sets of all the targets. An
 issue-report fetcher has no evidence set. There, a target can have its own

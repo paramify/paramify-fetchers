@@ -10,8 +10,8 @@ returned only when nothing shows that some are missing. collect_rows() fails whe
 
   - the rows read do not match the job's resultCount
   - the job failed, was finalized early, or reported a WARN or ERROR
-  - any message says a result was truncated. Splunk reports a subsearch cut at
-    50,000 rows as INFO, not as a warning.
+  - any message says a result was truncated or a search was finalized. Splunk
+    reports a subsearch cut at 50,000 rows as INFO, not as a warning.
   - the query uses `sort` without a count of 0. Splunk then keeps 10,000 rows
     and says nothing. The check reads the job's optimizedSearch, so it also sees
     inside a saved search or a macro.
@@ -19,6 +19,10 @@ returned only when nothing shows that some are missing. collect_rows() fails whe
     zero rows and no message.
   - there are no rows, unless the target sets allow_empty
   - the row count differs from the target's own count_search, when it has one
+
+A query that writes to Splunk (`| outputlookup`, `| collect`, `| delete` ...) is
+refused before it runs. A write inside a saved search or a macro is seen only
+after it ran, and then fails the target: the role must not be able to write.
 
 What it cannot see is a limit the query asks for, such as `head 100` or `top`,
 or rows a role's search filter hides. count_search is the check for those.
@@ -44,6 +48,11 @@ _QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"')
 _SORT = re.compile(r"(?:^|[|\[])\s*sort\b\s*([^|\]]*)", re.IGNORECASE)
 _INDEX = re.compile(r'(?<![\w.])index\s*(?:=|::)\s*"?([^\s"|)\](,]+)', re.IGNORECASE)
 _INDEX_IN = re.compile(r"(?<![\w.])index\s+IN\s*\(([^)]*)\)", re.IGNORECASE)
+_CUT = re.compile(r"truncat|finalized", re.IGNORECASE)
+# Commands that change data, write files or act outside Splunk.
+_WRITES = re.compile(r"[|\[]\s*(outputlookup|outputcsv|outputtelemetry|collect|mcollect|meventcollect|tscollect|summaryindex"
+                     r"|sumindex|stash|delete|dump|sendemail|sendalert|script|run|runshellscript)\b", re.IGNORECASE)
+_MAP = re.compile(r"\|\s*map\b", re.IGNORECASE)
 
 
 def as_command(spl: str) -> str:
@@ -56,6 +65,12 @@ def limited_sorts(spl: str) -> List[str]:
     """Each `sort` in the query that keeps only some rows: any without a count of 0."""
     return [f"sort {args.strip()}".strip() for args in _SORT.findall(_QUOTED.sub('""', spl))
             if not re.match(r"(?:limit\s*=\s*)?0(?![\w.])", args)]
+
+
+def writing_commands(spl: str) -> List[str]:
+    """The commands in the query that do more than read. `map` runs a quoted search, so its quotes are read too."""
+    found = _WRITES.findall(spl if _MAP.search(spl) else _QUOTED.sub('""', spl))
+    return sorted({name.lower() for name in found})
 
 
 def named_indexes(spl: str) -> List[str]:
@@ -73,6 +88,12 @@ def messages(content: Dict[str, Any]) -> List[Dict[str, str]]:
     return [{"type": str(m.get("type", "")).upper(), "text": str(m.get("text", ""))} for m in raw]
 
 
+def message_problems(content: Dict[str, Any]) -> List[str]:
+    """The messages, of a job or of a page of its results, that say rows can be missing."""
+    return [f"{m['type']}: {m['text']}" for m in messages(content)
+            if m["type"] in FAILING_MESSAGES or _CUT.search(m["text"])]
+
+
 def job_problems(content: Dict[str, Any]) -> List[str]:
     """What shows that a finished job's results are not all of them."""
     problems = []
@@ -80,8 +101,9 @@ def job_problems(content: Dict[str, Any]) -> List[str]:
         problems.append("the job failed")
     if as_bool(content.get("isFinalized")):
         problems.append("Splunk finalized the job before it finished")
-    problems += [f"{m['type']}: {m['text']}" for m in messages(content)
-                 if m["type"] in FAILING_MESSAGES or "truncat" in m["text"].lower()]
+    problems += message_problems(content)
+    problems += [f"the query runs `{name}`, which writes data; these fetchers only read"
+                 for name in writing_commands(str(content.get("optimizedSearch") or ""))]
     problems += [f"`{s}` keeps only some rows; write `sort 0 ...`"
                  for s in limited_sorts(str(content.get("optimizedSearch") or ""))]
     return problems
@@ -90,6 +112,11 @@ def job_problems(content: Dict[str, Any]) -> List[str]:
 def run_job(client: SplunkClient, spl: str, earliest: str, latest: str, max_wait_minutes: int) -> Optional[dict]:
     """{"rows", "result_count", ...} of one search job, or None with the reason recorded on the client."""
     operation = "search job"
+    writes = writing_commands(spl)
+    if writes:
+        client.fail(operation, "BadConfig", f"the query runs `{'`, `'.join(writes)}`, which writes data; "
+                    "these fetchers only read", "bad_config")
+        return None
     created = client._json("POST", JOBS, operation, data={
         "search": spl, "exec_mode": "normal", "output_mode": "json",
         "earliest_time": earliest, "latest_time": latest, "timeout": KEEP_JOB_SECONDS})
@@ -112,10 +139,14 @@ def run_job(client: SplunkClient, spl: str, earliest: str, latest: str, max_wait
 def _read_job(client: SplunkClient, sid: str, operation: str, max_wait_minutes: int) -> Optional[dict]:
     deadline = time.monotonic() + max_wait_minutes * 60
     while True:
-        content = client.first_entry(f"{JOBS}/{sid}")
-        if not content:
-            if not client.failures:
-                client.fail(operation, "JobUnreadable", f"could not read job {sid}", "internal_error")
+        path = f"{JOBS}/{sid}"
+        # Splunk can answer 204, with no body, for a job that is still queued: ask again.
+        body = client._json("GET", path, f"GET {path}", empty_ok=True, params={"output_mode": "json"})
+        if body is None:
+            return None
+        content = ((body.get("entry") or [{}])[0].get("content") or {})
+        if body and not content:
+            client.fail(operation, "JobUnreadable", f"could not read job {sid}", "internal_error")
             return None
         if as_bool(content.get("isDone")) or as_bool(content.get("isFailed")):
             break
@@ -138,6 +169,10 @@ def _read_job(client: SplunkClient, sid: str, operation: str, max_wait_minutes: 
     while len(rows) < expected:
         page = client.get(f"{JOBS}/{sid}/results", count=PAGE_SIZE, offset=len(rows))
         if page is None:
+            return None
+        problems = message_problems(page)
+        if problems:
+            client.fail(operation, "IncompleteSearch", "; ".join(problems), "partial_failure")
             return None
         if not page.get("results"):
             break

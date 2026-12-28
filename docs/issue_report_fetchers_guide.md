@@ -144,7 +144,9 @@ with output_path.open("wb") as fh:
 ```
 
 **One filename per invocation.** Every target writes into the same directory, so
-the name must carry the target or each target overwrites the last. Keep the
+the name must carry the target or each target overwrites the last. Write the
+target field in `output.path`, as `splunk_vulnerability_report_<name>.csv`, and
+`paramify validate` refuses two targets that give the same file. Keep the
 template's empty-file check: Paramify reads an empty report as "no findings" and
 resolves every open issue.
 

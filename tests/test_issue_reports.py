@@ -248,10 +248,9 @@ def test_fanout_records_one_report_per_target(tmp_path):
 def test_a_fixed_filename_fails_the_second_target_of_a_fanout_run(tmp_path):
     """The hazard the per-target filename convention exists to avoid.
 
-    With one fixed name, target 2 overwrites target 1 on disk. Because the
-    filename already existed, target 2 has no new file, and target 1's record
-    would carry target 2's bytes. The runner sees the overwrite and fails target
-    2, so the run is not reported as a success and no cycle closes on it.
+    With one fixed name, target 2 overwrites target 1 on disk. The runner sees
+    the overwrite and fails target 2. Target 1's record is dropped, because its
+    file now holds target 2's rows, and no cycle closes on the run.
     """
     write_fanout_issue_report_fetcher(tmp_path, per_target_filename=False)
     manifest = {"run": {"output_dir": str(tmp_path / "out"), "fetchers": [{
@@ -270,7 +269,8 @@ def test_a_fixed_filename_fails_the_second_target_of_a_fanout_run(tmp_path):
     assert "overwrote scan.csv, which an earlier entry or target wrote in this run." in second["stderr_tail"]
 
     index = read_index(run_dir)
-    assert [r["target"] for r in index["reports"]] == [{"scanner_id": "east"}]
+    assert index["reports"] == [], "west's rows would go to east's assessment"
+    assert "overwrote scan.csv" in index["cannot_close"]
     assert [(i["target"], i["status"]) for i in index["invocations"]] == [
         ({"scanner_id": "east"}, "success"), ({"scanner_id": "west"}, "failed")]
     assert index["invocations"][1]["error"].startswith("overwrote scan.csv")

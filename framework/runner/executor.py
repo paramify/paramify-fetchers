@@ -975,6 +975,7 @@ def run_entry(
     secret_vars: FrozenSet[str] = frozenset(),
     entry_key: Optional[str] = None,
     running: Optional[_Running] = None,
+    refused: Optional[Mapping[int, str]] = None,
 ) -> List[InvocationResult]:
     """Run one manifest entry: single invocation, or one per target for fanout.
 
@@ -1003,6 +1004,8 @@ def run_entry(
 
     `running` registers every fetcher process this entry starts, so a caller
     running entries on other threads can stop them all on an interrupt.
+
+    `refused` is why a target must not run, by its index (see targets.target_collisions).
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     inv_dir = invocation_dir(fetcher, output_dir)
@@ -1045,8 +1048,11 @@ def run_entry(
     target_secret_vars = secret_env_vars([fetcher], [platform_spec] if platform_spec else [], [entry]) | secret_vars
     unread: Dict[int, str] = {}
     targets: List[TargetInstance] = []
-    for written in entry.targets:
+    for i, written in enumerate(entry.targets):
         target, problems = resolved_target(fetcher, written, target_secret_vars)
+        if refused and i in refused:
+            problems = [*problems, refused[i]]
+            written = target
         if problems:
             target = written
             unread[id(target)] = "; ".join(problems)

@@ -31,7 +31,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from framework.code_stamp import CodeStamp, unknown
 from framework.contract import ConfigField, Fetcher, InvocationResult, TargetField
@@ -286,9 +286,15 @@ def record_outputs(
     unread = isinstance(aid, str) and aid.strip().startswith("${")
     if unread:
         invocation[ASSESSMENT_ID_FIELD] = None
-    if not _write_index(run_dir, run_id, added, invocation, cannot_close=(
-            f"target {target_label(result.target)} of {result.fetcher_name} did not run, and its "
-            f"{ASSESSMENT_ID_FIELD} {aid} could not be read" if unread else None)):
+    # A report this invocation wrote over holds its rows, not those of the target that recorded it.
+    lost = [name[len(prefix):] for name in result.overwritten if name.startswith(prefix)]
+    cannot_close = None
+    if unread:
+        cannot_close = (f"target {target_label(result.target)} of {result.fetcher_name} did not run, and its "
+                        f"{ASSESSMENT_ID_FIELD} {aid} could not be read")
+    elif lost:
+        cannot_close = f"{result.fetcher_name} overwrote {', '.join(lost)}, a report from earlier in this run"
+    if not _write_index(run_dir, run_id, added, invocation, cannot_close, lost):
         return []
     return added
 
@@ -361,8 +367,9 @@ def _atomic_write_json(path: Path, data: Any) -> None:
 
 
 def _write_index(run_dir: Path, run_id: str, added: List[dict], invocation: dict,
-                 cannot_close: Optional[str] = None) -> bool:
-    """Read-modify-write the sidecar with this invocation and its reports.
+                 cannot_close: Optional[str] = None, lost: Iterable[str] = ()) -> bool:
+    """Read-modify-write the sidecar with this invocation and its reports, less the
+    earlier records of the files in `lost`.
 
     An existing sidecar that cannot be parsed is NOT silently replaced: starting
     fresh would drop the earlier invocations, and a run whose failed targets were
@@ -400,7 +407,10 @@ def _write_index(run_dir: Path, run_id: str, added: List[dict], invocation: dict
     if cannot_close:
         index.setdefault(CANNOT_CLOSE_FIELD, cannot_close)
     index["schema_version"] = SIDECAR_SCHEMA_VERSION
-    index["reports"] = list(index.get("reports") or []) + added
+    # Without case: on macOS and Windows, Prod.csv and prod.csv are one file.
+    gone = {name.casefold() for name in lost}
+    index["reports"] = [r for r in index.get("reports") or []
+                        if str(r.get("file")).casefold() not in gone] + added
     index["invocations"] = list(index.get("invocations") or []) + [invocation]
     try:
         _atomic_write_json(path, index)
