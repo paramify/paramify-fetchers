@@ -1,5 +1,5 @@
 name: alertmanager_alert_delivery
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows whether Alertmanager routes alerts to receivers that can deliver them, what is firing or suppressed, and how many notifications were started and how many finally failed.
 category: alertmanager

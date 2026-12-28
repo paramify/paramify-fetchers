@@ -1,5 +1,5 @@
 name: gitlab_build_provenance
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: >-
   Recent GitLab pipelines with their jobs and security scans, deployments with approvals, pushed images and packages

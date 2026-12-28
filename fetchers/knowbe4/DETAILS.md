@@ -37,6 +37,8 @@ A required setting that is missing is different: `paramify validate` finds it be
 
 ## Requests and pages
 
-- The four evidence fetchers ask for `page=1`, `page=2` and so on, 100 records at a time, until a page is empty. They stop at 1,000 pages and record a failure.
+- The four evidence fetchers ask for `page=1`, `page=2` and so on, 500 records at a time (`per_page=500`), until a page is empty. They stop at 1,000 pages and record a failure.
+- They ask for campaigns with `exclude_percentages=true`, because KnowBe4 otherwise gives 10 campaigns at most.
+- They wait 250 ms before each request. After `HTTP 408`, `429`, `500`, `502`, `503`, `504` or no connection, they try again, 4 times at most in total.
 - KnowBe4's documentation says that it deprecates `page` in November 2026, and that `per_page` and `cursor` replace it. With `cursor`, the answer has another shape. `knowbe4_discovery_beta` already uses it.
 - A failed request, or an answer that is not a JSON array, is recorded and fails the fetcher. Only a name that does not match is reported in the evidence instead.
