@@ -9,7 +9,7 @@ highlights:
     try: paramify describe gitlab_issue_records
     fetchers: [gitlab_issue_records]
   - tag: fetcher
-    title: 16 beta GCP fetchers, from Cloud Run to organization policy
+    title: 17 beta GCP fetchers, from Cloud Run to organization policy
     detail: Ten more GCP fetchers collect more at 0.2.0 and need added permissions, see the GCP README
     try: paramify describe gcp_cloud_run_services
     fetchers: [gcp_*]

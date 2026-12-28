@@ -11,8 +11,10 @@
 #   gcp_monitoring_uptime_checks       uptime checks and whether an alert watches each
 #   gcp_sensitive_data_protection_configuration   scheduled scans and their findings
 #   gcp_secure_web_proxy_configuration egress proxy gateways and their rules
+#   gcp_cloud_armor_security_policies  WAF policies, their rules and the backends
+#                                      each one protects
 #
-# All nine are beta: built and tested against Google's published API
+# All ten are beta: built and tested against Google's published API
 # descriptions, not yet run against a live project. Expect to reconcile
 # permissions on the first run, and read metadata.skipped_calls and
 # metadata.api_failures in each output before trusting a clean summary.
@@ -26,7 +28,7 @@
 #   roles/iam.workloadIdentityPoolViewer, roles/orgpolicy.policyViewer,
 #   roles/datastore.viewer, roles/datastore.backupSchedulesViewer,
 #   roles/datastore.backupsViewer, roles/pubsub.viewer, roles/monitoring.viewer,
-#   roles/dlp.viewer
+#   roles/dlp.viewer, roles/compute.viewer
 # Secure Web Proxy has no narrow predefined viewer role in this list: use a
 # custom role with the networkservices and networksecurity list permissions.
 #
@@ -105,6 +107,13 @@ run:
     # A proxy lives in the project that owns the network. With Shared VPC that is
     # the host project.
     - use: gcp_secure_web_proxy_configuration
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # Project that holds the load balancer's backend services. Policies set on a
+    # folder or the organization are not read.
+    - use: gcp_cloud_armor_security_policies
       targets:
         - project: my-prod-project
           environment: prod

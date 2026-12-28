@@ -1,0 +1,109 @@
+name: gcp_cloud_armor_security_policies
+version: 0.1.0
+status: beta
+description: >-
+  Lists each Cloud Armor security policy with its rules in evaluation order,
+  which rules are enforced or in preview, and the load balancer backends each
+  policy protects.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_cloud_armor_security_policies.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+      A security policy lives in the project of the backend service it
+      protects, so name the project that holds the load balancer's backends.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-CNA-RVP   # WAF, rate-limit and Adaptive Protection rules against unwanted activity and denial of service
+  - KSI-CNA-MAT   # backends with no policy and rules only in preview show what is left open
+
+evidence_set:
+  reference_id: EVD-GCP-CLOUD-ARMOR-POLICIES
+  name: Cloud Armor Security Policies
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_armor_security_policies/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, retries the calls, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The compute.securityPolicies.list, compute.securityPolicies.get, compute.regionSecurityPolicies.list, compute.regionSecurityPolicies.get, compute.backendServices.list, compute.regionBackendServices.list and compute.backendBuckets.list permissions on the project. The Compute Viewer role (roles/compute.viewer) is the nearest predefined role; a custom role that holds only these permissions is narrower.
+
+    Commands Executed:
+    - compute securityPolicies.aggregatedList — the security policies of the project, global and regional
+    - compute securityPolicies.get — each global policy with all its rules (per policy)
+    - compute regionSecurityPolicies.get — each regional policy with all its rules (per policy)
+    - compute backendServices.aggregatedList — the backend services, global and regional, with the security policy and edge security policy each names
+    - compute backendBuckets.aggregatedList — the backend buckets with the edge security policy each names
+
+    Output: gcp_cloud_armor_security_policies_<project>.json — each security policy with its type, default rule, Adaptive Protection and JSON parsing settings, the backend services and backend buckets it is attached to, and its rules in evaluation order; and each backend service and backend bucket with the policies it names. A rule is enforced unless it is in preview, and reachable is false when an enforced rule before it matches every IPv4 address. waf_blocks is true for an enforced, reachable deny rule whose expression is only preconfigured WAF or managed rule calls joined by ||; when the expression holds anything else, waf_blocks_some_requests is true instead, because the WAF may then not see every request. Values that a rule compares with a cookie, a request header outside the common ones, or a credential-like query parameter are replaced by [REDACTED], and only the names of added request headers and the hosts of redirect targets are written. Not read: hierarchical security policies set on a folder or the organization, whether a backend can also be reached without the load balancer, and the target pools, target instances, virtual machines and service mesh endpoints that network and internal service policies attach to. A project where the Compute Engine API is not enabled succeeds, with the calls listed under metadata.skipped_calls and the readable fields false.
+
+    Summary fields:
+
+    Could the configuration be read?
+    - security_policies_readable — True if every security policy was read with its rules; false if a call failed or the Compute Engine API is not enabled
+    - backend_services_readable — True if the backend services were listed; false if the call failed or the API is not enabled
+    - backend_buckets_readable — True if the backend buckets were listed; false if the call failed or the API is not enabled. A field below that depends on a list that was not read is null
+
+    Is Cloud Armor in use?
+    - cloud_armor_in_use — True if at least one backend or edge security policy is attached to a backend service or backend bucket
+    - total_security_policies — Number of security policies in the project
+    - backend_policies — Number of policies of type CLOUD_ARMOR, which filter HTTP requests before they reach a backend service
+    - edge_policies — Number of policies of type CLOUD_ARMOR_EDGE, which filter requests before Google's cache and cannot hold WAF rules
+    - network_policies — Number of policies of type CLOUD_ARMOR_NETWORK, which filter packets
+    - attached_policies — Number of backend and edge policies attached to at least one backend service or backend bucket
+    - unattached_policies — List of the backend and edge policies attached to nothing, as scope/name; they protect nothing
+
+    Is each internet-facing HTTP backend protected?
+    - external_http_backend_services — Number of backend services with an external load balancing scheme and an HTTP protocol; a scheme or protocol this fetcher does not know is counted here
+    - external_http_backends_with_policy — Number of those that name a backend security policy found in the project
+    - external_http_backends_without_policy — List of those that name no backend security policy, as scope/name
+    - external_http_backends_with_policy_not_found — List of those that name a policy the project does not hold
+    - external_http_backends_with_blocking_waf — Number of those whose policy has at least one rule with waf_blocks true
+    - external_http_backends_without_blocking_waf — List of those with no such rule or whose policy was not found, as scope/name
+    - backend_buckets — Number of backend buckets
+    - backend_buckets_without_edge_policy — List of the backend buckets that name no edge security policy, as scope/name
+
+    What do the attached policies enforce?
+    - enforced_rules — Number of rules not in preview, default rules included, in attached backend and edge policies; every count below covers the same policies
+    - preview_rules — Number of rules in preview, which are logged and not enforced
+    - unreachable_rules — Number of enforced rules that no IPv4 request reaches, because an enforced rule before them matches every address
+    - deny_rules — Number of enforced rules whose action is deny
+    - rate_limit_rules — Number of enforced rules whose action is throttle, rate_based_ban or fairshare
+    - policies_denying_by_default — Number of policies whose default rule denies
+    - policies_allowing_by_default — Number of policies whose default rule allows
+
+    Do the WAF rules block?
+    - waf_rules — Number of rules that call a preconfigured WAF rule set or a managed rule set, whatever their action
+    - waf_rules_blocking — Number of rules with waf_blocks true
+    - waf_rules_blocking_some_requests — Number of enforced, reachable deny rules that call a WAF rule set beside another condition
+    - waf_rules_in_preview — Number of WAF rules in preview
+    - waf_rules_with_exclusions — Number of WAF rules that leave signatures out or skip request fields
+    - waf_families_blocking — List of the attack families, such as sqli and xss, that rules with waf_blocks true cover in at least one attached policy; the same field on each policy says which policy covers which
+    - policies_with_rules_that_skip_the_waf — List of the policies where an enforced allow or rate limit rule comes before the first rule with waf_blocks true, as scope/name; the requests it matches do not reach the WAF
+    - policies_with_adaptive_protection — Number of policies with Adaptive Protection for layer 7 denial of service turned on

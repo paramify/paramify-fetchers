@@ -119,6 +119,13 @@ schemas and the `paramify` CLI — not the internal code.
   when the expression is not a documented form); URL lists; and authorization policies that target a proxy. A project
   with no proxy, or without the Network Services API, reports `secure_web_proxy_in_use: false` and exits 0. Not yet
   run against a live project.
+- **`gcp_cloud_armor_security_policies` (beta): Cloud Armor policies, rules and the backends they protect.** Each
+  security policy with its rules in evaluation order, whether each is enforced, in preview or hidden behind an earlier
+  rule for every address, the preconfigured and managed WAF rule sets it calls, rate limits, and Adaptive Protection;
+  and each backend service and backend bucket with the policies it names. The summary lists the internet-facing HTTP
+  backends with no policy and those with no WAF rule that blocks every request it matches. Values compared with a
+  cookie or a private request header are not written. Hierarchical security policies are not read. Not yet run against a
+  live project.
 - **`gcp_load_balancer_tls_configuration` 0.2.0: the rest of each front end.** Beside SSL policies and HTTPS / SSL
   proxies it now lists forwarding rules (global and regional) with scheme, address, ports and target, so the
   internet-facing entry points are named; target HTTP proxies and whether their URL map only redirects to HTTPS;
