@@ -11,7 +11,7 @@ Like the other front-ends, this talks only to framework.api.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from textual import on, work
 from textual.app import App
@@ -68,6 +68,21 @@ class FetcherApp(App):
         else:
             self.push_screen(WelcomeScreen())
         self._load_update_notice()
+
+    # -- notifications ----------------------------------------------------- #
+
+    def notify(self, message: str, **kwargs: Any) -> None:
+        """Show every message as written. They quote errors, file names and manifest
+        values, where a "[" is not markup. Widget.notify, which the screens call, always
+        passes markup=True on, so the argument can't say what the caller wanted."""
+        super().notify(message, **{**kwargs, "markup": False})
+
+    def action_help_quit(self) -> None:
+        """Textual's ctrl+c hint, sent past notify() above because its bold key is markup."""
+        for key, active in self.active_bindings.items():
+            if active.binding.action in ("quit", "app.quit"):
+                super().notify(f"Press [b]{key}[/b] to quit the app", title="Do you want to quit?")
+                return
 
     # -- update ------------------------------------------------------------ #
 
