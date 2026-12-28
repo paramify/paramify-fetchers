@@ -551,7 +551,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
         # to the next focusable widget: the hint, which takes focus for that.
         self._draw()
         self._refresh_hints()
-        if message.error is None and self._online():
+        if message.error is None and self._status is not None and self._online():
             # Each set's latest validator results, for the grid's "· 1 failing".
             ids = [r["evidence_set"]["id"] for r in self._status["fetchers"]
                    if r["evidence_set"]["id"] and r["evidence_set"]["artifact_count"]
@@ -1109,7 +1109,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
             self.notify("No run with evidence yet. Collect it on the Run tab (2).")
             return
         try:
-            preflight = api.upload_preflight(latest["dir"], self.app.root_path)
+            preflight = api.upload_preflight(latest["dir"], self.app.root)
         except Exception as exc:  # noqa: BLE001
             self.notify(f"Couldn't check the upload: {exc}", severity="error")
             return
@@ -1136,7 +1136,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
         self.app.call_from_thread(self._confirm_upload, run_dir, "\n".join(lines), question, error, manifest_path)
 
     def _confirm_upload(self, run_dir: str, body: str, question: str, error: bool, manifest_path) -> None:
-        def go(ok: bool) -> None:
+        def go(ok: bool | None) -> None:
             if ok and not error:
                 self._acting = True
                 self._begin_log(Text("uploading to Paramify…", style=palette.WARN))
@@ -1239,7 +1239,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
                             style=palette.OK))
             return
 
-        def go(ok: bool) -> None:
+        def go(ok: bool | None) -> None:
             if ok:
                 self._acting = True
                 self._begin_log(Text("Syncing scripts…", style=palette.WARN))
@@ -1336,7 +1336,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
             self._done(Text(text, style=palette.WARN if set_first else palette.OK))
             return
 
-        def go(ok: bool) -> None:
+        def go(ok: bool | None) -> None:
             if ok:
                 self._acting = True
                 self._begin_log(Text("Syncing validators…", style=palette.WARN))

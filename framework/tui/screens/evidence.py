@@ -24,11 +24,12 @@ from textual.widgets import Button, Static
 from framework import api
 from framework.issue_reports import ISSUE_REPORTS_DIR
 from framework.tui import palette
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.table import DataTable
 from framework.tui.modals import PreviewModal
 
 
-class EvidencePage(Vertical):
+class EvidencePage(UsesFetcherApp, Vertical):
     HINTS = [("↑↓", "runs"), ("enter", "open / view"), ("ctrl+r", "refresh")]
 
     BINDINGS = [Binding("ctrl+r", "refresh_runs", "Refresh")]
@@ -85,6 +86,7 @@ class EvidencePage(Vertical):
         dt = self.query_one("#evidence-runs", DataTable)
         dt.clear()
         for r in self._runs:
+            when: Text | str
             if not r.get("complete", True):
                 when = Text("incomplete", style=palette.WARN)  # no _run_metadata.json (aborted run)
             else:

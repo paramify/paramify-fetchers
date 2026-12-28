@@ -27,6 +27,7 @@ from textual.widgets import Button, RichLog, Static
 
 from framework import api
 from framework.tui import palette, render
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.table import DataTable
 from framework.tui.modals import ConfirmModal
 from framework.tui.words import agree, plural
@@ -51,7 +52,7 @@ class RunEvent(Message):
         super().__init__()
 
 
-class RunPage(Vertical):
+class RunPage(UsesFetcherApp, Vertical):
     # Focus opens on the ▶ Run button, and Button binds enter — so enter runs the
     # manifest too. Advertised rather than changed: the status table can't hold
     # focus before the first run (.panel.empty hides it), so moving focus there
@@ -136,7 +137,7 @@ class RunPage(Vertical):
         api.refresh_env(self.app.root_path)  # a ${env:} reference reads .env, as the run does
         errors = api.validate(self.app.manifest, self.app.root_path)
         if errors:
-            def go(ok: bool) -> None:
+            def go(ok: bool | None) -> None:
                 if ok:
                     self._start_run()
             self.app.push_screen(
@@ -166,10 +167,13 @@ class RunPage(Vertical):
 
     @work(thread=True, exclusive=True)
     def _run_worker(self, manifest: dict, root, manifest_path=None) -> None:
+        def send(ev: dict) -> None:
+            self.post_message(RunEvent(ev))
+
         try:
             api.run(
                 manifest, root,
-                on_event=lambda ev: self.post_message(RunEvent(ev)),
+                on_event=send,
                 manifest_path=manifest_path,
             )
         except Exception as exc:  # e.g. schema-invalid manifest -> ValueError
