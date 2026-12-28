@@ -497,7 +497,10 @@ def test_main_fails_when_the_channel_list_is_refused_and_keeps_the_rest(monitori
     assert evidence["results"]["notification_channels"] == []
     assert evidence["summary"]["notification_channels_readable"] is False
     assert evidence["summary"]["total_alert_policies"] == 6
-    assert {p["notification_delivery"] for p in evidence["results"]["alert_policies"]} == {"unknown", "no_channels"}
+    # "Switched off" is disabled: it sends nothing, whatever the channel list would have said.
+    assert {p["display_name"]: p["notification_delivery"] for p in evidence["results"]["alert_policies"]} == {
+        "Audit config changed": "unknown", "IAM policy changed": "unknown", "Owner changed": "unknown",
+        "Deleted channel": "unknown", "Nobody told": "no_channels", "Switched off": "policy_disabled"}
 
 
 def test_main_with_no_channels_and_no_policies_reads_as_none_not_unreadable(monitoring, monkeypatch, tmp_path):
@@ -507,3 +510,192 @@ def test_main_with_no_channels_and_no_policies_reads_as_none_not_unreadable(moni
     assert code == 0
     assert (summary["notification_channels_readable"], summary["total_notification_channels"]) == (True, 0)
     assert summary["notification_channels_by_type"] == {}
+
+
+# --- review r7: false passes and free text ---
+
+def test_a_channel_id_in_another_project_is_not_this_projects_channel():
+    # Channel 101 of proj-a is enabled and verified. A policy naming channel 101 of ANOTHER project reaches nobody here.
+    other = metric_policy("Other project", "audit-config-changes", ["projects/other-proj/notificationChannels/101"])
+    _channels, policies, _metrics = build(policies=(other,))
+    policy = policies["Other project"]
+    assert policy["notification_channels"][0]["resolved"] is False
+    assert (policy["notification_delivery"], policy["deliverable_channel_count"]) == ("not_deliverable", 0)
+    # Two different project numbers are two projects as well.
+    by_number = dict(EMAIL, name="projects/111111111111/notificationChannels/101")
+    other = metric_policy("Other number", "audit-config-changes", ["projects/222222222222/notificationChannels/101"])
+    _channels, policies, _metrics = build(channels=(by_number,), policies=(other,))
+    assert policies["Other number"]["notification_delivery"] == "not_deliverable"
+    # The one case the id alone decides: the same project spelled by id on one side and by number on the other.
+    same = metric_policy("Same project", "audit-config-changes", ["projects/123456789012/notificationChannels/101"])
+    channels, policies, _metrics = build(policies=(same,))
+    assert policies["Same project"]["notification_delivery"] == "deliverable"
+    assert {c["name"]: c["alert_policy_count"] for c in channels}["101"] == 1
+    summary = fetcher.summarize([], [], [], [policies["Same project"]], fetcher.settings_record({}), channels)
+    assert summary["enabled_alert_policies_with_deliverable_channel"] == 1
+
+
+def test_a_metric_whose_name_is_part_of_another_metrics_name_is_not_what_the_policy_watches():
+    # The only alert is on the bucket metric. Nothing alerts on "audit", the metric that counts SetIamPolicy.
+    short = {"name": "audit", "filter": 'protoPayload.methodName="SetIamPolicy"'}
+    longer = {"name": "audit-bucket-changes", "filter": 'resource.type="gcs_bucket"'}
+    policy = metric_policy("Bucket changed", "audit-bucket-changes", [f"{P}/notificationChannels/101"])
+    channels, policies, metrics = build(policies=(policy,), metrics=(short, longer))
+    watched = policies["Bucket changed"]
+    assert watched["log_metrics"] == ["audit-bucket-changes"]
+    assert watched["watched_log_filters"] == ['resource.type="gcs_bucket"']
+    assert (watched["watches_set_iam_policy"], watched["change_signals"]) == (False, [])
+    by_name = {m["name"]: m for m in metrics}
+    assert (by_name["audit"]["alerted_by_enabled_policy"], by_name["audit"]["enabled_alerting_policies"]) == (False, [])
+    assert by_name["audit-bucket-changes"]["enabled_alerting_policies"] == ["Bucket changed"]
+    # The 0.1 fields keep the 0.1 rule (the name appears anywhere in the filter).
+    assert (by_name["audit"]["alerted"], by_name["audit"]["alerting_policies"]) == (True, ["Bucket changed"])
+    summary = fetcher.summarize([], [], metrics, list(policies.values()), fetcher.settings_record({}), channels)
+    assert summary["enabled_alert_policies_watching_set_iam_policy"] == 0
+    assert summary["deliverable_alert_policies_watching_set_iam_policy"] == 0
+    assert (summary["alerted_log_metrics"], summary["alerted_log_metrics_by_enabled_policy"]) == (2, 1)
+
+
+@pytest.mark.parametrize("condition_filter, linked", [
+    ('metric.type="logging.googleapis.com/user/iam-changes" AND resource.type="global"', True),
+    ("fetch global | metric 'logging.googleapis.com/user/iam-changes' | group_by 1m", True),
+    ('metric.type = "logging.googleapis.com/user/iam-changes"', True),
+    ("logging.googleapis.com/user/iam-changes", True),
+    ('metric.type="logging.googleapis.com/user/iam-changes-prod"', False),
+    ('metric.type="logging.googleapis.com/user/iam-changes/prod"', False),
+    ('metric.type="logging.googleapis.com/user/prod/iam-changes"', False),
+    ('metric.type="custom.googleapis.com/iam-changes"', False),
+    ("", False),
+])
+def test_a_policy_is_linked_to_a_log_metric_only_by_its_whole_metric_type(condition_filter, linked):
+    assert fetcher.names_log_metric(condition_filter, "iam-changes") is linked
+    assert fetcher.names_log_metric(condition_filter, "") is False
+    assert fetcher.names_log_metric(condition_filter, None) is False
+
+
+def test_a_disabled_policy_delivers_nothing_whatever_its_channels():
+    _channels, policies, _metrics = build()
+    off = policies["Switched off"]
+    assert off["enabled"] is False
+    # Its channel is enabled and verified, and is still listed; the verdict is about the policy.
+    assert off["notification_channels"][0]["deliverable"] is True
+    assert off["notification_delivery"] == "policy_disabled"
+    # A disabled policy that names no channel is still counted among the policies without channels.
+    silent = metric_policy("Off and silent", "audit-config-changes", [], enabled=False)
+    _channels, policies, _metrics = build(policies=(silent,))
+    assert policies["Off and silent"]["notification_delivery"] == "no_channels"
+    summary = fetcher.summarize([], [], [], list(policies.values()), fetcher.settings_record({}), [])
+    assert (summary["alert_policies_without_channels"], summary["enabled_alert_policies_without_channels"]) == (1, 0)
+    # And when the channel list could not be read, a disabled policy is not "unknown": it sends nothing either way.
+    _channels, policies, _metrics = build(readable=False)
+    assert policies["Switched off"]["notification_delivery"] == "policy_disabled"
+
+
+FREE_TEXT_SECRETS = ("jane.doe", "555", "000-1234", "path-secret", "s3cr3t-token", "hunter2", "pd-integration-key",
+                     "xoxb-slack-token", "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6", "://")
+
+
+def test_free_text_a_person_typed_is_masked_like_the_labels():
+    channel = fetcher.channel_record({
+        "name": f"{P}/notificationChannels/7", "type_": "webhook_basicauth",
+        "display_name": "Jane <Jane.Doe@Corp.Example.com> +1 (555) 000-1234",
+        "description": ("POST https://basic-user:hunter2@hooks.example.net/path-secret/alert?auth_token=s3cr3t-token "
+                        "key pd-integration-key, bot xoxb-slack-token, call 555.000.1234, "
+                        "routing a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6. Reviewed 2026-12-01 by the IR lead."),
+        "labels": {"url": "https://hooks.example.net/in", "username": "basic-user", "password": "hunter2",
+                   "service_key": "pd-integration-key", "auth_token": "xoxb-slack-token"},
+        "user_labels": {"pager": "1-555-000-1234", "team": "ir", "note": "pd-integration-key"},
+        "enabled": True})
+    text = json.dumps(channel).lower()
+    for secret in FREE_TEXT_SECRETS:
+        assert secret.lower() not in text, secret
+    assert channel["display_name"] == "Jane <*@corp.example.com> ***1234"
+    assert channel["description"] == ("POST hooks.example.net key [redacted], bot [redacted], call ***1234, "
+                                      "routing [redacted]. Reviewed 2026-12-01 by the IR lead.")
+    assert channel["user_labels"] == {"note": "[redacted]", "pager": "***1234", "team": "ir"}
+    # What a policy shows of its channels is the same masked text.
+    policy = fetcher.with_delivery(
+        fetcher.alert_policy_record(metric_policy("p", "m", [f"{P}/notificationChannels/7"])), [channel], [])
+    assert policy["notification_channels"][0]["display_name"] == "Jane <*@corp.example.com> ***1234"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Incident response", "Incident response"),
+    ("Slack #sec-alerts", "Slack #sec-alerts"),
+    ("PagerDuty: platform (24x7)", "PagerDuty: platform (24x7)"),
+    ("Tier 2, room 1204", "Tier 2, room 1204"),
+    ("since 2026-12-01", "since 2026-12-01"),
+    ("prod-sec-alerts-pagerduty-p1-us-central1", "prod-sec-alerts-pagerduty-p1-us-central1"),
+    ("projects/proj-a/topics/alerts", "projects/proj-a/topics/alerts"),
+    ("key eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9 end", "key [redacted] end"),
+    ("Internationalization1234", "[redacted]"),          # the price of the rule: a 20+ run with a digit goes
+    ("oncall@example.com", "*@example.com"),
+    ("mailto:a.b+c@x.example.org,d@y.example", "mailto:*@x.example.org,*@y.example"),
+    ("+44 20 7946 0958", "***0958"),
+    ("call 5550001234 now", "call ***1234 now"),
+    ("gs://bucket/path?x=1", "bucket"),
+    ("see HTTPS://User:Pw@Host.Example/x", "see host.example"),
+    ("", None),
+    (None, None),
+])
+def test_scrubbed_text(text, expected):
+    assert fetcher.scrubbed(text, {}) == expected
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("a@b@c.example", "*@c.example"), ("@c.example", "*@c.example"), ("a@", None), ("@", None), (" ", None),
+    (12, None), (None, None),
+    # Only the host name after the last @ is kept: nothing that trails it.
+    ("j@corp.example/path?token=s3cr3t", "*@corp.example"), ('"Jane" <j@Corp.Example>', "*@corp.example"),
+    ("j@corp.example, s3cr3t-token", "*@corp.example"), ("j@?token=s3cr3t", None),
+])
+def test_masked_email_on_odd_input(value, expected):
+    assert fetcher.masked_email(value) == expected
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("+1 (555) 000-1234", "***1234"), ("1234567", "***"), ("12345678", "***5678"), ("no digits", None),
+    (15550001234, "***1234"), (None, None),
+])
+def test_masked_phone_on_odd_input(value, expected):
+    assert fetcher.masked_phone(value) == expected
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("https://hooks.example.net/T0/B0/secret?token=x#frag", "hooks.example.net"),
+    ("https://user:pw@Host.Example:8443/x", "host.example"),
+    ("//host.example/x", "host.example"),
+    ("hooks.example.net/secret-path", None),           # no scheme: nothing is guessed
+    ("https://token-only@/path", None),
+    ("https://host.example:notaport/x", "host.example"),
+    ("https://[::1]:8080/x", "::1"),
+    ("https://[bad", None), ("", None), (None, None), (7, None),
+    # A backslash or a space is not a URL delimiter to urlsplit: what follows it must not ride along as "host".
+    ("https://host.example\\path-secret/x", "host.example"), ("https://host.example path-secret", "host.example"),
+    ("https://host.example%2Fpath-secret", "host.example"),
+])
+def test_url_host_on_odd_input(value, expected):
+    assert fetcher.url_host(value) == expected
+
+
+def test_no_label_value_of_any_channel_type_reaches_the_record():
+    # Every type Google's channel descriptor list names, plus one it does not, each label holding a marker.
+    types = {
+        "email": ["email_address"], "sms": ["number"], "slack": ["auth_token", "channel_name", "team"],
+        "pagerduty": ["service_key"], "webhook_basicauth": ["url", "username", "password"],
+        "webhook_tokenauth": ["url"], "pubsub": ["topic"], "google_chat": ["space"],
+        "campfire": ["auth_token", "subdomain", "room"], "hipchat": ["auth_token", "room"],
+        "mobile": ["device_token"], "some_future_type": ["api_key", "endpoint", "routing_key", "secret"],
+    }
+    verbatim = {"channel_name", "topic", "space"}
+    for kind, keys in types.items():
+        labels = {key: f"MARKER-{key}-value" for key in keys}
+        record = fetcher.channel_record({"name": f"{P}/notificationChannels/1", "type_": kind, "labels": labels,
+                                         "display_name": f"{kind} " + " ".join(labels.values()),
+                                         "description": " ".join(labels.values()), "enabled": True})
+        text = json.dumps(record)
+        for key in keys:
+            if key in verbatim:
+                continue
+            assert f"MARKER-{key}-value" not in text, (kind, key)
+        assert record["label_keys"] == sorted(keys)

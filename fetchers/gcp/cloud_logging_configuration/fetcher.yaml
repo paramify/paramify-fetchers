@@ -63,25 +63,46 @@ evidence_set:
     address (*@example.com), the last four digits of a phone number, the host of
     a webhook URL, a Slack channel name, a Pub/Sub topic or a Chat space;
     target_kind says which. Every other label (service_key, auth_token, password,
-    username) is left out and only named in label_keys. deliverable is true when
+    username) is left out and only named in label_keys. display_name, description
+    and the values of user_labels are text a person typed, and people repeat the
+    address or the key there, so they are written masked: a URL is cut down to its
+    host, an email address to *@domain, a run of digits and phone punctuation holding 8 or more
+    digits to its last four (a date written 2026-12-01 is kept), any label value of the same channel that
+    is 6 characters or longer to its masked form or to [redacted], and an unbroken
+    run of 20 or more letters and digits that holds both to [redacted]. This
+    masking recognises patterns; a short secret typed into a description that is
+    none of the channel's labels is not recognised. deliverable is true when
     the channel is enabled and its verification status is not UNVERIFIED, which is
     the Monitoring API's own rule for a channel that works; verified is true only
     for VERIFIED, and a channel type that needs no verification reports
-    VERIFICATION_STATUS_UNSPECIFIED. A policy's notification_delivery is
-    no_channels when it names none, deliverable when at least one named channel is
-    deliverable, not_deliverable when every named channel is disabled, unverified
-    or missing from the project's list, and unknown when the channel list could
-    not be read. This shows where a notification is sent, not that one was
-    received.
+    VERIFICATION_STATUS_UNSPECIFIED. A channel whose enabled flag the API did not
+    populate is written as not enabled. A policy's channel is looked up in the
+    project's list by its full name; when only the project part differs and one
+    side spells the project by id and the other by number, it is matched on the
+    channel id. A name in any other project is not matched (resolved is false).
+    A policy's notification_delivery is no_channels when it names none,
+    policy_disabled when it names some and the policy itself is disabled (it then
+    sends nothing, whatever its channels are), deliverable when at least one named
+    channel is deliverable, not_deliverable when every named channel is disabled,
+    unverified, in another project or missing from the project's list, and unknown
+    when the channel list could not be read. This shows where a notification is
+    sent, not that one was received.
     Change alerts: watched_log_filters on an alert policy holds the filters of its
-    log-match conditions and of the enabled log-based metrics it alerts on.
+    log-match conditions and of the enabled log-based metrics it alerts on
+    (log_metrics). A policy alerts on a log-based metric when one of its condition
+    filters or queries names the whole metric type
+    logging.googleapis.com/user/<metric name>; a policy on a longer metric name
+    that only contains this one is not linked, and neither is a query that names
+    the metric in any other spelling.
     watches_set_iam_policy, watches_audit_config_deltas and watches_binding_deltas
     are true when one of those filters contains SetIamPolicy, auditConfigDeltas or
     bindingDeltas in any letter case. They say the filter names the term, not that
     it matches every such change: a filter limited to auditConfigDeltas also names
     SetIamPolicy, so read the filter text beside them. On a log metric,
-    alerted_by_enabled_policy is true only when an enabled alert policy uses it
-    (alerted also counts a disabled policy).
+    alerted_by_enabled_policy is true only when an enabled alert policy names its
+    whole metric type (enabled_alerting_policies lists them). alerted and
+    alerting_policies keep their 0.1 meaning: they also count a disabled policy,
+    and any policy whose filter contains the metric name anywhere.
     Summary fields added in 0.2.0: notification_channels_readable (false if the
     channel list failed), total_, enabled_, unverified_, deliverable_ and
     unused_notification_channels, notification_channels_by_type (count per channel

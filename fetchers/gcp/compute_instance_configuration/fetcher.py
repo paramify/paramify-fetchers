@@ -34,6 +34,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 from gcp_common import (  # noqa: E402
     Collector,
+    IncompleteList,
     access_denied,
     basename,
     build_payload,
@@ -71,13 +72,23 @@ SSH_KEYS_KEYS = ("ssh-keys", "sshKeys")
 # How a workload is started. Only the container declaration's image reference is
 # read; the scripts and the cloud-init data are recorded as present or not.
 CONTAINER_DECLARATION_KEY = "gce-container-declaration"
-STARTUP_SCRIPT_KEYS = ("startup-script", "startup-script-url")
+STARTUP_SCRIPT_KEYS = (
+    "startup-script", "startup-script-url",
+    # The Windows spellings: run at every boot, and once at first boot (sysprep).
+    "windows-startup-script-ps1", "windows-startup-script-cmd", "windows-startup-script-bat",
+    "windows-startup-script-url",
+    "sysprep-specialize-script-ps1", "sysprep-specialize-script-cmd", "sysprep-specialize-script-bat",
+    "sysprep-specialize-script-url",
+)
 CLOUD_INIT_KEY = "user-data"
 
 _IMAGE_URL = re.compile(r"projects/([^/]+)/global/images/([^/]+)$")
 # A container image reference: registry/path[:tag][@sha256:digest]. Anything else is not copied.
 _IMAGE_REFERENCE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:-]*(@sha256:[a-f0-9]{64})?$")
 _DEPRECATED_STATES = frozenset({"DEPRECATED", "OBSOLETE", "DELETED"})
+# Scoped-list warning codes that mean the aggregated list is missing resources. An empty scope carries a
+# warning too (NO_RESULTS_ON_PAGE), and that one is expected.
+_INCOMPLETE_SCOPE_WARNINGS = frozenset({"UNREACHABLE", "PARTIAL_SUCCESS"})
 
 
 # --- pure transforms ---
@@ -254,11 +265,20 @@ def container_declaration_images(declaration) -> list[str] | None:
     """
     text = str(declaration or "")
     if text.lstrip().startswith("{"):
+        # The value is whatever was put in the metadata: any JSON, of any depth. Nothing here may raise.
         try:
-            containers = (json.loads(text).get("spec") or {}).get("containers") or []
-            found = [_clean_image_reference(c.get("image")) for c in containers if isinstance(c, dict)]
-        except (ValueError, AttributeError):
+            document = json.loads(text)
+        except (ValueError, RecursionError):
             return None
+        spec = document.get("spec") if isinstance(document, dict) else None
+        containers = spec.get("containers") if isinstance(spec, dict) else None
+        if not isinstance(containers, list):
+            return None
+        found = [
+            _clean_image_reference(c["image"])
+            for c in containers
+            if isinstance(c, dict) and isinstance(c.get("image"), str)
+        ]
         return [image for image in found if image] or None
 
     images: list[str] = []
@@ -635,26 +655,45 @@ def collect_boot_disks(project, creds, collector: Collector, wanted: set) -> dic
     def _list():
         client = compute_v1.DisksClient(credentials=creds)
         out = {}
-        for _scope, scoped in client.aggregated_list(project=project):
+        left_out = []
+        for scope, scoped in client.aggregated_list(project=project):
+            # A zone the API could not reach comes back as an empty scope with a warning, inside a 200.
+            warning = getattr(getattr(scoped, "warning", None), "code", None)
+            if str(warning or "") in _INCOMPLETE_SCOPE_WARNINGS:
+                left_out.append(str(scope))
             for disk in getattr(scoped, "disks", []) or []:
                 record = disk_record(compute_v1.Disk.to_dict(disk))
                 if record["path"] in wanted:
                     out[record["path"]] = record
+        if left_out:
+            raise IncompleteList(f"the disk list left out scopes it could not reach: {', '.join(sorted(left_out))}")
         return out
 
     return collector.guard("compute.disks.aggregatedList", _list)
 
 
-def collect_images(project, creds, collector: Collector, references: set) -> dict:
+def _rate_limited(exc: BaseException) -> bool:
+    """True for a rate limit or quota error, which Compute also answers with 403."""
+    text = str(exc).lower()
+    return any(marker in text for marker in ("rate limit", "ratelimit", "quota"))
+
+
+def collect_images(
+    project, creds, collector: Collector, references: set, own_projects: frozenset = frozenset()
+) -> dict:
     """{(image project, image name): {"status", "image"}}, one read per distinct image.
 
     A public image lives in Google's project (cos-cloud, debian-cloud) and a shared
     one in another of the customer's. A read refused there is above this project's
     role, and a 404 is an image deleted since the disk was made: both are answers,
-    recorded as skipped calls. A refusal inside this project is a failure.
+    recorded as skipped calls. A refusal inside this project is a failure, and so
+    is a rate limit, which carries the same 403 and says nothing about the image.
+    `own_projects` are the other spellings of this project (the id its own disk URLs
+    use, when the target was given as a project number).
     """
     from google.cloud import compute_v1
 
+    own = {str(project)} | set(own_projects)
     images: dict = {}
     for image_project, image_name in sorted(references):
         answers: list[str] = []
@@ -662,7 +701,7 @@ def collect_images(project, creds, collector: Collector, references: set) -> dic
         def _tolerable(exc, image_project=image_project, answers=answers):
             if not_found(exc):
                 answers.append("not_found")
-            elif image_project != project and access_denied(exc):
+            elif image_project not in own and access_denied(exc) and not _rate_limited(exc):
                 answers.append("not_readable")
             return bool(answers)
 
@@ -687,14 +726,25 @@ def collect_instances(
         return None, False
     now = now or datetime.now(timezone.utc)
     wanted = {resource_path(boot_disk_source(i)) for i in raw} - {None}
-    disks = collect_boot_disks(project, creds, collector, wanted)
+    # With no boot disk to look up (a project with no instances) the list is not asked for: there is
+    # nothing it could add, and a role without compute.disks.list keeps passing as it did in 0.1.
+    disks = collect_boot_disks(project, creds, collector, wanted) if wanted else {}
     references = {image_reference(d["source_image"]) for d in (disks or {}).values()}
+    # A disk lives in the target project, and its URL spells that project by id.
+    own_projects = frozenset(path.split("/")[1] for path in (disks or {}) if path.count("/") >= 1)
     images = collect_images(
-        project, creds, collector, {ref for ref in references if ref[0] and ref[1]}
+        project, creds, collector, {ref for ref in references if ref[0] and ref[1]}, own_projects
     )
-    records = [
-        instance_record(i, project_defaults, boot_image_record(i, disks, images, now)) for i in raw
-    ]
+
+    def _records():
+        return [
+            instance_record(i, project_defaults, boot_image_record(i, disks, images, now)) for i in raw
+        ]
+
+    # Guarded, as the record building was in 0.1: a value this code did not expect is a recorded failure.
+    records = collector.guard("compute.instances.aggregatedList (build records)", _records)
+    if records is None:
+        return None, False
     records.sort(key=lambda r: (r.get("zone") or "", r.get("name") or ""))
     return records, disks is not None
 

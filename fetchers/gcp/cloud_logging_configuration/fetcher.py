@@ -18,6 +18,7 @@ Ported from Prowler's GCP logging and monitoring services (Apache-2.0).
 
 import logging
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -65,6 +66,32 @@ _CHANNEL_TARGET_LABELS = (
     ("topic", "pubsub_topic"),
     ("space", "chat_space"),
 )
+
+# The allow-listed labels whose value is an address, a number or a URL: masked wherever they are written.
+_MASKED_KINDS = frozenset({"email_domain", "phone_last_4", "url_host"})
+# A label value shorter than this is not looked for in free text: it is too short to be a credential, and
+# cutting every "ir" or "1" out of a display name would only damage it.
+_MIN_SECRET_CHARS = 6
+_REDACTED = "[redacted]"
+
+# What free text (display name, description, user label) is searched for. A person types these fields, so they
+# can repeat what the labels hold: the address, the number, the webhook URL, a key.
+_TEXT_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://[^\s<>\"']+")
+_TEXT_EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@([A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+)")
+# A run of digits and phone punctuation. One holding 8 digits or more is taken as a phone number.
+_TEXT_DIGIT_RUN = re.compile(r"\+?\d[\d ().\-]*\d")
+_TEXT_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# One unbroken run of 20 letters and digits or more, holding both: a key or a token, not a word. A name
+# built from short parts (prod-sec-alerts-pagerduty-p1) is not one.
+_TEXT_LONG_WORD = re.compile(r"[A-Za-z0-9]{20,}")
+
+# The metric type of a log-based metric, as an alert policy's filter or query names it.
+_LOG_METRIC_PREFIX = "logging.googleapis.com/user/"
+# Characters a log-based metric name is continued by. The name ends where one of these does not follow.
+_METRIC_NAME_CHAR = re.compile(r"[A-Za-z0-9_.\-/%]")
+
+_HOST_CHARS = re.compile(r"[A-Za-z0-9.\-:]+")
+_HOST_NAME = re.compile(r"[A-Za-z0-9]([A-Za-z0-9.\-]*[A-Za-z0-9])?")
 
 # NotificationChannel.verification_status: only UNVERIFIED means the channel cannot
 # deliver. Unspecified is a type that needs no verification, or predates it.
@@ -172,8 +199,10 @@ def bucket_record(bucket: dict) -> dict:
 
 def masked_email(value) -> str | None:
     """`*@domain` for an email address: the mailbox name is personal, the domain shows where mail goes."""
-    _local, at, domain = str(value or "").strip().rpartition("@")
-    return f"*@{domain.lower()}" if at and domain else None
+    _local, at, rest = str(value or "").strip().rpartition("@")
+    # Only the host name that follows the @: whatever trails it (a path, a second value) is not part of an address.
+    domain = _HOST_NAME.match(rest)
+    return f"*@{domain.group(0).lower()}" if at and domain else None
 
 
 def masked_phone(value) -> str | None:
@@ -187,9 +216,12 @@ def masked_phone(value) -> str | None:
 def url_host(value) -> str | None:
     """The host of a URL. The path and query of a webhook URL can carry its token, and userinfo a password."""
     try:
-        return urlsplit(str(value or "").strip()).hostname or None
+        host = urlsplit(str(value or "").strip()).hostname or ""
     except ValueError:
         return None
+    # urlsplit ends the host only at / ? #. Keep the leading run of host-name characters (: for IPv6) and no more.
+    match = _HOST_CHARS.match(host)
+    return match.group(0) if match else None
 
 
 def channel_target(labels: dict | None) -> tuple[str | None, str | None]:
@@ -211,12 +243,62 @@ def channel_target(labels: dict | None) -> tuple[str | None, str | None]:
     return None, None
 
 
+def _label_replacements(labels: dict | None) -> list[tuple[str, str]]:
+    """(label value, what to write in its place) for every label value that must not be read in free text.
+
+    The labels shown as they are (Slack channel, Pub/Sub topic, Chat space) are left out. An address, a
+    number and a URL are replaced by their masked form, and every other label value, known or not, by a marker.
+    """
+    kinds = dict(_CHANNEL_TARGET_LABELS)
+    pairs = []
+    for key, value in (labels or {}).items():
+        text = str(value or "").strip()
+        kind = kinds.get(key)
+        if len(text) < _MIN_SECRET_CHARS or (kind is not None and kind not in _MASKED_KINDS):
+            continue
+        masked, _kind = channel_target({key: text}) if kind else (None, None)
+        pairs.append((text, masked or _REDACTED))
+    # Longest first, so a value that contains another is replaced whole.
+    return sorted(pairs, key=lambda pair: (-len(pair[0]), pair[0]))
+
+
+def _masked_digit_run(match: re.Match) -> str:
+    run = match.group(0)
+    if _TEXT_DATE.fullmatch(run) or sum(ch.isdigit() for ch in run) < 8:
+        return run
+    return masked_phone(run) or run
+
+
+def _masked_long_word(match: re.Match) -> str:
+    word = match.group(0)
+    return _REDACTED if any(c.isdigit() for c in word) and any(c.isalpha() for c in word) else word
+
+
+def scrubbed(text, labels: dict | None) -> str | None:
+    """Free text of a channel with whatever looks like a recipient or a credential masked.
+
+    In this order: any URL, down to its host; any label value of the same channel that is not shown as it is;
+    any email address, down to its domain; any phone number, down to its last four digits; any long key-like
+    word. None when nothing is left.
+    """
+    # URLs first: a URL is cut down to its host whole, before anything inside it is replaced.
+    out = _TEXT_URL.sub(lambda m: url_host(m.group(0)) or _REDACTED, str(text or ""))
+    for value, replacement in _label_replacements(labels):
+        out = re.sub(re.escape(value), lambda _m, r=replacement: r, out, flags=re.IGNORECASE)
+    out = _TEXT_EMAIL.sub(lambda m: f"*@{m.group(1).lower()}", out)
+    out = _TEXT_DIGIT_RUN.sub(_masked_digit_run, out)
+    out = _TEXT_LONG_WORD.sub(_masked_long_word, out)
+    return out.strip() or None
+
+
 def channel_record(channel: dict) -> dict:
     """Normalize one monitoring notification channel into an evidence record.
 
     `deliverable` is the API's own rule: an enabled channel works unless its
     verification status is UNVERIFIED. Label values are never copied (see
-    _CHANNEL_TARGET_LABELS); `label_keys` names what the channel carries.
+    _CHANNEL_TARGET_LABELS); `label_keys` names what the channel carries. The
+    free text a person typed (display name, description, user labels) goes
+    through `scrubbed`, because people repeat the address or the key there.
     """
     name = dig_any(channel, "name")
     labels = dig_any(channel, "labels") or {}
@@ -228,8 +310,8 @@ def channel_record(channel: dict) -> dict:
         "resource_name": name or None,
         # proto-plus spells the `type` field `type_`; REST spells it `type`.
         "type": channel.get("type_") or channel.get("type") or None,
-        "display_name": dig_any(channel, "display_name") or None,
-        "description": dig_any(channel, "description") or None,
+        "display_name": scrubbed(dig_any(channel, "display_name"), labels),
+        "description": scrubbed(dig_any(channel, "description"), labels),
         "enabled": enabled,
         "verification_status": status,
         "verified": status == _VERIFIED,
@@ -237,7 +319,10 @@ def channel_record(channel: dict) -> dict:
         "target": target,
         "target_kind": target_kind,
         "label_keys": sorted(str(k) for k in labels),
-        "user_labels": dict(sorted((dig_any(channel, "user_labels") or {}).items())),
+        "user_labels": {
+            str(key): scrubbed(value, labels)
+            for key, value in sorted((dig_any(channel, "user_labels") or {}).items())
+        },
     }
 
 
@@ -286,18 +371,39 @@ def alert_policy_record(policy: dict) -> dict:
     }
 
 
+def _channel_project(resource_name: str | None) -> str | None:
+    """The project part of projects/<id or number>/notificationChannels/<channel id>."""
+    parts = (resource_name or "").split("/")
+    return parts[1] if len(parts) == 4 and parts[0] == "projects" and parts[2] == "notificationChannels" else None
+
+
+def _same_project_other_spelling(left: str | None, right: str | None) -> bool:
+    """True when one name spells its project by id and the other by number.
+
+    That is the only way two different names can be one channel. Two different ids, or two different
+    numbers, are two projects, and a channel id that happens to exist in both is not the same channel.
+    """
+    a, b = _channel_project(left), _channel_project(right)
+    return bool(a and b) and a.isdigit() != b.isdigit()
+
+
 def policy_channels(policy: dict, channels: list[dict]) -> list[dict]:
     """The channels a policy names, each resolved against the project's channel list.
 
     A policy may spell the project by id where the channel list spells it by number
     (or the reverse), so a name that does not match whole is matched on its channel
-    id. One that matches nothing (deleted, or never listed) stays, as unresolved.
+    id, and only in that case. One that matches nothing (deleted, never listed, or
+    in another project) stays, as unresolved.
     """
     by_name = {c["resource_name"]: c for c in channels}
     by_id = {c["name"]: c for c in channels}
     resolved = []
     for name in policy.get("notification_channel_names") or []:
-        channel = by_name.get(name) or by_id.get(basename(name))
+        channel = by_name.get(name)
+        if channel is None:
+            candidate = by_id.get(basename(name))
+            if candidate and _same_project_other_spelling(name, candidate["resource_name"]):
+                channel = candidate
         resolved.append({
             "name": basename(name),
             "resolved": channel is not None,
@@ -313,18 +419,47 @@ def policy_channels(policy: dict, channels: list[dict]) -> list[dict]:
     return sorted(resolved, key=lambda c: (c["type"] or "", c["display_name"] or "", c["name"] or ""))
 
 
-def notification_delivery(channel_names: list[str], resolved: list[dict], channels_readable: bool) -> str:
+def notification_delivery(
+    channel_names: list[str], resolved: list[dict], channels_readable: bool, policy_enabled: bool = True
+) -> str:
     """Whether a policy's notifications can reach a channel.
 
-    no_channels: the policy names none. unknown: it names some, and the channel list
+    no_channels: the policy names none. policy_disabled: it names some, and is itself
+    switched off, so it sends nothing. unknown: it names some, and the channel list
     could not be read. deliverable: at least one named channel is enabled and not
     UNVERIFIED. not_deliverable: every named channel is disabled, unverified or gone.
     """
     if not channel_names:
         return "no_channels"
+    if not policy_enabled:
+        return "policy_disabled"
     if not channels_readable:
         return "unknown"
     return "deliverable" if any(c["deliverable"] for c in resolved) else "not_deliverable"
+
+
+def names_log_metric(condition_filter: str | None, metric_name: str | None) -> bool:
+    """True when the filter or query names this log-based metric by its whole metric type.
+
+    logging.googleapis.com/user/<name>, with the name ending there: `audit` is not named
+    by a filter on .../user/audit-bucket-changes, which the 0.1 rule (the name appears
+    anywhere in the filter) takes for a match.
+    """
+    if not condition_filter or not metric_name:
+        return False
+    needle = _LOG_METRIC_PREFIX + str(metric_name)
+    start = condition_filter.find(needle)
+    while start >= 0:
+        following = condition_filter[start + len(needle):start + len(needle) + 1]
+        if not following or not _METRIC_NAME_CHAR.match(following):
+            return True
+        start = condition_filter.find(needle, start + 1)
+    return False
+
+
+def alerts_on_metric(policy: dict, metric_name: str | None) -> bool:
+    """True when one of the policy's conditions names the log-based metric (see names_log_metric)."""
+    return any(names_log_metric(f, metric_name) for f in policy["condition_filters"])
 
 
 def with_delivery(
@@ -332,15 +467,13 @@ def with_delivery(
 ) -> dict:
     """An alert policy record plus where it delivers and what it watches.
 
-    `channels` is None when the channel list could not be read. The log-based
-    metrics are linked by the rule metric_record uses, so both sides agree.
+    `channels` is None when the channel list could not be read. A log-based metric
+    is linked by its whole metric type, the rule metric_record uses for
+    enabled_alerting_policies, so both sides agree.
     """
     readable = channels is not None
     resolved = policy_channels(policy, channels or []) if readable else []
-    linked = [
-        m for m in metrics
-        if any(m["name"] and m["name"] in f for f in policy["condition_filters"])
-    ]
+    linked = [m for m in metrics if alerts_on_metric(policy, m["name"])]
     watched = list(policy.get("log_match_filters") or []) + [
         m["filter"] for m in linked if m["filter"] and not m["disabled"]
     ]
@@ -350,7 +483,7 @@ def with_delivery(
         "notification_channels": resolved,
         "deliverable_channel_count": sum(1 for c in resolved if c["deliverable"]),
         "notification_delivery": notification_delivery(
-            policy.get("notification_channel_names") or [], resolved, readable
+            policy.get("notification_channel_names") or [], resolved, readable, bool(policy.get("enabled"))
         ),
         "log_metrics": sorted(m["name"] for m in linked),
         "watched_log_filters": watched,
@@ -379,7 +512,12 @@ def metric_record(metric: dict, alert_policies: list[dict] | None = None) -> dic
         if any(name and name in f for f in p["condition_filters"])
     ]
     alerting = sorted(p["display_name"] or p["name"] or "" for p in matching)
-    enabled_alerting = sorted(p["display_name"] or p["name"] or "" for p in matching if p["enabled"])
+    # The 0.1 rule above also matches a longer metric name that contains this one. The enabled view does not.
+    enabled_alerting = sorted(
+        p["display_name"] or p["name"] or ""
+        for p in matching
+        if p["enabled"] and alerts_on_metric(p, name)
+    )
     return {
         "name": name,
         "metric_type": dig_any(metric, "metric_descriptor", "type") or None,
@@ -389,7 +527,8 @@ def metric_record(metric: dict, alert_policies: list[dict] | None = None) -> dic
         "disabled": bool(dig_any(metric, "disabled")),
         "alerted": bool(alerting),
         "alerting_policies": alerting,
-        # `alerted` counts a disabled policy too; these two do not.
+        # `alerted` counts a disabled policy too, and any policy whose filter merely contains the
+        # name; these two do not.
         "alerted_by_enabled_policy": bool(enabled_alerting),
         "enabled_alerting_policies": enabled_alerting,
         "description": dig_any(metric, "description") or None,

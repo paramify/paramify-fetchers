@@ -613,6 +613,188 @@ def test_a_project_with_no_instances_reads_no_images(compute, monkeypatch, tmp_p
     code, text, _status = run_main(monkeypatch, tmp_path)
     summary = json.loads(text)["summary"]
     assert code == 0
-    assert fake.calls == ["projects.get proj-a", "instances.aggregatedList proj-a", "disks.aggregatedList proj-a"]
+    # With no boot disk to look up, the disk list is not asked for either.
+    assert fake.calls == ["projects.get proj-a", "instances.aggregatedList proj-a"]
     assert (summary["total_instances"], summary["boot_disks_readable"]) == (0, True)
     assert summary["instances_by_boot_image_family"] == {}
+
+
+# --- review r7 ---
+
+@pytest.mark.parametrize("declaration", [
+    '{"spec": {"containers": 5}}', '{"spec": {"containers": true}}', '{"spec": 7}', '{"spec": [1]}', "7", "null",
+    '{"spec": {"containers": [5, null, "x", {"image": {"nested": 1}}, {"image": ["a"]}, {"image": 3}]}}',
+    '{"spec": {"containers": {"image": "gcr.io/p/a:1"}}}', "{" * 5000,
+])
+def test_a_json_declaration_of_any_shape_is_unparsed_and_never_an_error(declaration):
+    # Metadata is whatever somebody put there. One odd value must not take the whole evidence set down.
+    assert fetcher.container_declaration_images(declaration) is None
+    record = fetcher.instance_record(vm("vm-1", metadata={"gce-container-declaration": declaration}), DEFAULTS)
+    assert (record["container_declaration_present"], record["container_declaration_parsed"],
+            record["container_images"]) == (True, False, [])
+
+
+def test_windows_startup_scripts_count_as_startup_scripts():
+    for key in ("windows-startup-script-ps1", "windows-startup-script-cmd", "windows-startup-script-bat",
+                "windows-startup-script-url", "sysprep-specialize-script-ps1"):
+        record = fetcher.instance_record(vm("win-1", metadata={key: f"net user admin {SECRET_ENV}"}), DEFAULTS)
+        assert (record["startup_script_present"], record["startup_script_source"]) == (True, "instance"), key
+        assert SECRET_ENV not in json.dumps(record)
+        defaults = fetcher.project_record({"commonInstanceMetadata": {"items": [{"key": key, "value": "x"}]}})
+        assert defaults["startup_script_present"] is True, key
+    # A shutdown script is not a startup script.
+    assert fetcher.instance_record(vm("vm-1", metadata={"shutdown-script": "x"}), DEFAULTS)[
+        "startup_script_present"] is False
+
+
+def test_no_metadata_value_of_any_key_reaches_the_record():
+    marker = "METADATA-VALUE-MARKER"
+    keys = ["startup-script", "startup-script-url", "shutdown-script", "user-data", "ssh-keys", "sshKeys",
+            "windows-keys", "windows-startup-script-ps1", "sysprep-specialize-script-cmd", "gce-container-declaration",
+            "enable-oslogin", "enable-oslogin-2fa", "serial-port-enable", "block-project-ssh-keys",
+            "google-logging-enabled", "konlet-env", "anything-else"]
+    metadata = {key: f"{marker}-{key}" for key in keys}
+    metadata["gce-container-declaration"] = (
+        f"spec:\n  containers:\n  - name: a\n    image: gcr.io/p/app:1\n    env:\n    - name: K\n      value: {marker}\n"
+        f"    command: ['{marker}']\n    args:\n    - {marker}\n  volumes:\n  - name: {marker}\n")
+    record = fetcher.instance_record(vm("vm-1", metadata=metadata), DEFAULTS)
+    assert marker not in json.dumps(record)
+    assert record["container_images"] == ["gcr.io/p/app:1"]
+    defaults = fetcher.project_record({"commonInstanceMetadata": {"items": [
+        {"key": key, "value": value} for key, value in metadata.items()]}})
+    assert marker not in json.dumps(defaults)
+
+
+def test_an_instance_with_several_disks_is_followed_through_its_boot_disk_only():
+    # The data disk comes first and was made from a fresh image; the boot disk is the old one.
+    instance = {"name": "vm-1", "zone": f"{API}projects/proj-a/zones/us-east4-a",
+                "disks": [{"source": disk_url("data"), "boot": False},
+                          {"source": disk_url("scratch")},
+                          {"source": disk_url("root"), "boot": True}]}
+    disks = disks_by_path(disk("data", source_image=COS_IMAGE_URL),
+                          disk("scratch", source_image=COS_IMAGE_URL),
+                          disk("root", source_image=API + "projects/proj-a/global/images/golden-2026-01"))
+    images = {("cos-cloud", "cos-stable-121-18867-90-4"): {"status": "read", "image": COS_IMAGE},
+              ("proj-a", "golden-2026-01"): {"status": "read", "image": OLD_IMAGE}}
+    record = fetcher.boot_image_record(instance, disks, images, NOW)
+    assert (record["boot_disk"], record["boot_image"], record["boot_image_age_days"]) == (
+        "root", "golden-2026-01", 352)
+
+
+@pytest.mark.parametrize("fields, source_type", [
+    ({"source_snapshot": API + "projects/proj-a/global/snapshots/s"}, "snapshot"),
+    ({"source_disk": disk_url("other")}, "disk"),
+    ({}, "unknown"),
+    ({"source_instant_snapshot": "x"}, "unknown"),
+])
+def test_a_boot_disk_with_no_source_image_has_no_image_and_no_age(fields, source_type):
+    record = fetcher.boot_image_record(vm("vm-1"), disks_by_path(disk("vm-1", **fields)), {}, NOW)
+    assert (record["boot_disk_source_type"], record["boot_image_status"]) == (source_type, "no_source_image")
+    assert (record["boot_image"], record["boot_image_age_days"], record["boot_image_deprecated"]) == (None, None, None)
+    summary = fetcher.summarize([fetcher.instance_record(vm("vm-1"), DEFAULTS, record)], DEFAULTS)
+    assert (summary["boot_image_read_instances"], summary["boot_image_unknown_instances"],
+            summary["oldest_boot_image_age_days"]) == (0, 1, None)
+
+
+@pytest.mark.parametrize("timestamp, expected", [
+    # The same instant written in three offsets is the same age.
+    ("2026-12-27T12:00:00.000Z", 1), ("2026-12-27T04:00:00.000-08:00", 1), ("2026-12-27T21:00:00.000+09:00", 1),
+    # One second short of a whole day, across the UTC date line of the local date.
+    ("2026-12-27T04:00:01.000-08:00", 0), ("2026-12-28T23:59:59+14:00", 0),
+])
+def test_age_is_the_same_whatever_offset_the_timestamp_is_written_in(timestamp, expected):
+    assert fetcher.age_in_days(timestamp, NOW) == expected
+
+
+def collect(compute, project="proj-a"):
+    import logging
+
+    from gcp_common import Collector
+
+    ledger = Collector(logging.getLogger("test"))
+    records, disks_readable = fetcher.collect_instances(project, object(), ledger, DEFAULTS, NOW)
+    return records, disks_readable, ledger
+
+
+def test_an_image_read_refused_in_the_target_project_fails_when_the_target_is_given_by_number(compute, monkeypatch):
+    # GOOGLE_CLOUD_PROJECT may hold the project number. The image URL always spells the project by id, so a
+    # refusal on the project's own image must not be waved through as "another project".
+    instances, disks, images = standard_project(compute)
+    images[("proj-a", "golden-2026-01")] = errors().Forbidden(
+        "Required 'compute.images.get' permission for 'projects/proj-a/global/images/golden-2026-01'")
+    images[("cos-cloud", "cos-stable-121-18867-90-4")] = errors().Forbidden("Required 'compute.images.get' permission")
+    FakeCompute(compute, monkeypatch, instances, disks, images)
+    records, _readable, ledger = collect(compute, project="123456789012")
+    assert [f["operation"] for f in ledger.failures] == ["compute.images.get (proj-a/golden-2026-01)"]
+    assert [s["operation"] for s in ledger.skipped] == ["compute.images.get (cos-cloud/cos-stable-121-18867-90-4)"]
+    by_name = {r["name"]: r for r in records}
+    assert (by_name["batch-1"]["boot_image_status"], by_name["web-1"]["boot_image_status"]) == ("failed", "not_readable")
+
+
+def test_a_project_with_no_instances_does_not_ask_for_the_disk_list(compute, monkeypatch, tmp_path):
+    # 0.1 passed on a project with no VM and a role without compute.disks.list. With nothing to look up it still does.
+    fake = FakeCompute(compute, monkeypatch, {},
+                       errors().Forbidden("Required 'compute.disks.list' permission for 'projects/proj-a'"))
+    code, text, status = run_main(monkeypatch, tmp_path)
+    evidence = json.loads(text)
+    assert (code, status) == (0, None)
+    assert fake.calls == ["projects.get proj-a", "instances.aggregatedList proj-a"]
+    assert evidence["metadata"]["partial_failure"] is False
+    assert (evidence["summary"]["total_instances"], evidence["summary"]["boot_disks_readable"]) == (0, True)
+
+
+def test_a_disk_list_that_left_a_zone_out_is_not_a_complete_list(compute, monkeypatch):
+    instances, disks, images = standard_project(compute)
+    FakeCompute(compute, monkeypatch, instances, disks, images)
+
+    class Disks:
+        def __init__(self, credentials=None):
+            pass
+
+        def aggregated_list(self, project):
+            scoped = {scope: compute.DisksScopedList(disks=[compute.Disk(**d) for d in items])
+                      for scope, items in disks.items() if scope != "zones/us-east4-b"}
+            scoped["zones/us-east4-b"] = compute.DisksScopedList(
+                warning=compute.Warning(code="UNREACHABLE", message="Scope zones/us-east4-b is unreachable."))
+            # An empty zone carries a warning too, and that one is not a problem.
+            scoped["zones/us-west1-a"] = compute.DisksScopedList(
+                warning=compute.Warning(code="NO_RESULTS_ON_PAGE", message="No results for the scope."))
+            return iter(scoped.items())
+
+    monkeypatch.setattr(compute, "DisksClient", Disks)
+    records, disks_readable, ledger = collect(compute)
+    assert disks_readable is False
+    assert [f["operation"] for f in ledger.failures] == ["compute.disks.aggregatedList"]
+    assert "us-east4-b" in ledger.failures[0]["message"]
+    assert {r["boot_image_status"] for r in records} == {"not_collected"}
+
+
+def test_a_record_that_cannot_be_built_fails_the_run_and_still_writes_evidence(compute, monkeypatch, tmp_path):
+    # 0.1 built each record inside the guarded list call. A surprise in one instance is a recorded failure, not a crash.
+    instances, disks, images = standard_project(compute)
+    FakeCompute(compute, monkeypatch, instances, disks, images)
+
+    def broken(*_args, **_kwargs):
+        raise TypeError("unexpected shape")
+
+    monkeypatch.setattr(fetcher, "workload_start_record", broken)
+    code, text, status = run_main(monkeypatch, tmp_path)
+    evidence = json.loads(text)
+    assert code == 1 and status["code"] == "internal_error"
+    assert evidence["metadata"]["partial_failure"] is True
+    assert evidence["summary"]["compute_api_readable"] is False and evidence["results"]["instances"] == []
+
+
+@pytest.mark.parametrize("message", [
+    "Rate Limit Exceeded", "Quota exceeded for quota group 'ReadGroup' and limit 'Read requests per 100 seconds'",
+    "rateLimitExceeded",
+])
+def test_a_rate_limit_on_a_public_image_is_a_failure_and_not_an_unreadable_image(compute, monkeypatch, message):
+    # Compute answers a rate limit with 403, the same status as a refusal. It is not an answer about the image.
+    instances, disks, images = standard_project(compute)
+    images[("cos-cloud", "cos-stable-121-18867-90-4")] = errors().Forbidden(message)
+    FakeCompute(compute, monkeypatch, instances, disks, images)
+    records, _readable, ledger = collect(compute)
+    assert [f["operation"] for f in ledger.failures] == ["compute.images.get (cos-cloud/cos-stable-121-18867-90-4)"]
+    assert not ledger.skipped
+    assert {r["name"]: r["boot_image_status"] for r in records}["web-1"] == "failed"

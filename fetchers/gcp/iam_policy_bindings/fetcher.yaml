@@ -76,7 +76,9 @@ evidence_set:
     each ancestor, nearest first, with policy_readable false when its policy
     could not be read; only the audit configuration of an ancestor's policy is
     kept, never its bindings. These reads are above the project, so a refusal is
-    recorded in metadata.skipped_calls and does not fail the run.
+    recorded in metadata.skipped_calls and does not fail the run; any other error
+    on them does. The ancestors are walked also when GCP_ORGANIZATION_DOMAIN is
+    set, where 0.1 made no call above the project.
     results.effective_audit_configs combines the project with every ancestor that
     was read: for each service, the log types are those set for that service or
     for allServices at any level, and a member exempted for a log type at any
@@ -91,9 +93,17 @@ evidence_set:
     effective_audit_full_log_types_on_all_services (ADMIN_READ, DATA_READ and
     DATA_WRITE on allServices) and effective_audit_exempted_member_count.
     audit_ancestors_readable is true when the walk reached the top of the
-    hierarchy and every ancestor's policy was read; when it is false the
-    effective fields cover only the levels read, so a log type or an exemption
-    set on an unread level is missing from them. audit_ancestor_levels_found,
+    hierarchy and every ancestor's policy was read. When it is false, or the
+    project's own policy could not be read, a level is missing from the
+    effective view, and that level can only add log types and exemptions. So
+    effective_audit_logging_configured, effective_audit_all_services_configured
+    and effective_audit_full_log_types_on_all_services are true when the levels
+    read already turn it on, false only when every level was read and none does,
+    and null when it is not known; effective_audit_exempted_member_count is a
+    number only when every level was read, and null otherwise (the members found
+    so far are in results.effective_audit_configs);
+    effective_audit_config_services and effective_audit_all_services_log_types
+    list what the levels read set. audit_ancestor_levels_found,
     audit_ancestor_levels_read and audit_ancestor_levels_with_configs count the
     ancestors found, those whose policy was read, and those that set any audit
     configuration. Admin Activity audit logs are always on and have no setting,

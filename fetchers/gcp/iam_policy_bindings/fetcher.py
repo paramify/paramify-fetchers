@@ -403,9 +403,16 @@ def summarize(
     domain_source: str,
     ancestors: list[dict] | None = None,
     ancestry_complete: bool = False,
+    policy_readable: bool = True,
 ) -> dict:
     """`ancestors` are the ancestor_audit_records; `ancestry_complete` is whether the
-    walk from the project reached the top of its hierarchy.
+    walk from the project reached the top of its hierarchy; `policy_readable` is
+    whether the project's own policy was read.
+
+    The effective verdicts are three-valued. A level that was not read can only add
+    log types and exemptions, so what the levels read turn on is true whatever the
+    rest holds, while "not turned on" and "nobody exempt" are known only when every
+    level was read. Unknown is None, never False and never 0.
     """
     all_services = next((c for c in audit_configs if c["service"] == "allServices"), None)
     all_service_log_types = set(all_services["log_types"]) if all_services else set()
@@ -414,6 +421,11 @@ def summarize(
     effective_all = next((c for c in effective if c["service"] == "allServices"), None)
     effective_all_log_types = set(effective_all["log_types"]) if effective_all else set()
     non_primitive = sum(1 for b in bindings if not b["primitive_role"])
+    ancestors_readable = ancestry_complete and all(a["policy_readable"] for a in ancestors)
+    every_level_read = ancestors_readable and policy_readable
+
+    def turned_on(found: bool) -> bool | None:
+        return True if found else (False if every_level_read else None)
 
     def holders(role: str) -> int:
         return sum(1 for p in principals if role in p["roles"])
@@ -467,17 +479,18 @@ def summarize(
         "audit_ancestor_levels_with_configs": sum(1 for a in ancestors if a["audit_configs"]),
         # False means "could not look above the project", not "nothing is set there":
         # the effective fields below then cover only the levels that were read.
-        "audit_ancestors_readable": ancestry_complete
-        and all(a["policy_readable"] for a in ancestors),
-        "effective_audit_logging_configured": bool(effective),
+        "audit_ancestors_readable": ancestors_readable,
+        "effective_audit_logging_configured": turned_on(bool(effective)),
+        # The two lists hold what the levels read set: complete only when every level was read.
         "effective_audit_config_services": [c["service"] for c in effective],
-        "effective_audit_all_services_configured": effective_all is not None,
+        "effective_audit_all_services_configured": turned_on(effective_all is not None),
         "effective_audit_all_services_log_types": sorted(effective_all_log_types),
-        "effective_audit_full_log_types_on_all_services": _FULL_AUDIT_LOG_TYPES.issubset(
-            effective_all_log_types
+        "effective_audit_full_log_types_on_all_services": turned_on(
+            _FULL_AUDIT_LOG_TYPES.issubset(effective_all_log_types)
         ),
-        "effective_audit_exempted_member_count": len(
-            {m for c in effective for m in c["exempted_members"]}
+        # An unread level may exempt someone: no count then, not a count that is too low.
+        "effective_audit_exempted_member_count": (
+            len({m for c in effective for m in c["exempted_members"]}) if every_level_read else None
         ),
     }
 
@@ -697,12 +710,15 @@ def main() -> int:
     organization: str | None = None
     ancestors: list[dict] = []
     ancestry_complete = False
+    policy_readable = False
     org_domain: str | None = configured_domain or None
     domain_source = "config" if configured_domain else "unresolved"
 
     if project and creds is not None:
         details = collect_project_details(project, creds, collector)
+        failures_before = len(collector.failures)
         raw_bindings, raw_audit_configs = collect_policy(project, creds, collector)
+        policy_readable = len(collector.failures) == failures_before
         # With the project unread its parent is unknown, which is not "no parent".
         ancestry, ancestry_complete = (
             collect_ancestry(details.get("parent"), creds, collector) if details else ([], False)
@@ -749,7 +765,7 @@ def main() -> int:
         },
         summary=summarize(
             bindings, principals, audit_configs, org_domain, domain_source,
-            ancestors, ancestry_complete,
+            ancestors, ancestry_complete, policy_readable,
         ),
     )
 

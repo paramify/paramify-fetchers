@@ -185,8 +185,9 @@ def test_every_project_level_audit_verdict_has_an_effective_counterpart():
         "effective_audit_config_services": ["allServices", "storage.googleapis.com"],
         "effective_audit_all_services_configured": True,
         "effective_audit_all_services_log_types": ["ADMIN_READ"],
-        "effective_audit_full_log_types_on_all_services": False,
-        "effective_audit_exempted_member_count": 2,
+        # The organization was not read: it may turn the other log types on, and may exempt more members.
+        "effective_audit_full_log_types_on_all_services": None,
+        "effective_audit_exempted_member_count": None,
     }
     for name in OLD_SUMMARY_KEYS:
         if name.startswith("audit_"):
@@ -201,8 +202,9 @@ def test_could_not_read_ancestors_is_distinct_from_ancestors_set_nothing():
             nothing_set["audit_ancestor_levels_with_configs"]) == (True, 2, 0)
     assert (unreadable["audit_ancestors_readable"], unreadable["audit_ancestor_levels_read"],
             unreadable["audit_ancestor_levels_with_configs"]) == (False, 0, 0)
-    # Both have the same effective verdict, which is why the readable flag has to be read with it.
-    assert nothing_set["effective_audit_logging_configured"] is unreadable["effective_audit_logging_configured"] is False
+    # And the effective verdict tells them apart on its own: not configured, against not known.
+    assert nothing_set["effective_audit_logging_configured"] is False
+    assert unreadable["effective_audit_logging_configured"] is None
 
 
 def test_a_walk_that_stopped_below_the_top_is_not_readable_even_if_every_level_found_was_read():
@@ -228,7 +230,7 @@ def test_summarize_still_takes_the_0_1_arguments_and_gives_the_same_0_1_values()
     assert {k: old_call[k] for k in OLD_SUMMARY_KEYS} == {k: new_call[k] for k in OLD_SUMMARY_KEYS}
     assert (old_call["owner_principals"], old_call["audit_exempted_member_count"]) == (1, 1)
     # Called the old way, nothing above the project was looked at.
-    assert (old_call["audit_ancestors_readable"], old_call["effective_audit_exempted_member_count"]) == (False, 1)
+    assert (old_call["audit_ancestors_readable"], old_call["effective_audit_exempted_member_count"]) == (False, None)
     assert new_call["effective_audit_exempted_member_count"] == 2
 
 
@@ -430,10 +432,14 @@ def test_ancestor_policies_refused_is_skipped_not_failed_and_reads_as_could_not_
     summary = evidence["summary"]
     assert (summary["audit_ancestors_readable"], summary["audit_ancestor_levels_found"],
             summary["audit_ancestor_levels_read"]) == (False, 3, 1)
-    # What the organization sets is not in the effective view, so it reports only what was read.
-    assert summary["effective_audit_full_log_types_on_all_services"] is False
+    # What the organization sets is not in the effective view. In this fixture it sets all three log types on
+    # allServices and exempts one more member, so "false" and "1" would both be wrong: the answer is unknown.
+    assert summary["effective_audit_full_log_types_on_all_services"] is None
+    assert summary["effective_audit_all_services_configured"] is None
+    assert summary["effective_audit_logging_configured"] is True
     assert summary["effective_audit_config_services"] == ["storage.googleapis.com"]
-    assert summary["effective_audit_exempted_member_count"] == 1
+    assert summary["effective_audit_exempted_member_count"] is None
+    assert evidence["results"]["effective_audit_configs"][0]["exempted_members"] == [BACKUP]
 
 
 def test_a_walk_refused_at_the_first_folder_stops_there_and_is_incomplete(crm, monkeypatch, tmp_path):
@@ -525,3 +531,63 @@ def test_an_unreadable_project_does_not_read_as_a_project_with_no_parent(crm, mo
     assert fake.calls == ["projects.get projects/proj-a", "projects.getIamPolicy projects/proj-a"]
     assert (evidence["summary"]["audit_ancestors_readable"], evidence["summary"]["audit_ancestor_levels_found"]) == (
         False, 0)
+
+
+# --- review r7: an unread level is "unknown", never "not configured" and never "nobody exempt" ---
+
+EFFECTIVE_VERDICTS = ("effective_audit_logging_configured", "effective_audit_all_services_configured",
+                      "effective_audit_full_log_types_on_all_services", "effective_audit_exempted_member_count")
+
+
+def test_an_unread_organization_leaves_the_effective_verdicts_unknown():
+    # The truth here may well be "everything is logged, set on the organization". The evidence must not say no.
+    summary = summarize([], [ancestor("folders/11", 1), ancestor("organizations/33", 2, readable=False)])
+    assert summary["audit_ancestors_readable"] is False
+    assert {name: summary[name] for name in EFFECTIVE_VERDICTS} == dict.fromkeys(EFFECTIVE_VERDICTS)
+    # The project's own verdicts are known and unchanged.
+    assert summary["audit_logging_configured"] is False and summary["audit_exempted_member_count"] == 0
+
+
+def test_what_a_read_level_turns_on_stays_true_but_nobody_exempt_is_not_known():
+    # A parent can add log types and exemptions and remove neither: true stays true, zero exempt does not.
+    summary = summarize(project_configs(FULL), [ancestor("organizations/33", 1, readable=False)])
+    assert summary["effective_audit_logging_configured"] is True
+    assert summary["effective_audit_all_services_configured"] is True
+    assert summary["effective_audit_full_log_types_on_all_services"] is True
+    assert summary["effective_audit_all_services_log_types"] == ALL_TYPES
+    assert summary["effective_audit_exempted_member_count"] is None
+
+
+def test_a_walk_that_stopped_below_the_top_is_unknown_the_same_way():
+    summary = summarize(project_configs(raw("allServices", DATA_READ=[])), [ancestor("folders/11", 1)], complete=False)
+    assert summary["effective_audit_logging_configured"] is True
+    assert summary["effective_audit_full_log_types_on_all_services"] is None
+    assert summary["effective_audit_exempted_member_count"] is None
+
+
+def test_an_unread_project_policy_leaves_the_effective_verdicts_unknown_too():
+    ancestors = [ancestor("organizations/33", 1, FULL)]
+    summary = fetcher.summarize([], [], [], None, "unresolved", ancestors, True, policy_readable=False)
+    # The organization's setting is in force whatever the project's policy holds.
+    assert summary["effective_audit_full_log_types_on_all_services"] is True
+    # Who the project exempts is not known.
+    assert summary["effective_audit_exempted_member_count"] is None
+    assert summary["audit_ancestors_readable"] is True
+
+
+def test_everything_read_gives_definite_answers():
+    nothing = summarize([], [ancestor("folders/11", 1), ancestor("organizations/33", 2)])
+    assert {name: nothing[name] for name in EFFECTIVE_VERDICTS} == {
+        "effective_audit_logging_configured": False, "effective_audit_all_services_configured": False,
+        "effective_audit_full_log_types_on_all_services": False, "effective_audit_exempted_member_count": 0}
+
+
+def test_main_with_a_refused_project_policy_gives_no_effective_exemption_count(crm, monkeypatch, tmp_path):
+    policies = standard_policies()
+    policies["projects/proj-a"] = denied("resourcemanager.projects.getIamPolicy", "projects/proj-a")
+    FakeResourceManager(crm, monkeypatch, HIERARCHY, policies)
+    code, evidence, _status = run_main(monkeypatch, tmp_path)
+    assert code == 1
+    assert evidence["summary"]["audit_ancestors_readable"] is True
+    assert evidence["summary"]["effective_audit_exempted_member_count"] is None
+    assert evidence["summary"]["effective_audit_full_log_types_on_all_services"] is True
