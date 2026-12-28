@@ -12,6 +12,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Links to each platform's page.** `paramify describe` gives the web address of the page that says which access a
+  platform needs and how to test it. `paramify doctor` gives it for each platform with a missing secret, a manifest
+  error or a failed `--probe`. `paramify env` puts it above the platform's variables. With `--json`, it is
+  `setup_page` in `describe` and `env`, and `setup_help` in `doctor`.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

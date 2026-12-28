@@ -693,3 +693,12 @@ def test_every_comment_and_default_is_written_on_one_line(brk, existing):
 def test_the_writer_refuses_an_invalid_name():
     with pytest.raises(envgen.EnvNameError):
         envgen.plan("", [envgen.EnvGroup("T", "", [envgen.EnvVar("A\nX", "n", False)])])
+
+
+def test_each_platforms_section_links_to_its_page_once():
+    manifest = {"run": {"fetchers": [{"use": "okta_least_privilege", "secrets": {"api_token": "${env:OKTA_API_TOKEN}"}}]}}
+    groups, _ = envgen.env_groups(FOUND["fetchers"], FOUND["platforms"], manifest,
+                                  page=lambda category: f"https://example.com/{category}")
+    text = envgen.plan("", groups, {}).text
+    assert text.count("# How to get these: https://example.com/okta\n") == 1
+    assert envgen.assigned(text).keys() == {"PARAMIFY_UPLOAD_API_TOKEN", "OKTA_API_TOKEN"}

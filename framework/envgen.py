@@ -15,7 +15,7 @@ import io
 import os
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from dotenv import dotenv_values
 
@@ -41,6 +41,7 @@ class EnvGroup:
     title: str
     about: str
     vars: List[EnvVar] = field(default_factory=list)
+    page: Optional[str] = None  # the web address of the platform's page
 
 
 @dataclass
@@ -138,6 +139,7 @@ class Unmapped:
 
 def env_groups(
     fetchers: Mapping[str, Any], platforms: Mapping[str, Any], manifest: Mapping[str, Any],
+    page: Callable[[str], Optional[str]] = lambda category: None,
 ) -> Tuple[List[EnvGroup], List[Unmapped]]:
     """The variables a run of this manifest reads, by tool, and the secrets
     that would stop it whatever .env holds.
@@ -156,6 +158,7 @@ def env_groups(
     field's own `env` name is not here: the runner sets it for the fetcher, and
     nothing reads it from the shell. Paramify comes first; names seen twice
     appear once, and one place that requires a variable makes it required.
+    `page` gives the web address of a category's page, for its section header.
     Unknown fetcher names are skipped (validation reports them). Raises
     EnvNameError for a passthrough name that is not a variable name.
     """
@@ -186,6 +189,7 @@ def env_groups(
             g = by_cat[cat] = EnvGroup(
                 _one_line(spec.display_name if spec and spec.display_name else cat),
                 _first_sentence(spec.description if spec else None),
+                page=page(cat),
             )
         var = EnvVar(name, note or _note(description, fallback, required, None), required, fetchers=[who])
         seen[name] = var
@@ -274,6 +278,8 @@ def _block(g: EnvGroup, vars_: Sequence[EnvVar], header: bool = True) -> List[st
         lines.append(_header(g))
         if g.about:
             lines.append(f"# {_one_line(g.about)}")
+        if g.page:
+            lines.append(f"# How to get these: {g.page}")
     for v in vars_:
         lines.append(f"# {_one_line(v.note)}")
         lines.append(_var_line(v))
