@@ -1,0 +1,48 @@
+# GCP asset inventory: every resource in a project, from Cloud Asset Inventory,
+# written for a Paramify inventory pipeline.
+#
+# gcp_cloud_asset_inventory is an INVENTORY fetcher (kind: inventory), not an
+# evidence fetcher: its file is a list of assets keyed by full resource name
+# (//compute.googleapis.com/projects/p/zones/z/instances/vm-1), and
+# `paramify upload` sends it to the inventory pipeline in a batch. See
+# docs/inventory_fetchers_guide.md and docs/pipeline_fetchers_guide.md.
+#
+# An inventory is all or nothing: a list that cannot be read in full fails the
+# run and writes no assets, because a short inventory would read as resources
+# having been removed.
+#
+# Beta: built and tested against Google's published API description, not yet run
+# against a live project.
+#
+# Auth is Application Default Credentials (ADC). There is no secret to set.
+#
+# Access: cloudasset.assets.listResource and cloudasset.assets.searchAllResources
+# (roles/cloudasset.viewer holds both), and cloudasset.feeds.list, which that
+# role does NOT hold: add it with a custom role. Also serviceusage.services.use
+# on the project the credential's calls are counted against, where
+# cloudasset.googleapis.com must be enabled.
+#
+# Fanout is per PROJECT. Replace the project id below with your own.
+run:
+  output_dir: ./evidence
+
+  platforms:
+    gcp:
+      auth:
+        passthrough_env:
+          - CLOUDSDK_CONFIG
+          - GOOGLE_CLOUD_PROJECT
+
+  fetchers:
+    - use: gcp_cloud_asset_inventory
+      config:
+        # Label keys your organization uses. Each record then carries the value,
+        # and the summary counts the resources with and without it.
+        owner_label_key: owner
+        criticality_label_key: criticality
+        # Asset types to leave out, as glob patterns. Build records and enabled
+        # services are high-volume and are not assets in the inventory sense.
+        asset_type_exclusions: cloudbuild.googleapis.com/Build,serviceusage.googleapis.com/*
+      targets:
+        - project: my-prod-project
+          environment: prod

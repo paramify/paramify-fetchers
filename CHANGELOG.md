@@ -12,6 +12,162 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **GCP fetchers can use Google's discovery client through shared helpers.** `fetchers/gcp/_shared/gcp_common.py`
+  gains `rest_service`, `list_all` (follows every page and fails on a list Google marks as incomplete),
+  `location_ids`, `not_found` and `credentials(scopes)`, so a fetcher for a service with no client library needs no
+  new dependency. `tests/gcp_fake.py` runs a fetcher's real client code over canned answers and checks every call
+  against Google's API description: the method exists, paging is followed to the end, no call writes, the response
+  fields, types and enum values are real, and the OAuth scope is one the method accepts.
+- **`gcp_pubsub_topic_configuration` 0.1.0 (beta): Pub/Sub topic encryption and storage regions.** Lists each topic
+  with the Cloud KMS key that encrypts its messages, or shows that Google-managed encryption applies, and the regions
+  its message storage policy allows. The summary counts topics with and without a customer-managed key. Not yet run
+  against a live project.
+- **`gcp_cloud_run_services` (beta).** Lists each Cloud Run service in every region with the bindings of its own IAM
+  policy and whether it can be called without authentication (the invoker check is disabled, or allUsers or
+  allAuthenticatedUsers holds a role), its ingress setting and default URL, VPC egress setting, service account,
+  container images with whether each is referenced by digest, ports, environment variable names (never values), Binary
+  Authorization setting, Cloud KMS key and traffic split, and each revision that receives traffic with its creation
+  time, age in days and resolved image digest. Not yet run against a live project.
+- **`gcp_cloud_functions_configuration` (beta).** Lists each 1st gen and 2nd gen Cloud Function in every location with
+  its runtime, base image update policy (automatic or on deploy), last update time and days since, ingress setting,
+  VPC egress setting, service account, environment variable names (never values), the Cloud Run service a 2nd gen
+  function runs on, the bindings of its IAM policy and whether it can be invoked without authentication (judged on the
+  function's policy for 1st gen, and on the Cloud Run service's policy and invoker check for 2nd gen). Not yet run
+  against a live project.
+- **`gcp_api_gateway_configuration` (beta): API Gateway credential and backend evidence.** Lists gateways, APIs and
+  API configs. For each API config a gateway serves, it reads the OpenAPI 2.0 or 3.x documents and reports the
+  security definitions, the credential each operation requires (API key, JWT or none), `x-google-allow: all`, and each
+  backend address with its scheme. Only a SHA-256 of each document is kept. The summary says whether every call
+  requires a credential and whether every backend uses HTTPS. Not yet run against a live project.
+- **`gcp_identity_platform_configuration` (beta): Identity Platform sign-in evidence.** Reads the project's sign-in
+  methods (email and password, email link, phone, anonymous), its built-in, SAML and OpenID Connect identity
+  providers, its multi-factor settings, and the same for each tenant. The summary says whether password sign-in is on
+  anywhere, whether sign-in is limited to SAML and OpenID Connect providers, whether a second factor is enforced,
+  optional or off, and whether SMS is allowed as a factor. No API key, client secret, private key, password or test
+  phone code is written. A project that does not use Identity Platform is reported as such and exits 0. Not yet run
+  against a live project.
+- **`gcp_iap_configuration` 0.1.0 (beta): which applications sit behind Identity-Aware Proxy and who may pass.** Lists
+  backend services, Cloud Run services and App Engine services with whether IAP is on, the members who may pass to
+  each from the IAM policies on its IAP resources and on the project, each binding's condition and the access levels
+  it names, IAP settings (re-authentication, allowed domains, unauthenticated OPTIONS, identity source), and who may
+  open IAP tunnels at project, zone, VM and destination group level. Not yet run against a live project.
+- **`gcp_access_context_manager_levels` 0.1.0 (beta): access levels and where they are required.** For the
+  organization above a project, lists Access Context Manager access policies, each access level with every condition
+  (device policy, IP ranges, regions, members, required levels, or a custom expression) and the device requirements a
+  request must meet to be granted it, the user access bindings that put a group under a level or a session length, and
+  the levels service perimeters use. Reads denied on the organization are recorded as skipped, with a summary field
+  for each. Not yet run against a live organization.
+- **`gcp_cloud_build` 0.1.0 (beta): Cloud Build triggers, recent builds and Artifact Registry repositories.** Each
+  trigger with its repository, branch or tag filter, build config location, service account and approval requirement;
+  each build in a look-back window (`days_back` 30, `max_builds` 500, `regions`) with its trigger, source commit,
+  pushed image digests, step images, deploy steps and approval result; each repository with its immutable tags
+  setting. Step arguments, environment values and substitution values are never copied. Not yet run against a live
+  project.
+- **`gcp_binary_authorization_policy` 0.1.0 (beta): the project's Binary Authorization policy and attestors.** The
+  default and specific admission rules with their evaluation and enforcement modes, exempt image patterns, and each
+  attestor's note and public key ids; `policy_enforcing` is false for Google's allow-all default policy. Read it with
+  `gcp_cloud_run_services`, which says whether each service turns the policy on. Not yet run against a live project.
+- **`gcp_workload_identity_pools` 0.1.0 (beta): workload identity pools and their providers.** Each provider's type,
+  issuer, allowed audiences, attribute mapping and attribute condition, with the usable providers that set no
+  condition named, and for GitLab, GitHub and HCP Terraform issuers whether the condition reads a claim that names the
+  tenant. Deleted pools and providers are left out. Not yet run against a live project.
+- **`gcp_cloud_asset_inventory` (beta): every resource in a GCP project, for an Inventory pipeline.** A `kind:
+  inventory` fetcher (`id_scheme: gcp-full-resource-name`) that lists every asset with Cloud Asset Inventory
+  `assets.list`, adds labels, create time and state from `searchAllResources`, and lists the feeds that publish asset
+  changes. Each record is keyed by the full resource name. `owner_label_key` and `criticality_label_key` count the
+  resources with and without those labels, and `asset_type_exclusions` leaves asset types out. All or nothing.
+- **`gcp_org_policy_constraints` (beta): the organization policy in force on a GCP project.** Reads the effective
+  policy (after inheritance) for a watch list of 20 security constraints, plus any `extra_constraints` and each
+  constraint Google pairs with a watched one, and lists every policy set on the project with its tag conditions. The
+  summary says whether resource locations are restricted and to which values, and whether storage public access
+  prevention is enforced. A constraint the project does not offer is reported, not asked for.
+- **`gcp_firestore_database_configuration` (beta): Firestore databases, their keys, recovery settings and backups.**
+  Lists each database with its Cloud KMS key and active key versions (or shows Google-managed encryption),
+  point-in-time recovery and version retention, delete protection, location id and location type, its backup
+  schedules, and the 30 newest backups of each database with their state and the key of the source database. The
+  summary says whether every database has a customer-managed key, point-in-time recovery, a backup schedule and a
+  recent READY backup. Not yet run against a live project.
+- **`gcp_monitoring_uptime_checks` (beta): Cloud Monitoring uptime checks and the alerting on them.** Lists each
+  uptime check with its target, protocol, path, port, period, timeout, regions, certificate validation and content
+  matching, and ties it to the alerting policies whose conditions read an uptime-check metric for it, by check id, by
+  pattern or for all checks. A check counts as alerted only when such a policy watches `check_passed`, is enabled and
+  valid, and names a notification channel that is enabled and verified. Passwords, header values, request bodies and
+  channel addresses are not written. Not yet run against a live project.
+- **`gcp_sensitive_data_protection_configuration` (beta): Sensitive Data Protection scheduled scans.** Job triggers
+  and discovery configurations in every location, with status, schedule, the data stores and information types they
+  cover, last run and errors; the inspection templates they name; Cloud SQL connections; the inspection jobs of the
+  last 90 days with findings counted by information type; and table and bucket data profiles with the information
+  types seen in each. Only names and counts are written, never matched data. Not yet run against a live project.
+- **`gcp_secure_web_proxy_configuration` (beta): Secure Web Proxy gateways, policies and rules.** Each proxy gateway
+  with its network, ports, gateway security policy and TLS inspection policy; each rule with its session and
+  application matcher and the source the session matcher needs (`workload_identity`, `ip_range`, `none`, or `unparsed`
+  when the expression is not a documented form); URL lists; and authorization policies that target a proxy. A project
+  with no proxy, or without the Network Services API, reports `secure_web_proxy_in_use: false` and exits 0. Not yet
+  run against a live project.
+- **`gcp_load_balancer_tls_configuration` 0.2.0: the rest of each front end.** Beside SSL policies and HTTPS / SSL
+  proxies it now lists forwarding rules (global and regional) with scheme, address, ports and target, so the
+  internet-facing entry points are named; target HTTP proxies and whether their URL map only redirects to HTTPS;
+  Compute SSL certificates with type, managed status, domains and expiry; each HTTPS proxy's client HTTP keep-alive
+  timeout; and backend services with protocol, timeout, connection draining, Cloud Armor policy, IAP and backend kind.
+  Existing fields are unchanged. Needs seven more list permissions (`compute.sslCertificates.list`,
+  `compute.urlMaps.list`, `compute.forwardingRules.list`, `compute.globalForwardingRules.list`,
+  `compute.targetHttpProxies.list`, `compute.networkEndpointGroups.list`, `compute.backendServices.list`); a role
+  without them now fails the run.
+- **`gcp_firewall_rules` 0.2.0: firewall policy rules.** Reads the project's network firewall policies (global and
+  regional) and, through each network's effective firewalls, the hierarchical policies that reach it. Policy rules are
+  normalized like VPC rules (`goto_next` kept as an action that exposes nothing) and held in `firewall_policy_rules`,
+  beside `firewall_rules`, which still holds VPC rules only; no existing summary field changes meaning. New summary
+  fields say whether any firewall policy applies and give the same internet-exposure verdicts for policy rules, plus
+  `open_to_internet_rules_including_policies`. Needs `compute.firewallPolicies.list`, `compute.networks.list` and
+  `compute.networks.getEffectiveFirewalls`; a role without them now fails the run.
+- **`gcp_vpc_network_configuration` 0.2.0: what connects the networks to anything else.** Each peering now carries its
+  peer network and project, state and route exchange. New lists: routes (next hop, priority, tags, the default route
+  to the internet marked), Cloud VPN tunnels and gateways (Classic and HA; the shared secret and its hash are never
+  written), Cloud Routers with BGP peers and Cloud NAT gateways, and Interconnect VLAN attachments.
+  `summary.network_paths_out` names every kind of connection found. Existing fields are unchanged. Needs
+  `compute.routes.list`, `compute.vpnTunnels.list`, `compute.vpnGateways.list`, `compute.targetVpnGateways.list`,
+  `compute.routers.list` and `compute.interconnectAttachments.list`; a role without them now fails the run.
+- **`gcp_cloud_logging_configuration` 0.2.0: who each alert reaches.** Lists the project's notification channels
+  (type, display name, enabled, verification status and a masked recipient: mail domain, last four digits, webhook
+  host) and, on each alert policy, the channels it names and whether one can deliver. Each policy also says whether
+  its log filters name `SetIamPolicy`, `auditConfigDeltas` or `bindingDeltas`, and each log metric whether an enabled
+  policy alerts on it. No channel label value is written. Needs `monitoring.notificationChannels.list`; a refusal
+  fails the run.
+- **`gcp_compute_instance_configuration` 0.2.0: boot image age and how a workload is started.** Each instance reports
+  the image its boot disk was created from (name, project, family, creation time, age in whole days, deprecation
+  state) with a `boot_image_status` that says how far the lookup got, whether it carries a container declaration and
+  the image it names, whether a startup script or cloud-init data is set (presence only, never the content), and
+  sole-tenant node affinity. Needs `compute.disks.list` (a refusal fails the run) and `compute.images.get` on the
+  image's project (a refusal in another project is recorded and tolerated).
+- **`gcp_iam_policy_bindings` 0.2.0: audit logging inherited from folders and the organization.** Reads the audit
+  configuration of each ancestor's IAM policy (`ancestor_audit_configs`) and combines it with the project's into
+  `effective_audit_configs`, with an `effective_` twin for every project-level audit summary field. A parent's log
+  types and exemptions both count, since a project can remove neither. `audit_ancestors_readable` tells "could not
+  read above the project" from "nothing is set there"; those reads are tolerated when refused. Needs
+  `resourcemanager.folders.getIamPolicy` and `resourcemanager.organizations.getIamPolicy` for the inherited view.
+- **`gcp_cloud_sql_network_configuration` 0.2.0: database users.** Lists the users of each Cloud SQL instance
+  (`results.database_users`) with their type (built-in password user, or Cloud IAM user, service account or group),
+  roles and password policy status; no password is read. Each instance gains `iam_authentication_enabled` and its user
+  counts, and the summary counts built-in users (with and without the default admin user), IAM users, and instances
+  with IAM database authentication on that still have built-in users. A stopped instance cannot list users: it is
+  recorded under `metadata.skipped_calls` with null counts. Needs `cloudsql.users.list`.
+- **`gcp_cloud_sql_backup_configuration` 0.2.0: backup runs.** Reads the 30 most recent backup runs of each Cloud SQL
+  instance (`results.backup_runs`): status, type, times, location, error, and the Cloud KMS key and key version each
+  run names. Each instance gains its own key, the status of its latest finished run and whole days since its latest
+  successful backup; the summary counts failed runs, backup-enabled instances with and without a successful run, and
+  successful backups of customer-managed-key instances that name no key. `more_backup_runs_exist` marks an instance
+  with older runs left unread. Needs `cloudsql.backupRuns.list`.
+- **`gcp_cloud_storage_encryption_status` 0.2.0: retention lock and lifecycle rules.** Each bucket now reports whether
+  its retention policy is locked and since when, the period in days, every lifecycle rule (action, target storage
+  class and all conditions), soft delete retention, the default event-based hold and the object retention mode, with
+  its labels and storage class. The summary counts buckets with a locked policy, an unlocked one or none, and with or
+  without a Delete lifecycle rule. All of it comes from the existing `buckets.list` call; no new permission.
+- **`gcp_kms_key_configuration` 0.2.0: key versions.** Lists every version of each key (`results.crypto_key_versions`,
+  at most the 100 newest per key) with its state, algorithm, protection level, whether it is the primary, and its
+  creation, generation and destruction times. Each key gains its version counts by state, the count and age of enabled
+  versions other than the primary, whether all its old versions are retired, and the age of its primary version
+  against the 90-day interval; the summary totals them. Counts cover every version even when the list is cut. Needs
+  `cloudkms.cryptoKeyVersions.list`.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub
@@ -144,6 +300,20 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **GCP fetchers ask for the OAuth scopes their API methods accept.** Fourteen fetchers asked for
+  `cloud-platform.read-only`, which Google's API descriptions do not list on the Compute, Cloud SQL Admin, Cloud KMS,
+  Monitoring, GKE, IAM or Secret Manager methods they call; with a service account that scope can be refused with
+  `ACCESS_TOKEN_SCOPE_INSUFFICIENT` whatever role the account holds. Each now names scopes its methods list
+  (`compute.readonly`, `monitoring.read`, `container.read-only`, `cloudkms`, or `cloud-platform` where the API has no
+  narrower one); the IAM role still limits the identity to reads. `GCP_AUTH_SCOPES` replaces every fetcher's scopes
+  for a run and is recorded in `metadata.auth_scopes_override`. Evidence is unchanged. Patch versions:
+  `gcp_persistent_disk_encryption_status`, `gcp_iam_custom_roles`, `gcp_iam_service_accounts` and
+  `gcp_secret_manager_configuration` 0.1.1, `gcp_gke_cluster_configuration` and `gcp_cloud_sql_encryption_status`
+  0.1.2.
+- **The ten GCP fetchers at 0.2.0 need more permissions than at 0.1.0.** Each entry under Added names them. A role
+  built for 0.1.0 fails those fetchers until they are added, except `gcp_iam_policy_bindings` (its reads above the
+  project are tolerated when refused) and `gcp_cloud_storage_encryption_status` (no new call).
+  `fetchers/gcp/README.md` has the full table.
 - **Splunk README: a step-by-step access guide.** `fetchers/splunk/README.md` now shows how to create the role, user and
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
@@ -169,6 +339,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **GCP: a 403 that is not an IAM denial is no longer treated as one.** A refused token scope, a quota project,
+  billing, a service perimeter or an API that is off was read as `not_authorized`, and where a fetcher tolerates a
+  denied read above the project, as "no access there". Each now fails the run with its own failure code, which is
+  taken from the status the API sent. A `403` or `404` inside a URL in an error message no longer decides the
+  category.
+- **`gcp_compute_instance_configuration`: an instance list that leaves a zone out fails the run.**
+  `instances.aggregatedList` answers 200 with a warning on a zone it could not reach, and that zone's instances were
+  missing from evidence whose counts read clean.
+- **`gcp_firewall_rules`: a rule that names TCP by its protocol number is read as TCP.** The API takes a protocol by
+  name or by IP protocol number. A rule written with `IPProtocol: "6"` was not matched against the administration and
+  datastore ports, so an open SSH rule written that way was not reported as exposed.
 - **`okta_least_privilege` 0.3.1 writes the same evidence on every run.** The admins found in the System Log (admin
   actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
   differently in each process, so that order changed from run to run on the same tenant, and so did the event type in

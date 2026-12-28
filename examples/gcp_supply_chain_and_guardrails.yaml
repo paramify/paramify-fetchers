@@ -1,0 +1,110 @@
+# GCP supply-chain, guardrail and data-service evidence.
+#
+#   gcp_cloud_build                    triggers, recent builds with source commit and
+#                                      image digests, Artifact Registry repositories
+#   gcp_binary_authorization_policy    whether unattested images are blocked
+#   gcp_workload_identity_pools        which outside identities (a CI system, another
+#                                      cloud) may act as service accounts
+#   gcp_org_policy_constraints         the organization policy in force on the project
+#   gcp_firestore_database_configuration   CMEK, point-in-time recovery, backups
+#   gcp_pubsub_topic_configuration     CMEK and allowed storage regions per topic
+#   gcp_monitoring_uptime_checks       uptime checks and whether an alert watches each
+#   gcp_sensitive_data_protection_configuration   scheduled scans and their findings
+#   gcp_secure_web_proxy_configuration egress proxy gateways and their rules
+#
+# All nine are beta: built and tested against Google's published API
+# descriptions, not yet run against a live project. Expect to reconcile
+# permissions on the first run, and read metadata.skipped_calls and
+# metadata.api_failures in each output before trusting a clean summary.
+#
+# Auth is Application Default Credentials (ADC). There is no secret to set.
+#
+# Access, by predefined role on the project (fetchers/gcp/README.md lists the
+# single permissions for a custom role):
+#   roles/cloudbuild.builds.viewer, roles/artifactregistry.reader,
+#   roles/binaryauthorization.policyViewer, roles/binaryauthorization.attestorsViewer,
+#   roles/iam.workloadIdentityPoolViewer, roles/orgpolicy.policyViewer,
+#   roles/datastore.viewer, roles/datastore.backupSchedulesViewer,
+#   roles/datastore.backupsViewer, roles/pubsub.viewer, roles/monitoring.viewer,
+#   roles/dlp.viewer
+# Secure Web Proxy has no narrow predefined viewer role in this list: use a
+# custom role with the networkservices and networksecurity list permissions.
+#
+# Fanout is per PROJECT. Replace the project id below with your own.
+run:
+  output_dir: ./evidence
+
+  platforms:
+    gcp:
+      auth:
+        passthrough_env:
+          - CLOUDSDK_CONFIG
+          - GOOGLE_CLOUD_PROJECT
+
+  fetchers:
+    # Reads the global location and every region Cloud Build lists, so about 140
+    # calls a project. Set `regions` to the ones in use to shorten that. Builds
+    # are history: 30 days, newest 500, and the summary says when the cap was hit.
+    - use: gcp_cloud_build
+      config:
+        days_back: 30
+        max_builds: 500
+        # regions: us-east4,us-central1
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    - use: gcp_binary_authorization_policy
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    - use: gcp_workload_identity_pools
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # Reads the effective policy, so what folders and the organization set is
+    # included without any access above the project.
+    - use: gcp_org_policy_constraints
+      # config:
+      #   extra_constraints: gcp.restrictServiceUsage
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # roles/datastore.viewer alone is not enough: the backup schedule and backup
+    # lists each need their own viewer role.
+    - use: gcp_firestore_database_configuration
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    - use: gcp_pubsub_topic_configuration
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # Point this at the project that holds the uptime checks, which is often a
+    # monitoring project and not the workload project.
+    - use: gcp_monitoring_uptime_checks
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # The API has no call that lists its locations. Unset, the fetcher reads
+    # every location Google documents, 6 list calls each. Name the ones in use.
+    - use: gcp_sensitive_data_protection_configuration
+      config:
+        locations: global,us
+        job_lookback_days: 90
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # A proxy lives in the project that owns the network. With Shared VPC that is
+    # the host project.
+    - use: gcp_secure_web_proxy_configuration
+      targets:
+        - project: my-prod-project
+          environment: prod

@@ -1,0 +1,89 @@
+# GCP serverless and application-access evidence: what runs without a VM, and who
+# is allowed to reach it.
+#
+#   gcp_cloud_run_services               who can call each service, ingress, egress,
+#                                        service account, images and serving revisions
+#   gcp_cloud_functions_configuration    the same questions for Cloud Functions, plus
+#                                        runtime and base image update policy
+#   gcp_api_gateway_configuration        whether every operation behind a gateway needs
+#                                        an API key or JWT, and HTTPS to the backend
+#   gcp_identity_platform_configuration  sign-in methods, identity providers, MFA
+#   gcp_iap_configuration                what sits behind Identity-Aware Proxy and who
+#                                        may pass it
+#   gcp_access_context_manager_levels    the organization's access levels and what
+#                                        requires them
+#
+# All six are beta: built and tested against Google's published API descriptions,
+# not yet run against a live project. Expect to reconcile permissions on the
+# first run, and read metadata.skipped_calls and metadata.api_failures in each
+# output before trusting a clean summary.
+#
+# Auth is Application Default Credentials (ADC). There is no secret to set.
+#   - Local:      gcloud auth application-default login
+#   - In-cluster: GKE Workload Identity (metadata server; nothing to wire)
+#
+# Access, by predefined role (fetchers/gcp/README.md lists the single
+# permissions for a custom role):
+#   roles/run.viewer, roles/cloudfunctions.viewer, roles/apigateway.viewer,
+#   roles/identityplatform.viewer            on the project
+#   roles/iam.securityReviewer plus the IAP settings reads, and
+#   roles/compute.viewer                     on the project, for gcp_iap_configuration
+#   roles/accesscontextmanager.policyReader and
+#   roles/accesscontextmanager.gcpAccessReader   on the ORGANIZATION, for
+#                                                gcp_access_context_manager_levels
+#
+# A service the project does not use needs nothing: its API answers "not
+# enabled", the fetcher records that as evidence and exits 0.
+#
+# Fanout is per PROJECT. Replace the project id below with your own.
+run:
+  output_dir: ./evidence
+
+  platforms:
+    gcp:
+      auth:
+        passthrough_env:
+          - CLOUDSDK_CONFIG
+          - GOOGLE_CLOUD_PROJECT
+
+  fetchers:
+    # One services.list per Cloud Run region, about 45 calls a project.
+    # summary.cloud_run_api_readable must be true for the counts to mean anything.
+    - use: gcp_cloud_run_services
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # Reads both generations through the v2 API. A 2nd gen function is invoked
+    # through its Cloud Run service, so that service's policy is read too.
+    - use: gcp_cloud_functions_configuration
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # Reads the OpenAPI document of each config a gateway serves and keeps only
+    # what it derives from it, with the document's SHA-256.
+    - use: gcp_api_gateway_configuration
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # "Not in use" is evidence here: summary.identity_platform_configured: false.
+    - use: gcp_identity_platform_configuration
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    - use: gcp_iap_configuration
+      targets:
+        - project: my-prod-project
+          environment: prod
+
+    # Access levels belong to the organization, not the project. The project only
+    # says which organization to read, so one target is enough for an
+    # organization. Without the organization roles the run still exits 0 and each
+    # readable field in the summary is false.
+    - use: gcp_access_context_manager_levels
+      targets:
+        - project: my-prod-project
+          environment: prod
