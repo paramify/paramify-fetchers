@@ -200,6 +200,12 @@ schemas and the `paramify` CLI — not the internal code.
   and whether they are on. The summary counts them and names the indexes with a filter that matches and drops every log. If an index
   comes back without its filters, these figures are null. Every field from 0.3.0 is unchanged; the evidence set's text now
   says that `daily_limit_gb` holds log events divided by one billion, not gigabytes.
+- **`datadog_log_archives` 0.3.0: how archives are protected, and where else logs go.** Each archive adds its encryption,
+  how Datadog signs in to the storage (an AWS role or a long-lived access key, for example), storage class and
+  rehydration limit. The evidence also lists the custom destinations Datadog forwards logs to, by host, and names the
+  Datadog site and its location. The custom destinations are a second read (`logs_read_config` or `logs_read_data`, both
+  in the Datadog Read Only role): **a role without either now fails this run as partial**, with the archive figures kept.
+  Every field from 0.2.0 is unchanged.
 - **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
   targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
   `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file

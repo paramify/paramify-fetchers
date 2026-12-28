@@ -6,7 +6,7 @@ fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor), /
 (page/page_size), the page[number] lists (service definitions, security rules, suppressions), the
 incidents offset walk and each incident's timeline cells, the signals search (POST, cursor), and
 the single reads of the SIEM fetchers (notification rules, content pack states, webhooks) and the
-log configuration reads (archives, indexes, pipelines) and the log source reads (the integrations
+log configuration reads (archives, custom destinations, indexes, pipelines) and the log source reads (the integrations
 catalog and the count of logs by source) and the Sensitive Data Scanner configuration; any other path raises AssertionError and
 is counted as UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
 fetcher's `except Exception` turns that AssertionError into an ordinary error. A 429 carries
@@ -79,12 +79,21 @@ INCIDENTS = [{"id": f"inc-{i}", "attributes": {"title": f"incident {i}", "create
 SIGNALS = [{"id": f"sig-{i}", "attributes": {"timestamp": "2026-12-01T00:00:00Z", "attributes": {
     "status": "high", "workflow": {"triage": {"state": "open"}, "rule": {"id": "r1", "name": "rule 1"}}}}}
     for i in range(250)]
-ARCHIVE_DESTINATIONS = [{"type": "s3", "bucket": "dd-archive", "path": "/logs"},
-                        {"type": "azure", "container": "dd-archive", "storage_account": "ddarchive", "path": "/logs"},
-                        {"type": "gcs", "bucket": "dd-archive-gcs", "path": "/logs"}]
+ARCHIVE_DESTINATIONS = [{"type": "s3", "bucket": "dd-archive", "path": "/logs", "storage_class": "STANDARD_IA",
+                         "encryption": {"type": "SSE_KMS", "key": "arn:aws:kms:us-east-1:000000000000:key/example"},
+                         "integration": {"account_id": "000000000000", "role_name": "DatadogArchive"}},
+                        {"type": "azure", "container": "dd-archive", "storage_account": "ddarchive", "path": "/logs",
+                         "region": "eastus", "integration": {"client_id": "example-client", "tenant_id": "example-tenant"}},
+                        {"type": "gcs", "bucket": "dd-archive-gcs", "path": "/logs",
+                         "integration": {"client_email": "archive@example.com", "project_id": "example-project"}}]
+CUSTOM_DESTINATIONS = [{"id": f"cd-{i}", "type": "custom_destination", "attributes": {
+    "name": f"destination {i}", "enabled": i == 0, "query": "source:nginx", "forward_tags": True,
+    "forwarder_destination": {"type": "http", "endpoint": f"https://logs{i}.example.com/intake", "auth": {"type": "basic"}}}}
+    for i in range(2)]
 ARCHIVES = [{"type": "archives", "id": f"arch-{i}", "attributes": {
     "name": f"archive {i}", "query": ["*", "source:cloudtrail"][i % 2], "include_tags": i % 2 == 0,
     "state": ["WORKING", "WORKING_AUTH_LEGACY", "FAILING", "UNKNOWN"][i % 4],
+    "rehydration_max_scan_size_in_gb": [100, None][i % 2], "rehydration_tags": ["team:security"],
     "destination": ARCHIVE_DESTINATIONS[i % 3]}} for i in range(5)]
 LOG_INDEXES = [{"name": name, "filter": {"query": query}, "num_retention_days": days, "daily_limit": 300000000,
                 "is_rate_limited": False, "exclusion_filters": [
@@ -231,6 +240,8 @@ def fake_datadog(scenario: str, calls: dict):
             return Response(200, {"name": path.rsplit("/", 1)[1], "url": "https://hooks.example.invalid/soc"})
         if path == "/api/v2/logs/config/archives":
             return failure(0) or records(0, {"data": [] if empty else ARCHIVES})
+        if path == "/api/v2/logs/config/custom-destinations":
+            return failure(0) or records(0, {"data": [] if empty else CUSTOM_DESTINATIONS})
         if path == "/api/v1/logs/config/indexes":
             return failure(0) or records(0, {"indexes": [] if empty else LOG_INDEXES}, "indexes")
         if path == "/api/v1/logs/config/pipelines":
