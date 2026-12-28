@@ -163,6 +163,10 @@ All three use the GitHub App token, not `GITHUB_TOKEN`. A PR that
 `GITHUB_TOKEN` opens does not start CI, and `ci-ok` would never report.
 Each workflow posts a failure message with a link to its run.
 
+The jobs install only `tools/release-requirements.txt`, by hash and with no
+cache, and create the App token after that. When `tools/release.py` needs a new
+package, add it to that file; the header says how.
+
 ## 6. One-time setup
 
 1. **GitHub App.** In the `paramify` organization, create the App

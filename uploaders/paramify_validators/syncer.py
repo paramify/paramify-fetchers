@@ -437,8 +437,9 @@ def collect_validators(
     if reference_ids is not None and manifest_path is not None:
         # A manifest's selection applies to an explicit set list too.
         fetchers = discover_fetchers(root)
-        pipeline = pipeline_reference_ids(fetchers)
-        scope = manifest_tracked_sets(api.read_manifest(manifest_path), fetchers, registry.values(),
+        manifest = api.read_manifest(manifest_path)
+        pipeline = pipeline_reference_ids(fetchers, manifest)
+        scope = manifest_tracked_sets(manifest, fetchers, registry.values(),
                                       set(reference_ids) - pipeline)
     elif reference_ids is not None:
         pipeline = pipeline_reference_ids(discover_fetchers(root))

@@ -33,7 +33,7 @@ sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
 import gitlab_api  # noqa: E402
 from fedramp_scn import CHECKBOX_RE, normalize, strip_comments  # noqa: E402
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 from gitlab_sections import read_description_section  # noqa: E402
 
 logger = logging.getLogger("gitlab_merge_request_summary")
@@ -62,7 +62,7 @@ def current_timestamp() -> str:
 
 
 def get_env(name: str) -> str:
-    value = os.environ.get(name, "")
+    value = os.environ.get(name, "").strip()
     if not value:
         raise RuntimeError(f"Missing required env var: {name}")
     return value
@@ -187,7 +187,7 @@ class ChangeRecordReader:
                     raise self.fail(operation, "HTTPError", f"!{iid}: {response.status_code} {response.text[:200]}")
                 items = response.json()
             except (requests.exceptions.RequestException, ValueError) as e:
-                raise self.fail(operation, type(e).__name__, f"!{iid}: {e}") from e
+                raise self.fail(operation, type(e).__name__, f"!{iid}: {error_text(e)}") from e
             if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
                 raise self.fail(operation, "TypeError", f"!{iid}: expected a list of objects")
             yield items
@@ -713,7 +713,7 @@ def get_merge_requests_summary(
     except Exception as e:
         return {
             "status": "error",
-            "message": str(e),
+            "message": error_text(e),
             "project_id": project_id,
             "retrieved_at": current_timestamp(),
         }

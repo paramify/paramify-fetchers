@@ -30,7 +30,7 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 NAME = "loki_log_ingestion"
 OUTPUT = "loki_log_ingestion.json"
@@ -277,7 +277,7 @@ class LokiClient:
                                             allow_redirects=False, headers=self.headers)
             except requests.RequestException as exc:
                 if attempt == MAX_RETRIES:
-                    return self._fail(operation, type(exc).__name__, str(exc), "target_unreachable")
+                    return self._fail(operation, type(exc).__name__, error_text(exc), "target_unreachable")
                 time.sleep(min(2 ** attempt, 30))
                 continue
             if response.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
@@ -373,7 +373,7 @@ def main() -> int:
     if base_url:
         metadata["base_url"] = base_url.rstrip("/")
         metadata["tenant_id"] = (os.environ.get("LOKI_TENANT_ID") or "").strip() or None
-        client = LokiClient(base_url, os.environ.get("LOKI_TOKEN") or None, metadata["tenant_id"])
+        client = LokiClient(base_url, os.environ.get("LOKI_TOKEN", "").strip() or None, metadata["tenant_id"])
         evidence = collect(client, sources, window or DEFAULT_WINDOW_MINUTES, search or DEFAULT_SEARCH_HOURS, max_age,
                            quiet=quiet)
         failures += client.api_failures

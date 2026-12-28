@@ -76,6 +76,16 @@ run:
       close_cycle: after_run
 ```
 
+### One assessment for each target
+
+By default, all the targets of a fetcher send to the entry's assessment. To give a target its own, name it:
+
+```bash
+paramify assessments select splunk_vulnerability_report -f manifests/pipelines.yaml --target system-a
+```
+
+This writes the three keys on the target. A target without them uses the values of the entry. Each assessment closes separately, so a target that fails keeps only its own assessment open. Targets that share an assessment must have the same `close_cycle`.
+
 ## 3. Run it
 
 Check the manifest, then collect. The report lands in the run's
