@@ -17,7 +17,6 @@ openscap
 paramify
 qualys
 rippling
-sentinelone
 servicenow
 sophos
 wiz
