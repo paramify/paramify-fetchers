@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: GitLab merge request SAST results
+    detail: Which scan ran on each merged merge request, whether it finished first, and what it found
+    try: paramify describe gitlab_merge_request_sast_results
+    fetchers: [gitlab_merge_request_sast_results]
+  - tag: fetcher
     title: Kubernetes admission policies from VAP, Kyverno and Gatekeeper
     detail: Policies, bindings, exceptions, allowed registries and Pod Security Admission labels per EKS cluster
     try: paramify describe k8s_admission_policies
