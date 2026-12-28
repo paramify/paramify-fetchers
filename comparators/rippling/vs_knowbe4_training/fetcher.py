@@ -11,22 +11,13 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "fetchers" / "_lib"))
 
-from comparator_inputs import Inputs, run  # noqa: E402
+from comparator_inputs import ConfigError, Inputs, run  # noqa: E402
 from fetcher_status import report_failure  # noqa: E402
 
 RIPPLING = "rippling_current_employees"
 KNOWBE4 = "knowbe4_security_awareness_training"
 OUTPUT = "rippling_vs_knowbe4_training.json"
 
-STATUS_RANK = {
-    "passed": 4,
-    "completed": 4,
-    "complete": 4,
-    "in progress": 3,
-    "not started": 2,
-    "past due": 2,
-    "unknown": 1,
-}
 PASSED_STATUSES = frozenset({"passed", "completed", "complete"})
 _DURATION_RE = re.compile(r"^\s*(\d+)\s*(day|week|month|year)s?\s*$", re.IGNORECASE)
 _DURATION_DAYS = {"day": 1, "week": 7, "month": 30, "year": 365}
@@ -153,10 +144,30 @@ def check_with(default_grace_days: int, campaign_id: Optional[str], now: Optiona
         eval_time = now or datetime.now(timezone.utc)
         rippling_employees, kb4_users, kb4_enrollments, kb4_campaigns = _collect_inputs(inputs)
 
+        unresolved = False
+        for payload in inputs[KNOWBE4].payloads:
+            res = payload.get("results") if isinstance(payload.get("results"), dict) else payload
+            resolution = res.get("config_resolution") if isinstance(res, dict) else None
+            if isinstance(resolution, dict) and str(resolution.get("status") or "").lower() == "unresolved":
+                unresolved = True
+        if unresolved:
+            raise ConfigError(
+                "KnowBe4 training was not measured: config_resolution.status is unresolved",
+                [],
+                dict.fromkeys(SUMMARY_KEYS),
+            )
+
         if campaign_id:
-            kb4_enrollments = [
+            matched = [
                 e for e in kb4_enrollments if str(e.get("campaign_id") or "") == campaign_id
             ]
+            if not matched:
+                raise ConfigError(
+                    f"KnowBe4 campaign_id {campaign_id!r} matches no enrollment",
+                    [],
+                    dict.fromkeys(SUMMARY_KEYS),
+                )
+            kb4_enrollments = matched
 
         rippling_by_email: Dict[str, Dict[str, Any]] = {}
         for emp in rippling_employees:
@@ -186,9 +197,8 @@ def check_with(default_grace_days: int, campaign_id: Optional[str], now: Optiona
             status = str(enr.get("completion_status") or enr.get("status") or "unknown")
             if status.lower() not in PASSED_STATUSES:
                 open_enrollments.setdefault(email, []).append(enr)
-            current_rank = STATUS_RANK.get(enrolled_emails.get(email, "unknown").lower(), 1)
-            new_rank = STATUS_RANK.get(status.lower(), 1)
-            if email not in enrolled_emails or new_rank > current_rank:
+            # A person passed only when every evaluated enrollment passed.
+            if email not in enrolled_emails or status.lower() not in PASSED_STATUSES:
                 enrolled_emails[email] = status
 
         rippling_emails: Set[str] = set(rippling_by_email)
@@ -253,7 +263,7 @@ def check_with(default_grace_days: int, campaign_id: Optional[str], now: Optiona
 
         for email in enrolled_rippling:
             status = enrolled_emails[email]
-            if status.lower() in PASSED_STATUSES:
+            if status.lower() in PASSED_STATUSES and email not in open_enrollments:
                 passed_count += 1
                 results.append({**emp_fields(email), "verdict": "passed", "enrollment_status": status})
             else:

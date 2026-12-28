@@ -38,7 +38,7 @@ config_schema:
       empty to evaluate all enrollments present in the KnowBe4 evidence.
 
 ksis:
-  - KSI-MLA-SAT
+  - KSI-CED-RAT
 
 evidence_set:
   reference_id: EVD-RIPPLING-VS-KNOWBE4-TRAINING

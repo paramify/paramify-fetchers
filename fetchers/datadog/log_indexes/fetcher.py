@@ -9,6 +9,8 @@ Inherited rules (shared code; see each module):
   not_authorized, 429 rate_limited (after 3 retries), connection error or
   timeout target_unreachable, anything else no code. A 200 body with no
   `indexes` list is a failed read, never "no indexes"; an empty list still is.
+- datadog_records: one exclusion filter in an unexpected shape fails the run as partial;
+  the figures that need it are null, and everything else stays.
 - fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
   nothing failed; otherwise exit 1, with that code (if any) in the status file.
 """
@@ -38,9 +40,56 @@ from datadog_paging import (  # noqa: E402
     request_json,
     with_paging_status,
 )
+from datadog_records import read_each, switch, text  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
+from fetcher_status import error_text  # noqa: E402
 
 logger = logging.getLogger("datadog_log_indexes")
+
+
+def extract_exclusion_filters(index: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
+    """The index's exclusion filters in order, or None when the response leaves them out."""
+    filters = index.get("exclusion_filters")
+    if not isinstance(filters, list):
+        return None
+    records = []
+    for item in filters:
+        rule = item.get("filter") or {}
+        records.append({
+            "name": item.get("name"),
+            "is_enabled": switch(item.get("is_enabled")),
+            "query": text(rule.get("query")),
+            "sample_rate": rule.get("sample_rate"),
+            "sample_attribute": rule.get("sample_attribute"),
+        })
+    return records
+
+
+def summarize_exclusion_filters(extracted: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The exclusion filter figures, null when they can't be known.
+
+    That is all of them when an index left its filters out, and each one that needs a switch or a
+    sample rate that Datadog didn't give."""
+    keys = ("total_exclusion_filters", "active_exclusion_filters", "inactive_exclusion_filters",
+            "active_filters_dropping_every_match", "indexes_with_active_exclusion_filters",
+            "indexes_with_catch_all_exclusion", "exclusion_filters_summary")
+    if any(idx["exclusion_filters"] is None for idx in extracted):
+        return dict.fromkeys(keys)
+    pairs = [(idx["name"], f) for idx in extracted for f in idx["exclusion_filters"]]
+    active = [(name, f) for name, f in pairs if f["is_enabled"]]
+    full = [(name, f) for name, f in active if f["sample_rate"] == 1]
+    switches_known = all(f["is_enabled"] is not None for _, f in pairs)
+    rates_known = switches_known and all(isinstance(f["sample_rate"], (int, float)) for _, f in active)
+    return dict(zip(keys, (
+        len(pairs),
+        len(active) if switches_known else None,
+        len(pairs) - len(active) if switches_known else None,
+        len(full) if rates_known else None,
+        list(dict.fromkeys(name for name, _ in active)) if switches_known else None,
+        list(dict.fromkeys(
+            name for name, f in full if (f["query"] or "*").strip() == "*")) if rates_known else None,
+        [{"index": name, **f} for name, f in pairs],
+    ), strict=True))
 
 
 def extract_index_fields(index: Dict[str, Any]) -> Dict[str, Any]:
@@ -120,6 +169,10 @@ def get_log_indexes() -> Dict[str, Any]:
 
     try:
         extracted = [extract_index_fields(idx) for idx in indexes]
+        failures: List[Dict[str, Any]] = []
+        filters = read_each("Datadog read each index's exclusion filters", indexes, extract_exclusion_filters, failures)
+        for record, found in zip(extracted, filters, strict=True):
+            record["exclusion_filters"] = found
 
         retention_values = [
             idx["numRetentionDays"]
@@ -146,28 +199,30 @@ def get_log_indexes() -> Dict[str, Any]:
             for idx in extracted
         ]
 
+        summary: Dict[str, Any] = {
+            "total_indexes": len(extracted),
+            "min_retention_days": min_retention,
+            "max_retention_days": max_retention,
+            "indexes_below_90_days": indexes_below_90,
+            "min_retention_days_audit_indexes": min_retention_audit,
+            "audit_indexes_below_90_days": audit_below_90,
+            "audit_index_selection": audit["audit_index_selection"],
+            "audit_indexes": audit["audit_indexes"],
+            "audit_indexes_not_found": audit["audit_indexes_not_found"],
+            "indexes_summary": indexes_summary,
+            **summarize_exclusion_filters(extracted),
+        }
         return with_paging_status({
             "status": "success" if extracted else "partial_or_empty",
             "api_endpoint": endpoint,
             "record_count": len(extracted),
             "data": extracted,
-            "summary": {
-                "total_indexes": len(extracted),
-                "min_retention_days": min_retention,
-                "max_retention_days": max_retention,
-                "indexes_below_90_days": indexes_below_90,
-                "min_retention_days_audit_indexes": min_retention_audit,
-                "audit_indexes_below_90_days": audit_below_90,
-                "audit_index_selection": audit["audit_index_selection"],
-                "audit_indexes": audit["audit_indexes"],
-                "audit_indexes_not_found": audit["audit_indexes_not_found"],
-                "indexes_summary": indexes_summary,
-            },
+            "summary": summary,
             "retrieved_at": current_timestamp(),
-        })
+        }, keep_summary=tuple(summary), other_failures=failures)  # an odd filter nulls only its own figures
 
     except Exception as e:
-        return error_result(str(e), current_timestamp())
+        return error_result(error_text(e), current_timestamp())
 
 
 def main() -> int:

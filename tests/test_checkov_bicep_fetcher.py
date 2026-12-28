@@ -97,7 +97,11 @@ env | grep -E '^(AZURE_(TENANT_ID|CLIENT_ID|CLIENT_SECRET|FEDERATED_TOKEN_FILE|A
 printf '%s\n' "$*" > "$STUB_LOG/checkov.args"
 printf '%s\n' "$@" > "$STUB_LOG/checkov.argv"
 dir=""; prev=""
-for a in "$@"; do [ "$prev" = "--directory" ] && dir="$a"; prev="$a"; done
+for a in "$@"; do
+    case "$a" in --directory=*) dir="${a#--directory=}" ;; esac
+    [ "$prev" = "--directory" ] && dir="$a"; prev="$a"
+done
+ls -d "$dir"/.checkov.y*ml > "$STUB_LOG/checkov.configs" 2>/dev/null
 sed "s#__ROOT__#$dir#g" "$STUB_REPORT"
 """
 
@@ -426,6 +430,18 @@ def test_values_starting_with_a_dash_are_not_read_as_options(tmp_path):
     assert "--skip-path=-legacy" in argv and "--repo-id=-infra" in argv
     assert "-legacy" not in argv and "-infra" not in argv
     assert payload["metadata"]["skip_paths"] == ["-legacy"]
+
+
+def test_repo_checkov_config_is_not_used(tmp_path):
+    files = {"main.bicep": BICEP, ".checkov.yaml": "skip-check: [CKV_AZURE_2]\n", ".checkov.yml": "compact: true\n"}
+    code, _, _, tmp = run(tmp_path, files, report("bicep", passed=[check("CKV_AZURE_2", "x")]))
+    assert code == 0
+    # checkov reads the config file of a directory given as two arguments, not as --directory=DIR.
+    argv = (tmp / "log" / "checkov.argv").read_text().splitlines()
+    assert "--directory" not in argv and "-d" not in argv
+    assert len(flag_values(tmp, "--directory")) == 1
+    assert (tmp / "log" / "checkov.configs").read_text() == ""
+    assert "ignoring .checkov.yaml" in (tmp / "log" / "stderr").read_text()
 
 
 @pytest.mark.parametrize("raw,bad", [("*.json", "'*.json'"), ("legacy, (unclosed", "'(unclosed'")])

@@ -140,11 +140,11 @@ def test_rippling_vs_okta_happy_path_and_summary_docs(monkeypatch, tmp_path, ass
         {
             "data": {
                 "admin_users": [
-                    {"id": "u1", "email": "alice@example.com", "name": "Alice A", "admin_type": "SUPER_ADMIN", "is_super_admin": True},
-                    {"id": "u2", "email": "bob@example.com", "name": "Bob B", "admin_type": "READ_ONLY_ADMIN", "is_super_admin": False},
-                    {"id": "u9", "email": "svc@example.com", "name": "Fetcher Bot", "admin_type": "READ_ONLY_ADMIN", "api_token_name": "Evidence-Fetcher-Okta"},
+                    {"id": "u1", "email": "alice@example.com", "name": "Alice A", "status": "ACTIVE", "detection_method": "admin_group=Okta Administrators", "admin_type": "SUPER_ADMIN", "is_super_admin": True},
+                    {"id": "u2", "email": "bob@example.com", "name": "Bob B", "status": "ACTIVE", "detection_method": "admin_group=Okta Administrators", "admin_type": "READ_ONLY_ADMIN", "is_super_admin": False},
+                    {"id": "u9", "email": "svc@example.com", "name": "Fetcher Bot", "status": "ACTIVE", "detection_method": "admin_group=Okta Administrators", "admin_type": "READ_ONLY_ADMIN", "api_token_name": "Evidence-Fetcher-Okta"},
                     # Neither an admin role nor an API token makes an unlisted account a service account.
-                    {"id": "u10", "email": "departed-admin@example.com", "name": "Departed Admin", "admin_type": "SUPER_ADMIN", "is_super_admin": True, "api_token_name": "old-token"},
+                    {"id": "u10", "email": "departed-admin@example.com", "name": "Departed Admin", "status": "ACTIVE", "detection_method": "assigned_role", "admin_type": "SUPER_ADMIN", "is_super_admin": True, "api_token_name": "old-token"},
                 ],
                 "regular_users": [
                     {"email": "carol@example.com", "name": "Carol C", "status": "ACTIVE"},
@@ -272,3 +272,134 @@ def test_failed_input_still_compares_and_exits_1(monkeypatch, tmp_path):
     assert evidence["summary"]["knowbe4_active_users"] == 1
     assert evidence["summary"]["stale_kb4_accounts_not_in_rippling"] == 1
     assert json.loads(status_file.read_text())["code"] == "input_failed"
+
+
+def test_a_later_pass_does_not_hide_an_overdue_campaign(monkeypatch, tmp_path):
+    mod = _load("rippling_vs_knowbe4_training", KB4_COMP_PATH)
+    now = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+    rippling_file = _write_envelope(
+        tmp_path / "rippling_current_employees.json",
+        "rippling_current_employees",
+        {"results": [{"work_email": "alice@example.com", "firstName": "Alice", "lastName": "A"}]},
+    )
+    kb4_file = _write_envelope(
+        tmp_path / "knowbe4_security_awareness_training.json",
+        "knowbe4_security_awareness_training",
+        {"results": {
+            "users": [{"id": 1, "email": "alice@example.com", "status": "active"}],
+            "enrollments": [
+                {"user": {"email": "alice@example.com"}, "status": "Passed",
+                 "enrollment_date": "2025-01-01T00:00:00Z", "campaign_name": "Annual 2025"},
+                {"user": {"email": "alice@example.com"}, "status": "Past Due",
+                 "enrollment_date": "2026-01-01T00:00:00Z", "campaign_name": "Annual 2026"},
+            ],
+        }},
+    )
+    idx = _write_index(
+        tmp_path / "inputs.json",
+        {
+            "rippling_current_employees": {"in_manifest": True, "invocations": [{"status": "success", "files": [str(rippling_file)]}]},
+            "knowbe4_security_awareness_training": {"in_manifest": True, "invocations": [{"status": "success", "files": [str(kb4_file)]}]},
+        },
+    )
+    monkeypatch.setenv("COMPARATOR_INPUTS", str(idx))
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path / "out"))
+    assert mod.run(mod.check_with(30, None, now=now), output=mod.OUTPUT, summary_keys=mod.SUMMARY_KEYS) == 0
+    evidence = json.loads((tmp_path / "out" / mod.OUTPUT).read_text())
+    assert evidence["results"][0]["verdict"] == "enrolled_overdue"
+    assert evidence["summary"]["passed_training"] == 0
+    assert evidence["summary"]["enrolled_not_passed_overdue"] == 1
+    assert evidence["summary"]["percent_completed"] == 0.0
+
+
+def test_unresolved_or_unmatched_campaign_nulls_training_counts(monkeypatch, tmp_path):
+    mod = _load("rippling_vs_knowbe4_training", KB4_COMP_PATH)
+    status_file = tmp_path / "status.json"
+    rippling_file = _write_envelope(
+        tmp_path / "rippling_current_employees.json",
+        "rippling_current_employees",
+        {"results": [{"work_email": "alice@example.com"}]},
+    )
+    kb4_file = _write_envelope(
+        tmp_path / "knowbe4_security_awareness_training.json",
+        "knowbe4_security_awareness_training",
+        {"results": {
+            "config_resolution": {"status": "unresolved"},
+            "users": [{"id": 1, "email": "alice@example.com", "status": "active"}],
+            "enrollments": [],
+        }},
+    )
+    idx = _write_index(
+        tmp_path / "inputs.json",
+        {
+            "rippling_current_employees": {"in_manifest": True, "invocations": [{"status": "success", "files": [str(rippling_file)]}]},
+            "knowbe4_security_awareness_training": {"in_manifest": True, "invocations": [{"status": "success", "files": [str(kb4_file)]}]},
+        },
+    )
+    monkeypatch.setenv("COMPARATOR_INPUTS", str(idx))
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path / "out"))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(status_file))
+    assert mod.run(mod.check_with(30, None), output=mod.OUTPUT, summary_keys=mod.SUMMARY_KEYS) == 1
+    evidence = json.loads((tmp_path / "out" / mod.OUTPUT).read_text())
+    assert evidence["summary"]["passed_training"] is None
+    assert evidence["summary"]["percent_completed"] is None
+    assert json.loads(status_file.read_text())["code"] == "bad_config"
+
+    kb4_file = _write_envelope(
+        tmp_path / "knowbe4_security_awareness_training.json",
+        "knowbe4_security_awareness_training",
+        {"results": {
+            "users": [{"id": 1, "email": "alice@example.com", "status": "active"}],
+            "enrollments": [{"user": {"email": "alice@example.com"}, "status": "Passed", "campaign_id": "other"}],
+        }},
+    )
+    idx = _write_index(
+        tmp_path / "inputs.json",
+        {
+            "rippling_current_employees": {"in_manifest": True, "invocations": [{"status": "success", "files": [str(rippling_file)]}]},
+            "knowbe4_security_awareness_training": {"in_manifest": True, "invocations": [{"status": "success", "files": [str(kb4_file)]}]},
+        },
+    )
+    monkeypatch.setenv("COMPARATOR_INPUTS", str(idx))
+    assert mod.run(mod.check_with(30, "missing"), output=mod.OUTPUT, summary_keys=mod.SUMMARY_KEYS) == 1
+    evidence = json.loads((tmp_path / "out" / mod.OUTPUT).read_text())
+    assert evidence["summary"]["enrolled_not_passed_overdue"] is None
+
+
+def test_inactive_and_fallback_admins_are_not_counted(monkeypatch, tmp_path):
+    mod = _load("rippling_vs_okta_users", OKTA_COMP_PATH)
+    rippling_file = _write_envelope(
+        tmp_path / "rippling_current_employees.json",
+        "rippling_current_employees",
+        {"results": [{"work_email": "alice@example.com"}]},
+    )
+    okta_file = _write_envelope(
+        tmp_path / "okta_least_privilege.json",
+        "okta_least_privilege",
+        {"data": {
+            "admin_users": [
+                {"id": "u1", "email": "alice@example.com", "status": "ACTIVE",
+                 "detection_method": "builtin_group=Everyone", "admin_type": "SUPER_ADMIN", "is_super_admin": True},
+                {"id": "u2", "email": "leaver@example.com", "status": "DEPROVISIONED",
+                 "detection_method": "resource_creator"},
+            ],
+            "regular_users": [],
+            "group_memberships": [],
+        }},
+    )
+    idx = _write_index(
+        tmp_path / "inputs.json",
+        {
+            "rippling_current_employees": {"in_manifest": True, "invocations": [{"status": "success", "files": [str(rippling_file)]}]},
+            "okta_least_privilege": {"in_manifest": True, "invocations": [{"status": "success", "files": [str(okta_file)]}]},
+        },
+    )
+    monkeypatch.setenv("COMPARATOR_INPUTS", str(idx))
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path / "out"))
+    monkeypatch.delenv("OKTA_SERVICE_ACCOUNT_EMAILS", raising=False)
+    assert mod.main() == 0
+    evidence = json.loads((tmp_path / "out" / mod.OUTPUT).read_text())
+    assert evidence["summary"]["okta_active_users"] == 1
+    assert evidence["summary"]["okta_admin_employees"] == 0
+    assert evidence["summary"]["orphaned_okta_humans"] == 0
+    assert "leaver@example.com" not in {row["email"] for row in evidence["results"]}

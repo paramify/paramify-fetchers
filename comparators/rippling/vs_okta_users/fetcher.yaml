@@ -31,7 +31,7 @@ config_schema:
 
 ksis:
   - KSI-IAM-AAM
-  - KSI-IAM-LGP
+  - KSI-IAM-ELP
 
 evidence_set:
   reference_id: EVD-RIPPLING-VS-OKTA-USERS

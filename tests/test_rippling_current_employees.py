@@ -102,3 +102,42 @@ def test_host_check_covers_rippling_domains_but_not_lookalikes(monkeypatch, tmp_
         monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
         assert mod.main() == expected, host
         assert fake_session.get.called is (expected == 0), host
+
+
+def test_supergroup_that_includes_terminated_members_fails(monkeypatch, tmp_path):
+    mod = _load_fetcher()
+    status_file = tmp_path / "status.json"
+    responses = [
+        _resp(200, {"results": [{"id": "sg-all", "display_name": "Everyone", "include_terminated": True}], "next_link": None}),
+    ]
+    fake_session = MagicMock()
+    fake_session.get.side_effect = lambda *a, **kw: responses.pop(0)
+    monkeypatch.setattr(mod, "_build_session", lambda: fake_session)
+    monkeypatch.setenv("RIPPLING_API_TOKEN", "tok")
+    monkeypatch.setenv("RIPPLING_BASE_URL", "https://rest.ripplingapis.com")
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(status_file))
+    assert mod.main() == 1
+    out = json.loads((tmp_path / "rippling_current_employees.json").read_text())
+    assert out["count"] == 0
+    assert "terminated" in json.loads(status_file.read_text())["error"]
+
+
+def test_empty_supergroup_fails(monkeypatch, tmp_path):
+    mod = _load_fetcher()
+    status_file = tmp_path / "status.json"
+    responses = [
+        _resp(200, {"results": [{"id": "sg-all", "display_name": "Everyone"}], "next_link": None}),
+        _resp(200, {"results": [], "next_link": None}),
+    ]
+    fake_session = MagicMock()
+    fake_session.get.side_effect = lambda *a, **kw: responses.pop(0)
+    monkeypatch.setattr(mod, "_build_session", lambda: fake_session)
+    monkeypatch.setenv("RIPPLING_API_TOKEN", "tok")
+    monkeypatch.setenv("RIPPLING_BASE_URL", "https://rest.ripplingapis.com")
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(status_file))
+    assert mod.main() == 1
+    out = json.loads((tmp_path / "rippling_current_employees.json").read_text())
+    assert out["count"] == 0
+    assert "no members" in json.loads(status_file.read_text())["error"]

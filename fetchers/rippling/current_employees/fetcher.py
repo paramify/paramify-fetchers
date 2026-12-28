@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("rippling_current_employees")
 
@@ -149,7 +149,7 @@ def fetch_current_employees_via_supergroups(
         )
     except (requests.exceptions.RequestException, RuntimeError) as e:
         api_failures.append(
-            {"operation": "list supergroups", "endpoint": "/supergroups/", "type": type(e).__name__, "message": str(e)}
+            {"operation": "list supergroups", "endpoint": "/supergroups/", "type": type(e).__name__, "message": error_text(e)}
         )
         return [], "/supergroups/"
 
@@ -169,13 +169,36 @@ def fetch_current_employees_via_supergroups(
         )
         return [], "/supergroups/"
 
+    include_terminated = everyone.get("include_terminated", everyone.get("includeTerminated"))
+    if include_terminated is True or str(include_terminated).lower() == "true":
+        api_failures.append(
+            {
+                "operation": "check everyone supergroup",
+                "endpoint": "/supergroups/",
+                "type": "ValueError",
+                "message": f"Supergroup {everyone_group!r} includes terminated members, so it is not the active roster",
+            }
+        )
+        return [], "/supergroups/"
+
     everyone_id = everyone["id"]
     endpoint = f"/supergroups/{everyone_id}/members/"
     try:
         members = _paginate_next_link(session, f"{base_url.rstrip('/')}{endpoint}", token, None)
     except (requests.exceptions.RequestException, RuntimeError) as e:
         api_failures.append(
-            {"operation": "list supergroup members", "endpoint": endpoint, "type": type(e).__name__, "message": str(e)}
+            {"operation": "list supergroup members", "endpoint": endpoint, "type": type(e).__name__, "message": error_text(e)}
+        )
+        return [], endpoint
+
+    if not members:
+        api_failures.append(
+            {
+                "operation": "list supergroup members",
+                "endpoint": endpoint,
+                "type": "ValueError",
+                "message": f"Supergroup {everyone_group!r} has no members",
+            }
         )
         return [], endpoint
 
@@ -204,10 +227,10 @@ def fetch_current_employees_via_platform(
                     "endpoint": path,
                     "offset": offset,
                     "type": type(e).__name__,
-                    "message": str(e),
+                    "message": error_text(e),
                 }
             )
-            logger.warning("Pagination interrupted at offset=%d: %s", offset, e)
+            logger.warning("Pagination interrupted at offset=%d: %s", offset, error_text(e))
             break
 
         page = extract_records(payload)

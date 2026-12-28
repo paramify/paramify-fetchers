@@ -2,7 +2,7 @@
 
 This guide is for a fetcher that collects **evidence about Splunk**: its configuration, its access and its activity. To run the fetchers that exist, or to set up access, see the [Splunk README](../fetchers/splunk/README.md).
 
-A fetcher that pulls **data from Splunk**, such as an asset table or vulnerability findings, is a different kind. It is planned, and this pattern is not for it. `search()` returns 50,000 rows at most, and those fetchers must get every row.
+To pull **data from Splunk**, such as an asset table or vulnerability findings, do not write a fetcher. Add a target to one of the three that exist: [Pulling data from Splunk](splunk_data_guide.md). They share [`_shared/search_job.py`](../fetchers/splunk/_shared/search_job.py), which reads more than 50,000 rows and refuses a partial result.
 
 **You need:** [the repo installed](../README.md#install) · [the fetcher contract](fetcher_contract_guide.md) · a Splunk Enterprise instance and [a token](../fetchers/splunk/README.md#setting-up-access-for-the-evidence-fetchers) for the real run
 
@@ -97,8 +97,14 @@ page describes the paging and namespace rules.
   Aggregate with `stats` or `tstats`, and compare the row count with a second
   search and `client.expect` when the result can be large.
 
-Transient failures (429, 5xx, a connection that did not open) are retried up
-to four times with backoff. TLS failures are not.
+Transient failures (429, 5xx, a connection that failed or dropped) are retried
+up to four times with backoff. TLS failures are not. A connection gets 30
+seconds to open, TLS handshake included, and 120 seconds to answer. When every
+attempt of one call failed to open a connection (it timed out, was refused, or
+the host name did not resolve), the client stops trying that host: each later
+call fails at once as `target_unreachable`, so an unreachable deployment costs
+under three minutes, not minutes per call. A connection that opened and then
+dropped does not stop the client, because the host is up.
 
 ## Advanced fetchers
 

@@ -70,12 +70,27 @@ def pct_display(value: Optional[float]) -> str:
     return "n/a" if value is None else f"{value}%"
 
 
+def _active_account(user: Dict[str, Any]) -> bool:
+    status = user.get("status")
+    return status is None or str(status).upper() == "ACTIVE"
+
+
+def _admin_role_or_group(user: Dict[str, Any]) -> bool:
+    methods = [part.strip() for part in str(user.get("detection_method") or "").split("|")]
+    return any(
+        method in ("assigned_role", "known_super_admin_email") or method.startswith("admin_group=")
+        for method in methods
+    )
+
+
 def is_admin_user(user: Dict[str, Any]) -> bool:
-    return bool(user.get("_source_role") == "admin" or user.get("admin_type") or user.get("is_super_admin"))
+    return _active_account(user) and _admin_role_or_group(user)
 
 
 def is_super_admin_user(user: Dict[str, Any]) -> bool:
-    return bool(user.get("is_super_admin") or str(user.get("admin_type") or "").upper() == "SUPER_ADMIN")
+    return is_admin_user(user) and bool(
+        user.get("is_super_admin") or str(user.get("admin_type") or "").upper() == "SUPER_ADMIN"
+    )
 
 
 def build_group_breakdown(group_memberships: List[Dict[str, Any]], rippling_total: int) -> List[str]:
@@ -107,10 +122,10 @@ def _collect_inputs(inputs: Inputs) -> Tuple[List[Dict[str, Any]], List[Dict[str
     for payload in inputs[OKTA].payloads:
         data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
         for u in data.get("regular_users") or []:
-            if isinstance(u, dict):
+            if isinstance(u, dict) and _active_account(u):
                 okta_users.append({**u, "_source_role": "regular"})
         for u in data.get("admin_users") or []:
-            if isinstance(u, dict):
+            if isinstance(u, dict) and _active_account(u):
                 okta_users.append({**u, "_source_role": "admin"})
         for g in data.get("group_memberships") or []:
             if isinstance(g, dict):

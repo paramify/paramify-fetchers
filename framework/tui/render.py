@@ -56,12 +56,13 @@ def _field_table(title: str, fields: List[dict]) -> RenderableType:
         req_cell = Text("yes", style=palette.WARN) if required else Text("no", style="dim")
         per_target = " ·per-target" if f.get("per_target") else ""
         table.add_row(
-            f.get("name", ""),
-            str(f.get("type", "")) + per_target,
+            # Text, not str: a "[" in a description or a default is not markup.
+            Text(f.get("name", "")),
+            Text(str(f.get("type", "")) + per_target),
             req_cell,
-            _fmt_default(f.get("default")),
-            f.get("env") or "",
-            f.get("description") or "",
+            Text(_fmt_default(f.get("default"))),
+            Text(f.get("env") or ""),
+            Text(f.get("description") or ""),
         )
     return Group(heading, table)
 
@@ -125,7 +126,8 @@ def _close_label(policy: Optional[str]) -> Text:
     return Text("unset — press A", style=palette.WARN)
 
 
-def destination_cell(descriptor: Optional[dict], config_view: Optional[List[dict]]) -> Text:
+def destination_cell(descriptor: Optional[dict], config_view: Optional[List[dict]],
+                     targets: Optional[List[dict]] = None) -> Text:
     """Where one manifest entry's output goes, in a table cell's width.
 
     Evidence goes where the fetcher says, so the cell is quiet. A scan report goes
@@ -135,6 +137,13 @@ def destination_cell(descriptor: Optional[dict], config_view: Optional[List[dict
     if kinds.kind_of(descriptor) == kinds.SCAN_REPORT:
         values = _config_values(config_view)
         aid = values.get(ASSESSMENT_ID_FIELD)
+        if any(t.get(ASSESSMENT_ID_FIELD) for t in targets or []):
+            ids = [t.get(ASSESSMENT_ID_FIELD) or aid for t in targets or []]
+            count = len({i for i in ids if i})
+            cell = Text(f"{count} assessment{'' if count == 1 else 's'}, set per target", style=palette.FG)
+            if not all(ids):
+                cell.append(f" · {sum(not i for i in ids)} unset", style=palette.WARN)
+            return cell
         if not aid:
             return Text("no assessment — press A", style=palette.WARN)
         cell = Text(str(values.get(ASSESSMENT_NAME_FIELD) or aid), style=palette.FG)
@@ -284,7 +293,7 @@ def _kv_table(rows: List[tuple]) -> Table:
     table.add_column(style=palette.INFO, no_wrap=True)
     table.add_column()
     for name, value in rows:
-        table.add_row(name, value)
+        table.add_row(Text(name), value)
     return table
 
 

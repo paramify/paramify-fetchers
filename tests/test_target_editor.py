@@ -120,6 +120,10 @@ async def _open_targets(app, pilot):
     await pilot.pause()
 
 
+def _cells(table, row: int) -> list:
+    return [cell.plain for cell in table.get_row_at(row)]
+
+
 def test_t_opens_the_targets_table_with_a_row_per_target(tmp_path, run_tui):
     manifest, name, fields = _fanout_manifest(tmp_path)
 
@@ -127,7 +131,7 @@ def test_t_opens_the_targets_table_with_a_row_per_target(tmp_path, run_tui):
         await _open_targets(app, pilot)
         assert isinstance(app.screen, TargetsModal)
         table = app.screen.query_one("#targets-table", DataTable)
-        rows = [table.get_row_at(i) for i in range(table.row_count)]
+        rows = [_cells(table, i) for i in range(table.row_count)]
         return rows
 
     rows = run_tui(body, manifest)
@@ -142,7 +146,7 @@ def test_unset_fields_render_as_a_dash_not_an_empty_cell(tmp_path, run_tui):
     async def body(app, pilot):
         await _open_targets(app, pilot)
         table = app.screen.query_one("#targets-table", DataTable)
-        return list(table.get_row_at(0))
+        return _cells(table, 0)
 
     row = run_tui(body, manifest)
     # every column is populated text; the columns this fetcher leaves unset show —
@@ -279,7 +283,7 @@ def test_t_on_the_second_of_two_entries_edits_only_its_targets(tmp_path, run_tui
         await pilot.pause()
         assert isinstance(app.screen, TargetsModal)
         table = app.screen.query_one("#targets-table", DataTable)
-        rows = [list(table.get_row_at(i)) for i in range(table.row_count)]
+        rows = [_cells(table, i) for i in range(table.row_count)]
         assert len(rows) == 1 and "other-entry" in rows[0]
         await pilot.press("e")
         await pilot.pause()
