@@ -29,6 +29,7 @@ from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Label, Static
@@ -849,8 +850,8 @@ class ValidatorsPage(Vertical):
         tracked = self._tracked(item)
         self._shown = list(item["available"])
         self._want_results(item)
-        right.border_title = f"{item['name']}  ·  {item['ref']}" + (
-            f"  ·  [{palette.ORANGE}]community fetcher[/]" if item.get("source") == "community" else "")
+        community = f"  ·  [{palette.ORANGE}]community fetcher[/]" if item.get("source") == "community" else ""
+        right.border_title = Content.from_markup(f"$name  ·  $ref{community}", name=item["name"], ref=item["ref"])
         self._rows = []
         for source in ORDER:
             group = [v for v in self._shown if v.source == source]

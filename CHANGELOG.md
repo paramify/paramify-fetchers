@@ -186,6 +186,10 @@ schemas and the `paramify` CLI — not the internal code.
   check works for each fetcher that names a target field in `output.path`, as `splunk_search_<name>.json`.
 - **An overwritten issue report is not uploaded.** When a later target writes over a report, the run drops the first
   target's record, because the file holds other rows, and no cycle closes on that run.
+- **The terminal UI shows names, values and errors exactly as written.** Text from manifests, Paramify workspaces,
+  fetchers and error messages could be read as console markup, so a `[` in it could disappear, change the styling or
+  stop the screen from drawing. Tables, notifications, dialogs, form labels, the settings buttons, panel titles, the
+  header and the catalog now treat that text as plain text.
 - **Splunk README: a step-by-step access guide.** `fetchers/splunk/README.md` now shows how to create the role, user and
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
@@ -206,6 +210,12 @@ schemas and the `paramify` CLI — not the internal code.
   `management_plane_forbidden_by_connection_vaults`. `management_plane_status` reads `failed` when ARM's list failed
   for any other reason, a vault firewall included; those runs still fail. An `id:` exclusion for one key or secret
   matches whichever plane listed it. Adds the `azure-keyvault-secrets` dependency.
+- **Two IAM role validators on `EVD-IAM-ROLE-DETAIL` are stricter.** `iam_role_no_admin_equivalent_grant` now counts
+  any action made only of wildcards (`*:*` as well as `*`), and an Allow with `NotAction` on Resource `*` or with
+  `NotResource`. `NotAction` in a Deny, on named resources or in the permissions boundary is not counted.
+  `iam_role_trust_requires_external_id` now reads the `sts:ExternalId` condition key in the trust policy only, not the
+  same text in a tag or another policy. **A role that passed before can now fail**, for example one with
+  `PowerUserAccess`. Run `paramify validators sync --update` to update validators already in a workspace.
 - **`aws_alb_waf_coverage` 0.2.0 confirms each ALB's Web ACL from both sides.** For each attached Web ACL it also
   calls `list-resources-for-web-acl`, so each ALB's new `ListedByWebAcl` says whether its Web ACL lists it back, and
   each Web ACL gains `LoadBalancers`, the ALBs it lists. New summary fields count the ALBs and internet-facing ALBs
@@ -242,6 +252,10 @@ schemas and the `paramify` CLI — not the internal code.
   created within the configured window cannot have been inactive for the full window. A successful read
   of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require
   sufficient sign-in history, and unknown creation times stay unknown.
+- **Ids in Paramify API paths are always encoded.** Assessment, job, batch, evidence, script and validator ids, and
+  the ids that tags are added to, are percent-encoded as a single path segment. An empty id, `.` or `..` is refused
+  before any request is sent. Valid ids are sent as before. This covers the client, the artifact list and
+  `paramify_validator_results` 0.1.2.
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
   Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
   `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0

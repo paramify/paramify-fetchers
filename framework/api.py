@@ -88,7 +88,7 @@ from framework.issue_reports import (
 )
 from framework.issue_reports import read_index as read_issue_report_index
 from framework.issue_reports import record_outputs as record_issue_reports
-from framework.paramify.client import ApiError
+from framework.paramify.client import ApiError, path_id
 from framework.paramify.connection import client_for, open_workspace
 from framework.paramify.connection import settings as paramify_settings
 from framework.paramify.pipelines import (
@@ -4122,7 +4122,11 @@ def list_artifacts(evidence_set_id: str) -> List[dict]:
     first. `download_url` is a presigned S3 link that expires in about an hour,
     so it is fetched, not stored.
     """
-    payload = _workspace_get(f"{_EVIDENCE_SETS_PATH}/{evidence_set_id}/artifacts")
+    try:
+        segment = path_id(evidence_set_id)
+    except ApiError as e:
+        raise RuntimeError(str(e)) from e
+    payload = _workspace_get(f"{_EVIDENCE_SETS_PATH}/{segment}/artifacts")
     raw = payload.get("artifacts", []) if isinstance(payload, dict) else payload
 
     artifacts = []
