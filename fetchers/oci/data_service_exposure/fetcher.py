@@ -2,7 +2,7 @@
 """OCI Autonomous Databases, DB systems, File Storage and Integration instances: who can reach them, and whose key encrypts them."""
 # Ported from Prowler's OCI database, filestorage and integration checks (Apache-2.0,
 # prowler/providers/oraclecloud/services/{database,filestorage,integration}, commit 5fe1a67); the departures are
-# listed in fetchers/oci/README.md.
+# listed in fetchers/oci/DETAILS.md.
 
 import logging
 import os

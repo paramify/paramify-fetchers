@@ -2,7 +2,7 @@
 """OCI compute instances: metadata endpoint, boot integrity, in-transit encryption, agent state, and VNIC exposure."""
 # Ported from Prowler's OCI compute checks (Apache-2.0,
 # prowler/providers/oraclecloud/services/compute, commit 5fe1a67); the departures are
-# listed in fetchers/oci/README.md.
+# listed in fetchers/oci/DETAILS.md.
 
 import logging
 import os

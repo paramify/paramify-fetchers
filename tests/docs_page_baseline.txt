@@ -7,7 +7,6 @@ cornerstone
 crowdstrike
 datadog
 fedramp_marketplace
-gcp
 github
 gitlab
 istio
@@ -18,7 +17,6 @@ knowbe4
 kubernetes
 loki
 nist_cmvp
-oci
 openscap
 paramify
 qualys
