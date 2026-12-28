@@ -1,5 +1,5 @@
 name: sentinelone_activities
-version: 0.1.0
+version: 0.1.1
 description: Pulls SentinelOne activity records for a curated set of FedRAMP-relevant activity types and summarizes by type, time, and description.
 category: sentinelone
 
