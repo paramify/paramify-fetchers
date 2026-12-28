@@ -7,7 +7,6 @@ crowdstrike
 datadog
 fedramp_marketplace
 github
-gitlab
 istio
 jira
 k8s
