@@ -3,7 +3,6 @@
 alertmanager
 checkov
 cornerstone
-crowdstrike
 datadog
 fedramp_marketplace
 istio
