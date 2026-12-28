@@ -20,6 +20,15 @@ schemas and the `paramify` CLI — not the internal code.
   and service messages before it scans.
   Three validators check that every host passes, that every endpoint was tested and offers no TLS 1.1 or older, and that
   the protocol fields are present. Maps to KSI-SVC-SIN.
+- **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
+  unresolved and in-progress threats and cloud-detection alerts, and records the age of each. The new `summary` counts
+  those awaiting review within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those
+  with no readable timestamp. In-progress alerts are counted on their own and are never overdue. Alert status changes
+  and analyst verdicts are collected as activities and listed on their own. A count whose call failed is `null` and the
+  run exits 1. **Check your token:** it must now also read threats and cloud-detection (STAR) alerts, or a run that
+  passes today exits 1. An empty activity list now reads `status: success`, not `partial_or_empty`, and `api_failures`
+  is now under `metadata`. Two validators on `EVD-S1-ACTIVITY` check for overdue alerts and missing timestamps, and
+  `collection_succeeded` now covers the set.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
@@ -235,6 +244,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **A Datadog key with a line break in it, or a space or tab at its start, is no longer written to the evidence.**
+  `requests` refuses such a key and quotes it in the error, and all 13 Datadog fetchers copied that error into the
+  evidence file. The run still fails, and the reason now says to check the credential for a line break. **If a Datadog
+  run failed with an error that says `in header value` or `Invalid header value`, replace that key.** It can be in that
+  run's evidence, failure reason, run metadata and log. Delete the run's folder, any log you saved, and any copy of the
+  evidence in Paramify: a failed run's evidence is uploaded unless `skip_failed` is set.
 - **Significant change descriptions are read in linear time, and a malformed package URI no longer ends the run.** The
   Markdown parser shared by `github_significant_change_notifications` 0.2.2, `gitlab_significant_change_notifications`
   0.1.3, `gitlab_merge_request_summary`, `gitlab_incidents` and `gitlab_access_tickets` could take minutes on a
