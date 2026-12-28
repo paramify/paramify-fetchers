@@ -23,6 +23,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
+  DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
+  target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`
+  record for each vault with its lock settings, and a `Backup_Job` record for each backup job AWS Backup still lists
+  (the last 30 days, every state). A failed call sets `metadata.partial_failure` and adds an entry to
+  `metadata.api_failures`. The new permissions are listed under Changed.
 - **`web_tls_scan` 0.1.0: the TLS grade of each public host.** Scans every host in `WEB_TLS_SCAN_HOSTS` with
   the Qualys SSL Labs API v4 (`EVD-WEB-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
   known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
@@ -222,6 +228,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
+  `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
+  `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
+  fails the run without them.
 - **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
   stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
