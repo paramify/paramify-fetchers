@@ -1,0 +1,2136 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "kms_keys": {
+      "object": []
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 0,
+      "readable_keys": 0,
+      "unreadable_keys": 0,
+      "rotated_keys": 0,
+      "rotation_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "kms_keys": {
+      "object": [
+       {
+        "key_id": "b",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/b",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"b\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled"
+       },
+       {
+        "key_id": "a",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/a",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": false,
+        "rotation_status": "disabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"a\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "AWS",
+        "deletion_status": "not_scheduled"
+       },
+       {
+        "key_id": "hsm",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/hsm",
+        "key_state": "PendingDeletion",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": false,
+        "rotation_status": "disabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"hsm\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_CLOUDHSM",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "scheduled_can_be_cancelled",
+        "custom_key_store_id": "cks-1",
+        "cloud_hsm_cluster_id": "cluster-1",
+        "deletion_date": "2026-12-30T10:00:00+00:00"
+       },
+       {
+        "key_id": "imported",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/imported",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": false,
+        "rotation_status": "disabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"imported\"}",
+         "PolicyName": "default"
+        },
+        "origin": "EXTERNAL",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled",
+        "expiration_model": "KEY_MATERIAL_EXPIRES",
+        "valid_to": "2027-06-01T00:00:00+00:00"
+       },
+       {
+        "key_id": "primary",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/primary",
+        "key_state": "PendingReplicaDeletion",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"primary\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "scheduled_can_be_cancelled",
+        "pending_deletion_window_in_days": 0
+       }
+      ]
+     },
+     "custom_key_stores": [
+      {
+       "custom_key_store_id": "cks-1",
+       "name": "hsm",
+       "type": "AWS_CLOUDHSM",
+       "cloud_hsm_cluster_id": "cluster-1",
+       "connection_state": "FAILED",
+       "connection_error_code": "INSUFFICIENT_CLOUDHSM_HSMS"
+      },
+      {
+       "custom_key_store_id": "cks-2",
+       "name": ""
+      }
+     ],
+     "config_rule": {
+      "ComplianceByConfigRules": [
+       {
+        "ConfigRuleName": "cmk",
+        "Compliance": {
+         "ComplianceType": "NON_COMPLIANT",
+         "ComplianceContributorCount": {
+          "CappedCount": 2,
+          "CapExceeded": false
+         }
+        }
+       }
+      ]
+     },
+     "summary": {
+      "total_keys": 5,
+      "readable_keys": 5,
+      "unreadable_keys": 0,
+      "rotated_keys": 2,
+      "rotation_percentage": 40
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "hsm"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "imported"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "primary"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "a",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "b",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "hsm",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "imported",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "primary",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "hsm"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "imported"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "primary"
+    }
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "two_of_three": {
+  "exit": 0,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "kms_keys": {
+      "object": [
+       {
+        "key_id": "a",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/a",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"a\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled"
+       },
+       {
+        "key_id": "b",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/b",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"b\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled"
+       },
+       {
+        "key_id": "c",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/c",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": false,
+        "rotation_status": "disabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"c\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled"
+       }
+      ]
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 3,
+      "readable_keys": 3,
+      "unreadable_keys": 0,
+      "rotated_keys": 2,
+      "rotation_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "c"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "a",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "b",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "c",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "c"
+    }
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "kms_keys": {
+      "object": [
+       {
+        "key_id": "bare",
+        "key_arn": "Unknown",
+        "key_state": "Unknown",
+        "key_usage": "Unknown",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {},
+        "origin": null,
+        "key_manager": null,
+        "deletion_status": "not_scheduled",
+        "collection_error": "call failed on GetKeyPolicy"
+       },
+       {
+        "key_id": "none",
+        "key_arn": "Unknown",
+        "key_state": "Unknown",
+        "key_usage": "Unknown",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {},
+        "origin": null,
+        "key_manager": null,
+        "deletion_status": null,
+        "custom_key_store_id": null,
+        "cloud_hsm_cluster_id": null,
+        "deletion_date": null,
+        "pending_deletion_window_in_days": null,
+        "expiration_model": null,
+        "valid_to": null,
+        "collection_error": "call failed on GetKeyPolicy"
+       },
+       {
+        "key_id": "no-metadata",
+        "key_arn": "Unknown",
+        "key_state": "Unknown",
+        "key_usage": "Unknown",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {},
+        "origin": null,
+        "key_manager": null,
+        "deletion_status": null,
+        "custom_key_store_id": null,
+        "cloud_hsm_cluster_id": null,
+        "deletion_date": null,
+        "pending_deletion_window_in_days": null,
+        "expiration_model": null,
+        "valid_to": null,
+        "collection_error": "call failed on DescribeKey; call failed on GetKeyPolicy"
+       }
+      ]
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 3,
+      "readable_keys": 3,
+      "unreadable_keys": 0,
+      "rotated_keys": 3,
+      "rotation_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "bare"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "no-metadata"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "none"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "bare",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "no-metadata",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "none",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "bare"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "no-metadata"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "none"
+    }
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "blank_values": {
+  "exit": 0,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "kms_keys": {
+      "object": [
+       {
+        "key_id": "a",
+        "key_arn": "aaaaaaaaaaaaaaaaaaaa",
+        "key_state": "",
+        "key_usage": "",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"a\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled",
+        "custom_key_store_id": "",
+        "cloud_hsm_cluster_id": ""
+       }
+      ]
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 1,
+      "readable_keys": 1,
+      "unreadable_keys": 0,
+      "rotated_keys": 1,
+      "rotation_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "a",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "blank_rotation": {
+  "exit": 0,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "kms_keys": {
+      "object": [
+       {
+        "key_id": "a",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/a",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": null,
+        "rotation_status": "unreadable",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"a\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled",
+        "collection_error": "call failed on GetKeyRotationStatus"
+       },
+       {
+        "key_id": "b",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/b",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"b\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled"
+       }
+      ]
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 2,
+      "readable_keys": 1,
+      "unreadable_keys": 1,
+      "rotated_keys": 1,
+      "rotation_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "a",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "b",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "key_denied": {
+  "exit": 0,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "kms_keys": {
+      "object": [
+       {
+        "key_id": "a",
+        "key_arn": "Unknown",
+        "key_state": "Unknown",
+        "key_usage": "Unknown",
+        "rotation_enabled": null,
+        "rotation_status": "unreadable",
+        "key_policy": {},
+        "origin": null,
+        "key_manager": null,
+        "deletion_status": null,
+        "custom_key_store_id": null,
+        "cloud_hsm_cluster_id": null,
+        "deletion_date": null,
+        "pending_deletion_window_in_days": null,
+        "expiration_model": null,
+        "valid_to": null,
+        "collection_error": "AccessDeniedException on DescribeKey; AccessDeniedException on GetKeyRotationStatus; AccessDeniedException on GetKeyPolicy"
+       },
+       {
+        "key_id": "b",
+        "key_arn": "Unknown",
+        "key_state": "Unknown",
+        "key_usage": "Unknown",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"b\"}",
+         "PolicyName": "default"
+        },
+        "origin": null,
+        "key_manager": null,
+        "deletion_status": null,
+        "custom_key_store_id": null,
+        "cloud_hsm_cluster_id": null,
+        "deletion_date": null,
+        "pending_deletion_window_in_days": null,
+        "expiration_model": null,
+        "valid_to": null,
+        "collection_error": "AccessDeniedException on DescribeKey"
+       },
+       {
+        "key_id": "c",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/c",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": null,
+        "rotation_status": "unreadable",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"c\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled",
+        "collection_error": "KMSInvalidStateException on GetKeyRotationStatus"
+       },
+       {
+        "key_id": "d",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/d",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": false,
+        "rotation_status": "disabled",
+        "key_policy": {},
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled",
+        "collection_error": "AccessDeniedException on GetKeyPolicy"
+       }
+      ]
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 4,
+      "readable_keys": 2,
+      "unreadable_keys": 2,
+      "rotated_keys": 1,
+      "rotation_percentage": 50
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "c"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "d"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "a",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "b",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "c",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "d",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "c"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "d"
+    }
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_key_unreadable": {
+  "exit": 1,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "kms:GetKeyRotationStatus",
+       "type": "partial_failure",
+       "message": "aws kms get-key-rotation-status failed for all 2 key(s)"
+      }
+     ]
+    },
+    "results": {
+     "kms_keys": {
+      "object": [
+       {
+        "key_id": "a",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/a",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": null,
+        "rotation_status": "unreadable",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"a\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled",
+        "collection_error": "AccessDeniedException on GetKeyRotationStatus"
+       },
+       {
+        "key_id": "b",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/b",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": null,
+        "rotation_status": "unreadable",
+        "key_policy": {},
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled",
+        "collection_error": "AccessDeniedException on GetKeyRotationStatus; AccessDeniedException on GetKeyPolicy"
+       }
+      ]
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 2,
+      "readable_keys": 0,
+      "unreadable_keys": 2,
+      "rotated_keys": 0,
+      "rotation_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws kms get-key-rotation-status failed for all 2 key(s)"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "a",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "b",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "key_unreachable": {
+  "exit": 0,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": {
+     "kms_keys": {
+      "object": [
+       {
+        "key_id": "a",
+        "key_arn": "Unknown",
+        "key_state": "Unknown",
+        "key_usage": "Unknown",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"a\"}",
+         "PolicyName": "default"
+        },
+        "origin": null,
+        "key_manager": null,
+        "deletion_status": null,
+        "custom_key_store_id": null,
+        "cloud_hsm_cluster_id": null,
+        "deletion_date": null,
+        "pending_deletion_window_in_days": null,
+        "expiration_model": null,
+        "valid_to": null,
+        "collection_error": "Could not connect to the endpoint URL: \"https://kms.us-gov-west-1.amazonaws.com\" on DescribeKey"
+       },
+       {
+        "key_id": "b",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/b",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"b\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled"
+       }
+      ]
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 2,
+      "readable_keys": 2,
+      "unreadable_keys": 0,
+      "rotated_keys": 2,
+      "rotation_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "a",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "b",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "b"
+    }
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "kms:ListKeys",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListKeys operation: example message"
+      }
+     ]
+    },
+    "results": {
+     "kms_keys": {
+      "object": []
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 0,
+      "readable_keys": 0,
+      "unreadable_keys": 0,
+      "rotated_keys": 0,
+      "rotation_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws kms list-keys failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "kms:ListKeys",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListKeys operation: example message"
+      }
+     ]
+    },
+    "results": {
+     "kms_keys": {
+      "object": []
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 0,
+      "readable_keys": 0,
+      "unreadable_keys": 0,
+      "rotated_keys": 0,
+      "rotation_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws kms list-keys failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stores_denied": {
+  "exit": 1,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "kms:DescribeCustomKeyStores",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the DescribeCustomKeyStores operation: example message"
+      }
+     ]
+    },
+    "results": {
+     "kms_keys": {
+      "object": [
+       {
+        "key_id": "a",
+        "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/a",
+        "key_state": "Enabled",
+        "key_usage": "ENCRYPT_DECRYPT",
+        "rotation_enabled": true,
+        "rotation_status": "enabled",
+        "key_policy": {
+         "Policy": "{\"Statement\": \"a\"}",
+         "PolicyName": "default"
+        },
+        "origin": "AWS_KMS",
+        "key_manager": "CUSTOMER",
+        "deletion_status": "not_scheduled"
+       }
+      ]
+     },
+     "custom_key_stores": null,
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 1,
+      "readable_keys": 1,
+      "unreadable_keys": 0,
+      "rotated_keys": 1,
+      "rotation_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws kms describe-custom-key-stores failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "describe_key",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "get_key_policy",
+    "us-gov-west-1",
+    {
+     "KeyId": "a",
+     "PolicyName": "default"
+    }
+   ],
+   [
+    "kms",
+    "get_key_rotation_status",
+    "us-gov-west-1",
+    {
+     "KeyId": "a"
+    }
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stores_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "kms:DescribeCustomKeyStores",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the DescribeCustomKeyStores operation: example message"
+      }
+     ]
+    },
+    "results": {
+     "kms_keys": {
+      "object": []
+     },
+     "custom_key_stores": null,
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 0,
+      "readable_keys": 0,
+      "unreadable_keys": 0,
+      "rotated_keys": 0,
+      "rotation_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws kms describe-custom-key-stores failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stores_without_a_list": {
+  "exit": 1,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "kms:DescribeCustomKeyStores",
+       "type": "partial_failure",
+       "message": "aws kms describe-custom-key-stores failed"
+      }
+     ]
+    },
+    "results": {
+     "kms_keys": {
+      "object": []
+     },
+     "custom_key_stores": null,
+     "config_rule": null,
+     "summary": {
+      "total_keys": 0,
+      "readable_keys": 0,
+      "unreadable_keys": 0,
+      "rotated_keys": 0,
+      "rotation_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws kms describe-custom-key-stores failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "rule_denied": {
+  "exit": 1,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "kms:ListKeys",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListKeys operation: example message"
+      }
+     ]
+    },
+    "results": {
+     "kms_keys": {
+      "object": []
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 0,
+      "readable_keys": 0,
+      "unreadable_keys": 0,
+      "rotated_keys": 0,
+      "rotation_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws kms list-keys failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_kms_key_rotation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "results": {
+     "kms_keys": {
+      "object": []
+     },
+     "custom_key_stores": [],
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 0,
+      "readable_keys": 0,
+      "unreadable_keys": 0,
+      "rotated_keys": 0,
+      "rotation_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_compliance_by_config_rule",
+    "us-gov-west-1",
+    {
+     "ConfigRuleNames": [
+      "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+     ]
+    }
+   ],
+   [
+    "kms",
+    "describe_custom_key_stores",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "kms",
+    "list_keys",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_kms_key_rotation_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "kms:DescribeCustomKeyStores",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "kms:ListKeys",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "results": {
+     "kms_keys": {
+      "object": []
+     },
+     "custom_key_stores": null,
+     "config_rule": {
+      "ComplianceByConfigRules": []
+     },
+     "summary": {
+      "total_keys": 0,
+      "readable_keys": 0,
+      "unreadable_keys": 0,
+      "rotated_keys": 0,
+      "rotation_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "2 AWS API failure(s); first: aws kms describe-custom-key-stores failed; aws kms list-keys failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

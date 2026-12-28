@@ -2,68 +2,18 @@
 
 Before 0.3.0 the evidence held only each user's groups and each group's
 attached policies, so a user with AdministratorAccess attached directly looked the same
-as a user with no privilege. The tests run the real fetcher against a fake `aws`.
+as a user with no privilege. The tests run the real fetcher against a fake AWS.
 """
 from __future__ import annotations
 
-import json
-import os
-import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-FETCHER = REPO_ROOT / "fetchers" / "aws" / "iam_users_groups" / "fetcher.sh"
+pytest.importorskip("boto3")
 
-pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)]
-
-# Answers with the raw API shape and applies the name:path pairs of --query itself,
-# so a field the query does not ask for does not reach the fetcher. Each list is
-# stored as pages. The CLI joins the pages unless a paging option stops it.
-FAKE_AWS = r"""
-import json, os, re, sys
-args = sys.argv[1:]
-op = " ".join(args[:2])
-with open(os.environ["FAKE_AWS_LOG"], "a") as f:
-    f.write(" ".join(args) + "\n")
-state = json.load(open(os.environ["FAKE_AWS_STATE"]))
-if op in state["denied"]:
-    sys.stderr.write("An error occurred (AccessDenied) when calling the " + op + " operation: not authorized\n")
-    sys.exit(254)
-def joined(name):
-    pages = state[name]
-    if {"--no-paginate", "--max-items"} & set(args):
-        pages = pages[:1]
-    return [item for page in pages for item in page]
-query = args[args.index("--query") + 1] if "--query" in args else ""
-def project(name):
-    fields = re.search(name + r"\[\*\]\.\{([^}]*)\}", query).group(1)
-    pairs = [pair.split(":") for pair in fields.split(",")]
-    return [{key: item.get(path) for key, path in pairs} for item in joined(name)]
-if op == "sts get-caller-identity":
-    out = {"Account": "111111111111", "Arn": "arn:aws:iam::111111111111:role/example-reader"}
-elif op == "iam list-users":
-    out = project("Users")
-elif op == "iam list-groups":
-    out = project("Groups")
-elif op == "iam get-account-authorization-details":
-    out = {"Users": project("UserDetailList"), "Groups": project("GroupDetailList")}
-elif op == "iam list-access-keys":
-    out = [["AKIAEXAMPLE", "Active", "2026-01-01T00:00:00+00:00"]]
-elif op == "iam list-mfa-devices":
-    out = []
-elif op == "iam get-login-profile":
-    sys.stderr.write("An error occurred (NoSuchEntity) when calling the GetLoginProfile operation: none\n")
-    sys.exit(254)
-else:
-    sys.exit("fake aws: no response for " + op)
-print(json.dumps(out))
-"""
+from tests import aws_parity  # noqa: E402
+from tests.aws_fake import on  # noqa: E402
 
 DOCUMENT = {"Version": "2012-10-17", "Statement": [
     {"Effect": "Allow", "Action": "secretsmanager:GetSecretValue", "Resource": "*"}]}
@@ -88,27 +38,22 @@ def _new(user: dict) -> list:
     return [user[k] for k in NEW_KEYS]
 
 
-def _run(tmp_path: Path, state: dict) -> tuple[int, dict, list[str], dict | None]:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    exe = bin_dir / "aws"
-    exe.write_text(f"#!{sys.executable}{FAKE_AWS}")
-    exe.chmod(0o755)
-    state_file = tmp_path / "state.json"
-    state_file.write_text(json.dumps({"denied": []} | state))
-    log, status, evidence = tmp_path / "calls.log", tmp_path / "status.json", tmp_path / "evidence"
-    env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")} | {
-        "PATH": f"{bin_dir}:{os.environ['PATH']}",
-        "FAKE_AWS_STATE": str(state_file),
-        "FAKE_AWS_LOG": str(log),
-        "FETCHER_STATUS_FILE": str(status),
-        "EVIDENCE_DIR": str(evidence),
-    }
-    # cwd is tmp_path so the fetcher's `[ -f .env ]` never sources the repo's.
-    r = subprocess.run(["bash", str(FETCHER)], cwd=tmp_path, env=env, capture_output=True, text=True)
-    (out,) = evidence.glob("*.json")
-    reported = json.loads(status.read_text()) if status.exists() else None
-    return r.returncode, json.loads(out.read_text())["results"], log.read_text().splitlines(), reported
+def _run(tmp_path: Path, state: dict) -> tuple[int, dict, int, dict | None]:
+    def pages(operation: str, *keys: str) -> dict:
+        if operation in state.get("denied", []):
+            return on("iam", operation, error="AccessDenied")
+        count = max(len(state[key]) for key in keys)
+        return on("iam", operation, *({k: state[k][i] for k in keys if i < len(state[k])} for i in range(count)))
+
+    run = aws_parity.run_python("iam_users_groups", aws_parity.case(
+        pages("list_users", "Users"), pages("list_groups", "Groups"),
+        pages("get_account_authorization_details", "UserDetailList", "GroupDetailList"),
+        on("iam", "list_access_keys", {"AccessKeyMetadata": [
+            {"AccessKeyId": "AKIAEXAMPLE", "Status": "Active", "CreateDate": "2026-01-01T00:00:00+00:00"}]}),
+        on("iam", "list_mfa_devices", {"MFADevices": []}),
+        on("iam", "get_login_profile", error="NoSuchEntity")), tmp_path)
+    (evidence,) = run["files"].values()
+    return run["exit"], evidence["results"], run["calls"], run["failure"]
 
 
 def test_direct_policies_and_boundary_are_kept_from_every_page(tmp_path):
@@ -138,12 +83,12 @@ def test_direct_policies_and_boundary_are_kept_from_every_page(tmp_path):
     assert (readers["Policies"], readers["InlinePolicies"]) == (
         [], [{"PolicyName": "read", "PolicyDocument": DOCUMENT}])
     # Four calls for the account and three for each user, as before.
-    assert len(calls) == 4 + 3 * 3
+    assert calls == 4 + 3 * 3
 
 
 def test_denied_details_read_as_null_and_fail_the_run(tmp_path):
     code, results, _, reported = _run(tmp_path, GROUPS | {
-        "denied": ["iam get-account-authorization-details"],
+        "denied": ["get_account_authorization_details"],
         "Users": [[_user("example-direct")]],
         "UserDetailList": [[]],
     })

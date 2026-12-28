@@ -6,19 +6,19 @@ policy could not be read, so most of these tests are about that difference.
 from __future__ import annotations
 
 import json
-import shutil
+from pathlib import Path
 
 import pytest
 
-from tests.aws_cli_fake import IDENTITY, IDENTITY_RULE, run_fetcher
+pytest.importorskip("boto3")
 
-pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)]
+from tests import aws_parity  # noqa: E402
+from tests.aws_fake import IDENTITY, on  # noqa: E402
 
+FETCHER = "secrets_manager_rotation"
 PREFIX = f"arn:aws-us-gov:secretsmanager:us-gov-west-1:{IDENTITY['Account']}:secret:"
-DENIED = ("An error occurred (AccessDeniedException) when calling the GetResourcePolicy operation: "
-          "not authorized to perform: secretsmanager:GetResourcePolicy")
+DENIED = {"error": "AccessDeniedException", "message": "not authorized to perform: secretsmanager:GetResourcePolicy"}
+POLICY = ("secretsmanager", "get_resource_policy")
 
 
 def _secret(name: str, **extra) -> dict:
@@ -39,15 +39,11 @@ def _policy_rule(name: str, policy: dict | str | None) -> dict:
     body = {"ARN": PREFIX + name, "Name": name}
     if policy is not None:
         body["ResourcePolicy"] = policy if isinstance(policy, str) else json.dumps(policy)
-    return {"match": ["secretsmanager get-resource-policy", PREFIX + name], "body": body}
+    return on(*POLICY, body, when={"SecretId": PREFIX + name})
 
 
 def _list_rules(*pages: list[dict]) -> list[dict]:
-    """The real CLI merges every page unless the caller turns paging off."""
-    return [IDENTITY_RULE,
-            {"match": ["secretsmanager list-secrets", "--no-paginate"], "body": pages[0]},
-            {"match": ["secretsmanager list-secrets", "--max-items"], "body": pages[0]},
-            {"match": ["secretsmanager list-secrets"], "body": [s for page in pages for s in page]}]
+    return [on("secretsmanager", "list_secrets", *({"SecretList": page} for page in pages))]
 
 
 ROTATED = _secret("rotated", RotationEnabled=True, RotationRules={"AutomaticallyAfterDays": 30},
@@ -55,7 +51,19 @@ ROTATED = _secret("rotated", RotationEnabled=True, RotationRules={"Automatically
                   OwningService="rds", PrimaryRegion="us-gov-west-1")
 
 
-def _by_name(run) -> dict:
+class _Run:
+    """One run of the fetcher: its evidence, the operations it called and what it reported."""
+
+    def __init__(self, tmp_path: Path, rules: list[dict]) -> None:
+        tmp_path.mkdir(exist_ok=True)
+        outcome = aws_parity.run_python(FETCHER, aws_parity.case(*rules), tmp_path)
+        self.exit, self.stderr, self.status = outcome["exit"], outcome["stderr"], outcome["failure"]
+        self.requests, self.called = outcome["requests"], {operation for _, operation, *_ in outcome["requests"]}
+        (self.evidence,) = outcome["files"].values()
+        self.metadata = self.evidence["metadata"]
+
+
+def _by_name(run: _Run) -> dict:
     return {r["name"]: r for r in run.evidence["results"]}
 
 
@@ -65,8 +73,8 @@ def test_each_policy_shows_who_can_read_the_secret(tmp_path):
     rules = _list_rules([ROTATED, _secret("open")], [_secret("shared"), _secret("plain")]) + [
         _policy_rule("rotated", None), _policy_rule("open", wildcard),
         _policy_rule("shared", other_account), _policy_rule("plain", None)]
-    run = run_fetcher("secrets_manager_rotation", tmp_path, rules)
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _Run(tmp_path, rules)
+    assert run.exit == 0, run.stderr
 
     assert run.evidence["results"][0] == {
         "arn": PREFIX + "rotated", "name": "rotated", "rotation_enabled": True, "rotation_interval_days": 30,
@@ -85,21 +93,21 @@ def test_each_policy_shows_who_can_read_the_secret(tmp_path):
 
 def test_no_secret_value_description_or_tag_is_read(tmp_path):
     rules = _list_rules([ROTATED]) + [_policy_rule("rotated", None)]
-    run = run_fetcher("secrets_manager_rotation", tmp_path, rules)
+    run = _Run(tmp_path, rules)
     assert run.evidence["results"][0]["has_resource_policy"] is False
-    assert {c.split()[1] for c in run.calls} == {"get-caller-identity", "list-secrets", "get-resource-policy"}
+    assert run.called == {"get_caller_identity", "list_secrets", "get_resource_policy"}
     # Secrets scheduled for deletion stay out, as list-secrets leaves them out by default.
-    assert not run.called("--include-planned-deletion")
+    assert not any("IncludePlannedDeletion" in asked for *_, asked in run.requests)
     assert "not collected" not in json.dumps(run.evidence)
 
 
 def test_a_denied_policy_read_is_null_and_not_the_same_as_no_policy(tmp_path):
     rules = _list_rules([ROTATED, _secret("denied"), _secret("open")]) + [
         _policy_rule("rotated", None),
-        {"match": ["get-resource-policy", PREFIX + "denied"], "error": DENIED},
+        on(*POLICY, when={"SecretId": PREFIX + "denied"}, **DENIED),
         _policy_rule("open", _policy(_statement("*")))]
-    run = run_fetcher("secrets_manager_rotation", tmp_path, rules)
-    assert run.proc.returncode == 1 and run.status["code"] == "not_authorized"
+    run = _Run(tmp_path, rules)
+    assert run.exit == 1 and run.status["code"] == "not_authorized"
     secrets = _by_name(run)
     assert secrets["denied"]["has_resource_policy"] is None and secrets["denied"]["resource_policy"] is None
     assert secrets["rotated"]["has_resource_policy"] is False
@@ -114,32 +122,32 @@ def test_a_denied_policy_read_is_null_and_not_the_same_as_no_policy(tmp_path):
 @pytest.mark.parametrize("document", ["{not json", '"a string"'])
 def test_a_policy_that_is_not_a_json_object_is_a_failure(tmp_path, document):
     rules = _list_rules([_secret("odd")]) + [_policy_rule("odd", document)]
-    run = run_fetcher("secrets_manager_rotation", tmp_path, rules)
-    assert run.proc.returncode == 1
+    run = _Run(tmp_path, rules)
+    assert run.exit == 1
     assert run.evidence["results"][0]["has_resource_policy"] is None
     assert "no readable policy document" in run.metadata["api_failures"][0]["message"]
 
 
 def test_an_account_with_no_secrets_succeeds(tmp_path):
-    run = run_fetcher("secrets_manager_rotation", tmp_path, _list_rules([]))
-    assert run.proc.returncode == 0, run.proc.stderr
+    run = _Run(tmp_path, _list_rules([]))
+    assert run.exit == 0, run.stderr
     assert run.evidence["results"] == [] and run.metadata["partial_failure"] is False
 
 
 def test_a_denied_list_still_writes_evidence(tmp_path):
-    rules = [IDENTITY_RULE, {"match": ["list-secrets"], "error": DENIED.replace("GetResourcePolicy", "ListSecrets")}]
-    run = run_fetcher("secrets_manager_rotation", tmp_path, rules)
-    assert run.proc.returncode == 1
+    rules = [on("secretsmanager", "list_secrets", error="AccessDeniedException")]
+    run = _Run(tmp_path, rules)
+    assert run.exit == 1
     assert run.evidence["results"] == []
     assert [f["operation"] for f in run.metadata["api_failures"]] == ["secretsmanager:ListSecrets"]
 
 
 def test_policies_larger_than_an_argument_list_are_kept(tmp_path):
-    # Policies go through files: 120 secrets at about 18 KB each is over 2 MB.
+    # 120 secrets at about 18 KB each is over 2 MB.
     names = [f"secret-{i}" for i in range(120)]
     big = [_statement({"AWS": f"arn:aws-us-gov:iam::222222222222:role/example-{i}"}) for i in range(120)]
     rules = _list_rules([_secret(n) for n in names]) + [
-        {"match": ["get-resource-policy"], "body": {"ResourcePolicy": json.dumps(_policy(*big))}}]
-    run = run_fetcher("secrets_manager_rotation", tmp_path, rules)
-    assert run.proc.returncode == 0, run.proc.stderr
+        on(*POLICY, {"ResourcePolicy": json.dumps(_policy(*big))})]
+    run = _Run(tmp_path, rules)
+    assert run.exit == 0, run.stderr
     assert all(len(r["resource_policy"]["Statement"]) == 120 for r in run.evidence["results"])

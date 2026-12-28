@@ -1,0 +1,792 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": false,
+      "RootHardwareMFA": false
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": true,
+      "RootHardwareMFA": true
+     },
+     "users": [
+      {
+       "UserName": "alice",
+       "MFAEnabled": true,
+       "MFADevices": [
+        {
+         "SerialNumber": "arn:aws-us-gov:iam::111122223333:u2f/user/alice/key-1",
+         "EnableDate": "2026-01-02T00:00:00+00:00",
+         "Type": "fido"
+        },
+        {
+         "SerialNumber": "arn:aws-us-gov:iam::111122223333:mfa/alice",
+         "EnableDate": "2026-01-02T00:00:00+00:00",
+         "Type": "virtual"
+        },
+        {
+         "SerialNumber": "GAHT12345678",
+         "EnableDate": "2026-01-02T00:00:00+00:00",
+         "Type": "hardware"
+        },
+        {
+         "SerialNumber": "arn:aws-us-gov:iam::111122223333:sms-mfa/alice",
+         "EnableDate": "2026-01-02T00:00:00+00:00",
+         "Type": "unknown"
+        },
+        {
+         "SerialNumber": "",
+         "EnableDate": "2026-01-02T00:00:00+00:00",
+         "Type": "unknown"
+        }
+       ]
+      },
+      {
+       "UserName": "bob",
+       "MFAEnabled": false,
+       "MFADevices": []
+      },
+      {
+       "UserName": "carol",
+       "MFAEnabled": true,
+       "MFADevices": [
+        {
+         "SerialNumber": "arn:aws-us-gov:iam::111122223333:u2f/user/:mfa/key",
+         "EnableDate": "2026-01-02T00:00:00+00:00",
+         "Type": "fido"
+        },
+        {
+         "SerialNumber": "x-arn:aws:iam::1:mfa/x",
+         "EnableDate": "2026-01-02T00:00:00+00:00",
+         "Type": "hardware"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "alice"
+    }
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "carol"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_device_fields": {
+  "exit": 0,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": true,
+      "RootHardwareMFA": true
+     },
+     "users": [
+      {
+       "UserName": "alice",
+       "MFAEnabled": true,
+       "MFADevices": [
+        {
+         "SerialNumber": null,
+         "EnableDate": null,
+         "Type": "unknown"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "alice"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "root_virtual_device": {
+  "exit": 0,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": true,
+      "RootHardwareMFA": false
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "root_virtual_device_not_enabled": {
+  "exit": 0,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": false,
+      "RootHardwareMFA": false
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "root_device_name_is_a_suffix": {
+  "exit": 0,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": true,
+      "RootHardwareMFA": true
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "summary_without_mfa": {
+  "exit": 0,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": false,
+      "RootHardwareMFA": false
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "summary_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": false,
+      "RootHardwareMFA": false
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam get-account-summary failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "virtual_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": true,
+      "RootHardwareMFA": true
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam list-virtual-mfa-devices failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "users_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": true,
+      "RootHardwareMFA": true
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam list-users failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_user_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": true,
+      "RootHardwareMFA": true
+     },
+     "users": [
+      {
+       "UserName": "alice",
+       "MFAEnabled": true,
+       "MFADevices": [
+        {
+         "SerialNumber": "GAHT1",
+         "EnableDate": "2026-01-02T00:00:00+00:00",
+         "Type": "hardware"
+        }
+       ]
+      },
+      {
+       "UserName": "carol",
+       "MFAEnabled": false,
+       "MFADevices": []
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws iam list-mfa-devices (bob) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "alice"
+    }
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "bob"
+    }
+   ],
+   [
+    "iam",
+    "list_mfa_devices",
+    "aws-us-gov-global",
+    {
+     "UserName": "carol"
+    }
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "all_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": false,
+      "RootHardwareMFA": false
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "4 AWS API failure(s); first: aws sts get-caller-identity failed; aws iam get-account-summary failed; aws iam list-virtual-mfa-devices failed(+1 more)"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_iam_mfa_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "root_account": {
+      "RootMFAEnabled": false,
+      "RootHardwareMFA": false
+     },
+     "users": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_account_summary",
+    "aws-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_users",
+    "aws-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_virtual_mfa_devices",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

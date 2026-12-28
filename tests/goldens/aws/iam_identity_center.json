@@ -1,0 +1,525 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_iam_identity_center_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "iam_providers": {
+      "saml": [],
+      "oidc": []
+     },
+     "identity_center": {
+      "instances": [],
+      "permission_sets": []
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_saml_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sso-admin",
+    "list_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_iam_identity_center_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "iam_providers": {
+      "saml": [
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:saml-provider/Okta",
+        "Details": null
+       },
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:saml-provider/Entra",
+        "Details": null
+       }
+      ],
+      "oidc": [
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:oidc-provider/github",
+        "Details": null
+       },
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:oidc-provider/eks",
+        "Details": null
+       }
+      ]
+     },
+     "identity_center": {
+      "instances": [],
+      "permission_sets": []
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "iam",
+    "get_open_id_connect_provider",
+    "aws-us-gov-global",
+    {
+     "OpenIDConnectProviderArn": "arn:aws-us-gov:iam::111122223333:oidc-provider/eks"
+    }
+   ],
+   [
+    "iam",
+    "get_open_id_connect_provider",
+    "aws-us-gov-global",
+    {
+     "OpenIDConnectProviderArn": "arn:aws-us-gov:iam::111122223333:oidc-provider/github"
+    }
+   ],
+   [
+    "iam",
+    "get_saml_provider",
+    "aws-us-gov-global",
+    {
+     "SAMLProviderArn": "arn:aws-us-gov:iam::111122223333:saml-provider/Entra"
+    }
+   ],
+   [
+    "iam",
+    "get_saml_provider",
+    "aws-us-gov-global",
+    {
+     "SAMLProviderArn": "arn:aws-us-gov:iam::111122223333:saml-provider/Okta"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_saml_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sso-admin",
+    "list_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_identity_center_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "iam_providers": {
+      "saml": [],
+      "oidc": []
+     },
+     "identity_center": {
+      "instances": [],
+      "permission_sets": []
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws iam list-saml-providers failed; aws iam list-open-id-connect-providers failed; aws sso-admin list-instances failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_saml_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sso-admin",
+    "list_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "saml_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_identity_center_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "iam_providers": {
+      "saml": [],
+      "oidc": [
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:oidc-provider/github",
+        "Details": null
+       },
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:oidc-provider/eks",
+        "Details": null
+       }
+      ]
+     },
+     "identity_center": {
+      "instances": [],
+      "permission_sets": []
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam list-saml-providers failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_open_id_connect_provider",
+    "aws-us-gov-global",
+    {
+     "OpenIDConnectProviderArn": "arn:aws-us-gov:iam::111122223333:oidc-provider/eks"
+    }
+   ],
+   [
+    "iam",
+    "get_open_id_connect_provider",
+    "aws-us-gov-global",
+    {
+     "OpenIDConnectProviderArn": "arn:aws-us-gov:iam::111122223333:oidc-provider/github"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_saml_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sso-admin",
+    "list_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "oidc_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_identity_center_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "iam_providers": {
+      "saml": [
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:saml-provider/Okta",
+        "Details": null
+       },
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:saml-provider/Entra",
+        "Details": null
+       }
+      ],
+      "oidc": []
+     },
+     "identity_center": {
+      "instances": [],
+      "permission_sets": []
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws iam list-open-id-connect-providers failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_saml_provider",
+    "aws-us-gov-global",
+    {
+     "SAMLProviderArn": "arn:aws-us-gov:iam::111122223333:saml-provider/Entra"
+    }
+   ],
+   [
+    "iam",
+    "get_saml_provider",
+    "aws-us-gov-global",
+    {
+     "SAMLProviderArn": "arn:aws-us-gov:iam::111122223333:saml-provider/Okta"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_saml_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sso-admin",
+    "list_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_provider_denied": {
+  "exit": 1,
+  "files": {
+   "aws_iam_identity_center_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "iam_providers": {
+      "saml": [
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:saml-provider/Okta",
+        "Details": null
+       },
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:saml-provider/Entra",
+        "Details": null
+       }
+      ],
+      "oidc": [
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:oidc-provider/github",
+        "Details": null
+       },
+       {
+        "Arn": "arn:aws-us-gov:iam::111122223333:oidc-provider/eks",
+        "Details": null
+       }
+      ]
+     },
+     "identity_center": {
+      "instances": [],
+      "permission_sets": []
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws iam get-saml-provider (arn:aws-us-gov:iam::111122223333:saml-provider/Okta) failed; aws iam get-open-id-connect-provider (arn:aws-us-gov:iam::111122223333:oidc-provider/eks) failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "get_open_id_connect_provider",
+    "aws-us-gov-global",
+    {
+     "OpenIDConnectProviderArn": "arn:aws-us-gov:iam::111122223333:oidc-provider/eks"
+    }
+   ],
+   [
+    "iam",
+    "get_open_id_connect_provider",
+    "aws-us-gov-global",
+    {
+     "OpenIDConnectProviderArn": "arn:aws-us-gov:iam::111122223333:oidc-provider/github"
+    }
+   ],
+   [
+    "iam",
+    "get_saml_provider",
+    "aws-us-gov-global",
+    {
+     "SAMLProviderArn": "arn:aws-us-gov:iam::111122223333:saml-provider/Entra"
+    }
+   ],
+   [
+    "iam",
+    "get_saml_provider",
+    "aws-us-gov-global",
+    {
+     "SAMLProviderArn": "arn:aws-us-gov:iam::111122223333:saml-provider/Okta"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_saml_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sso-admin",
+    "list_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_iam_identity_center_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "iam_providers": {
+      "saml": [],
+      "oidc": []
+     },
+     "identity_center": {
+      "instances": [],
+      "permission_sets": []
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws sso-admin list-instances failed"
+  },
+  "requests": [
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_saml_providers",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
