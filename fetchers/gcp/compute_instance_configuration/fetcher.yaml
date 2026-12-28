@@ -1,5 +1,5 @@
 name: gcp_compute_instance_configuration
-version: 0.1.1
+version: 0.2.0
 description: >
   For each Compute Engine instance in the project, reports the per-instance
   hardening posture: Shielded VM (secure boot, vTPM, integrity monitoring),
@@ -8,7 +8,11 @@ description: >
   forwarding, block-project-ssh-keys, the attached service account and its OAuth
   scopes (the default service account with cloud-platform being the classic
   finding), public-IP presence, and deletion protection. Also reports the
-  project-wide metadata defaults those instance settings inherit from.
+  project-wide metadata defaults those instance settings inherit from, the image
+  each boot disk was created from (name, project, family, creation time, age in
+  days, deprecation state), whether the instance carries a container declaration
+  and the image it names, whether a startup script or cloud-init user data is set
+  (presence only), and sole-tenant node affinity.
 category: gcp
 
 supports_targets: true
@@ -51,4 +55,43 @@ evidence_set:
   instructions: >
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/compute_instance_configuration/fetcher.py. Google Cloud client library calls: compute
     instances.aggregatedList(), projects.get() for the project-wide metadata
-    defaults instances inherit. One evidence file per project.
+    defaults instances inherit, disks.aggregatedList() to find what each boot
+    disk was created from (IAM permission compute.disks.list), and images.get()
+    once for each distinct source image (IAM permission compute.images.get on the
+    image's project, which for a public image such as cos-cloud is Google's).
+    One evidence file per project.
+    Boot image: boot_image and boot_image_project come from the boot disk's
+    sourceImage; boot_image_family, boot_image_creation_timestamp and
+    boot_image_deprecation_state come from the image. boot_image_age_days is the
+    whole days between the image's creation time and the collection time.
+    boot_image_deprecated is true when the image's deprecation state is
+    DEPRECATED, OBSOLETE or DELETED, and false when the image was read and has
+    none of them. boot_image_status says how far the lookup got: read,
+    no_boot_disk, boot_disk_not_found, no_source_image (the disk was created from
+    a snapshot or another disk, or its image was since deleted), not_readable (the
+    image is in another project and the read was refused; recorded in
+    metadata.skipped_calls and not a failure), not_found (the image no longer
+    exists), failed, or not_collected (the disk list could not be read). The age
+    is null unless the status is read. A refused image read inside the target
+    project, and a refused disk list, fail the run.
+    Workload start: container_declaration_present is true when the instance has
+    the gce-container-declaration metadata key, which the Compute Engine container
+    startup agent read to launch a container (Google stopped this for new
+    instances on 2026-07-31). container_images is the image of each container in
+    that declaration; nothing else in it is read, and no environment variable
+    name or value is written. container_declaration_parsed is false when the key
+    is present and no image could be read from it. startup_script_present is
+    true when the instance, or the project it inherits from, sets startup-script
+    or startup-script-url (startup_script_source says which);
+    cloud_init_user_data_present is true when the instance sets user-data.
+    These three are presence only: the script and the data are never read, so
+    they do not show what the script runs. sole_tenant is true when the instance
+    has node affinity rules (node_affinities), which pin it to sole-tenant nodes.
+    Summary fields added in 0.2.0: boot_disks_readable (false if the disk list
+    failed), instances_by_boot_image_family (count per image project/family,
+    unknown for the part not read), boot_image_read_instances,
+    boot_image_unknown_instances (status other than read),
+    oldest_boot_image_age_days (null when no image was read),
+    deprecated_boot_image_instances, container_declaration_instances,
+    startup_script_instances, cloud_init_user_data_instances,
+    sole_tenant_instances.
