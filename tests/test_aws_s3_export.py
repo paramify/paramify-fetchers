@@ -6,94 +6,23 @@ No real AWS credentials used. All S3 calls are answered by a fake client.
 from __future__ import annotations
 
 import hashlib
-import importlib.util
-import io
 import json
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from datetime import timedelta
 
 import pytest
 
 # boto3 is in the optional "aws" extra, which the CI test job does not install.
 pytest.importorskip("boto3")
-from botocore.exceptions import ClientError, EndpointConnectionError, NoCredentialsError  # noqa: E402
+from botocore.exceptions import EndpointConnectionError, NoCredentialsError  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location(
-    "s3_export_fetcher", ROOT / "fetchers/aws/s3_export/fetcher.py"
-)
-fetcher = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(fetcher)
+from tests.aws_s3_fake import FakeS3, client_error, load_fetcher, set_target  # noqa: E402
 
-NOW = datetime.now(timezone.utc)
-
-
-class FakeS3:
-    """Answers list_objects_v2 (through a paginator) and get_object from a dict of key -> (body, age)."""
-
-    def __init__(self, objects=None, error=None, page_size=2):
-        self.objects = {
-            k: (body.encode() if isinstance(body, str) else body, NOW - age)
-            for k, (body, age) in (objects or {}).items()
-        }
-        self.error = error
-        self.page_size = page_size
-        self.gets = []
-
-    def get_paginator(self, name):
-        assert name == "list_objects_v2"
-        return self
-
-    def paginate(self, Bucket, Prefix):
-        if self.error:
-            raise self.error
-        keys = sorted(k for k in self.objects if k.startswith(Prefix))
-        for i in range(0, max(len(keys), 1), self.page_size):
-            chunk = keys[i : i + self.page_size]
-            yield (
-                {
-                    "Contents": [
-                        {
-                            "Key": k,
-                            "Size": len(self.objects[k][0]),
-                            "LastModified": self.objects[k][1],
-                            "ETag": '"abc"',
-                        }
-                        for k in chunk
-                    ]
-                }
-                if chunk
-                else {}
-            )
-
-    def get_object(self, Bucket, Key):
-        self.gets.append(Key)
-        body, modified = self.objects[Key]
-        return {"Body": io.BytesIO(body), "LastModified": modified, "ETag": '"abc"'}
-
-
-def client_error(code, status):
-    return ClientError(
-        {
-            "Error": {"Code": code, "Message": code},
-            "ResponseMetadata": {"HTTPStatusCode": status},
-        },
-        "ListObjectsV2",
-    )
+fetcher = load_fetcher("s3_export")
 
 
 @pytest.fixture
 def target(monkeypatch):
-    for env in (
-        "S3_EXPORT_PATTERN",
-        "S3_EXPORT_FORMAT",
-        "S3_EXPORT_MAX_MB",
-        "S3_EXPORT_TITLE",
-    ):
-        monkeypatch.delenv(env, raising=False)
-    monkeypatch.setenv("S3_EXPORT_NAME", "scans")
-    monkeypatch.setenv("S3_EXPORT_BUCKET", "exports")
-    monkeypatch.setenv("S3_EXPORT_PREFIX", "tool/scans/")
+    set_target(monkeypatch)
     return monkeypatch
 
 

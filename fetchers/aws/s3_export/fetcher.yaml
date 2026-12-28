@@ -89,6 +89,7 @@ evidence_set:
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/s3_export/fetcher.py
 
     Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/s3_files.py — finds the newest matching file under the prefix and reads it
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides whether the result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner

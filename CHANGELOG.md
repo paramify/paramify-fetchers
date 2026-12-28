@@ -12,6 +12,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_s3_inventory`, `aws_s3_vulnerability_report` and `aws_s3_nessus_report` 0.1.0: S3 exports for Paramify
+  pipelines.** The S3 versions of the Splunk data feeds, for a tool that writes exports to a bucket. Each target is one
+  prefix, and the newest file under it is read. `aws_s3_inventory` turns a CSV, JSON Lines or JSON asset list into
+  inventory records, with `unique_asset_identifier` from the target's `id_field` and its own evidence set
+  `EVD-S3-INVENTORY-{name}` (ID scheme `s3-export-id`); a record with no ID or a duplicate ID withholds every record.
+  The two report fetchers send the scanner's CSV or `.nessus` file byte for byte to a vulnerability assessment, one
+  assessment per target. They are two fetchers because the uploader's content type and Paramify's parser follow the
+  declared format. A report is not sent when it is empty (it would close every open issue) unless `allow_empty` is
+  set, when it is cut off or not the right format, or when it is older than `max_age_hours`. `aws_s3_export` now
+  reads S3 through the same shared module (`fetchers/aws/_shared/s3_files.py`), with no change to its evidence.
+
 - **`aws_s3_export` 0.1.0: the newest file under an S3 prefix, as evidence.** For a tool that the runner can't
   reach but that writes exports to a bucket on a schedule. Each target is one prefix with its own evidence set,
   `EVD-S3-EXPORT-{name}`, in the same way as `servicenow_scripted_rest`. The evidence holds the file (JSON as JSON,

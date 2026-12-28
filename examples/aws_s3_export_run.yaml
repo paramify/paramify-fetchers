@@ -1,4 +1,4 @@
-# Exports read from S3: each target is one prefix with its own evidence set.
+# Exports read from S3: each target is one prefix, read for its newest file.
 # See fetchers/aws/s3_export/README.md for the IAM policy.
 #
 # The fetcher uses the AWS credential chain: a role where the runner is
@@ -25,3 +25,31 @@ run:
           bucket: ${env:EXPORT_BUCKET}
           prefix: endpoint-protection/computers/
           max_mb: 50
+
+    # An asset list for an inventory pipeline: one evidence set per target.
+    - use: aws_s3_inventory
+      targets:
+        - name: endpoint-agents                # EVD-S3-INVENTORY-ENDPOINT-AGENTS
+          bucket: ${env:EXPORT_BUCKET}
+          prefix: endpoint-protection/computers/
+          pattern: "*.csv"
+          id_field: HostID
+          asset_type: endpoint
+          max_age_hours: 48
+
+    # Scan reports for vulnerability assessments. Before you send them, give each
+    # target its assessment:
+    #   paramify assessments select aws_s3_vulnerability_report --target scanner-vulns
+    #   paramify assessments select aws_s3_nessus_report --target scanner-nessus
+    - use: aws_s3_vulnerability_report
+      targets:
+        - name: scanner-vulns
+          bucket: ${env:EXPORT_BUCKET}
+          prefix: scanner/vuln-detail/
+          max_age_hours: 96
+    - use: aws_s3_nessus_report
+      targets:
+        - name: scanner-nessus
+          bucket: ${env:EXPORT_BUCKET}
+          prefix: scanner/nessus/
+          max_age_hours: 96
