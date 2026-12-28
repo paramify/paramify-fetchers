@@ -138,12 +138,13 @@ SCANNER_GROUPS = [{"id": f"sds-g{g}", "type": "sensitive_data_scanner_group", "a
                                          for i in range(g * 3, g * 3 + 3)]}}} for g in range(2)]
 
 
-def log_counts() -> list:
+def log_counts(by_hour: bool) -> list:
     """Logs by source, as the aggregate call groups them: one source stopped sending 50 hours ago."""
     hour = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    return [{"by": {"source": source}, "computes": {"c0": 10 * hours, "c1": [
+    return [{"by": {"source": source}, "computes": {"c0": [
         {"time": (hour - timedelta(hours=last + h)).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "value": 10}
-        for h in range(hours)]}} for source, last, hours in [("nginx", 1, 40), ("cloudtrail", 1, 90), ("vault", 50, 5)]]
+        for h in range(hours)] if by_hour else 10 * hours}}
+        for source, last, hours in [("nginx", 1, 40), ("cloudtrail", 1, 90), ("vault", 50, 5)]]
 
 
 class Response:
@@ -269,7 +270,11 @@ def fake_datadog(scenario: str, calls: dict):
         if path == "/api/v2/integrations":
             return failure(0) or records(0, {"data": INTEGRATIONS})
         if path == "/api/v2/logs/analytics/aggregate" and method == "POST":
-            return failure(0) or records(0, {"data": {"buckets": [] if empty else log_counts()}, "meta": {"status": "done"}})
+            kinds = {c.get("type", "total") for c in (json or {})["compute"]}
+            if len(kinds) > 1:
+                return Response(400, {"errors": ["Unexpected timeseries query with non timeseries computes"]})
+            return failure(0) or records(0, {"data": {"buckets": [] if empty else log_counts(kinds == {"timeseries"})},
+                                             "meta": {"status": "done"}})
         if path == "/api/v2/sensitive-data-scanner/config":
             named = [] if empty else [{"id": g["id"], "type": g["type"]} for g in SCANNER_GROUPS]
             return failure(0) or records(0, {"data": {"id": "sds", "relationships": {"groups": {"data": named}}},

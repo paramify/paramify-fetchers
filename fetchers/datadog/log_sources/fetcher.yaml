@@ -82,10 +82,11 @@ evidence_set:
 
     Commands Executed:
     - GET /api/v2/integrations — which integrations are installed, and which of those Datadog labels as able to collect logs
-    - POST /api/v2/logs/analytics/aggregate — how many logs each source sent in the window, in total and by hour
+    - POST /api/v2/logs/analytics/aggregate — how many logs each source sent in the window
+    - POST /api/v2/logs/analytics/aggregate — the same window again, counted by hour, to find the last hour each source sent a log
     - GET /api/v1/logs/config/indexes — how long each index keeps logs, to tell whether the counts cover the whole window
 
-    Output: datadog_log_sources.json — each log source with its log count, the last hour it sent a log and whether it has gone quiet, each installed integration, and each index with how much of the window was counted. No log content is read or kept. The counts are of logs in the indexes' Standard Tier: logs an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted. A count fails the run, and its figures are null, if Datadog didn't finish it or if its pages overlap. If the hourly counts don't add up to the total, or are not an hour apart (which is also how hours without a log look if Datadog leaves them out), the totals stand and when a source last sent a log is null. One source, integration or index that can't be read also fails the run: the others are kept, and the figures that need it are null.
+    Output: datadog_log_sources.json — each log source with its log count, the last hour it sent a log and whether it has gone quiet, each installed integration, and each index with how much of the window was counted. No log content is read or kept. The counts are of logs in the indexes' Standard Tier: logs an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted. A count fails the run, and its figures are null, if Datadog didn't finish it or if its pages overlap. The hourly counts are read after the totals, so logs can arrive in between: a source's hourly counts can pass its total, and a source that only the hourly counts show is counted from them. If the hourly read fails, the run fails, the totals stand and when a source last sent a log is null. The same figures are null, and the run succeeds, if a source's hourly counts are missing or fall short of its total, or if the counts can't be shown to be an hour apart. Datadog leaves out hours without a log, so that can happen when no source logged in two hours running. One source, integration or index that can't be read also fails the run: the others are kept, and the figures that need it are null.
 
     Summary fields:
 

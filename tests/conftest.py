@@ -426,7 +426,8 @@ def run_datadog(monkeypatch, tmp_path):
     """Run a Datadog fetcher's main() against canned replies and return (exit code, evidence, status file, requests).
 
     `routes` maps "GET /api/..." to a reply: a body, a (status, body) pair, an exception to raise, or a
-    function of (params, json) returning one of those. A request with no route fails the test."""
+    function of (params, json) returning one of those. A request with no route fails the test.
+    A log count that asks for a total and a timeseries at once is refused, as Datadog refuses it."""
     import requests
 
     class Reply:
@@ -452,6 +453,8 @@ def run_datadog(monkeypatch, tmp_path):
             if route not in routes:
                 unrouted.append(route)
                 raise AssertionError(f"no route for {route}")
+            if len({c.get("type", "total") for c in (json or {}).get("compute") or []}) > 1:
+                return Reply(400, {"errors": ["Unexpected timeseries query with non timeseries computes"]})
             reply = routes[route](params, json) if callable(routes[route]) else routes[route]
             if isinstance(reply, Exception):
                 raise reply
