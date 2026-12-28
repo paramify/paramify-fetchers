@@ -1,5 +1,5 @@
 name: crowdstrike_hosts
-version: 0.1.0
+version: 0.2.0
 description: >-
   Pulls the CrowdStrike Falcon managed host inventory (one record per endpoint
   with the sensor installed) and summarizes platform, OS, sensor version,
@@ -48,13 +48,25 @@ config_schema:
     env: CROWDSTRIKE_STALE_HOST_DAYS
     default: 30
     description: Days without check-in before a host counts as stale in the summary.
+  host_filter:
+    type: string
+    required: false
+    env: CROWDSTRIKE_HOST_FILTER
+    description: >-
+      Any Falcon Query Language (FQL) expression, to collect only the hosts that
+      match it. Filter on any host property Falcon supports (platform, host type,
+      hostname, domain, tags, cloud provider, last seen) and combine conditions
+      with + (and) or , (or), for example
+      platform_name:'Windows'+product_type_desc:'Server'. Unset collects every
+      host. Syntax: https://developer.crowdstrike.com/api-reference/falcon-query-language/#using-fql-in-a-filter
 
 evidence_set:
   reference_id: EVD-CS-HOSTS
   name: CrowdStrike Falcon Managed Hosts
   instructions: >-
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/crowdstrike/hosts/fetcher.py. Authenticates at POST /oauth2/token, enumerates host IDs
-    via GET /devices/queries/devices-scroll/v1 (offset-token pagination), and
+    via GET /devices/queries/devices-scroll/v1 (offset-token pagination, narrowed
+    by the host_filter FQL expression when one is set), and
     resolves them in batches of 100 via POST /devices/entities/devices/v2.
     Summarizes platform, product type, OS build, sensor version, reduced
     functionality mode, and hosts not seen within the staleness window.

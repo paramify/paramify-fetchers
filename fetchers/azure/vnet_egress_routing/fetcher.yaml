@@ -1,5 +1,5 @@
 name: azure_vnet_egress_routing
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows where each subnet's and network interface's Internet-bound traffic goes: through a firewall or appliance, a gateway, a NAT gateway, a black hole or Azure's default outbound access.
 category: azure

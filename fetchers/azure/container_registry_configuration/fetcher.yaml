@@ -1,5 +1,5 @@
 name: azure_container_registry_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether each container registry blocks the shared admin account and anonymous pulls, is reachable only privately, and sends its audit logs somewhere.
 category: azure

@@ -255,7 +255,6 @@ def _onboarding(monkeypatch, workspaces) -> list:
 def _rest_env(monkeypatch, tmp_path, patterns, client=None):
     tmp_path.mkdir(parents=True, exist_ok=True)
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: object())
     if client is not None:
         monkeypatch.setattr(azure_rest, "AzureRestClient", lambda cred, session=None: client)

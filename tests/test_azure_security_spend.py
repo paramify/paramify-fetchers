@@ -118,7 +118,6 @@ def env(monkeypatch, tmp_path):
     models.QueryRequest = lambda **kw: SimpleNamespace(**kw)
     models.QueryRequestOptions = lambda **kw: SimpleNamespace(**kw)
     monkeypatch.setitem(sys.modules, "azure.mgmt.resourcegraph.models", models)
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     sleeps: list = []
     monkeypatch.setattr(azure_rest.time, "sleep", sleeps.append)
     monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", SUB)

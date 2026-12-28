@@ -1,5 +1,5 @@
 name: azure_network_traffic_activity
-version: 0.1.0
+version: 0.1.2
 description: >-
   Shows the network traffic actually seen over a window: flows to unexpected ports or new destinations, denied-flow spikes, Front Door requests, and requests reaching origins outside Front Door.
 category: azure

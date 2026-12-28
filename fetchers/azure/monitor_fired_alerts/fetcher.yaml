@@ -1,5 +1,5 @@
 name: azure_monitor_fired_alerts
-version: 0.3.0
+version: 0.3.2
 description: >-
   Lists every Azure Monitor alert fired in the last 30 days, who acknowledged and closed it and when, and how often each alert rule fired.
 category: azure

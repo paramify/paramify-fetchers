@@ -42,8 +42,8 @@ def _collect(*args: str) -> list:
     return [line for line in proc.stdout.splitlines() if "::" in line]
 
 
-def test_the_shards_run_every_test_once_and_keep_snapshots_whole():
-    count = 3  # TUI_SHARDS in .github/workflows/ci.yml
+@pytest.mark.parametrize("count", [3, 4])  # the tui job's shards on main and on a pull request
+def test_the_shards_run_every_test_once_and_keep_snapshots_whole(count):
     everything = _collect()
     shards = [_collect("--shard", f"{i}/{count}") for i in range(1, count + 1)]
 

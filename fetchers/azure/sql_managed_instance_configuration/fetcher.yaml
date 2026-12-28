@@ -1,5 +1,5 @@
 name: azure_sql_managed_instance_configuration
-version: 0.6.0
+version: 0.6.1
 description: >-
   Shows how each SQL Managed Instance is reached, signed in to and audited, its subnet's NSG rules and routes,
   its maintenance window and its sensitivity-labeled database columns.

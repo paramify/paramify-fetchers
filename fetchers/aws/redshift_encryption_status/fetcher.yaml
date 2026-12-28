@@ -1,5 +1,5 @@
 name: aws_redshift_encryption_status
-version: 0.2.0
+version: 0.2.1
 description: For each Redshift cluster, reports encryption at rest (Encrypted, KMS key) and in-transit enforcement (require_ssl parameter). Aggregates a per-account encryption-coverage percentage.
 category: aws
 

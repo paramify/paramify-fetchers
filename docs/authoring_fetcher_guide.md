@@ -83,6 +83,9 @@ evidence_set:
   instructions: |                         # plain text; layout below
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/okta/password_policy/fetcher.py
 
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
     Access: The Read-Only Administrator role in Okta.
 
     Commands Executed:
@@ -103,6 +106,46 @@ paramify describe <category>_<short_name>
 ```
 </details>
 
+### One evidence set for each target
+
+Usually all the targets of a fetcher send their evidence to the one evidence
+set. When each target collects a different thing, give each target its own set:
+put a target field in `reference_id` as `{field}`.
+
+```yaml
+evidence_set:
+  reference_id: EVD-SERVICENOW-{name}     # name is a required target field
+  name: ServiceNow {title|name}           # title if the target has one, else name
+```
+
+For a target named `priority cases`, the set is `EVD-SERVICENOW-PRIORITY-CASES`.
+In `reference_id`, the runner changes the value to upper case and changes each
+run of other characters than letters and digits to one hyphen. In `name`, the
+runner uses the value as written. `{a|b}` uses the first of the fields that has
+a value.
+
+Two targets that give the same set are refused by `paramify validate` and
+`paramify run`. Write `output.path` with the target field too, as
+`servicenow_scripted_rest_<name>.json`, and they also refuse two targets that
+give the same file. The fetcher must build that name the same way: each character
+other than A-Z, a-z, 0-9, `_` and `-` becomes `_`.
+
+An inventory fetcher can do this too. Paramify archives assets separately in each
+set, so one pipeline can be attached to the sets of all the targets. An
+issue-report fetcher has no evidence set. There, a target can have its own
+[assessment](pipelines_guide.md#one-assessment-for-each-target).
+
+The loader refuses the fetcher if `supports_targets` is not `true`, if it is an
+issue-report fetcher, if a placeholder is not a
+`target_schema` field, or if a `reference_id` placeholder has no required field.
+The runner refuses a target that cannot fill the set. A field in the set must
+have its value written in the manifest, not read from `${env:VAR}`, so that every
+tool that reads the manifest finds the same set.
+The target's value is then the identity of the set: if a user changes it, the
+evidence goes to a new set. Say this in the field's description. The
+[ServiceNow Scripted REST fetcher](../fetchers/servicenow/scripted_rest/fetcher.yaml)
+is an example.
+
 ### The `description` and `instructions` text
 
 Paramify shows both as plain text. Line breaks come through, but markdown and
@@ -121,6 +164,18 @@ set.
     `https://github.com/paramify/paramify-fetchers/blob/main/<tree>/<category>/<short_name>/<entry>`,
     where `<tree>` is `fetchers` or `comparators` — alone on its line, so a
     reader of the evidence set in Paramify can open the code.
+  - **Shared code:** (evidence fetchers only; an issue report has no evidence set) right after Script, when the entry reaches a file under
+    `fetchers/_lib/` or a category's `_shared/` (by an import or a `source`
+    line, directly or through another shared file). One `- ` line per file: its
+    URL on GitHub, ` — `, and a few words on what it does for this fetcher.
+    The files the entry calls into come first, then the ones it only imports
+    (reached through other shared code, or imported with no call), so a reader
+    sees the code that acts on this evidence first. Almost every fetcher reaches
+    `fetchers/_lib/fetcher_status.py` through `report_failure`, so almost every
+    fetcher has this section.
+    `python tools/shared_code.py fetchers/<category>/<short_name>` prints the
+    lines in that order and keeps any words already written; write the words
+    after each new ` — `.
   - **Access:** the role or permission it needs, then any optional access and
     what reads as unknown without it ("Optional: …; without it, …"). Leave out
     how it signs in.
@@ -185,6 +240,12 @@ example. `tests/test_contracts.py` checks:
 
 A fetcher on `TEXT_FORMAT_PENDING` only needs instructions that open with the
 `Script:` URL, until its text is rewritten and it leaves the list.
+
+`tests/test_shared_code_lines.py` checks every fetcher's `Shared code:` lines
+against the files its entry really reaches, and fails on a missing, extra or
+misspelled one, or on lines out of the command's order. Issue reports are skipped, since they carry no evidence set. Fetchers that reached shared code before the check wait in
+`tests/shared_code_baseline.txt`, which only shrinks; a new fetcher is never
+added to it.
 
 ## 3. Write `fetcher.py` and smoke-test it
 

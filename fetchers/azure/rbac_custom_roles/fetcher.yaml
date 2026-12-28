@@ -1,5 +1,5 @@
 name: azure_rbac_custom_roles
-version: 0.4.0
+version: 0.4.1
 description: >-
   Lists every custom Azure role in the subscription with its permissions, flagging wildcards and permissions that let a holder grant itself more access.
 category: azure

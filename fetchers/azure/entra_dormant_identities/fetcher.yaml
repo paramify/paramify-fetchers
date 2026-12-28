@@ -1,5 +1,5 @@
 name: azure_entra_dormant_identities
-version: 0.3.0
+version: 0.3.2
 description: >-
   Shows whether any dormant, never-used, guest or deleted user or service principal still holds an Entra directory role or an Azure role in the subscription.
 category: azure

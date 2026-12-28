@@ -1,6 +1,6 @@
 name: aws_iam_roles
-version: 0.2.0
-description: Lists IAM roles with their trust policy, attached managed policies, instance profiles, and tags. Includes the account password policy. Honors EXCLUDE_AWS_MANAGED_ROLES=true to skip AWS-managed roles.
+version: 0.3.0
+description: Lists each IAM role with its trust policy, attached managed policies, inline policy documents, permissions boundary, instance profiles and tags, and shows the account password policy.
 category: aws
 
 supports_targets: true
@@ -42,4 +42,15 @@ ksis:
 evidence_set:
   reference_id: EVD-IAM-ROLES
   name: IAM Roles
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_roles/fetcher.sh. Commands executed: aws iam list-roles, aws iam get-account-authorization-details --filter Role, aws iam get-account-password-policy'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_roles/fetcher.sh
+
+    Access: iam:ListRoles, iam:GetAccountAuthorizationDetails and iam:GetAccountPasswordPolicy, all in the ReadOnlyAccess and SecurityAudit managed policies. Optional: sts:GetCallerIdentity; without it, the account ID and the caller ARN read as unknown.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account that the roles are in
+    - aws iam list-roles — the ARN, creation date, description, maximum session duration and trust policy of each role
+    - aws iam get-account-authorization-details --filter Role — the attached managed policies, inline policies, permissions boundary, instance profiles and tags of each role
+    - aws iam get-account-password-policy — the password policy of the account
+
+    Output: aws_iam_roles_<profile>.json — one record for each role, then one record for the account password policy. AttachedPolicies lists the name and ARN of each managed policy attached to the role, but not its permissions. InlinePolicies lists the name and the full policy document of each policy embedded in the role. An empty InlinePolicies list means that the role has no inline policy. HasPermissionsBoundary is true or false, and PermissionsBoundary holds the ARN of the boundary policy if there is one. A permissions boundary limits the permissions of the role and grants none. If InlinePolicies and HasPermissionsBoundary are null, the fetcher could not read them for that role.

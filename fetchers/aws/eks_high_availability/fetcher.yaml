@@ -1,5 +1,5 @@
 name: aws_eks_high_availability
-version: 0.1.0
+version: 0.1.1
 description: Collects EKS clusters with their subnet/availability-zone distribution and node-group configuration as evidence of EKS multi-AZ high availability.
 category: aws
 

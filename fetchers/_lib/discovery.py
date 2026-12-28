@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
 import requests
-from fetcher_status import report_failure
+from fetcher_status import error_text, report_failure
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -135,7 +135,7 @@ class HttpClient:
             try:
                 resp = self.session.get(url, headers=self.headers, params=params, timeout=self.timeout)
             except requests.RequestException as e:
-                raise CallFailed("error", f"request failed: {e}") from e
+                raise CallFailed("error", f"request failed: {error_text(e)}") from e
             if resp.status_code == 429 and wait is not None:
                 logger.warning("throttled on GET %s; retrying in %ss", path, wait)
                 time.sleep(wait)

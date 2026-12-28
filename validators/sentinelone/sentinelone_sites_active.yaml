@@ -1,0 +1,23 @@
+key: sentinelone_sites_active
+name: SentinelOne Active Sites Present
+type: AUTOMATED
+role: configuration
+statement: >-
+  Asserts that sentinelone_sites reports at least one SentinelOne site and that
+  every listed site is in the active state (active_sites equals total_sites),
+  substantiating that the SentinelOne tenant is provisioned and active. Does
+  not assert license expiration dates, endpoint coverage, or protection policy
+  settings.
+
+regex: '"total_sites":\s*(?<total_sites>[1-9][0-9]*)[\s\S]*?"active_sites":\s*(?<active_sites>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # total_sites
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }            # active_sites
+
+evidence_sets:
+  - EVD-S1-SITE

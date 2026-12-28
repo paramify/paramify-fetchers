@@ -1,0 +1,21 @@
+key: sentinelone_sites_remote_shell_disabled
+name: SentinelOne Sites Remote Shell Disabled
+type: AUTOMATED
+role: configuration
+statement: >-
+  Asserts that no SentinelOne site in sentinelone_sites reports a
+  remote_shell_availability value other than Disabled, restricting remote shell
+  access on managed endpoints. Because zero matches is the pass condition, this
+  validator relies on its integrity partner
+  sentinelone_sites_remote_shell_field_present to fail if the key is renamed or
+  omitted upstream. Does not assert per-policy allowRemoteShell flags.
+
+regex: '"remote_shell_availability":\s*"(?!Disabled")[^"]*"'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-S1-SITE

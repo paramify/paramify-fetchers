@@ -1,5 +1,5 @@
 name: azure_pim_activations
-version: 0.1.0
+version: 0.1.2
 description: >-
   Shows who activated or was assigned an Azure role through PIM, with justification, ticket, approval and outcome, and which activations are in force now.
 category: azure

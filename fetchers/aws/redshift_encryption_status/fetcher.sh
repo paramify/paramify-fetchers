@@ -30,9 +30,6 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_redshift_encryption_status.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_redshift_encryption_status_fail.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_redshift_encryption_status %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_redshift_encryption_status %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
@@ -50,7 +47,8 @@ jq -n \
 
 _ERR="$(mktemp -t aws_redshift_encryption_status_err.XXXXXX)"
 _PG_SSL_TSV="$(mktemp -t aws_redshift_encryption_status_pg.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ERR" "$_PG_SSL_TSV"' EXIT
+_PARAMETER_GROUP_NAMES="$(mktemp -t aws_redshift_encryption_status_parameter_group_names.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ERR" "$_PG_SSL_TSV" "$_PARAMETER_GROUP_NAMES"' EXIT
 # The list call already returns Encrypted, KmsKeyId and ClusterParameterGroups
 # for every cluster, so the per-cluster describe it replaced is gone.
 clusters=$(aws redshift describe-clusters --query "Clusters[*].{ClusterIdentifier:ClusterIdentifier,Encrypted:Encrypted,KmsKeyId:KmsKeyId,ParameterGroupName:ClusterParameterGroups[0].ParameterGroupName}" --output json 2>"$_ERR")
@@ -71,6 +69,7 @@ rm -f "$_ERR"
 # require_ssl is a parameter-group setting, so it is read once per distinct
 # group rather than once per cluster (clusters commonly share one group). A
 # group whose parameters cannot be read gives require_ssl false, as before.
+printf '%s' "$clusters" | jq -r '[.[]? | .ParameterGroupName // empty] | unique[]' > "$_PARAMETER_GROUP_NAMES"
 while read -r parameter_group_name; do
     [ -z "$parameter_group_name" ] && continue
     param_details=$(aws redshift describe-cluster-parameters --parameter-group-name "$parameter_group_name" 2>/dev/null)
@@ -80,7 +79,7 @@ while read -r parameter_group_name; do
     fi
     require_ssl=$(echo "$param_details" | jq -r '[.Parameters[]? | select((.ParameterName // "" | ascii_downcase) == "require_ssl") | .ParameterValue // ""] | (.[0] // "") | ascii_downcase == "true"')
     printf '%s\t%s\n' "$parameter_group_name" "$require_ssl" >> "$_PG_SSL_TSV"
-done < <(printf '%s' "$clusters" | jq -r '[.[]? | .ParameterGroupName // empty] | unique[]')
+done < "$_PARAMETER_GROUP_NAMES"
 
 printf '%s' "$clusters" | jq --slurpfile clusters /dev/stdin --rawfile pg_ssl "$_PG_SSL_TSV" --arg not_in_use "$service_not_in_use" '
     ($pg_ssl | split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] == "true")}) | add // {}) as $ssl

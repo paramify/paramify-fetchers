@@ -1,5 +1,5 @@
 name: splunk_index_activity
-version: 0.1.0
+version: 0.1.1
 description: >-
   Every index on a Splunk deployment, whether it holds data, and whether it is
   still receiving any.

@@ -111,8 +111,10 @@ def test_scoped_lookup_rejects_foreign_or_malformed_response(monkeypatch, return
 
 
 @pytest.mark.parametrize("flag, subscription", [("true", None), ("invalid", SUB)])
-def test_invalid_scope_stops_before_subscription_discovery_or_credentials(monkeypatch, flag, subscription):
+def test_invalid_scope_stops_before_subscription_discovery_or_credentials(monkeypatch, tmp_path, flag, subscription):
     native, _, _ = fixture(monkeypatch)
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    monkeypatch.setenv("FETCHER_STATUS_FILE", str(tmp_path / "status.json"))
     monkeypatch.setenv("AZURE_TARGET_SUBSCRIPTION_ONLY", flag)
     if subscription is None:
         monkeypatch.delenv("AZURE_SUBSCRIPTION_ID", raising=False)
@@ -123,10 +125,11 @@ def test_invalid_scope_stops_before_subscription_discovery_or_credentials(monkey
     monkeypatch.setattr(native, "resolve_subscription", discover)
     monkeypatch.setattr(native, "credential", credentials)
     monkeypatch.setattr(native, "load_dotenv", lambda: None)
-    with pytest.raises(ValueError, match="AZURE_TARGET_SUBSCRIPTION_ONLY|AZURE_SUBSCRIPTION_ID"):
-        native.main()
+    assert native.main() == 1
     discover.assert_not_called()
     credentials.assert_not_called()
+    status = json.loads((tmp_path / "status.json").read_text())
+    assert status["code"] == "bad_config" and "config AZURE_TARGET_SUBSCRIPTION_ONLY" in status["error"]
 
 
 @pytest.mark.parametrize("strict", [False, True])

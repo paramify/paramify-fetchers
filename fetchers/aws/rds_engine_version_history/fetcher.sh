@@ -19,9 +19,6 @@ _SNAPS="$(mktemp -t aws_rds_version_history_snaps.XXXXXX)"
 _RENDER="$(mktemp -t aws_rds_version_history_render.XXXXXX)"
 trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_SNAPS" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_rds_engine_version_history %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_rds_engine_version_history %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 record_failure() {
     local msg
     echo "$2" >> "$_FAILURE_LOG"

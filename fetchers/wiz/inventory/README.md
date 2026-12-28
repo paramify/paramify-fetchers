@@ -53,9 +53,9 @@ Wiz cloudResourcesV2 ──wiz_inventory──▶ wiz_inventory.json
    gives the parent component.
 3. Attach the pipeline to `EVD-WIZ-INVENTORY` (the set's **Pipelines** tab,
    **Manage Selection**), not to a new set.
-4. Leave the set's approval automatic and add no validators. `paramify upload`
-   sends the whole envelope in a batch that approves on submit, and the
-   pipeline runs when the batch approves.
+4. Leave the set's approval automatic. A validator on the set does not stop the
+   upload. `paramify upload` sends the whole envelope in a batch that approves
+   on submit, and the pipeline runs when the batch approves.
 
 ## Records
 

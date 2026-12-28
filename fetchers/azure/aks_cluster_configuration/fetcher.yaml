@@ -1,5 +1,5 @@
 name: azure_aks_cluster_configuration
-version: 0.8.0
+version: 0.8.1
 description: >-
   Shows whether each AKS cluster's API server is private or IP-restricted, who can sign in, and whether it has network policy, auto-upgrade, Defender and Azure Monitor.
 category: azure

@@ -55,6 +55,8 @@ from packaging.utils import canonicalize_name
 from framework import envgen, patterns, upload_config, yaml_io
 from framework import samples as _samples
 from framework.clock import utc_now
+from framework.code_stamp import CodeStamp
+from framework.code_stamp import stamp as code_stamp
 from framework.config_loader import discover_fetchers, discover_platforms
 from framework.contract import (
     SCHEDULE_FREQUENCIES,
@@ -74,16 +76,19 @@ from framework.contract import (
 from framework.custom_tags import category_display_names
 from framework.envelope import ENVELOPE_KEYS, is_enveloped, wrap_outputs
 from framework.issue_reports import (
+    ASSESSMENT_FIELDS,
     ASSESSMENT_ID_FIELD,
     ASSESSMENT_NAME_FIELD,
     CLOSE_CYCLE_FIELD,
     CLOSE_CYCLE_VALUES,
     ISSUE_REPORTS_DIR,
+    assessment_for,
     record_failed_entry,
+    target_label,
 )
 from framework.issue_reports import read_index as read_issue_report_index
 from framework.issue_reports import record_outputs as record_issue_reports
-from framework.paramify.client import ApiError
+from framework.paramify.client import ApiError, path_id
 from framework.paramify.connection import client_for, open_workspace
 from framework.paramify.connection import settings as paramify_settings
 from framework.paramify.pipelines import (
@@ -101,6 +106,7 @@ from framework.run_files import is_evidence_file
 from framework.runner import dependency_graph, manifest_loader
 from framework.secret_resolver import (
     env_var_name,
+    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
     view_runtime_value,
@@ -108,6 +114,13 @@ from framework.secret_resolver import (
 from framework.sync import upload as _sync_upload
 from framework.sync.model import Plan
 from framework.sync.providers.delivery_routing import PIPELINE_DIRECT
+from framework.sync.providers.desired import override_evidence_set
+from framework.targets import (
+    entry_evidence_sets,
+    resolved_target,
+    set_label,
+    target_collisions,
+)
 
 _STDERR_TAIL_CHARS = 4000
 
@@ -1338,8 +1351,6 @@ def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset(), read: 
     """What a pattern list holds, for a note: its patterns, or what the ${env:VAR} it reads holds now (with `read`). A
     variable validate refuses as a secret's (in `secret_vars`, or a credential-like name) is never read: its error says
     why."""
-    from framework.runner.executor import is_credential_env_name  # lazy: import cycle
-
     var = patterns.reference(value)
     if var is None:
         if patterns.reference_problem(value):
@@ -1361,10 +1372,7 @@ def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset(), read: 
 def _target_reference_notes(parsed, fetchers, platforms, structure: bool = False) -> List[str]:
     """One line naming the variables target values are read from, and how many targets read each. Only references
     validate accepts count: one it refuses is its error, not a value. `structure` reads no variable."""
-    from framework.runner.executor import (  # lazy: import cycle
-        resolved_target,
-        secret_env_vars,
-    )
+    from framework.runner.executor import secret_env_vars  # lazy: import cycle
 
     secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
     counts: Dict[str, int] = {}
@@ -1450,7 +1458,6 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, struc
     """
     from framework.runner.executor import (  # lazy: import cycle
         merged_config,
-        resolved_target,
         secret_env_vars,
     )
 
@@ -1547,27 +1554,42 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, struc
                      if values.get(name) is None and name in first_unset}
             errors += [f"{key}: {name} reads ${{env:{first_unset[name]}}}, a reference unset in this environment"
                        for name in sorted(unset) if not structure]
-            if not values.get(ASSESSMENT_ID_FIELD) and ASSESSMENT_ID_FIELD not in unset:
-                errors.append(
-                    f"{key}: no {ASSESSMENT_ID_FIELD} set, so its report cannot be "
-                    f"sent to Paramify (fix: paramify assessments select {entry.use})"
-                )
-            # Same reasoning as assessment_id: not a required field (collecting
-            # needs no Paramify decision), but the uploader will not guess it.
-            close_cycle = values.get(CLOSE_CYCLE_FIELD)
-            if close_cycle is None:
-                if CLOSE_CYCLE_FIELD not in unset:
+            # One check for the entry, or one for each target once any target sets its own.
+            per_target = any(t.values.get(n) for t in entry.targets for n in ASSESSMENT_FIELDS)
+            policies: Dict[str, Dict[str, List[str]]] = {}
+            for where, target, option in (
+                [(f"{key} target[{j}]", t.values, f" --target {target_label(t.values)}")
+                 for j, t in enumerate(entry.targets)] if per_target else [(key, None, "")]
+            ):
+                dest = assessment_for(target, values)
+                aid, close_cycle = dest[ASSESSMENT_ID_FIELD], dest[CLOSE_CYCLE_FIELD]
+                if not aid and ASSESSMENT_ID_FIELD not in unset:
                     errors.append(
-                        f"{key}: no {CLOSE_CYCLE_FIELD} set — say whether the "
-                        f"assessment's cycle closes after each run "
-                        f"({' or '.join(CLOSE_CYCLE_VALUES)}; fix: paramify assessments "
-                        f"select {entry.use} --close-cycle after_run|never)"
+                        f"{where}: no {ASSESSMENT_ID_FIELD} set, so its report cannot be "
+                        f"sent to Paramify (fix: paramify assessments select {entry.use}{option})"
                     )
-            elif close_cycle not in CLOSE_CYCLE_VALUES:
-                errors.append(
-                    f"{key}: {CLOSE_CYCLE_FIELD} is {close_cycle!r}; expected "
-                    f"{' or '.join(CLOSE_CYCLE_VALUES)}"
-                )
+                # Same reasoning as assessment_id: not a required field (collecting
+                # needs no Paramify decision), but the uploader will not guess it.
+                if close_cycle is None:
+                    if CLOSE_CYCLE_FIELD not in unset:
+                        errors.append(
+                            f"{where}: no {CLOSE_CYCLE_FIELD} set — say whether the "
+                            f"assessment's cycle closes after each run "
+                            f"({' or '.join(CLOSE_CYCLE_VALUES)}; fix: paramify assessments "
+                            f"select {entry.use}{option} --close-cycle after_run|never)"
+                        )
+                elif is_env_ref_attempt(close_cycle):
+                    pass  # a target's reference, read at run time; resolved_target reports an unset one
+                elif close_cycle not in CLOSE_CYCLE_VALUES:
+                    errors.append(
+                        f"{where}: {CLOSE_CYCLE_FIELD} is {close_cycle!r}; expected "
+                        f"{' or '.join(CLOSE_CYCLE_VALUES)}"
+                    )
+                elif per_target and aid:
+                    policies.setdefault(aid, {}).setdefault(close_cycle, []).append(where)
+            errors += [f"{key}: targets that share assessment {aid} set different {CLOSE_CYCLE_FIELD} values "
+                       f"({'; '.join(f'{p}: ' + ', '.join(w) for p, w in by.items())})"
+                       for aid, by in policies.items() if len(by) > 1]
 
         # effective_secrets, and skip the optional ones: the runner resolves a
         # category-declared credential exactly like a fetcher-declared one, and it
@@ -1594,14 +1616,19 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, struc
             errors += [f"{key}: {setting}: direct is not allowed on a pipeline fetcher; {PIPELINE_DIRECT}"
                        for setting in ("delivery", "no_request") if paramify.get(setting) == "direct"]
 
+    # Read with no environment for `structure`, so a target named by a reference is not compared.
+    collisions = target_collisions(zip(manifest_loader.entry_keys(parsed.entries), parsed.entries), fetchers,
+                                   secret_vars, {} if structure else None)
+    errors += [f"{key} target[{j}]: {problem}" for (key, j), problem in collisions.items()]
     errors += [f"platforms.{cat}.config: {problem} (for {', '.join(uses)})" for (cat, problem), uses in shared.items()]
-    # Validators on a pipeline set mean the batch never approves, so the pipeline never runs.
-    # Only manifests with a pipeline entry pay for loading the registry.
+    # A registry validator is not associated with a pipeline set. A validator already
+    # attached in the app does not refuse the upload. Only manifests with a pipeline
+    # entry pay for loading the registry.
     if any(e.use in fetchers and fetchers[e.use].is_pipeline for e in parsed.entries):
         try:
             scoped = select_validators(discover_validators(root).values(),
                                        manifest_reference_ids(manifest, fetchers, include_pipeline=True))
-            errors += pipeline_conflicts(scoped, fetchers)
+            errors += pipeline_conflicts(scoped, fetchers, manifest)
         except ValueError as e:
             errors.append(f"validator registry: {e}")
     return errors
@@ -1640,7 +1667,7 @@ def _invocation_record(r) -> dict:
     return record
 
 
-def _wrap_results(results, fetcher, run_id: str, run_dir: Path) -> None:
+def _wrap_results(results, fetcher, run_id: str, run_dir: Path, code: Optional[CodeStamp] = None) -> None:
     """Envelope the outputs of one entry's invocations, all targets at once.
 
     Every target of an entry runs before any is wrapped. So when a later target
@@ -1650,7 +1677,7 @@ def _wrap_results(results, fetcher, run_id: str, run_dir: Path) -> None:
     """
     skip = frozenset(name for r in results for name in r.overwritten)
     for r in results:
-        wrap_outputs(r, fetcher, run_id, run_dir, skip=skip)
+        wrap_outputs(r, fetcher, run_id, run_dir, skip=skip, code=code)
 
 
 def _manifest_id(path, root: Path) -> str:
@@ -1760,6 +1787,7 @@ def run(
     root: Path,
     on_event: Optional[Callable[[dict], None]] = None,
     manifest_path: Optional[Path] = None,
+    only: Optional[Sequence[str]] = None,
 ) -> dict:
     """Execute a manifest. Wraps each output in the evidence envelope and writes
     _run_metadata.json (unchanged from the original CLI run). Fires on_event for
@@ -1768,6 +1796,11 @@ def run(
 
     Pass manifest_path so the run metadata records which manifest produced the
     run — that attribution powers each manifest's last_run in list_manifests().
+
+    `only`: entry keys (or bare fetcher names) to run; others are skipped. A bare
+    name selects every entry of that fetcher. Comparator `depends_on` inputs that
+    are already in the manifest are pulled in. Raises ValueError before creating
+    a run directory when a name matches nothing.
 
     Returns a summary dict: one record per invocation, plus `skipped`, `setup_errors`
     (setup failed before any invocation) and `notes`, each naming its entry.
@@ -1790,6 +1823,16 @@ def run(
     fetchers = discover_fetchers(root)
     platforms = discover_platforms(root)
     parsed = manifest_loader.parse_manifest(manifest)
+    # Entry keys are keyed off the full manifest so a partial run still names
+    # `foo#1` the same way a full run would.
+    full_keys = {
+        id(e): k for e, k in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))
+    }
+    only_requested = list(only) if only is not None else None
+    if only_requested is not None:
+        parsed.entries = manifest_loader.select_only_entries(
+            parsed.entries, only_requested, fetchers
+        )
     secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
 
     def emit(event: dict) -> None:
@@ -1800,21 +1843,29 @@ def run(
     run_id = f"{datetime.now(timezone.utc):%Y-%m-%dT%H-%M-%SZ}-{secrets.token_hex(2)}"
     run_dir = parsed.output_dir.resolve() / f"run-{run_id}"
     run_dir.mkdir(parents=True, exist_ok=False)
-    # Keys come from manifest order; dependency_graph.order only reorders the same objects.
-    keys = {id(e): k for e, k in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))}
+    # Read once per run: every envelope and sidecar record of the run carries the same stamp.
+    code = code_stamp(root)
+    # Keys come from full-manifest order; dependency_graph.order only reorders the same objects.
+    keys = {id(e): full_keys[id(e)] for e in parsed.entries}
 
     # Two phases: every fetcher in manifest order, then every comparator.
     entries = dependency_graph.order(parsed.entries, fetchers)
     in_manifest = {e.use for e in entries}
     collected: Dict[str, List[dict]] = {}
     problems = dependency_graph.problems(fetchers)
+    collisions = target_collisions([(keys[id(e)], e) for e in entries], fetchers, secret_vars)
 
-    emit({
+    start_event = {
         "event": "run_start",
         "run_id": run_id,
         "run_dir": str(run_dir),
         "fetchers": [e.use for e in entries],
-    })
+        "code": code.fields(),
+        **({"code_note": code.note} if code.note else {}),
+    }
+    if only_requested is not None:
+        start_event["only"] = only_requested
+    emit(start_event)
 
     all_results = []
     # Entries that end with no invocation, and notes that must not be silent.
@@ -1898,6 +1949,7 @@ def run(
                 secret_vars=secret_vars,
                 entry_key=key,
                 running=running,
+                refused={i: why for (k, i), why in collisions.items() if k == key},
             )
         except (RuntimeError, ValueError) as e:
             return None, e, assessment
@@ -1931,10 +1983,10 @@ def run(
         # Exactly one of these applies: an issue report is never enveloped
         # (wrap_outputs returns early on kind), and only an issue report gets
         # a sidecar record.
-        _wrap_results(results, fetcher, run_id, run_dir)
+        _wrap_results(results, fetcher, run_id, run_dir, code)
         for r in results:
             if fetcher.is_issue_report:
-                record_issue_reports(r, fetcher, run_id, run_dir, assessment)
+                record_issue_reports(r, fetcher, run_id, run_dir, assessment_for(r.target, assessment), code)
             if r.exit_code != 0:
                 overall_ok = False
             result_event = {
@@ -2048,12 +2100,14 @@ def run(
         run_in_order(entries)
 
     completed_at = utc_now()
-    metadata = {
+    metadata: Dict[str, Any] = {
         "run_id": run_id,
         "manifest": _manifest_id(manifest_path, root) if manifest_path else None,
         "started_at": started_at,
         "completed_at": completed_at,
         "invocations": [_invocation_record(r) for r in all_results],
+        # With the reason when it is unknown; this file is never uploaded.
+        "code": code.record(),
         # The upload reads `every` as the frequency of each set no entry or upload.yaml sets.
         "schedule": dict(parsed.schedule),
         "paramify": {
@@ -2062,6 +2116,8 @@ def run(
             for e in entries
         },
     }
+    if only_requested is not None:
+        metadata["only"] = only_requested
     metadata_path = run_dir / "_run_metadata.json"
     metadata_path.write_text(json.dumps(metadata, indent=2, default=str))
 
@@ -2587,7 +2643,12 @@ def _with_manifest_close_cycles(run_dir: Path, root: Path, config: dict, index: 
     if not path.is_file():
         return config
     try:
-        view = effective_config(read_manifest(path), unset, root)
+        manifest = read_manifest(path)
+        # This fills in one value for a whole fetcher, so not where its targets set their own.
+        unset = [n for n in unset if not any(
+            t.get(CLOSE_CYCLE_FIELD) for e in _entries(manifest) if e.get("use") == n
+            for t in e.get("targets") or [])]
+        view = effective_config(manifest, unset, root)
     except Exception:  # noqa: BLE001 — a fallback; the uploader reports what is still missing
         return config
     overrides = {k: dict(v or {}) for k, v in (config.get("overrides") or {}).items()}
@@ -2856,7 +2917,7 @@ def scripts_sync_preflight(
     for f in discover_fetchers(root).values():
         if include is not None and f.name not in include:
             continue
-        if f.evidence_set and f.entry_path.exists():
+        if f.script_set and f.entry_path.exists():
             fetcher_count += 1
     if fetcher_count == 0:
         scope = "in the manifest " if include is not None else ""
@@ -3103,6 +3164,16 @@ def _merged_asset_types(envelopes: List[dict]) -> Dict[str, int]:
     return dict(sorted(total.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
+def _pipeline_sets(found: List[tuple]) -> List[dict]:
+    """For a fetcher whose targets each have their own set: each set the files name, with its sample."""
+    sets: Dict[str, dict] = {}
+    for path, env in found:
+        ref = (((env or {}).get("metadata") or {}).get("evidence_set") or {}).get("reference_id")
+        if ref:
+            sets.setdefault(ref, {"reference_id": ref, "sample": str(path)})
+    return list(sets.values())
+
+
 def preset_sheet(root: Path, name: str, output_dir: Optional[Path] = None) -> Dict[str, Any]:
     """The settings to enter when building the Paramify preset for a pipeline fetcher.
 
@@ -3132,6 +3203,7 @@ def preset_sheet(root: Path, name: str, output_dir: Optional[Path] = None) -> Di
         "fetcher": name,
         "type": pipe.type,
         "evidence_set": f.evidence_set.reference_id if f.evidence_set else None,
+        "per_target_sets": _pipeline_sets(found) if f.per_target_sets else None,
         "sample": sample,
         "problem": problem,
         "data_path": "payload.data" if inventory else None,
@@ -3165,10 +3237,14 @@ def render_preset_sheet(sheet: Dict[str, Any]) -> str:
             rows.append(("Parent component", f"derive from asset_type. Values in the last run:\n{' ' * 22}{counts}"))
     else:
         rows.append(("Asset ID field", f"{sheet['asset_id_field']}   (scheme: {sheet['id_scheme']})"))
-    rows.append(("Evidence set", "approval must be automatic; attach no validators"))
+    rows.append(("Evidence set", "approval must be automatic"))
+    if sheet.get("per_target_sets") is not None:
+        listed = "".join(f"\n{' ' * 22}{s['reference_id']}" for s in sheet["per_target_sets"])
+        rows.append(("Attach to", f"each target's set; one pipeline can serve them all.{listed or ' Run the fetcher to list them'}"))
     linked = ", ".join(sheet["linked"]) if sheet["linked"] else f"none in the catalog use {sheet['id_scheme']}"
     rows.append(("Linked fetchers", linked))
-    head = f"{sheet['type'].capitalize()} pipeline for {ref}  (attach it to this set, not a new one)"
+    this = "these sets, not new ones" if sheet.get("per_target_sets") is not None else "this set, not a new one"
+    head = f"{sheet['type'].capitalize()} pipeline for {ref}  (attach it to {this})"
     return "\n".join([head] + [f"  {k:<17} {v}" for k, v in rows])
 
 
@@ -3758,18 +3834,46 @@ def issue_report_fetchers(
     ]
 
 
+def find_target(m: dict, use: str, selector: str) -> dict:
+    """The one target of `use` that `selector` names: by its `name`, else by any other value
+    it holds (assessment settings aside). Raises LookupError for none, ValueError for several."""
+    targets = [t for e in _entries(m) if e.get("use") == use for t in e.get("targets") or []]
+    found = [t for t in targets if str(t.get("name")) == selector] or [
+        t for t in targets if any(str(v) == selector for n, v in t.items()
+                                  if n not in ASSESSMENT_FIELDS and n != "secrets")]
+    if not found:
+        labels = ", ".join(filter(None, (target_label(t) for t in targets))) or "none"
+        raise LookupError(f"{use} has no target {selector!r} (targets: {labels})")
+    if len(found) > 1:
+        raise ValueError(f"{selector!r} matches {len(found)} targets of {use}; use a value only one has")
+    return found[0]
+
+
 def set_assessment(
-    m: dict, use: str, assessment: dict, close_cycle: Optional[str] = None
+    m: dict, use: str, assessment: dict, close_cycle: Optional[str] = None,
+    target: Optional[str] = None,
 ) -> dict:
-    """Point one manifest entry at an assessment, and optionally set its close policy.
+    """Point one manifest entry, or with `target` one of its targets (see find_target), at an
+    assessment, and optionally set its close policy.
 
     Writes the UUID (authoritative) and the display name (so the manifest reads
     as something a human recognises, and a UUID that no longer resolves can be
     spotted). Goes through set_fetcher_config, so this produces exactly the
     manifest a hand-written `manifest set-config` would.
     """
-    set_fetcher_config(m, use, ASSESSMENT_ID_FIELD, assessment["id"])
     label = assessment_display_name(assessment)
+    if target is not None:
+        if close_cycle is not None and close_cycle not in CLOSE_CYCLE_VALUES:
+            raise ValueError(f"{CLOSE_CYCLE_FIELD} must be {' or '.join(CLOSE_CYCLE_VALUES)}, got {close_cycle!r}")
+        t = find_target(m, use, target)
+        t[ASSESSMENT_ID_FIELD] = assessment["id"]
+        t.pop(ASSESSMENT_NAME_FIELD, None)  # never an earlier assessment's name
+        if label and label != assessment["id"]:
+            t[ASSESSMENT_NAME_FIELD] = label
+        if close_cycle is not None:
+            t[CLOSE_CYCLE_FIELD] = close_cycle
+        return m
+    set_fetcher_config(m, use, ASSESSMENT_ID_FIELD, assessment["id"])
     if label and label != assessment["id"]:
         set_fetcher_config(m, use, ASSESSMENT_NAME_FIELD, label)
     if close_cycle is not None:
@@ -4018,7 +4122,11 @@ def list_artifacts(evidence_set_id: str) -> List[dict]:
     first. `download_url` is a presigned S3 link that expires in about an hour,
     so it is fetched, not stored.
     """
-    payload = _workspace_get(f"{_EVIDENCE_SETS_PATH}/{evidence_set_id}/artifacts")
+    try:
+        segment = path_id(evidence_set_id)
+    except ApiError as e:
+        raise RuntimeError(str(e)) from e
+    payload = _workspace_get(f"{_EVIDENCE_SETS_PATH}/{segment}/artifacts")
     raw = payload.get("artifacts", []) if isinstance(payload, dict) else payload
 
     artifacts = []
@@ -4310,23 +4418,26 @@ def paramify_status(root: Path, manifest_path: Path, config_path: Optional[Path]
             continue
         if fetcher.evidence_set is None:
             continue  # discovery: reports what exists, never uploaded
-        ref = fetcher.evidence_set.reference_id
-        found_override = overrides.get(use)
-        override: dict = found_override if isinstance(found_override, dict) else {}
-        rows.append({
-            "name": use,
-            "kind": fetcher.kind,
-            "evidence_set": {"reference_id": override.get("reference_id") or ref,
-                             "name": override.get("name") or fetcher.evidence_set.name,
-                             "id": None, "exists": None, "artifact_count": None},
-            "script": None,
-            "validators": [
-                {"key": v.key, "role": v.role or "", "name": v.name, "paired": None}
-                for v in _registry.tracked_for(entry, ref, registry)  # what the entry tracks
-            ],
-            "pairs": [],
-            "ready": False,
-        })
+        override = overrides.get(use)
+        for es in entry_evidence_sets(entry, fetcher):
+            resolved = override_evidence_set(
+                {"reference_id": es.reference_id, "name": es.name, "per_target": fetcher.per_target_sets},
+                override if isinstance(override, dict) else {})
+            rows.append({
+                "name": use,
+                "label": set_label(use, fetcher, es),
+                "kind": fetcher.kind,
+                "scripted": fetcher.script_set is not None,
+                "evidence_set": {"reference_id": resolved["reference_id"], "name": resolved["name"],
+                                 "id": None, "exists": None, "artifact_count": None},
+                "script": None,
+                "validators": [
+                    {"key": v.key, "role": v.role or "", "name": v.name, "paired": None}
+                    for v in _registry.tracked_for(entry, es.reference_id, registry)  # what the entry tracks
+                ],
+                "pairs": [],
+                "ready": False,
+            })
 
     status: dict = {
         "workspace": {"base_url": readiness.get("base_url"),
@@ -4407,7 +4518,7 @@ def paramify_status(root: Path, manifest_path: Path, config_path: Optional[Path]
                             "function": fn["type"],
                         })
         row["ready"] = (
-            row["script"] == "in_sync"
+            (row["script"] == "in_sync" or not row["scripted"])
             and all(v["paired"] for v in row["validators"])
             and row["evidence_set"]["artifact_count"] > 0
         )

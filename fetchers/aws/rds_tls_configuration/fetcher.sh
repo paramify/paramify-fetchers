@@ -1,5 +1,6 @@
 #!/bin/bash
-# Collects RDS instance TLS/SSL configuration and available CA certificates.
+# Collects how connections to RDS databases are secured and authenticated: TLS/SSL
+# configuration, IAM database authentication, and available CA certificates.
 # Output: $EVIDENCE_DIR/aws_rds_tls_configuration.json
 # Optional env (else the AWS CLI ambient identity/region): AWS_PROFILE, AWS_DEFAULT_REGION
 # Required tools: aws, jq
@@ -26,10 +27,8 @@ _INSTANCES_JSON="$(mktemp -t aws_rds_tls_configuration_instances.XXXXXX.json)"
 _PG_NAMES="$(mktemp -t aws_rds_tls_configuration_pg_names.XXXXXX)"
 _PG_PARAMS="$(mktemp -t aws_rds_tls_configuration_pg_params.XXXXXX.json)"
 _CERTS_JSON="$(mktemp -t aws_rds_tls_configuration_certs.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_INSTANCES_JSON" "$_PG_NAMES" "$_PG_PARAMS" "$_CERTS_JSON"' EXIT
-
-log_info() { printf '%s INFO aws_rds_tls_configuration %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_rds_tls_configuration %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+_CLUSTERS_JSON="$(mktemp -t aws_rds_tls_configuration_clusters.XXXXXX.json)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_INSTANCES_JSON" "$_PG_NAMES" "$_PG_PARAMS" "$_CERTS_JSON" "$_CLUSTERS_JSON"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -58,13 +57,34 @@ instances_raw=$(aws rds describe-db-instances \
         ca_cert:CACertificateIdentifier,
         param_group:DBParameterGroups[0].DBParameterGroupName,
         param_status:DBParameterGroups[0].ParameterApplyStatus,
-        status:DBInstanceStatus
+        status:DBInstanceStatus,
+        cluster:DBClusterIdentifier,
+        iam_auth:IAMDatabaseAuthenticationEnabled
     }' \
     --output json 2>/dev/null)
 ec=$?
+instances_read=true
 if [ $ec -ne 0 ]; then
     echo "aws rds describe-db-instances failed (exit=$ec)" >> "$_FAILURE_LOG"
     instances_raw='[]'
+    instances_read=false
+fi
+
+# Get all DB clusters. An Aurora or Multi-AZ DB cluster has its own IAM database
+# authentication setting. null, not [], when the clusters could not be read.
+aws rds describe-db-clusters \
+    --query 'DBClusters[*].{
+        cluster_id:DBClusterIdentifier,
+        engine:Engine,
+        engine_version:EngineVersion,
+        cluster_status:Status,
+        iam_database_authentication_enabled:IAMDatabaseAuthenticationEnabled
+    }' \
+    --output json > "$_CLUSTERS_JSON" 2>/dev/null
+ec=$?
+if [ $ec -ne 0 ] || ! jq -e 'type == "array"' "$_CLUSTERS_JSON" >/dev/null 2>&1; then
+    echo "aws rds describe-db-clusters failed (exit=$ec)" >> "$_FAILURE_LOG"
+    echo 'null' > "$_CLUSTERS_JSON"
 fi
 
 # Get unique parameter groups in use
@@ -112,7 +132,8 @@ printf '%s' "$certs_raw" > "$_CERTS_JSON"
 # Field semantics are those of the `jq -r` + --arg extraction this replaced: a
 # scalar renders as text (a null instance field is the string "null"), and a
 # parameter absent from the group is "" -- "unknown" only when it is present
-# with no value.
+# with no value. The IAM database authentication and cluster fields are not
+# rendered as text: there, null means that AWS returned no value.
 jq -n \
     --arg profile "$PROFILE" \
     --arg region "$REGION" \
@@ -123,6 +144,8 @@ jq -n \
     --rawfile pg_names "$_PG_NAMES" \
     --slurpfile pg_params "$_PG_PARAMS" \
     --slurpfile certificates_doc "$_CERTS_JSON" \
+    --slurpfile clusters_doc "$_CLUSTERS_JSON" \
+    --argjson instances_read "$instances_read" \
     '
     def param($params; $name; $field; $default):
         first($params[] | select(.name == $name) | (.[$field] // $default) | tostring) // "";
@@ -154,8 +177,11 @@ jq -n \
             parameter_group: $pg,
             parameter_group_sync_status: (.param_status | tostring),
             instance_status: (.status | tostring),
-            tls_configuration: (first($parameter_groups[] | select(.parameter_group_name == $pg)) // {})
+            tls_configuration: (first($parameter_groups[] | select(.parameter_group_name == $pg)) // {}),
+            db_cluster_identifier: .cluster,
+            iam_database_authentication_enabled: .iam_auth
         }] as $instances
+    | $clusters_doc[0] as $clusters
     | def count(f): [$instances[] | select(f)] | length;
     {
         metadata: {
@@ -169,15 +195,27 @@ jq -n \
             instances: $instances,
             parameter_groups: $parameter_groups,
             ca_certificates: $certificates_doc[0],
+            clusters: $clusters,
             summary: {
                 total_instances: ($raw_instances | length),
                 force_ssl_enabled: count(.tls_configuration.force_ssl == true),
                 require_secure_transport_enabled: count(.tls_configuration.require_secure_transport == true),
                 ssl_enforced: count(.tls_configuration.ssl_enforced == true),
                 tls_1_2_minimum_enforced: count(.tls_configuration.ssl_min_protocol_version == "TLSv1.2"),
-                parameter_groups_in_sync: count(.parameter_group_sync_status == "in-sync")
+                parameter_groups_in_sync: count(.parameter_group_sync_status == "in-sync"),
+                iam_database_authentication_enabled_instances:
+                    (if $instances_read then count(.iam_database_authentication_enabled == true) else null end),
+                total_clusters: (if $clusters == null then null else ($clusters | length) end),
+                iam_database_authentication_enabled_clusters:
+                    (if $clusters == null then null
+                     else ([$clusters[] | select(.iam_database_authentication_enabled == true)] | length) end)
             }
         }
-    }' > "$OUTPUT_JSON"
+    }' > "$_FETCHER_TMP_JSON" || {
+    log_error "Failed to render the evidence JSON"
+    aws_report_render_failed "could not render $OUTPUT_JSON from the collected RDS responses"
+    exit 1
+}
+mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 
 aws_finish

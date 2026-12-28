@@ -28,13 +28,14 @@ import os
 import re
 import subprocess
 import sys
-import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+
+from tests.local_http import serving
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER_ROOT = REPO_ROOT / "fetchers" / "crowdstrike"
@@ -115,13 +116,8 @@ def recorded() -> Dict[str, Recorder]:
             recorder.record("POST", self.path)
             super().do_POST()
 
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), RecordingHandler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    base_url = f"http://127.0.0.1:{httpd.server_address[1]}"
-
     results: Dict[str, Recorder] = {}
-    try:
+    with serving(ThreadingHTTPServer(("127.0.0.1", 0), RecordingHandler)) as base_url:
         import tempfile
 
         for name in FETCHERS:
@@ -145,10 +141,6 @@ def recorded() -> Dict[str, Recorder]:
             captured = Recorder()
             captured.calls = list(recorder.calls)
             results[name] = captured
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
-        thread.join(timeout=5)
 
     return results
 

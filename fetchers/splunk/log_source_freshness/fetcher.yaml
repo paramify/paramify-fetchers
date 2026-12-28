@@ -1,5 +1,5 @@
 name: splunk_log_source_freshness
-version: 0.1.0
+version: 0.1.1
 description: >-
   Every host that has sent data to a Splunk deployment and every forwarder
   connected to it, and whether each is still sending.

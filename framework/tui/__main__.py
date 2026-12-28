@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from framework import api
+from framework.code_stamp import remember_loaded
 from framework.tui.app import FetcherApp
 
 
@@ -29,6 +30,7 @@ def launch(manifest: Optional[str] = None, at: Optional[str] = None) -> None:
         except api.ManifestNotFound as e:
             tried = "\n  ".join(str(t) for t in e.tried)
             raise SystemExit(f"{e}\n  looked in:\n  {tried}") from None
+    remember_loaded()
     FetcherApp(manifest_path=manifest, root_override=at).run()
 
 

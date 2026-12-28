@@ -19,3 +19,10 @@ cases:
   - name: collection_failed
     expect: FAIL
     artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"status":"error","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0},"connectors":[{"id":"c1","name":"Cloud","enabled":true,"status":"CONNECTED"}]}}'
+
+  - name: one_stale_account
+    expect: FAIL
+    note: >
+      Connectors are healthy and the threshold is 3. Only wiz_no_stale_scans
+      fails this artifact; without it the set would pass.
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"status":"success","analysis":{"stale_scan_threshold_days":3,"stale_scan_count":1},"connectors":[{"id":"c1","name":"Cloud","enabled":true,"status":"CONNECTED"}]}}'

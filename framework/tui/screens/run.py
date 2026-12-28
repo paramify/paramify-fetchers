@@ -194,6 +194,8 @@ class RunPage(Vertical):
             self._rows = {}
             self._set_banner(Text(f"running → {ev.get('run_dir', '')}", style=palette.WARN))
             log.write(Text(f"▶ run {ev.get('run_id', '')}  →  {ev.get('run_dir', '')}", style="bold"))
+            if ev.get("code_note"):
+                log.write(Text(f"    ⓘ {ev['code_note']}", style=palette.WARN))
             for use in self._state:
                 self._paint_row(use)
 

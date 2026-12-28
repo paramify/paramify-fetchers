@@ -1,5 +1,5 @@
 name: azure_ddos_protection
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether each Internet-facing public IP address is covered by Azure DDoS Protection, through its virtual network's DDoS plan or its own IP Protection.
 category: azure

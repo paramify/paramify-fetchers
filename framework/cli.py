@@ -96,15 +96,17 @@ import typer
 
 from framework import api, paramify_auth, patterns
 from framework import cli_style as style
+from framework.envgen import EnvNameError
 from framework.issue_reports import (
     CLOSE_CYCLE_FIELD,
     CLOSE_CYCLE_VALUES,
     ISSUE_REPORTS_DIR,
 )
 from framework.paramify.client import ApiError
-from framework.runner.executor import is_credential_env_name, sigterm_exits
+from framework.runner.executor import sigterm_exits
 from framework.secret_resolver import (
     env_var_name,
+    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
 )
@@ -325,6 +327,16 @@ def _target_field_type(root: Path, fetcher_name: str, key: str) -> str:
     return "string"
 
 
+# A stdout line a fetcher marks as one the user must see. A concurrent run puts "[target] " first.
+_NOTICE_LINE = re.compile(r"^(?:\[[^\]]*\] )?NOTICE: ")
+
+
+def _print_notice(ev: dict) -> None:
+    """Show a fetcher's NOTICE line on stderr, as it arrives. Every other fetcher line stays hidden."""
+    if ev["event"] == "log_line" and _NOTICE_LINE.match(ev["line"]):
+        _err(f"        {ev['line']}")
+
+
 def _human_run_printer(err: bool = False):
     """Return an on_event callback that reproduces the original CLI run output.
 
@@ -337,6 +349,8 @@ def _human_run_printer(err: bool = False):
         kind = ev["event"]
         if kind == "run_start":
             out(f"Run {style.head(ev['run_id'])} → {style.path(ev['run_dir'])}\n")
+            if ev.get("code_note"):
+                _err(f"  {style.mark('NOTE')}  {style.dim(ev['code_note'])}")
         elif kind == "fetcher_skip":
             _err(f"  {style.mark('SKIP')}  {style.name(ev['fetcher'])} {style.dim('(' + ev['reason'] + ')')}")
         elif kind == "fetcher_start":
@@ -369,7 +383,9 @@ def _human_run_printer(err: bool = False):
                     f"with {style.head('paramify issues upload')} "
                     f"{style.dim('(paramify upload handles evidence only)')}"
                 )
-        # log_line is intentionally not printed (matches prior non-streaming CLI)
+        else:
+            # A fetcher's own output isn't printed, except a line it marks NOTICE.
+            _print_notice(ev)
     return on_event
 
 
@@ -1440,7 +1456,10 @@ def env_cmd(
         data = api.read_manifest(mpath, must_exist=True)
     except Exception as e:  # noqa: BLE001 — a setup error, reported as one line
         _fail(mpath, f"could not read {mpath}: {e}", json_out)
-    res = api.generate_env(root, data, write=write, path=path)
+    try:
+        res = api.generate_env(root, data, write=write, path=path)
+    except EnvNameError as e:
+        _fail(mpath, f"{mpath}: {e}", json_out)
     if json_out:
         doc = {k: v for k, v in res.items() if k != "text"}
         typer.echo(json.dumps({"ok": True, "manifest": str(mpath), "written": write and bool(res["added"]), **doc},
@@ -1477,6 +1496,12 @@ def env_cmd(
 @app.command("run")
 def run_cmd(
     manifest: str = typer.Argument(..., help="Path to manifest yaml"),
+    only: Optional[List[str]] = typer.Option(
+        None, "--only",
+        help="Run only this manifest entry (entry key, or bare fetcher name for every "
+             "entry of that fetcher). Repeatable. Comparator depends_on already in the "
+             "manifest are pulled in.",
+    ),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON summary"),
     print_run_dir: bool = typer.Option(
         False, "--print-run-dir",
@@ -1521,8 +1546,9 @@ def run_cmd(
         with sigterm_exits():
             summary = api.run(
                 m, root,
-                on_event=None if json_out else _human_run_printer(err=print_run_dir),
+                on_event=_print_notice if json_out else _human_run_printer(err=print_run_dir),
                 manifest_path=mpath,
+                only=only,
             )
     except (ValueError, RuntimeError) as e:
         if json_out:
@@ -1640,7 +1666,7 @@ def _status_cells(row: dict, online: bool, errors: Optional[dict] = None) -> Lis
         script = "?" if row["script"] is None and "scripts" in errors else _SCRIPT_LABELS.get(row["script"] or "", "-")
         cap_cell = "?" if "capabilities" in errors or sets_unknown else (str(caps) if caps else "-")
         arts = "?" if evidence_set["artifact_count"] is None else str(evidence_set["artifact_count"])
-    return [row["name"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
+    return [row["label"], set_cell, script, val, cap_cell, arts, "READY" if row["ready"] else ""]
 
 
 def status_totals(status: dict) -> str:
@@ -2861,9 +2887,14 @@ def assessments_select(
              "cycle). never: process only; close in Paramify or with `paramify "
              "issues close`. Omit to be asked.",
     ),
+    target: Optional[str] = typer.Option(
+        None, "--target", "-t",
+        help="One target of the fetcher, by its name (or any value only it has), to give it "
+             "its own assessment. Omit to set the assessment every other target uses.",
+    ),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
 ):
-    """Point issue-report fetchers at a Paramify assessment."""
+    """Point issue-report fetchers, or one target of a fetcher, at a Paramify assessment."""
     if close_cycle is not None and close_cycle not in CLOSE_CYCLE_VALUES:
         _fail(None, f"--close-cycle must be {' or '.join(CLOSE_CYCLE_VALUES)}", json_out)
     root = api.find_repo_root()
@@ -2899,6 +2930,15 @@ def assessments_select(
     unknown = [u for u in uses if u not in discovered["fetchers"]]
     if unknown:
         _fail(path, f"unknown fetcher(s): {', '.join(unknown)}", json_out)
+
+    chosen_target: dict = {}
+    if target is not None:
+        if len(uses) != 1:
+            _fail(path, f"--target needs one fetcher; name it (one of: {', '.join(uses)})", json_out)
+        try:
+            chosen_target = api.find_target(m, uses[0], target)
+        except (LookupError, ValueError) as e:
+            _fail(path, str(e), json_out)
 
     # Filter the list by what these fetchers can actually feed, so a CSPM report
     # is never offered a vulnerability assessment. Mixed kinds in one invocation
@@ -2953,7 +2993,7 @@ def assessments_select(
         u for u in uses
         if not next((d["value"] for d in view.get(u, []) if d["name"] == CLOSE_CYCLE_FIELD), None)
     ]
-    if close_cycle is None and unset and _can_prompt(json_out):
+    if close_cycle is None and unset and not chosen_target.get(CLOSE_CYCLE_FIELD) and _can_prompt(json_out):
         typer.echo(
             "\nHow is this assessment's cycle closed?\n"
             "  1. after_run  one report per cycle: close after each complete run\n"
@@ -2967,11 +3007,11 @@ def assessments_select(
         close_cycle = CLOSE_CYCLE_VALUES[pick - 1]
 
     for use in uses:
-        api.set_assessment(m, use, chosen, close_cycle)
+        api.set_assessment(m, use, chosen, close_cycle, target)
         if not json_out:
             policy = f"  close_cycle={close_cycle}" if close_cycle else ""
             typer.echo(
-                f"  + {use}  ->  {api.assessment_display_name(chosen)} ({chosen['id']}){policy}"
+                f"  + {use}{f' [{target}]' if target else ''}  ->  {api.assessment_display_name(chosen)} ({chosen['id']}){policy}"
             )
     _save_and_report(m, path, root, json_out, verb="Updated")
 

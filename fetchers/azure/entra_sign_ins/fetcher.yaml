@@ -1,5 +1,5 @@
 name: azure_entra_sign_ins
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows how users actually sign in: whether each sign-in required and passed MFA, which methods were used, whether Conditional Access applied, and which sign-ins Entra rated risky.
 category: azure

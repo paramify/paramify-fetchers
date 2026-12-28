@@ -1,5 +1,5 @@
 name: azure_log_analytics_workspaces
-version: 0.5.0
+version: 0.5.1
 description: >-
   Shows how long each Log Analytics workspace keeps its logs, who can reach and read them, where they are exported, and whether Microsoft Sentinel is onboarded.
 category: azure

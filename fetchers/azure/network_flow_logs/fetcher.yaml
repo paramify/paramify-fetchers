@@ -1,5 +1,5 @@
 name: azure_network_flow_logs
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows which virtual networks and subnets have their traffic logged by flow logs, where the logs are kept and for how long, and whether Traffic Analytics is on.
 category: azure

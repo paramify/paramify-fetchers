@@ -33,6 +33,12 @@ def two_factor(client, login, org):
     state, members = client.paginate(f"orgs/{login}/members", {"filter": "2fa_disabled"})
     return None if state is not None else sorted(m.get("login") for m in members)
 
+def outside_collaborator_two_factor(client, login, org):
+    """Outside Collaborators without 2FA Auth"""
+    if org.get("two_factor_requirement_enabled") is None:
+        return None
+    state, collaborators = client.paginate(f"orgs/{login}/outside_collaborators", {"filter": "2fa_disabled"})
+    return None if state is not None else sorted(c.get("login") for c in collaborators)
 
 def managed_user_accounts(client, login, setting):
     """(managed, source). True when every member is a managed user account; None when it cannot be told.
@@ -97,6 +103,7 @@ def collect(client, org, repos, config):
     actions = client.get(f"orgs/{login}/actions/permissions") or {}
     workflow = client.get(f"orgs/{login}/actions/permissions/workflow") or {}
     without_2fa = None if managed else two_factor(client, login, org)
+    outside_without_2fa = None if managed else outside_collaborator_two_factor(client, login, org)
     configs = configurations(client, login)
     coverage = {r["name"]: None if r.get("security_and_analysis") is None else {
         k: (r["security_and_analysis"].get(k) or {}).get("status") for k in REPO_SETTINGS} for r in repos}
@@ -114,6 +121,7 @@ def collect(client, org, repos, config):
             **({"two_factor_note": MANAGED_NOTE} if managed else {}),
             "two_factor_required": settings["two_factor_requirement_enabled"],
             "members_without_two_factor": None if without_2fa is None else len(without_2fa),
+            "outside_collaborators_without_two_factor": None if outside_without_2fa is None else len(outside_without_2fa),
             "default_repository_permission": settings["default_repository_permission"],
             "members_can_create_public_repositories": settings["members_can_create_public_repositories"],
             "members_can_invite_outside_collaborators": settings["members_can_invite_outside_collaborators"],
@@ -131,6 +139,7 @@ def collect(client, org, repos, config):
         },
         "organization": {"login": login, "plan": (org.get("plan") or {}).get("name"), **settings},
         "members_without_two_factor": without_2fa,
+        "outside_collaborators_without_two_factor": outside_without_2fa,
         "actions": {**{k: actions.get(k) for k in ("enabled_repositories", "allowed_actions", "sha_pinning_required")},
                     **{k: workflow.get(k) for k in ("default_workflow_permissions",
                                                     "can_approve_pull_request_reviews")}},

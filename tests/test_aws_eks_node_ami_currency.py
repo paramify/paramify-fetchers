@@ -20,9 +20,9 @@ import pytest
 
 from tests.aws_cli_fake import IDENTITY_RULE, run_fetcher
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 FETCHER = "eks_node_ami_currency"
 BR_FIPS = "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version"

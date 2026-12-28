@@ -377,7 +377,6 @@ def arm(monkeypatch, tmp_path):
         return session
 
     monkeypatch.setattr(azure_rest, "pinned_credential", lambda sub: _Cred())
-    monkeypatch.setattr(azure_rest, "REPO_ROOT", tmp_path / "repo")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s1")
     monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))

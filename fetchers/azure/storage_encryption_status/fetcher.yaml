@@ -1,5 +1,5 @@
 name: azure_storage_encryption_status
-version: 0.6.0
+version: 0.6.1
 description: >-
   Shows how each storage account is encrypted and exposed, how old its access keys are, whether it replicates to a healthy second region, which containers are public, and its owner.
 category: azure

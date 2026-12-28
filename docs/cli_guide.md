@@ -333,7 +333,11 @@ A script that chains the stages needs the run directory. Two flags of
 | Flag | Stdout | Stderr |
 |---|---|---|
 | `--print-run-dir` | The run directory, on one line. | The usual progress output: each result, the reason for each failure, and each skipped entry, setup error and note. |
-| `--json` | The run summary. | Nothing. |
+| `--json` | The run summary. | Only `NOTICE` lines, if a fetcher prints any. |
+
+`paramify run` hides a fetcher's own output, except a stdout line that starts
+with `NOTICE: `. That marks something the user must see, such as a service's
+terms, and it always goes to stderr. The terminal UI shows every stdout line.
 
 The run summary has `run_dir`, `ok` and one record for each invocation in
 `invocations`. A failed invocation has `error`: the reason the fetcher gave, or
@@ -410,6 +414,8 @@ paramify assessments select my_scanner_report   # pick the assessment by name, o
 paramify run manifest.yaml                      # raw report → run-<ts>/issue-reports/
 paramify issues upload                          # → POST /pipelines/{id}/intake + /process
 ```
+
+To give one target its own assessment, add `--target <name>` to `assessments select`.
 
 The runner never wraps or rewrites the file. The intake parser reads the
 original CSV, XML, JSON or Nessus structure of the vendor, so any addition breaks

@@ -17,10 +17,8 @@ _API_FAILURES="$(mktemp -t aws_eks_version_support_apifail.XXXXXX)"
 _ERR="$(mktemp -t aws_eks_version_support_err.XXXXXX)"
 _CLUSTERS="$(mktemp -t aws_eks_version_support_clusters.XXXXXX)"
 _RENDER="$(mktemp -t aws_eks_version_support_render.XXXXXX)"
-trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_CLUSTERS" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
-
-log_info() { printf '%s INFO aws_eks_cluster_version_support %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_eks_cluster_version_support %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+_CLUSTER_NAMES="$(mktemp -t aws_eks_version_support_cluster_names.XXXXXX)"
+trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_CLUSTERS" "$_RENDER" "$_AWS_ERR_LOG" "$_CLUSTER_NAMES"' EXIT
 
 record_failure() {
     local msg
@@ -59,6 +57,7 @@ else
     cluster_names=$(printf '%s' "$resp" | jq -c '[.clusters[]? | select(. != null and . != "")]')
 fi
 
+printf '%s' "$cluster_names" | jq -r '.[]' > "$_CLUSTER_NAMES"
 while read -r name; do
     [ -z "$name" ] && continue
     resp=$(aws eks describe-cluster --name "$name" --output json 2>"$_ERR")
@@ -72,7 +71,7 @@ while read -r name; do
         name: $n, version: (.cluster.version // null),
         platform_version: (.cluster.platformVersion // null),
         cluster_status: (.cluster.status // null)}' >> "$_CLUSTERS"
-done < <(printf '%s' "$cluster_names" | jq -r '.[]')
+done < "$_CLUSTER_NAMES"
 
 # The support calendar. eks:DescribeClusterVersions is not in every partition,
 # so a run that cannot reach it falls back to the configured calendar -- and

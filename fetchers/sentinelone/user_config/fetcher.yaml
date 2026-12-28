@@ -1,5 +1,5 @@
 name: sentinelone_user_config
-version: 0.1.0
+version: 0.1.1
 description: Pulls SentinelOne user accounts with 2FA enrollment status, admin role counts, and last-login metadata.
 category: sentinelone
 

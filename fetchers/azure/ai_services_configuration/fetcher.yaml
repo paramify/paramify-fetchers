@@ -1,5 +1,5 @@
 name: azure_ai_services_configuration
-version: 0.3.0
+version: 0.3.1
 description: Shows how exposed, authenticated, encrypted and logged each Azure AI services account and AI Search service is, including model deployments, content filters and agent connections.
 category: azure
 

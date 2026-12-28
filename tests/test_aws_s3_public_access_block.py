@@ -16,9 +16,9 @@ import pytest
 
 from tests.aws_cli_fake import IDENTITY, IDENTITY_RULE, run_fetcher
 
-pytestmark = pytest.mark.skipif(
+pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)
+)]
 
 FETCHER = "s3_public_access_block"
 ACCOUNT = IDENTITY["Account"]

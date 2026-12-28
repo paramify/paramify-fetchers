@@ -2,7 +2,8 @@
 #
 # AWS — KMS Key Rotation
 #
-# For each KMS key, reports rotation status, state/usage, and policy.
+# For each KMS key, reports rotation status, state/usage, policy, where the key
+# material is held, and any scheduled deletion. Lists the custom key stores.
 # Includes the AWS Config rule compliance for cmk-backing-key-rotation-enabled.
 #
 # A key whose policy denies the collecting identity is reported with
@@ -37,14 +38,12 @@ _TARGET_ID="$(aws_target_id "$REGION")"
 OUTPUT_JSON="$OUTPUT_DIR/aws_kms_key_rotation_${_TARGET_ID}.json"
 _FAILURE_LOG="$(mktemp -t aws_kms_key_rotation_fail.XXXXXX)"
 _CALL_ERR="$(mktemp -t aws_kms_key_rotation_err.XXXXXX)"
+_API_FAILURES="$(mktemp -t aws_kms_key_rotation_apifail.XXXXXX)"
 _KEY_IDS="$(mktemp -t aws_kms_key_rotation_ids.XXXXXX)"
 _KEY_ERRORS="$(mktemp -t aws_kms_key_rotation_errors.XXXXXX)"
 _KEY_RESPONSES="$(mktemp -t aws_kms_key_rotation_responses.XXXXXX.json)"
 _CONFIG_JSON="$(mktemp -t aws_kms_key_rotation_config.XXXXXX.json)"
-trap 'rm -f "$_FAILURE_LOG" "$_CALL_ERR" "$_AWS_ERR_LOG" "$_KEY_IDS" "$_KEY_ERRORS" "$_KEY_RESPONSES" "$_CONFIG_JSON"' EXIT
-
-log_info() { printf '%s INFO aws_kms_key_rotation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_kms_key_rotation %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+trap 'rm -f "$_FAILURE_LOG" "$_CALL_ERR" "$_API_FAILURES" "$_AWS_ERR_LOG" "$_KEY_IDS" "$_KEY_ERRORS" "$_KEY_RESPONSES" "$_CONFIG_JSON"' EXIT
 
 # key_call_error <label> -- one-line reason for a failed per-key call, read from
 # $_CALL_ERR. Prefers the AWS error code botocore names ("AccessDeniedException")
@@ -60,9 +59,20 @@ key_call_error() {
     printf '%s on %s' "$code" "$label"
 }
 
-CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
+# record_failure <operation> <label> -- log a failed call for aws_finish, and for
+# metadata.api_failures with the error text the call left in $_CALL_ERR. A key the
+# collecting identity cannot read is not one: see collection_error.
+record_failure() {
+    local msg
+    echo "$2" >> "$_FAILURE_LOG"
+    msg="$(tr '\n\r\t' '   ' < "$_CALL_ERR" | tr -s ' ' | cut -c1-500)"
+    jq -cn --arg op "$1" --arg type "$(aws_classify_code "$_CALL_ERR")" --arg msg "${msg:-$2}" \
+        '{operation: $op, type: $type, message: $msg}' >> "$_API_FAILURES"
+}
+
+CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>"$_CALL_ERR")
 if [ $? -ne 0 ]; then
-    echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
+    record_failure "sts:GetCallerIdentity" "aws sts get-caller-identity failed"
     CALLER_IDENTITY='{"Account":"unknown","Arn":"unknown"}'
 fi
 ACCOUNT_ID=$(echo "$CALLER_IDENTITY" | jq -r '.Account // "unknown"')
@@ -76,6 +86,22 @@ if [ $? -ne 0 ]; then
     config_compliance='{"ComplianceByConfigRules": []}'
 fi
 
+# Only these fields are kept. The response also holds the CloudHSM trust anchor
+# certificate and the external key store proxy settings, which never leave the pipe.
+if ! custom_key_stores=$(aws kms describe-custom-key-stores --output json 2>"$_CALL_ERR" | jq -ce '
+    .CustomKeyStores | if type != "array" then error("no CustomKeyStores list") else map({
+        custom_key_store_id: .CustomKeyStoreId,
+        name: .CustomKeyStoreName,
+        type: .CustomKeyStoreType,
+        cloud_hsm_cluster_id: .CloudHsmClusterId,
+        connection_state: .ConnectionState,
+        connection_error_code: .ConnectionErrorCode
+    } | with_entries(select(.value != null))) end' 2>/dev/null); then
+    record_failure "kms:DescribeCustomKeyStores" "aws kms describe-custom-key-stores failed"
+    log_error "Failed to read the custom key stores"
+    custom_key_stores=null
+fi
+
 total_keys=0
 readable_keys=0
 
@@ -86,10 +112,10 @@ readable_keys=0
 # and a single jq pass below builds every record. That pass reads files, not
 # --argjson: every key policy on one command line overflows Linux's 128 KiB
 # argv limit at around 60 keys.
-key_ids=$(aws kms list-keys --query "Keys[*].KeyId" --output text 2>/dev/null)
+key_ids=$(aws kms list-keys --query "Keys[*].KeyId" --output text 2>"$_CALL_ERR")
 list_exit=$?
 if [ $list_exit -ne 0 ]; then
-    echo "aws kms list-keys failed (exit=$list_exit)" >> "$_FAILURE_LOG"
+    record_failure "kms:ListKeys" "aws kms list-keys failed (exit=$list_exit)"
     log_error "Failed to list KMS keys"
 else
     for key_id in $key_ids; do
@@ -136,7 +162,8 @@ fi
 # empty, which is a problem with the collecting identity rather than a per-key
 # quirk. Fail rather than report 0-of-0 coverage as a clean run.
 if [ "$total_keys" -gt 0 ] && [ "$readable_keys" -eq 0 ]; then
-    echo "aws kms get-key-rotation-status failed for all $total_keys key(s)" >> "$_FAILURE_LOG"
+    : > "$_CALL_ERR"  # holds the last key's error; each key carries its own
+    record_failure "kms:GetKeyRotationStatus" "aws kms get-key-rotation-status failed for all $total_keys key(s)"
     log_error "Could not read rotation status for any of the $total_keys KMS key(s)"
 fi
 
@@ -147,11 +174,13 @@ jq -n \
     --arg account_id "$ACCOUNT_ID" --arg arn "$ARN" \
     --rawfile ids "$_KEY_IDS" --rawfile errors "$_KEY_ERRORS" \
     --slurpfile responses "$_KEY_RESPONSES" --slurpfile config "$_CONFIG_JSON" \
+    --slurpfile failures "$_API_FAILURES" --argjson stores "$custom_key_stores" \
     '($ids | split("\n")) as $ids
     | ($errors | split("\n")) as $errors
     | [range(0; ($responses | length) / 3) as $i
         | $responses[3 * $i] as $details
         | $responses[3 * $i + 1] as $rotation
+        | ($details.KeyMetadata // {}) as $meta
         | (if $rotation == null then null
            elif ($rotation.KeyRotationEnabled // false) == true then true
            else false end) as $rotated
@@ -162,15 +191,35 @@ jq -n \
            rotation_enabled: $rotated,
            rotation_status: (if $rotated == null then "unreadable" elif $rotated then "enabled" else "disabled" end),
            key_policy: $responses[3 * $i + 2]}
+          # null: DescribeKey failed. A field left out: AWS returned no value, so it does not apply to the key.
+          + (if $meta == {} then
+                {origin: null, key_manager: null, deletion_status: null, custom_key_store_id: null,
+                 cloud_hsm_cluster_id: null, deletion_date: null, pending_deletion_window_in_days: null,
+                 expiration_model: null, valid_to: null}
+             else
+                {origin: $meta.Origin,
+                 key_manager: $meta.KeyManager,
+                 # CancelKeyDeletion works in exactly these two states, until KMS deletes the key.
+                 deletion_status: (if $meta.KeyState == "PendingDeletion" or $meta.KeyState == "PendingReplicaDeletion"
+                                   then "scheduled_can_be_cancelled" else "not_scheduled" end)}
+                + ({custom_key_store_id: $meta.CustomKeyStoreId,
+                    cloud_hsm_cluster_id: $meta.CloudHsmClusterId,
+                    deletion_date: $meta.DeletionDate,
+                    pending_deletion_window_in_days: $meta.PendingDeletionWindowInDays,
+                    expiration_model: $meta.ExpirationModel,
+                    valid_to: $meta.ValidTo} | with_entries(select(.value != null)))
+             end)
           + (if $errors[$i] == "" then {} else {collection_error: $errors[$i]} end)
       ] as $keys
     | ($keys | length) as $total
     | ([$keys[] | select(.rotation_enabled != null)] | length) as $readable
     | ([$keys[] | select(.rotation_enabled == true)] | length) as $rotated
     | {
-        metadata: {profile: $profile, region: $region, datetime: $datetime, account_id: $account_id, arn: $arn},
+        metadata: {profile: $profile, region: $region, datetime: $datetime, account_id: $account_id, arn: $arn,
+                   partial_failure: ($failures | length > 0), api_failures: $failures},
         results: {
             kms_keys: {object: $keys},
+            custom_key_stores: $stores,
             config_rule: $config[0],
             summary: {
                 total_keys: $total,

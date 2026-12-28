@@ -1,6 +1,6 @@
 name: datadog_log_indexes
-version: 0.2.0
-description: Retrieves Datadog log index retention configurations to prove what log data is retained and for how long.
+version: 0.4.0
+description: Shows how long each Datadog log index keeps logs, which logs it takes, and which logs its exclusion filters drop before they are indexed.
 category: datadog
 
 supports_targets: false
@@ -49,4 +49,45 @@ ksis:
 evidence_set:
   reference_id: EVD-DD-LOG-INDEXES
   name: Datadog Log Indexes
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/log_indexes/fetcher.py. Calls GET /api/v1/logs/config/indexes. Extracts index name, retention days, filter query, daily limit and tags. Reports every index''s retention; the audit-index figures cover the indexes named in DATADOG_AUDIT_INDEXES, or every index when it is not set (summary.audit_index_selection says which). Writes JSON index config list.'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/log_indexes/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors, retries and the record list; a failed read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_records.py — reads records one by one; one that can't be read fails the run and the others stay
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
+
+    Access: The Datadog Read Only role (logs_read_config).
+
+    Commands Executed:
+    - GET /api/v1/logs/config/indexes — every log index with its retention, filter, daily limit and exclusion filters
+
+    Output: datadog_log_indexes.json — each index with how long it keeps logs, which logs it takes, and each exclusion filter in order with its query, whether it is on, and the share of matching logs it drops (sample_rate: 1 is all of them, 0.9 is 90%). A log that an exclusion filter drops is not searchable in Datadog, but still passes through Live Tail and can still reach an archive. An exclusion filter drops whole logs: it doesn't mask or remove a value inside a log, so it is not evidence of masking. What pipelines remove or overwrite is in the Datadog Log Pipelines evidence. A response without its index list fails the run. An exclusion filter that can't be read fails it too: the indexes are kept, and the figures about exclusion filters are null.
+
+    Summary fields:
+
+    How long are logs kept?
+    - total_indexes — Number of log indexes
+    - min_retention_days — Days of Standard Tier retention of the index that keeps logs for the shortest time; 0 when no index gives a retention
+    - max_retention_days — Days of Standard Tier retention of the index that keeps logs for the longest time; 0 when no index gives a retention
+    - indexes_below_90_days — Number of indexes whose Standard Tier retention is under 90 days
+    - indexes_summary — List of the indexes with name, retention in days, filter, whether each counts as an audit index, and daily_limit_gb, which is the daily limit divided by one billion; Datadog's limit is a number of log events, not gigabytes, and dailyLimit under data holds it as sent
+
+    How long are audit logs kept?
+    - audit_index_selection — Whether the audit figures cover the named indexes or all: configured (the audit_indexes setting names them) or all_indexes (the setting is empty, because Datadog doesn't mark which index holds audit logs)
+    - audit_indexes — List of the indexes the audit figures cover
+    - audit_indexes_not_found — List of the names in the audit_indexes setting that match no index
+    - min_retention_days_audit_indexes — Days of Standard Tier retention of the audit index that keeps logs for the shortest time; null if none gives a retention
+    - audit_indexes_below_90_days — Number of audit indexes whose Standard Tier retention is under 90 days; null if none gives a retention
+
+    Which logs are dropped before they are indexed?
+    - total_exclusion_filters — Number of exclusion filters on all indexes; null if an index came back without its filters
+    - active_exclusion_filters — Number of exclusion filters that are on; null if an index came back without its filters or a filter doesn't say whether it is on
+    - inactive_exclusion_filters — Number of exclusion filters that are off; null if an index came back without its filters or a filter doesn't say whether it is on
+    - active_filters_dropping_every_match — Number of exclusion filters that are on with a sample_rate of 1, so they drop every log they match; null if an index came back without its filters, a filter doesn't say whether it is on, or one that is on doesn't give its sample_rate
+    - indexes_with_active_exclusion_filters — List of the indexes with at least one exclusion filter that is on; null if an index came back without its filters or a filter doesn't say whether it is on
+    - indexes_with_catch_all_exclusion — List of the indexes with an exclusion filter that is on, matches every log (query *) and has a sample_rate of 1, so the index keeps only logs that an earlier filter matched; null if an index came back without its filters, a filter doesn't say whether it is on, or one that is on doesn't give its sample_rate
+    - exclusion_filters_summary — List of every exclusion filter with its index, name, query, sample_rate, sample_attribute and whether it is on; null if an index came back without its filters

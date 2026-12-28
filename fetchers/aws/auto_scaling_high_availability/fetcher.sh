@@ -30,9 +30,6 @@ _ASGS_JSON="$(mktemp -t aws_auto_scaling_high_availability_asgs.XXXXXX.json)"
 _INSTANCES_JSON="$(mktemp -t aws_auto_scaling_high_availability_instances.XXXXXX.json)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_ASGS_JSON" "$_INSTANCES_JSON"' EXIT
 
-log_info() { printf '%s INFO aws_auto_scaling_high_availability %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_auto_scaling_high_availability %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"

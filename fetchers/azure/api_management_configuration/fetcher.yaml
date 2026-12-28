@@ -1,5 +1,5 @@
 name: azure_api_management_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows how each API Management service is exposed, which TLS versions and ciphers it accepts, whether its APIs stop callers without a key, and how backends and secrets are protected.
 category: azure

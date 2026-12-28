@@ -25,10 +25,8 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_apigateway_tls_enforcement.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_apigateway_tls_enforcement_fail.XXXXXX)"
 _APIS_JSON="$(mktemp -t aws_apigateway_tls_enforcement_apis.XXXXXX)"
 _ITEMS_JSON="$(mktemp -t aws_apigateway_tls_enforcement_stages.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_APIS_JSON" "$_ITEMS_JSON"' EXIT
-
-log_info() { printf '%s INFO aws_apigateway_tls_enforcement %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_apigateway_tls_enforcement %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+_API_IDS="$(mktemp -t aws_apigateway_tls_enforcement_api_ids.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_APIS_JSON" "$_ITEMS_JSON" "$_API_IDS"' EXIT
 
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
@@ -62,6 +60,7 @@ fi
 # appended raw, in API order, and every entry is built in the one jq pass
 # below -- not four jq processes and an output rewrite per API.
 printf '%s' "$rest_apis_raw" > "$_APIS_JSON"
+jq -r '.[]? | .id' "$_APIS_JSON" > "$_API_IDS" 2>/dev/null
 while IFS= read -r api_id; do
     stages_raw=$(aws apigateway get-stages \
         --rest-api-id "$api_id" \
@@ -75,7 +74,7 @@ while IFS= read -r api_id; do
     # Empty output could not be read as stages, which dropped the API; null
     # does the same below.
     printf '%s\n' "${stages_raw:-null}" >> "$_ITEMS_JSON"
-done < <(jq -r '.[]? | .id' "$_APIS_JSON" 2>/dev/null)
+done < "$_API_IDS"
 
 # Normalize stage security flags (client cert / WAF / logging / cache encryption).
 # An API whose stages cannot be normalized is left out, as before.

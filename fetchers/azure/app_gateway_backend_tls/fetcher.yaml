@@ -1,5 +1,5 @@
 name: azure_app_gateway_backend_tls
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether each Application Gateway backend setting encrypts traffic to its backend, validates the backend's certificate and server name, and is used by a routing rule.
 category: azure

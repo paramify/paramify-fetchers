@@ -1,5 +1,5 @@
 name: azure_defender_plans
-version: 0.3.1
+version: 0.3.2
 description: >-
   Shows which Defender for Cloud plans are switched on for the subscription, how much of it each covers, which extensions run, and who Defender for Cloud notifies.
 category: azure

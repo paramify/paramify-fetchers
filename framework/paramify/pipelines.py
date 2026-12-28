@@ -18,7 +18,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
-from framework.paramify.client import ApiError, Client
+from framework.paramify.client import ApiError, Client, path_id
 
 PROCESS = "PROCESS"
 PROCESS_CLOSE = "PROCESS_CLOSE"
@@ -145,7 +145,7 @@ class Pipelines:
         # The spec asks for a URL-encoded filename; safe="" so a slash in a
         # vendor-generated name cannot escape the field.
         body = self._call(f"intake of {filename}", assessment_id, lambda: self._client.post_file(
-            f"/pipelines/{assessment_id}/intake", quote(filename, safe=""), content, artifact_meta,
+            f"/pipelines/{path_id(assessment_id)}/intake", quote(filename, safe=""), content, artifact_meta,
             content_type=content_type, timeout=UPLOAD_TIMEOUT,
         ))
         artifact = body.get("artifact")
@@ -162,25 +162,25 @@ class Pipelines:
     def process(self, assessment_id: str, artifact_ids: List[str], operation: str) -> Dict[str, Any]:
         """Queue one job over exactly these artifacts. Returns the job."""
         return self._call("process", assessment_id, lambda: self._client.post_json(
-            f"/pipelines/{assessment_id}/process",
+            f"/pipelines/{path_id(assessment_id)}/process",
             {"artifactIds": list(artifact_ids), "operation": operation},
         ))
 
     def close(self, assessment_id: str) -> Dict[str, Any]:
         """Queue a close of the pipeline's current cycle. Returns the job."""
         return self._call("close", assessment_id, lambda: self._client.post_json(
-            f"/pipelines/{assessment_id}/close",
+            f"/pipelines/{path_id(assessment_id)}/close",
         ))
 
     def list_cycles(self, assessment_id: str) -> List[Dict[str, Any]]:
         body = self._call("list cycles", assessment_id,
-                          lambda: self._client.get(f"/assessment/{assessment_id}/cycle"))
+                          lambda: self._client.get(f"/assessment/{path_id(assessment_id)}/cycle"))
         cycles = body.get("cycles")
         return cycles if isinstance(cycles, list) else []
 
     def get_job(self, job_id: str) -> Dict[str, Any]:
         return self._call(f"read job {job_id}", None,
-                          lambda: self._client.get(f"/pipeline-jobs/{job_id}"))
+                          lambda: self._client.get(f"/pipeline-jobs/{path_id(job_id)}"))
 
     def list_jobs(self, assessment_id: Optional[str] = None, status: Optional[str] = None,
                   limit: int = 50) -> List[Dict[str, Any]]:
@@ -195,11 +195,11 @@ class Pipelines:
 
     def retry_job(self, job_id: str) -> Dict[str, Any]:
         return self._call(f"retry job {job_id}", None,
-                          lambda: self._client.post_json(f"/pipeline-jobs/{job_id}/retry"))
+                          lambda: self._client.post_json(f"/pipeline-jobs/{path_id(job_id)}/retry"))
 
     def cancel_job(self, job_id: str) -> Dict[str, Any]:
         return self._call(f"cancel job {job_id}", None,
-                          lambda: self._client.post_json(f"/pipeline-jobs/{job_id}/cancel"))
+                          lambda: self._client.post_json(f"/pipeline-jobs/{path_id(job_id)}/cancel"))
 
 
 def job_summary(job: Dict[str, Any]) -> Dict[str, Any]:

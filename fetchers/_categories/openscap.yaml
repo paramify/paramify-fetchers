@@ -1,7 +1,7 @@
 display_name: OpenSCAP
 description: >-
-  OpenSCAP scan results (XCCDF or ARF files written by oscap xccdf eval), read from an Azure Blob Storage container or
-  a local directory: per target, the profile evaluated and its rule results.
+  OpenSCAP scan results (XCCDF or ARF files written by oscap xccdf eval), read from an Azure Blob Storage container,
+  the artifacts of a GitLab CI job or a local directory: per target, the profile evaluated and its rule results.
 
 requires:
   python_packages:
@@ -18,17 +18,49 @@ config_schema:
     description: >-
       The https URL of the Azure Blob Storage container the scans write their results to, such as
       https://account.blob.core.windows.net/scan-results. Read with the run's Azure identity (Storage Blob Data
-      Reader on the container). Set this or results_dir.
+      Reader on the container). Set only one of this, results_dir and gitlab_url.
   results_dir:
     type: string
     env: OPENSCAP_RESULTS_DIR
     description: >-
-      A local directory holding the result files, read recursively, for results copied next to the runner. Set this
-      or results_container_url.
+      A local directory holding the result files, read recursively, for results copied next to the runner. Set only
+      one of this, results_container_url and gitlab_url.
   results_prefix:
     type: string
     env: OPENSCAP_RESULTS_PREFIX
     description: >-
-      Only read files whose path in the container or directory starts with this prefix, such as scans/.
+      Only read files whose path in the container, directory or artifacts archive starts with this prefix, such as
+      scans/.
+  gitlab_url:
+    type: string
+    env: OPENSCAP_GITLAB_URL
+    description: >-
+      The https URL of the GitLab instance whose CI job writes the result files as job artifacts, such as
+      https://gitlab.example.com, with no user name or password in it. Also set gitlab_project, gitlab_job and the
+      gitlab_token secret. Set only one of
+      this, results_container_url and results_dir.
+  gitlab_project:
+    type: string
+    env: OPENSCAP_GITLAB_PROJECT
+    description: >-
+      The GitLab project that runs the scan job, as its numeric ID or its full path, such as example-group/app.
+  gitlab_job:
+    type: string
+    env: OPENSCAP_GITLAB_JOB
+    description: >-
+      The name of the CI job that runs oscap and saves the result files as artifacts. The fetcher reads the artifacts
+      of the newest successful run of this job on gitlab_ref, even when later pipelines did not run it.
+  gitlab_ref:
+    type: string
+    env: OPENSCAP_GITLAB_REF
+    description: >-
+      The branch or tag whose newest successful run of gitlab_job is read. When it is unset, the fetcher reads the
+      project's default branch.
 
-secrets: []
+secrets:
+  - name: gitlab_token
+    env: OPENSCAP_GITLAB_TOKEN
+    required: false
+    description: >-
+      A GitLab project access token with read_api and the Reporter role on gitlab_project. Only needed with
+      gitlab_url. It is sent only to gitlab_url, never to a host that GitLab redirects the download to.

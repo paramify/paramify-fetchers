@@ -20,9 +20,6 @@ _TRUNCATED="$(mktemp -t aws_eks_update_events_trunc.XXXXXX)"
 _RENDER="$(mktemp -t aws_eks_update_events_render.XXXXXX)"
 trap 'rm -f "$_FAILURE_LOG" "$_API_FAILURES" "$_ERR" "$_EVENTS" "$_TRUNCATED" "$_RENDER" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_eks_update_events %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_eks_update_events %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 record_failure() {
     local msg
     echo "$2" >> "$_FAILURE_LOG"

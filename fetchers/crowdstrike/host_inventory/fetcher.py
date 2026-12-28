@@ -12,6 +12,9 @@ so a host missing from it reads as a host that is gone. If any page, batch or
 record fails, write no records (`data: []`, `records_included: false`) and exit
 non-zero. See docs/inventory_fetchers_guide.md.
 
+An optional `host_filter` (FQL) narrows which hosts count as the estate. The
+file is then complete for that filter only, and records it as `filter`.
+
 Auth, cloud selection, retry and the two paginators are the category's shared
 client (_shared/falcon_client.py), the same calls crowdstrike_hosts makes.
 """
@@ -93,9 +96,9 @@ def record(device: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def collect(client: FalconClient) -> Tuple[List[Dict[str, Any]], int]:
-    """Every host record, sorted by ID, and the query's ID count. Raises Incomplete on any gap."""
-    device_ids = client.paginate_scroll(QUERY_PATH)
+def collect(client: FalconClient, host_filter: Optional[str] = None) -> Tuple[List[Dict[str, Any]], int]:
+    """Every host record the filter matches (all hosts without one), sorted by ID, and the query's ID count. Raises Incomplete on any gap."""
+    device_ids = client.paginate_scroll(QUERY_PATH, params={"filter": host_filter} if host_filter else None)
     devices = client.get_entities(ENTITY_PATH, device_ids) if device_ids else []
     # The client records a failed page or batch and carries on; for an
     # inventory any one of them means the file cannot stand for the estate.
@@ -125,13 +128,14 @@ def main() -> int:
     load_dotenv()
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
 
+    host_filter = os.environ.get("CROWDSTRIKE_HOST_FILTER", "").strip() or None
     client: Optional[FalconClient] = None
     failure: Optional[Incomplete] = None
     records: List[Dict[str, Any]] = []
     queried = 0
     try:
         client = build_client()
-        records, queried = collect(client)
+        records, queried = collect(client, host_filter)
     except Incomplete as e:
         failure = e
     except FalconAuthError as e:
@@ -144,6 +148,7 @@ def main() -> int:
     payload: Dict[str, Any] = {
         "collected_at": datetime.now(timezone.utc).isoformat(),
         "cloud": cloud_provenance(client) if client else None,
+        "filter": host_filter,
         "queried_id_count": queried,
         "record_count": len(records),
         # Withhold every record on failure; `error` and `api_failures` say why.

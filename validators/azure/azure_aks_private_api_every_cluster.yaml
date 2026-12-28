@@ -1,0 +1,25 @@
+key: azure_aks_private_api_every_cluster
+name: 'AKS: Private API Server on Every Cluster'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every AKS cluster is a private cluster, so its API server has no public endpoint (private_clusters
+  equals total_clusters). Fails when no cluster is in scope, or when either count is null or absent.
+  Does not check whether the collection run succeeded.
+
+# Reads only the top level of the evidence summary object: each field is found by a
+# lookahead that skips strings and one level of nested objects, so the same key under
+# results, or a different key order, cannot be read by mistake.
+regex: '"summary":\s*\{(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"total_clusters":\s*(?<total_clusters>[1-9]\d*)(?=\s*[,}]))(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"private_clusters":\s*(?<private_clusters>\d+)(?=\s*[,}]))'
+rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[2] EQUALS MATCH_GROUP[1]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 2 }   # private_clusters
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 1 }            # total_clusters
+
+evidence_sets:
+  - EVD-AZURE-AKS-CONFIG

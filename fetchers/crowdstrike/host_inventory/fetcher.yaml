@@ -1,5 +1,5 @@
 name: crowdstrike_host_inventory
-version: 0.1.0
+version: 0.2.0
 description: >-
   Lists every host that runs the CrowdStrike Falcon sensor, one record each, keyed by its Falcon host ID for a Paramify inventory pipeline.
 category: crowdstrike
@@ -43,6 +43,17 @@ config_schema:
     description: >-
       Falcon cloud the tenant lives in — us-1, us-2, us-3, eu-1, us-gov-1,
       us-gov-2. Defaults to us-1 (commercial). FedRAMP tenants are typically us-gov-1.
+  host_filter:
+    type: string
+    required: false
+    env: CROWDSTRIKE_HOST_FILTER
+    description: >-
+      Any Falcon Query Language (FQL) expression, to collect only the hosts that
+      match it. Filter on any host property Falcon supports (platform, host type,
+      hostname, domain, tags, cloud provider, last seen) and combine conditions
+      with + (and) or , (or), for example
+      platform_name:'Windows'+product_type_desc:'Server'. Unset collects every
+      host. Hosts outside the filter are left out of the inventory. Syntax: https://developer.crowdstrike.com/api-reference/falcon-query-language/#using-fql-in-a-filter
 
 ksis:
   - KSI-PIY-GIV
@@ -57,7 +68,7 @@ evidence_set:
 
     Commands Executed:
     - POST /oauth2/token — exchanges the client ID and secret for a bearer token
-    - GET /devices/queries/devices-scroll/v1 (every page) — lists the ID of every host that runs the Falcon sensor
+    - GET /devices/queries/devices-scroll/v1 (every page) — lists the ID of every host that runs the Falcon sensor, or only the hosts that match the Falcon Query Language (FQL) expression in host_filter when it is set
     - POST /devices/entities/devices/v2 (batches of 100) — reads each host's details
 
     Output: crowdstrike_host_inventory.json — one record per host, keyed by its Falcon host ID (device_id, lowercase), with hostname, primary and external IP address, MAC address, operating system, product type, serial number, sensor version, reduced functionality mode, containment status, first and last seen times, cloud provider, account and instance, and tags; a run that could not collect every host writes no records, and the uploader does not send it.

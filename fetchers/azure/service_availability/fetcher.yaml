@@ -1,5 +1,5 @@
 name: azure_service_availability
-version: 0.2.0
+version: 0.2.2
 description: >-
   Shows when each App Service app and SQL Managed Instance was unavailable and for how long, why, Front Door origin probe failures, and each app's health-check results.
 category: azure

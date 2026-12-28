@@ -1,5 +1,5 @@
 name: azure_managed_redis_configuration
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows each Azure Managed Redis cluster's transport and access posture: minimum TLS version, public network access, private endpoints, customer-managed-key encryption, and per database the client protocol and key authentication.
 category: azure

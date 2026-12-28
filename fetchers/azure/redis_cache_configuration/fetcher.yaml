@@ -1,5 +1,5 @@
 name: azure_redis_cache_configuration
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows each classic Azure Cache for Redis cache's transport, authentication, network, audit logging, maintenance and resilience posture, and which caches fail each expectation.
 category: azure

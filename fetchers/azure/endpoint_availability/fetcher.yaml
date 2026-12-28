@@ -1,5 +1,5 @@
 name: azure_endpoint_availability
-version: 0.3.0
+version: 0.3.2
 description: >-
   Shows whether customer-facing endpoints are tested for availability from outside and how available they were, and whether Standard load balancers kept their data path and backend health probes up.
 category: azure

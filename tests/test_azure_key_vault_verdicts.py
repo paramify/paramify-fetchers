@@ -427,7 +427,7 @@ def test_existing_vault_and_summary_keys_are_kept():
             "data_plane_status", "data_plane_message", "keys", "secrets"} <= set(record)
     assert set(kv.summarize([record])) == {
         "total_key_vaults", "data_plane_accessible_vaults", "data_plane_inaccessible_vaults",
-        "rbac_authorization_vaults", "total_keys", "enabled_keys", "keys_with_readable_rotation_policy",
+        "rbac_authorization_vaults", "management_plane_forbidden_by_connection_vaults", "total_keys", "enabled_keys", "keys_with_readable_rotation_policy",
         "keys_with_rotation_policy", "keys_with_rotation_enabled", "rotation_enabled_percentage",
         "keys_with_expiration", "key_expiration_percentage", "total_secrets", "enabled_secrets",
         "secrets_with_expiration", "secret_expiration_percentage"}

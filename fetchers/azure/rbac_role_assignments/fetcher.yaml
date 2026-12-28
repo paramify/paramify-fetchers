@@ -1,5 +1,5 @@
 name: azure_rbac_role_assignments
-version: 0.5.0
+version: 0.5.1
 description: >-
   Lists who holds which Azure role at every scope of a subscription, flags over-broad and access-granting roles, and shows whether each grant is permanent or just-in-time through PIM.
 category: azure

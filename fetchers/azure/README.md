@@ -4,7 +4,7 @@ Azure fetchers pull evidence from your Azure subscriptions, Microsoft Entra ID a
 Azure DevOps with Microsoft's Python SDKs and REST APIs. All 107 fetchers are
 read-only and sign in with azure-identity's `DefaultAzureCredential`, so no key file
 or stored secret is required. Install the SDKs with `pip install -e '.[azure]'` (see
-[Install](../../README.md#install)).
+[Install](../../docs/install_guide.md#platform-requirements)).
 
 ## Credential setup
 
@@ -205,7 +205,10 @@ Ready-to-edit manifests:
 `azure_entra_emergency_accounts` and `azure_entra_dormant_identities` accept
 `config.target_subscription_only: true`. Supply an explicit `subscription_id`
 target and pass `AZURE_TENANT_ID` through the manifest's Azure authentication
-configuration. The option defaults to false.
+configuration. The option defaults to false. A value other than `true` or
+`false`, or `true` without a subscription or with one that isn't a subscription
+id (a GUID), fails the run as `bad_config` before anything is read; the evidence
+file is still written.
 
 With it enabled, ARM requests and continuation URLs stay in the selected
 subscription. The subscription tenant must match `AZURE_TENANT_ID`, and Graph's

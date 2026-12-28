@@ -20,6 +20,7 @@ from azure_common import (  # noqa: E402
     coverage_percentage,
     credential,
     failure_reason,
+    read_scope_ok,
     report_failure,
     sorted_counts,
     write_evidence,
@@ -384,7 +385,7 @@ def main() -> int:
     collector = Collector(logger)
     window = lookback_window(datetime.now(timezone.utc))
 
-    cred = collector.guard("azure.identity.DefaultAzureCredential", credential)
+    cred = collector.guard("azure.identity.DefaultAzureCredential", credential) if read_scope_ok(collector) else None
     tenant: Dict[str, Any] = {"tenant_source": "unresolved"}
     if cred is not None:
         client = AzureRestClient(cred)

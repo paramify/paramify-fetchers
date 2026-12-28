@@ -1,5 +1,5 @@
 name: azure_app_service_deployments
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows how each App Service web app and slot is deployed: recorded deployments, slot swaps and publishing-credential retrievals with who and when, deployment source, and slot drift from production.
 category: azure

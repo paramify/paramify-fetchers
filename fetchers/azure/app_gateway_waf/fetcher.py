@@ -341,7 +341,6 @@ def build(raw_gateways: list | None, collector: Collector, subscription_id, cred
 
 def main() -> int:
     load_dotenv()
-    target_subscription_scope()
     return run_fetcher("azure_app_gateway_waf", logger, build)
 
 

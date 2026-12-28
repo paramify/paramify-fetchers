@@ -1,6 +1,6 @@
 name: aws_secrets_manager_rotation
-version: 0.2.0
-description: For each Secrets Manager secret in the region, reports automatic rotation status, rotation interval in days, last-rotated date, and the KMS key used to encrypt the secret.
+version: 0.3.0
+description: Shows each Secrets Manager secret's rotation status and interval, last rotation date, KMS key, owning service, primary region and the resource policy that controls who can read it.
 category: aws
 
 supports_targets: true
@@ -8,6 +8,7 @@ supports_targets: true
 runtime:
   type: bash
   entry: fetcher.sh
+  timeout: 1800         # one get-resource-policy call for each secret
 
 output:
   type: json
@@ -34,4 +35,14 @@ ksis:
 evidence_set:
   reference_id: EVD-SECRETS-ROTATION
   name: Secrets Manager Rotation
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/secrets_manager_rotation/fetcher.sh. Commands executed: aws secretsmanager list-secrets.'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/secrets_manager_rotation/fetcher.sh
+
+    Access: sts:GetCallerIdentity, secretsmanager:ListSecrets and secretsmanager:GetResourcePolicy. The AWS managed policies SecurityAudit and ReadOnlyAccess both have them. The fetcher does not need secretsmanager:GetSecretValue, and it never reads a secret value.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account
+    - aws secretsmanager list-secrets — the rotation settings, KMS key, owning service and primary region of each secret
+    - aws secretsmanager get-resource-policy (per secret) — the resource policy attached to the secret
+
+    Output: aws_secrets_manager_rotation_<profile>_<region>.json — one record in results for each secret. has_resource_policy is true if the secret has a resource policy, false if it has none, and null if the policy could not be read. resource_policy is the full policy as JSON, with its principals, actions and conditions; it is null if has_resource_policy is false or null. To find access from a different account, compare the principals with metadata.account_id. The resource policy is one part of access: IAM policies can also let principals in the same account read a secret. A null kms_key_id means that the secret uses the AWS managed key aws/secretsmanager. A null owning_service means that no AWS service manages the secret. primary_region is null if AWS does not return it. Secrets that are scheduled for deletion are not included, because list-secrets leaves them out. Secret values, descriptions, tags and replication status are not collected. metadata.partial_failure and metadata.api_failures list each failed call.

@@ -1,5 +1,5 @@
 name: azure_resource_locks
-version: 0.2.0
+version: 0.2.2
 description: >-
   Shows every management lock in the subscription and whether each log workspace, backup vault, key vault and storage account is locked against deletion.
 category: azure
