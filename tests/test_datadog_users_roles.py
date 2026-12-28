@@ -277,11 +277,16 @@ def test_a_list_that_is_never_empty_is_a_failed_read_when_it_is(collect, route):
     ("rum_delete_data", True), ("logs_write_archives", True), ("governance_console_write", True),
     ("workload_identity_federation_write", True), ("security_monitoring_filters_write", True),
     ("error_tracking_settings_write", True), ("error_tracking_exclusion_filters_write", True),
-    ("api_keys_read", False),
+    # Datadog's Standard Role has these.
+    ("api_keys_read", False), ("logs_modify_indexes", False), ("logs_write_exclusion_filters", False),
+    ("rum_retention_filters_write", False), ("security_monitoring_rules_write", False),
+    ("security_monitoring_suppressions_write", False), ("security_monitoring_cws_agent_rules_write", False),
 ])
-def test_what_the_default_rule_covers(collect, name, privileged):
-    _, evidence, _ = collect({ROLES: [role("r", "Custom", name)], PERMISSIONS: {"data": [permission(name, name)]}})
-    assert evidence["summary"]["privileged_roles"] == (["Custom"] if privileged else [])
+def test_what_the_default_rule_covers_and_the_setting_can_add(collect, name, privileged):
+    over = {ROLES: [role("r", "Custom", name)], PERMISSIONS: {"data": [permission(name, name)]}}
+    assert collect(over)[1]["summary"]["privileged_roles"] == (["Custom"] if privileged else [])
+    named = collect(over, DATADOG_PRIVILEGED_PERMISSIONS=f"org_management, {name}")[1]["summary"]
+    assert (named["privileged_roles"], named["privileged_permission_rule"]) == (["Custom"], ["org_management", name])
 
 
 def test_a_role_with_no_id_on_an_account_is_not_dropped(collect):

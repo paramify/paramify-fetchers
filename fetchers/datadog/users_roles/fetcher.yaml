@@ -32,9 +32,14 @@ config_schema:
       apm_retention_filter_write, apm_service_ingest_write,
       rum_extend_retention, ci_ingestion_control_write,
       error_tracking_settings_write and error_tracking_exclusion_filters_write.
-      api_keys_read, which shows the value of every API key, is not on it,
-      because Datadog's Standard Role has it. Add it if your policy treats it as
-      privileged.
+      Seven are left out because Datadog's Standard Role has them, so they would
+      mark everyone with that role: api_keys_read, which shows the value of every
+      API key, logs_modify_indexes, logs_write_exclusion_filters,
+      rum_retention_filters_write, security_monitoring_rules_write,
+      security_monitoring_suppressions_write and
+      security_monitoring_cws_agent_rules_write (Workload Protection rules). If
+      your policy treats one as privileged, name it here together with the
+      default ones you want to keep.
   user_inactive_days:
     type: integer
     required: false
