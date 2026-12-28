@@ -12,6 +12,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
+  query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
+  vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
+  includes a `sort` that keeps 10,000 rows, a subsearch cut by its row or time limit and an index the token cannot
+  search. A query that writes, such as `outputlookup`, is refused. They need only the `search` capability. See [Pulling data from Splunk](docs/splunk_data_guide.md).
+- **Per-target destinations for pipeline fetchers.** An inventory fetcher can give each target its own evidence set. A
+  target of an issue-report fetcher can set its own `assessment_id`, `assessment_name` and `close_cycle`, over the
+  entry's. `paramify assessments select --target <name>` writes them. A target that fails keeps only its own assessment
+  open. **Check your manifests:** `assessment_id`, `assessment_name` and `close_cycle` on a target had no effect before.
+  They now decide where the report goes and whether its cycle closes, also over an override in the uploader config.
+- **`paramify preset`** lists the evidence set of each target for an inventory with one set per target.
 - **`gitlab_merge_request_sast_results` 0.1.0: was each merged change scanned, and what did the scan find?**
   One record per merged merge request (`EVD-GITLAB-MR-SAST`): the pipeline that ran at or before the merge, the SAST
   and secret-detection jobs on it matched by a configurable job-name pattern, whether each finished before
@@ -169,6 +180,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
+  targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
+  `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file
+  check works for each fetcher that names a target field in `output.path`, as `splunk_search_<name>.json`.
+- **An overwritten issue report is not uploaded.** When a later target writes over a report, the run drops the first
+  target's record, because the file holds other rows, and no cycle closes on that run.
 - **The terminal UI shows names, values and errors exactly as written.** Text from manifests, Paramify workspaces,
   fetchers and error messages could be read as console markup, so a `[` in it could disappear, change the styling or
   stop the screen from drawing. Tables, notifications, dialogs, form labels, the settings buttons, panel titles, the
