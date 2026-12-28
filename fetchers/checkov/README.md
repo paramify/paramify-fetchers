@@ -70,5 +70,6 @@ rm -rf /tmp/checkov-test
 ## Notes
 
 - Checkov fetchers have a default 1800-second (30-minute) timeout per invocation — scanning large repos with external modules can be slow. Override with `runtime.timeout` in `fetcher.yaml` if needed.
+- A `.checkov.yaml` or `.checkov.yml` in the scanned repo is ignored (the run logs a warning), so the repo cannot change which checks run. Set `skip_checks`, `skip_paths` or `external_checks_dir` in the manifest instead. A Checkov config file in the collector's home directory still applies.
 - `CHECKOV_SOFT_FAIL` defaults to `true` — IaC findings are recorded as evidence, not treated as fetcher failures. Set `false` if you want a non-zero exit on any finding.
 - See `paramify describe checkov_terraform` for the full list of optional configuration fields (skip lists, check allowlists, deep analysis mode, etc.).

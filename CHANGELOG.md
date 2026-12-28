@@ -10,6 +10,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Breaking
+
+- **`datadog_log_archives` 0.3.0 reads the custom log destinations too, and fails without permission to.** The new read
+  needs `logs_read_config` or `logs_read_data`. The Datadog Read Only role has both, so an account with that role needs
+  no change. **Before you upgrade, check an account with a custom role:** with neither permission, the run fails as
+  partial, the custom destination figures are `null` and the archive figures are kept. The evidence now lists each custom
+  destination Datadog forwards logs to, by host. Each archive adds its encryption, how Datadog signs in to the storage
+  (an AWS role or a long-lived access key, for example), storage class and rehydration limit, and the summary names the
+  Datadog site and its location. `message` says in words what Datadog answered, so that no archives and no destinations
+  reads as an answer. It now maps to KSI-SVC-SIN as well. Every field from 0.2.0 is unchanged.
+
 ### Added
 
 - **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
@@ -18,6 +29,37 @@ schemas and the `paramify` CLI — not the internal code.
   record for each vault with its lock settings, and a `Backup_Job` record for each backup job AWS Backup still lists
   (the last 30 days, every state). A failed call sets `metadata.partial_failure` and adds an entry to
   `metadata.api_failures`. The new permissions are listed under Changed.
+- **`web_tls_scan` 0.1.0: the TLS grade of each public host.** Scans every host in `WEB_TLS_SCAN_HOSTS` with
+  the Qualys SSL Labs API v4 (`EVD-WEB-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
+  known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
+  detected vulnerability and no TLS 1.1 or older. If a host or one of its endpoints cannot be tested, the pass counts are
+  `null` and the run exits 1. Needs an email registered with SSL Labs, not a token. Each run shows Qualys's terms
+  and service messages before it scans, and scans nothing if the messages can't be read.
+  Three validators check that every host passes, that every endpoint was tested and offers no TLS 1.1 or older, and that
+  the protocol fields are present. Maps to KSI-SVC-SIN.
+- **`datadog_log_sources` 0.1.0: which sources send logs to Datadog, and is any of them quiet?** Lists the installed
+  integrations, and each log source with its indexed log count and the last hour it sent a log (`EVD-DD-LOG-SOURCES`).
+  `lookback_days` (7) sets the window, `quiet_hours` (24) says when a source counts as quiet, and `expected_sources`
+  names the sources to report as missing. An organization with no logs passes with `no_logs_in_window` and a message
+  that the evidence shows no log coverage. A count that timed out or whose pages overlap fails the run and reads null.
+  The counts by hour are a second request: if only that one fails, the run fails, the totals stay and the last-log
+  figures are null. Needs `integrations_read` on top of the Datadog Read Only role. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **`datadog_sensitive_data_scanner` 0.1.0: is sensitive data scanned, and what happens to a match?** Every Sensitive
+  Data Scanner group and rule for logs, APM, RUM and events (`EVD-DD-SENSITIVE-DATA-SCANNER`): on or off, the products it
+  scans, any sampling, and whether a match is redacted, partially redacted, hashed, masked (so it can be shown again)
+  or left readable. A rule counts as active only when its group is on too, and a figure that needs a switch Datadog
+  didn't send is null. Patterns, keywords, suppressed values and replacement text can quote real data, so they are left
+  out. The scanner's groups for code, Agent Observability, AI Guard and cloud storage are not read. Needs
+  `data_scanner_read`, which the Datadog Read Only role doesn't include. Maps to KSI-SVC-SIN.
+- **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
+  unresolved and in-progress threats and cloud-detection alerts, and records the age of each. The new `summary` counts
+  those awaiting review within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those
+  with no readable timestamp. In-progress alerts are counted on their own and are never overdue. Alert status changes
+  and analyst verdicts are collected as activities and listed on their own. A count whose call failed is `null` and the
+  run exits 1. **Check your token:** it must now also read threats and cloud-detection (STAR) alerts, or a run that
+  passes today exits 1. An empty activity list now reads `status: success`, not `partial_or_empty`, and `api_failures`
+  is now under `metadata`. Two validators on `EVD-S1-ACTIVITY` check for overdue alerts and missing timestamps, and
+  `collection_succeeded` now covers the set.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
@@ -190,6 +232,26 @@ schemas and the `paramify` CLI — not the internal code.
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
   `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
   fails the run without them.
+- **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
+  stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
+- **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
+  their type, whether they run (the processor and every pipeline around it are on), and whether they remove an attribute
+  or write fixed text to one. The summary counts and lists both kinds. Parsing rules, sample logs and lookup tables are
+  not copied. A processor that can't be read now fails the run as partial, with the pipelines kept. Every field from
+  0.3.0 is unchanged.
+- **`datadog_log_indexes` 0.4.0: exclusion filters.** Each index lists its exclusion filters with their query, sample
+  rate and whether they are on. The summary counts them and names the indexes with a filter that matches and drops every
+  log. A figure is null if an index comes back without its filters, or a filter without the switch or rate it needs. A
+  filter that can't be read now fails the run as partial, with the indexes kept. Every field from 0.3.0 is unchanged; the
+  evidence set's text now says that `daily_limit_gb` holds log events divided by one billion, not gigabytes.
+- **`datadog_monitors_list` 0.3.0: which monitors can't alert anyone.** Each monitor adds its draft status, whether an
+  active downtime mutes it and until when, where its first alert goes (its message, a notification rule or nobody),
+  priority, and created and modified dates. A monitor that names someone only for a re-notification is `escalation_only`,
+  or `none` when it isn't set to re-notify. The evidence also lists the active downtimes, notification rules and monitor
+  policies. Muting needs `monitors_downtime`, which the Datadog Read Only role doesn't include: **without it the run
+  still passes**, the mute figures are null and `metadata.not_readable` names the permission. The other new reads use
+  `monitors_read`, as before, and fail the run as partial if they fail or a record can't be read. Every field from 0.2.0
+  is unchanged.
 - **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
   targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
   `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file
@@ -237,6 +299,19 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
+  one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
+  `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks
+  run. If you relied on one, move its settings to `skip_checks`, `skip_paths` or `external_checks_dir` in the
+  manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
+  applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
+  `skip_checks` accept spaces as well as commas between IDs.
+- **A Datadog key with a line break in it, or a space or tab at its start, is no longer written to the evidence.**
+  `requests` refuses such a key and quotes it in the error, and all 13 Datadog fetchers copied that error into the
+  evidence file. The run still fails, and the reason now says to check the credential for a line break. **If a Datadog
+  run failed with an error that says `in header value` or `Invalid header value`, replace that key.** It can be in that
+  run's evidence, failure reason, run metadata and log. Delete the run's folder, any log you saved, and any copy of the
+  evidence in Paramify: a failed run's evidence is uploaded unless `skip_failed` is set.
 - **Significant change descriptions are read in linear time, and a malformed package URI no longer ends the run.** The
   Markdown parser shared by `github_significant_change_notifications` 0.2.2, `gitlab_significant_change_notifications`
   0.1.3, `gitlab_merge_request_summary`, `gitlab_incidents` and `gitlab_access_tickets` could take minutes on a
