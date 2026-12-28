@@ -245,6 +245,10 @@ schemas and the `paramify` CLI — not the internal code.
   `truncated: false`. A `---` line in a code block did the same. Now the parser ignores headings and rules between
   fences, and keeps the code block as written in the text. A heading in a code block also no longer starts a section.
   `gitlab_access_tickets` and `gitlab_incidents` use the same parser.
+- **Run-directory logs are written atomically and never through a symlink.** `upload_log.json`, `_intake_log.json` and
+  `_issue_reports.json` are written to a new temp file and renamed into place, so an interrupted write leaves the
+  previous file whole and a link at that name is replaced. An upload whose `_upload.lock` is a symlink stops and names
+  the file to delete. A run directory that is itself reached through a link works as before.
 
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking
