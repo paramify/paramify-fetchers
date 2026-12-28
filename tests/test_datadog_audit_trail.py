@@ -144,6 +144,7 @@ def test_no_event_at_all_is_not_read_as_off(collect):
     assert (code, status, evidence["status"]) == (0, None, "partial_or_empty")
     assert (evidence["summary"]["audit_trail_recording"], evidence["summary"]["events_total"]) == (None, 0)
     assert "doesn't show that Audit Trail is off" in evidence["message"]
+    assert "EVD-DD-ORG-SECURITY-SETTINGS has the setting, as audit_trail_enabled" in evidence["message"]
 
 
 def test_an_old_newest_event_does_not_show_that_it_records_now(collect):

@@ -246,7 +246,8 @@ def get_audit_trail() -> Dict[str, Any]:
     nothing = not (latest or kept or events or settings)
     return reads.finish({
         "status": "partial_or_empty" if nothing else "success",
-        **({"message": f"No audit event in the last {lookback_days} days. This doesn't show that Audit Trail is off."}
+        **({"message": f"No audit event in the last {lookback_days} days. This doesn't show that Audit Trail is off. "
+                       "The evidence set EVD-DD-ORG-SECURITY-SETTINGS has the setting, as audit_trail_enabled."}
            if nothing else {}),
         "api_endpoint": f"{base_url}{AUDIT_SEARCH_PATH}",
         "data": {

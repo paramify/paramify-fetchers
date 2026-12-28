@@ -99,7 +99,7 @@ evidence_set:
     - GET /api/v2/permissions — the name of each permission
     - GET /api/v2/authn_mappings — which SAML attribute gives which role (Datadog lists a mapping to a team only when asked for those)
 
-    Output: datadog_users_roles.json — one record per account, per role (with its permissions and members) and per SAML role mapping. An account is privileged when one of its roles holds a permission on the list in privileged_permission_rule; a role's name alone never decides it. The figures name a service account by its handle or id, because it can share a person's email. mfa_enabled is Datadog's own MFA, which covers only people who sign in with an email and password. It reads false for people who sign in only through SSO, whose MFA the identity provider holds, so false is not a finding by itself. The API can't show whether MFA is required, how SSO is set up or which sign-in method a person uses.
+    Output: datadog_users_roles.json — one record per account, per role (with its permissions and members) and per SAML role mapping. An account is privileged when one of its roles holds a permission on the list in privileged_permission_rule; a role's name alone never decides it. The figures name a service account by its handle or id, because it can share a person's email. mfa_enabled is Datadog's own MFA, which covers only people who sign in with an email and password. It reads false for people who sign in only through SSO, whose MFA the identity provider holds, so false is not a finding by itself. The API can't show how SSO is set up or which sign-in method a person uses. Whether Datadog requires MFA for sign-ins with a password is in the evidence set EVD-DD-ORG-SECURITY-SETTINGS, as security_settings.mfa_enforcement.
 
     Summary fields:
 
@@ -112,8 +112,8 @@ evidence_set:
     - inactive_days — Days without a sign-in after which a person counts as inactive (the user_inactive_days setting, 90 unless set)
     - active_users_inactive — Number of active people with no sign-in in that many days, counted from the day the account was created when they never signed in; null when not read, or when a date is missing
     - active_users_never_signed_in — Number of active people Datadog says never signed in; null when not read, or when an account comes without its last sign-in
-    - active_users_with_mfa — Number of active people with Datadog's own MFA on; null when not read
-    - active_users_without_mfa — Number of active people with Datadog's own MFA off, which includes everyone who signs in only through SSO; null when not read
+    - active_users_with_mfa — Number of active people with Datadog's own MFA on, which covers only sign-ins with an email and password; null when not read
+    - active_users_without_mfa — Number of active people with Datadog's own MFA off. It includes everyone who signs in only through SSO, whose MFA the identity provider holds, so it is not a number of unprotected people; null when not read
 
     Which roles exist?
     - roles_total — Number of roles; null when the list was not read to its end

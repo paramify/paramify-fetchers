@@ -6,7 +6,7 @@ import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
@@ -73,8 +73,32 @@ ORG_MANAGEMENT_READS = {
     GET_DOMAIN_ALLOWLIST: ("whether only listed email domains can get notifications, and which", "domain_allowlist"),
 }
 SKIPPED_MESSAGE = ("Not read, because the read_org_management setting is false: the organization record (SAML flags and "
-                   "widget sharing), the IP allowlist and the domain allowlist. Every other read is complete.")
+                   "widget sharing){}. Every other read is complete.")
 NOT_COLLECTED = "not collected: the read_org_management setting is false"
+
+# The settings in the org_configs list about sign-in, sessions, invitations, sharing, audit and tokens: the values that
+# count as an answer (whole seconds for int), and what it shows. Datadog documents none of these names, so the evidence
+# keeps its description beside each value.
+SECURITY_SETTINGS: Dict[str, Tuple[Any, str]] = {
+    "mfa_enforcement": (bool, "false: MFA is not required for sign-ins with an email and password. true: the policy may "
+                              "only be available to set, so it doesn't show that MFA is required. Neither says anything "
+                              "about people who sign in through SSO, whose MFA the identity provider holds"),
+    "max_session_duration": (int, "the longest a web session lasts, in seconds"),
+    "idle_session_timeout": (bool, "true: people are signed out after a time without activity, 30 minutes in Datadog's docs"),
+    "admin_only_invites": (bool, "true: only admins can invite people"),
+    "30d_invite_expiration": (bool, "true: an invitation is valid for 30 days; false: for 2 days"),
+    "is_open_shared_dashboards_enabled": (bool, "true: open shared dashboards can be made; not whether any exist"),
+    "is_invite_shared_dashboards_enabled": (bool, "true: invite-only shared dashboards can be made; not whether any exist"),
+    "is_embed_shared_dashboards_enabled": (bool, "true: embeddable shared dashboards can be made; not whether any exist"),
+    "embedded_graphs_enabled": (bool, "true: embeddable graphs can be made; not whether any exist"),
+    "widget_copy_paste_public_urls": (("public", "private", "disabled"), "public: anyone with the link to a copied widget "
+                                      "can view it; private: only people in the organization; disabled: no preview"),
+    "restrict_export_to_csv": (bool, "true: logs and APM traces can't be exported to CSV"),
+    "audit_trail_enabled": (bool, "whether Audit Trail's paid features are on"),
+    "personal_access_token_max_ttl_seconds": (int, "the longest life of a newly created personal access token, in "
+                                                   "seconds"),
+    "otr_app_keys_enabled": (bool, "true: an application key's value can be seen only when the key is made"),
+}
 
 UI_ONLY = "Datadog's guide says this is managed in the Datadog UI or the identity provider, not through the API"
 
@@ -82,6 +106,34 @@ UI_ONLY = "Datadog's guide says this is managed in the Datadog UI or the identit
 def org_config(item: Dict[str, Any]) -> Dict[str, Any]:
     attrs = attributes(item)
     return {k: attrs.get(k) for k in ("name", "description", "value_type", "value", "modified_at")}
+
+
+def reading(value: Any, answers: Any) -> Any:
+    """`value` when it is one of the `answers` a setting can give, else None."""
+    if answers is bool:
+        return value if isinstance(value, bool) else None
+    if answers is int:
+        whole = type(value) is int or (type(value) is float and value.is_integer())
+        return int(value) if whole and value > 0 else None
+    return value if value in answers else None
+
+
+def security_setting(name: str, configs: Dict[str, Dict[str, Any]], failed: Optional[str]) -> Dict[str, Any]:
+    answers, shows = SECURITY_SETTINGS[name]
+    attrs = configs.get(name)
+    value = reading(attrs["value"], answers) if attrs else None
+    why = None if value is not None else failed or (
+        "Datadog sent a value of another kind; data.org_configs has it" if attrs else "Datadog didn't list this setting")
+    return {"name": name, "value": value, "description": (attrs or {}).get("description"),
+            "modified_at": (attrs or {}).get("modified_at"), "shows": shows, "unknown_because": why}
+
+
+def configured_domains(configs: Dict[str, Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The domain allowlist as the org_configs list gives it; None when that holds neither its state nor its domains."""
+    enabled = reading((configs.get("enable_domain_allowlist") or {}).get("value"), bool)
+    listed = (configs.get("domain_allowlist") or {}).get("value")
+    domains = listed if isinstance(listed, list) and all(isinstance(d, str) for d in listed) else None
+    return None if enabled is None and domains is None else {"enabled": enabled, "domains": domains}
 
 
 def organization(org: Dict[str, Any]) -> Dict[str, Any]:
@@ -169,29 +221,58 @@ def custom_roles(reads: Reads, roles: Optional[List[Dict[str, Any]]]) -> Dict[st
     return recommend(*text, "not_judged", "the API can't show which role each person uses day to day", in_use)
 
 
-def audit_trail(reads: Reads, latest: Optional[str], kept: Optional[str]) -> Dict[str, Any]:
+def audit_trail(reads: Reads, enabled: Optional[bool], latest: Optional[str], kept: Optional[str]) -> Dict[str, Any]:
     text = ("enable_audit_trail", "Enable Audit Trail to monitor Datadog Admin Role activity",
-            "Time of the oldest audit event kept for more than 7 days, or else of the newest event in the last 24 hours")
+            "audit_trail_enabled, the newest audit event in the last 24 hours, and the oldest from 8 to 90 days ago")
+    value = {"audit_trail_enabled": enabled, "latest_event_at": latest, "event_older_than_7_days_at": kept}
     failed = reads.reason(SEARCH_AUDIT) or reads.reason(SEARCH_KEPT)
+    if enabled is False:
+        events = (f"the events were not read: {failed}" if failed else
+                  "an event older than 7 days shows that it was enabled before" if kept else
+                  "Datadog holds no event older than 7 days, which fits")
+        return recommend(*text, "differs", f"audit_trail_enabled is false; {events}", value)
     if failed:
         return recommend(*text, "not_readable", failed)
+    if enabled and latest:
+        return recommend(*text, "meets", "audit_trail_enabled is true, and Audit Trail recorded an event in the last 24 "
+                         "hours", value)
+    if enabled:
+        return recommend(*text, "not_judged", "audit_trail_enabled is true, but there is no event from the last 24 hours to "
+                         "show that it records", value)
     if kept and latest:
         return recommend(*text, "meets", "Datadog keeps an event for more than 7 days only with Audit Trail enabled, and "
-                         "it recorded one in the last 24 hours", kept)
+                         "it recorded one in the last 24 hours", value)
     if kept:
         return recommend(*text, "not_judged", "an event older than 7 days shows that it was enabled, but there is none "
-                         "from the last 24 hours, so this doesn't show that it still is", kept)
+                         "from the last 24 hours, so this doesn't show that it still is", value)
     return recommend(*text, "not_judged", "no event older than 7 days, and Datadog keeps newer ones with Audit Trail "
-                     "disabled too, so this shows neither on nor off", latest)
+                     "disabled too, so this shows neither on nor off", value)
 
 
-def recommendations(reads: Reads, roles: Optional[List[Dict[str, Any]]], limit: Optional[int], latest: Optional[str],
-                    kept: Optional[str], read_org_management: bool) -> List[Dict[str, Any]]:
+def mfa_enforcement(setting: Dict[str, Any], orgs: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    text = ("mfa_enforcement", "Manage the MFA enforcement policy in the UI or the identity provider",
+            "mfa_enforcement, Datadog's own MFA for sign-ins with an email and password")
+    required = setting["value"]
+    if required is None:
+        return recommend(*text, "not_readable", setting["unknown_because"])
+    if required:
+        return recommend(*text, "not_judged", "Datadog's description can also mean that an admin may set the policy, so true "
+                         "doesn't show that MFA is required", required)
+    if orgs and all(o["saml_required_for_all_users"] is True for o in orgs):
+        return recommend(*text, "not_judged", "MFA is not required for sign-ins with a password, but everyone has to sign in "
+                         "with SAML, so MFA is up to the identity provider", required)
+    return recommend(*text, "differs", "MFA is not required for sign-ins with an email and password. This says nothing about "
+                     "people who sign in through SSO, whose MFA the identity provider holds", required)
+
+
+def recommendations(reads: Reads, roles: Optional[List[Dict[str, Any]]], limit: Optional[int],
+                    settings: Dict[str, Dict[str, Any]], latest: Optional[str], kept: Optional[str],
+                    orgs: Optional[List[Dict[str, Any]]], read_org_management: bool) -> List[Dict[str, Any]]:
     flags = "are in data.organizations" if read_org_management else f"were {NOT_COLLECTED}"
     return [
         admin_access(reads, roles, limit),
         custom_roles(reads, roles),
-        audit_trail(reads, latest, kept),
+        audit_trail(reads, settings["audit_trail_enabled"]["value"], latest, kept),
         recommend("review_user_access", "Regularly review user access, including the Datadog Admin Role",
                   "Access reviews", "not_readable", "no API shows that a review took place"),
         recommend("separate_duties", "Separate duties wherever possible, assigning the least amount of privilege "
@@ -199,8 +280,7 @@ def recommendations(reads: Reads, roles: Optional[List[Dict[str, Any]]], limit: 
                   "no API holds job functions; the evidence set EVD-DD-USERS-ROLES lists who has which permissions"),
         recommend("sso_configuration", "Manage SSO in the UI or the identity provider", "SSO configuration",
                   "not_readable", UI_ONLY),
-        recommend("mfa_enforcement", "Manage the MFA enforcement policy in the UI or the identity provider",
-                  "MFA enforcement policy", "not_readable", UI_ONLY),
+        mfa_enforcement(settings["mfa_enforcement"], orgs),
         recommend("password_complexity", "Manage the password complexity policy in the UI or the identity provider",
                   "Password complexity policy", "not_readable", UI_ONLY),
         recommend("saml_configuration", "Manage SAML in the UI or the identity provider", "SAML configuration",
@@ -225,25 +305,34 @@ def get_org_security_settings() -> Dict[str, Any]:
         reads.add_failure(LIST_CONFIGS, "a setting came back without its name or value")
         payload = None
     configs = None if payload is None else payload["data"]
-    changed = {} if configs is None else {
-        attributes(c)["name"]: changed_within(attributes(c), ("modified_at",), changes_days, now) for c in configs}
+    by_name = {attributes(c)["name"]: attributes(c) for c in configs or []}
+    changed = {name: changed_within(attrs, ("modified_at",), changes_days, now) for name, attrs in by_name.items()}
+    settings = {name: security_setting(name, by_name, reads.reason(LIST_CONFIGS)) for name in SECURITY_SETTINGS}
+    contacts = (by_name.get("security_contacts") or {}).get("value")
     orgs, ip_list, domains = None, None, None
     if read_org_management:
         payload = reads.one(LIST_ORGS, ORGS_PATH, "orgs", list, never_empty=True)
         orgs = None if payload is None else [organization(o) for o in payload["orgs"]]
         ip_list = allowlist(reads, GET_IP_ALLOWLIST, IP_ALLOWLIST_PATH, "entries")
         domains = allowlist(reads, GET_DOMAIN_ALLOWLIST, DOMAIN_ALLOWLIST_PATH, "domains")
+    domains_from = DOMAIN_ALLOWLIST_PATH if domains else None
+    if domains is None:
+        domains = configured_domains(by_name)
+        domains_from = ORG_CONFIGS_PATH if domains else None
     walked = reads.every(LIST_ROLES, ROLES_PATH, never_empty=True)
     roles = None if walked is None or not complete(walked) else [
         {"name": attributes(r).get("name"), "user_count": attributes(r).get("user_count")} for r in walked]
     latest, answered = audit_event(reads, SEARCH_AUDIT, "now-24h")
     kept = event_older_than_7_days(reads, SEARCH_KEPT, now)[0] if answered else None
 
-    records = recommendations(reads, roles, max_admin_users, latest, kept, read_org_management)
+    records = recommendations(reads, roles, max_admin_users, settings, latest, kept, orgs, read_org_management)
     by_id = {r["id"]: r for r in records}
     judged = [by_id[i]["result"] for i in ("limit_admin_role", "use_custom_roles", "enable_audit_trail")]
     entries = None if ip_list is None else [network(e, changes_days, now) for e in ip_list["entries"]]
-    skipped = () if read_org_management else tuple(ORG_MANAGEMENT_READS)
+    # A skipped domain allowlist is still known when the org_configs list holds both its state and its domains.
+    replaced = domains is not None and None not in domains.values()
+    skipped = () if read_org_management else tuple(
+        op for op in ORG_MANAGEMENT_READS if op != GET_DOMAIN_ALLOWLIST or not replaced)
     not_read = []
     for op, (name, permission) in SETTINGS.items():
         if op in skipped or reads.failure(op):
@@ -255,7 +344,8 @@ def get_org_security_settings() -> Dict[str, Any]:
 
     return reads.finish({
         "status": "success",
-        **({"message": SKIPPED_MESSAGE} if skipped else {}),
+        **({"message": SKIPPED_MESSAGE.format(
+            " and the IP allowlist" if replaced else ", the IP allowlist and the domain allowlist")} if skipped else {}),
         "api_endpoint": f"{base_url}{ORG_CONFIGS_PATH}",
         "api_endpoints_additional": [f"{base_url}{p}" for p in (
             *((ORGS_PATH, IP_ALLOWLIST_PATH, DOMAIN_ALLOWLIST_PATH) if read_org_management else ()),
@@ -263,16 +353,18 @@ def get_org_security_settings() -> Dict[str, Any]:
         "data": {
             "guide": GUIDE,
             "recommendations": records,
+            "security_settings": list(settings.values()),
             "org_configs": None if configs is None else [org_config(c) for c in configs],
             "organizations": orgs,
             "ip_allowlist": None if ip_list is None else {"enabled": ip_list["enabled"], "entries": entries},
-            "domain_allowlist": None if domains is None else {k: domains[k] for k in ("enabled", "domains")},
+            "domain_allowlist": None if domains is None else {
+                **{k: domains[k] for k in ("enabled", "domains")}, "read_from": domains_from},
             "settings_not_read": not_read,
         },
         "summary": {
             "recommendations_total": len(records),
             "recommendations_by_result": {r: sum(1 for x in records if x["result"] == r) for r in RESULTS},
-            "recommendations_that_differ": None if "not_readable" in judged else [
+            "recommendations_that_differ": None if configs is None or "not_readable" in judged else [
                 r["id"] for r in records if r["result"] == "differs"],
             "admin_role_users": by_id["limit_admin_role"]["value"],
             "max_admin_users": max_admin_users,
@@ -283,7 +375,10 @@ def get_org_security_settings() -> Dict[str, Any]:
             "ip_allowlist_entries": None if entries is None else len(entries),
             "ip_allowlist_allows_any_address": None if entries is None else allows_any_address(entries),
             "domain_allowlist_enabled": domains["enabled"] if domains else None,
-            "domain_allowlist_domains": None if domains is None else len(domains["domains"]),
+            "domain_allowlist_domains": len(domains["domains"]) if domains and domains["domains"] is not None else None,
+            "domain_allowlist_read_from": domains_from,
+            "security_settings": {name: setting["value"] for name, setting in settings.items()},
+            "security_contacts_total": len(contacts) if isinstance(contacts, list) else None,
             "organizations_total": None if orgs is None else len(orgs),
             "organizations_with_saml_enabled": None if orgs is None else count_true(o["saml_enabled"] for o in orgs),
             "organizations_requiring_saml": None if orgs is None else count_true(

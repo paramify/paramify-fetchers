@@ -13,19 +13,31 @@
         "id": 9,
         "guide_says": 9,
         "setting": 9,
-        "value": 3,
+        "value": 4,
         "result": 9,
         "reason": 9
       }
     },
     {
-      "path": "data.org_configs[]",
-      "records": 2,
+      "path": "data.security_settings[]",
+      "records": 14,
       "fields": {
-        "name": 2,
-        "description": 2,
-        "value_type": 2,
-        "value": 2,
+        "name": 14,
+        "value": 14,
+        "description": 14,
+        "modified_at": 0,
+        "shows": 14,
+        "unknown_because": 0
+      }
+    },
+    {
+      "path": "data.org_configs[]",
+      "records": 19,
+      "fields": {
+        "name": 19,
+        "description": 19,
+        "value_type": 19,
+        "value": 19,
         "modified_at": 2
       }
     },
@@ -74,12 +86,26 @@
       },
       "recommendations": [
         {
-          "id": "limit_admin_role",
-          "guide_says": "Limit Datadog Admin Role access to a small number of trusted users",
-          "setting": "Number of users with the Datadog Admin Role",
-          "value": 3,
+          "id": "enable_audit_trail",
+          "guide_says": "Enable Audit Trail to monitor Datadog Admin Role activity",
+          "setting": "audit_trail_enabled, the newest audit event in the last 24 hours, and the oldest from 8 to 90 days ago",
+          "value": {
+            "audit_trail_enabled": true,
+            "latest_event_at": "2026-12-28T17:23:30.000Z",
+            "event_older_than_7_days_at": "2026-10-09T19:47:30.000Z"
+          },
           "result": "meets",
-          "reason": "max_admin_users is 5"
+          "reason": "audit_trail_enabled is true, and Audit Trail recorded an event in the last 24 hours"
+        }
+      ],
+      "security_settings": [
+        {
+          "name": "mfa_enforcement",
+          "value": true,
+          "description": "Allows the admin to set whether all users are required to have MFA enabled for password logins",
+          "modified_at": null,
+          "shows": "false: MFA is not required for sign-ins with an email and password. true: the policy may only be available to set, so it doesn't show that MFA is required. Neither says anything about people who sign in through SSO, whose MFA the identity provider holds",
+          "unknown_because": null
         }
       ],
       "org_configs": [
@@ -88,7 +114,7 @@
           "description": "Time zone",
           "value_type": "string",
           "value": "UTC",
-          "modified_at": "2025-11-23T18:53:18.000Z"
+          "modified_at": "2025-11-23T19:47:30.000Z"
         }
       ],
       "organizations": [
@@ -114,8 +140,8 @@
           {
             "cidr_block": "10.0.0.1/24",
             "note": "Office",
-            "created_at": "2026-06-11T18:53:18.000Z",
-            "modified_at": "2026-12-26T18:53:18.000Z",
+            "created_at": "2026-06-11T19:47:30.000Z",
+            "modified_at": "2026-12-26T19:47:30.000Z",
             "changed_recently": true
           }
         ]
@@ -123,8 +149,9 @@
       "domain_allowlist": {
         "enabled": true,
         "domains": [
-          "@made-up.invalid"
-        ]
+          "@example-1.com"
+        ],
+        "read_from": "/api/v2/domain_allowlist"
       },
       "settings_not_read": []
     },
@@ -133,25 +160,43 @@
       "recommendations_by_result": {
         "meets": 2,
         "differs": 0,
-        "not_judged": 1,
-        "not_readable": 6
+        "not_judged": 2,
+        "not_readable": 5
       },
       "recommendations_that_differ": [],
       "admin_role_users": 3,
       "max_admin_users": 5,
       "custom_roles_with_users": 1,
-      "latest_audit_event_at": "2026-12-28T16:29:18.000Z",
-      "audit_event_older_than_7_days_at": "2026-10-09T18:53:18.000Z",
+      "latest_audit_event_at": "2026-12-28T17:23:30.000Z",
+      "audit_event_older_than_7_days_at": "2026-10-09T19:47:30.000Z",
       "ip_allowlist_enabled": true,
       "ip_allowlist_entries": 2,
       "ip_allowlist_allows_any_address": false,
       "domain_allowlist_enabled": true,
       "domain_allowlist_domains": 1,
+      "domain_allowlist_read_from": "/api/v2/domain_allowlist",
+      "security_settings": {
+        "mfa_enforcement": true,
+        "max_session_duration": 43200,
+        "idle_session_timeout": true,
+        "admin_only_invites": true,
+        "30d_invite_expiration": false,
+        "is_open_shared_dashboards_enabled": false,
+        "is_invite_shared_dashboards_enabled": true,
+        "is_embed_shared_dashboards_enabled": false,
+        "embedded_graphs_enabled": false,
+        "widget_copy_paste_public_urls": "private",
+        "restrict_export_to_csv": true,
+        "audit_trail_enabled": true,
+        "personal_access_token_max_ttl_seconds": 7776000,
+        "otr_app_keys_enabled": true
+      },
+      "security_contacts_total": 1,
       "organizations_total": 1,
       "organizations_with_saml_enabled": 1,
       "organizations_requiring_saml": 0,
       "organizations_sharing_widgets": 0,
-      "org_configs_total": 2,
+      "org_configs_total": 19,
       "changes_days": 30,
       "org_configs_changed_recently": [
         "example_setting"
@@ -160,7 +205,7 @@
       "read_org_management": true,
       "settings_not_read": []
     },
-    "retrieved_at": "2026-12-28T18:53:18Z",
+    "retrieved_at": "2026-12-28T19:47:30Z",
     "metadata": {
       "partial_failure": false,
       "api_failures": []

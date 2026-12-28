@@ -22,6 +22,51 @@ ROLES, AUDIT = ("GET", "/api/v2/roles"), ("POST", "/api/v2/audit/events/search")
 NEWEST, KEPT = ago(0.1), ago(80)
 
 
+# Setting names and descriptions are Datadog's own; the values are made up.
+SECURITY = {
+    "mfa_enforcement": (True, "Allows the admin to set whether all users are required to have MFA enabled for password "
+                              "logins"),
+    "max_session_duration": (43200.0, "Maximum session duration in seconds."),
+    "idle_session_timeout": (True, "Controls how long users in your organization can remain signed in without activity "
+                                   "before being automatically logged out."),
+    "admin_only_invites": (True, "Restrict user invites to only admins"),
+    "30d_invite_expiration": (False, "This will set the expiration date of Org invites to 30 days instead of the default "
+                                     "2 days"),
+    "is_open_shared_dashboards_enabled": (False, "Enable creation of open shared dashboards"),
+    "is_invite_shared_dashboards_enabled": (True, "Enable creation of invite-only shared dashboards"),
+    "is_embed_shared_dashboards_enabled": (False, "Enable creation of embeddable shared dashboards"),
+    "embedded_graphs_enabled": (False, "Enable creation of emeddable graphs"),
+    "widget_copy_paste_public_urls": ("private", "Widget copy-paste behavior for the org."),
+    "restrict_export_to_csv": (True, "Disables the ability to export Logs and APM Traces to CSV via the API and UI for "
+                                     "all users of an org."),
+    "audit_trail_enabled": (True, "Enables the paid features of the Audit Trail product"),
+    "personal_access_token_max_ttl_seconds": (7776000, "Maximum lifetime in seconds for newly created personal access "
+                                                       "tokens. Defaults to 1 year (31536000 seconds)."),
+    "otr_app_keys_enabled": (True, "Controls whether one-time-read mode is enabled for application keys"),
+}
+LISTED = {
+    "enable_domain_allowlist": (True, "domain allowlist enablement for emails to be sent"),
+    "domain_allowlist": (["@example.com", "@example.org"], "domain allowlist for emails to be sent"),
+    "security_contacts": (["security@example.com"], "List of emails for security event notifications of an organization"),
+}
+
+
+def configs(**changes):
+    """The org_configs answer with these settings changed; None leaves one out."""
+    found = {**{k: v for k, (v, _) in {**SECURITY, **LISTED}.items()}, **changes}
+    return {"data": [
+        {"id": "c1", "type": "org_configs", "attributes": {
+            "name": "monitor_timezone", "description": "Time zone", "value": "UTC", "value_type": "string",
+            "modified_at": ago(400)}},
+        {"id": "c2", "type": "org_configs", "attributes": {
+            "name": "example_setting", "description": "Example", "value": True, "value_type": "bool",
+            "modified_at": ago(3)}},
+        *({"id": n, "type": "org_configs", "attributes": {
+            "name": n, "description": {**SECURITY, **LISTED}[n][1], "value": v, "value_type": type(v).__name__,
+            "modified_at": None}}
+          for n, v in found.items() if v is not None)]}
+
+
 def role(name, users):
     return {"type": "roles", "id": f"id-{name}", "attributes": {"name": name, "user_count": users}}
 
@@ -38,13 +83,7 @@ def audit(newest=None, older=None):
 
 def routes(**changes):
     base = {
-        CONFIGS: {"data": [
-            {"id": "c1", "type": "org_configs", "attributes": {
-                "name": "monitor_timezone", "description": "Time zone", "value": "UTC", "value_type": "string",
-                "modified_at": ago(400)}},
-            {"id": "c2", "type": "org_configs", "attributes": {
-                "name": "example_setting", "description": "Example", "value": True, "value_type": "bool",
-                "modified_at": ago(3)}}]},
+        CONFIGS: configs(),
         ORGS: {"orgs": [{"public_id": "abc123", "name": "Example Org", "created": "2020-01-01 00:00:00", "settings": {
             "saml": {"enabled": True}, "saml_strict_mode": {"enabled": False},
             "saml_idp_initiated_login": {"enabled": False},
@@ -90,11 +129,15 @@ def test_a_full_read(collect, assert_summary_documented):
     assert summary["org_configs_changed_recently"] == ["example_setting"]
     assert summary["ip_allowlist_entries_changed_recently"] == 1
     assert summary["settings_not_read"] == []
-    assert summary["recommendations_by_result"] == {"meets": 2, "differs": 0, "not_judged": 1, "not_readable": 6}
+    assert summary["recommendations_by_result"] == {"meets": 2, "differs": 0, "not_judged": 2, "not_readable": 5}
+    assert summary["security_settings"] == {n: v for n, (v, _) in SECURITY.items()}
+    assert type(summary["security_settings"]["max_session_duration"]) is int
+    assert summary["security_contacts_total"] == 1
+    assert (summary["domain_allowlist_domains"], summary["domain_allowlist_read_from"]) == (1, DOMAINS[1])
     assert_summary_documented("datadog/org_security_settings", summary)
 
 
-@pytest.mark.parametrize("rid", ["sso_configuration", "mfa_enforcement", "password_complexity", "saml_configuration",
+@pytest.mark.parametrize("rid", ["sso_configuration", "password_complexity", "saml_configuration",
                                  "review_user_access", "separate_duties"])
 def test_what_the_api_cant_show_never_meets(collect, rid):
     record = result_of(collect()[1], rid)
@@ -113,25 +156,113 @@ def test_no_custom_role_in_use_differs(collect):
     assert evidence["summary"]["recommendations_that_differ"] == ["use_custom_roles"]
 
 
-def test_audit_trail_meets_only_on_an_event_kept_past_7_days(collect):
-    assert result_of(collect()[1], "enable_audit_trail")["value"] == KEPT
-    code, evidence, _ = collect({AUDIT: audit(older=[])})
+@pytest.mark.parametrize("setting, newest, older, result, reason", [
+    (True, None, None, "meets", "recorded an event in the last 24 hours"),
+    (True, None, [], "meets", "recorded an event in the last 24 hours"),
+    (True, [], None, "not_judged", "no event from the last 24 hours to show that it records"),
+    (False, None, None, "differs", "false; an event older than 7 days shows that it was enabled before"),
+    (False, None, [], "differs", "false; Datadog holds no event older than 7 days"),
+    (False, [], [], "differs", "false; Datadog holds no event older than 7 days"),
+    (False, 403, None, "differs", "false; the events were not read: Datadog refused this read (403)"),
+    (True, 403, None, "not_readable", "Datadog refused this read (403)"),
+    # Without the setting, only the events are left to tell.
+    (None, None, None, "meets", "only with Audit Trail enabled"),
+    (None, None, [], "not_judged", "neither on nor off"),
+    (None, [], None, "not_judged", "doesn't show that it still is"),
+    (None, [], [], "not_judged", "neither on nor off"),
+    ("false", [], [], "not_judged", "neither on nor off"),
+])
+def test_audit_trail_is_judged_from_its_setting_and_its_events(collect, setting, newest, older, result, reason):
+    code, evidence, _ = collect({CONFIGS: configs(audit_trail_enabled=setting), AUDIT: audit(newest, older)})
     record = result_of(evidence, "enable_audit_trail")
-    assert (code, record["result"], record["value"]) == (0, "not_judged", NEWEST)
-    assert "neither on nor off" in record["reason"]
+    assert (code, record["result"]) == (1 if newest == 403 else 0, result)
+    assert reason in record["reason"]
+    if newest != 403:
+        assert record["value"] == {"audit_trail_enabled": setting if isinstance(setting, bool) else None,
+                                   "latest_event_at": NEWEST if newest is None else None,
+                                   "event_older_than_7_days_at": KEPT if older is None else None}
+    assert evidence["summary"]["recommendations_that_differ"] == (
+        None if result == "not_readable" else ["enable_audit_trail"] if result == "differs" else [])
 
 
-def test_audit_trail_does_not_meet_without_a_recent_event(collect):
-    code, evidence, _ = collect({AUDIT: audit(newest=[])})
-    record = result_of(evidence, "enable_audit_trail")
-    assert (code, record["result"], record["value"]) == (0, "not_judged", KEPT)
-    assert "none from the last 24 hours" in record["reason"]
+@pytest.mark.parametrize("setting, result, reason", [
+    (False, "differs", "says nothing about people who sign in through SSO"),
+    (True, "not_judged", "doesn't show that MFA is required"),
+    (None, "not_readable", "Datadog didn't list this setting"),
+    ("true", "not_readable", "a value of another kind"),
+])
+def test_mfa_enforcement_never_meets(collect, setting, result, reason):
+    code, evidence, _ = collect({CONFIGS: configs(mfa_enforcement=setting)})
+    record = result_of(evidence, "mfa_enforcement")
+    assert (code, record["result"]) == (0, result)
+    assert record["value"] is (setting if isinstance(setting, bool) else None)
+    assert reason in record["reason"]
+    assert evidence["summary"]["recommendations_that_differ"] == (["mfa_enforcement"] if setting is False else [])
 
 
-def test_no_audit_event_is_not_read_as_off(collect):
-    code, evidence, _ = collect({AUDIT: audit(newest=[], older=[])})
-    record = result_of(evidence, "enable_audit_trail")
-    assert (code, record["result"], record["value"]) == (0, "not_judged", None)
+@pytest.mark.parametrize("strict, result", [([True], "not_judged"), ([True, False], "differs"), ([None], "differs")])
+def test_mfa_for_passwords_is_not_judged_where_everyone_has_to_use_saml(collect, strict, result):
+    orgs = [{"public_id": f"o{i}", "settings": {"saml_strict_mode": {"enabled": on}}} for i, on in enumerate(strict)]
+    _, evidence, _ = collect({CONFIGS: configs(mfa_enforcement=False), ORGS: {"orgs": orgs}})
+    assert result_of(evidence, "mfa_enforcement")["result"] == result
+
+
+@pytest.mark.parametrize("name, value", [
+    ("mfa_enforcement", 0), ("audit_trail_enabled", "true"), ("max_session_duration", True),
+    ("max_session_duration", 0), ("max_session_duration", -1), ("max_session_duration", 0.5),
+    ("max_session_duration", float("inf")), ("personal_access_token_max_ttl_seconds", "31536000"),
+    ("widget_copy_paste_public_urls", "off"), ("widget_copy_paste_public_urls", ["public"]),
+])
+def test_a_security_setting_with_an_odd_value_is_unknown(collect, name, value):
+    code, evidence, _ = collect({CONFIGS: configs(**{name: value})})
+    [row] = [r for r in evidence["data"]["security_settings"] if r["unknown_because"]]
+    assert (code, evidence["summary"]["security_settings"][name]) == (0, None)
+    assert (row["name"], row["value"], row["description"]) == (name, None, SECURITY[name][1])
+    assert "data.org_configs has it" in row["unknown_because"]
+
+
+@pytest.mark.parametrize("name", SECURITY)
+def test_a_security_setting_datadog_doesnt_list_is_unknown_not_off(collect, name):
+    code, evidence, _ = collect({CONFIGS: configs(**{name: None})})
+    [row] = [r for r in evidence["data"]["security_settings"] if r["value"] is None]
+    assert (code, evidence["summary"]["security_settings"][name]) == (0, None)
+    assert (row["name"], row["unknown_because"]) == (name, "Datadog didn't list this setting")
+
+
+def test_security_settings_after_a_refused_list_say_so(collect):
+    code, evidence, _ = collect({CONFIGS: 403})
+    rows = evidence["data"]["security_settings"]
+    assert (code, len(rows), {r["value"] for r in rows}) == (1, len(SECURITY), {None})
+    assert {r["unknown_because"] for r in rows} == {"Datadog refused this read (403)"}
+    assert result_of(evidence, "mfa_enforcement")["reason"] == "Datadog refused this read (403)"
+
+
+def test_each_security_setting_keeps_datadogs_description_and_what_it_shows(collect):
+    rows = collect()[1]["data"]["security_settings"]
+    assert {r["name"]: (r["value"], r["description"]) for r in rows} == SECURITY
+    assert all(r["shows"] and r["unknown_because"] is None for r in rows)
+
+
+@pytest.mark.parametrize("value, total", [(["a@example.com", "b@example.com"], 2), ([], 0), (None, None), ("a@b.c", None)])
+def test_security_contacts_are_counted_only_from_a_list(collect, value, total):
+    assert collect({CONFIGS: configs(security_contacts=value)})[1]["summary"]["security_contacts_total"] == total
+
+
+@pytest.mark.parametrize("over, enabled, domains, source, missing", [
+    ({}, True, 2, CONFIGS[1], False),
+    ({"enable_domain_allowlist": False, "domain_allowlist": []}, False, 0, CONFIGS[1], False),
+    ({"domain_allowlist": None}, True, None, CONFIGS[1], True),
+    ({"domain_allowlist": [{"odd": 1}]}, True, None, CONFIGS[1], True),
+    ({"enable_domain_allowlist": "on"}, None, 2, CONFIGS[1], True),
+    ({"enable_domain_allowlist": None, "domain_allowlist": None}, None, None, None, True),
+])
+def test_the_domain_allowlist_can_come_from_the_settings_list(collect, over, enabled, domains, source, missing):
+    code, evidence, _ = collect({CONFIGS: configs(**over)}, DATADOG_READ_ORG_MANAGEMENT="false")
+    summary, found = evidence["summary"], evidence["data"]["domain_allowlist"]
+    assert (code, summary["domain_allowlist_enabled"], summary["domain_allowlist_domains"]) == (0, enabled, domains)
+    assert summary["domain_allowlist_read_from"] == source == (found and found["read_from"])
+    assert ("domain_allowlist" in summary["settings_not_read"]) is missing
+    assert ("the domain allowlist" in evidence["message"]) is missing
 
 
 @pytest.mark.parametrize("which", ["newest", "older"])
@@ -139,10 +270,11 @@ def test_no_audit_event_is_not_read_as_off(collect):
     403, {"data": [], "meta": {"status": "timeout"}}, {"data": [], "meta": {"warnings": [{"code": "partial"}]}},
     {"data": [{"id": "a", "attributes": {}}]}, {"data": ["not an event"]}, [ago(0.1), "x"],
 ])
-def test_an_audit_search_without_a_full_answer_is_a_failed_read(collect, which, answer):
+@pytest.mark.parametrize("setting", [True, None])
+def test_an_audit_search_without_a_full_answer_is_a_failed_read(collect, which, answer, setting):
     if which == "newest" and isinstance(answer, list):
         answer = ["not a time"]
-    code, evidence, _ = collect({AUDIT: audit(**{which: answer})})
+    code, evidence, _ = collect({AUDIT: audit(**{which: answer}), CONFIGS: configs(audit_trail_enabled=setting)})
     assert (code, evidence["status"]) == (1, "partial_failure")
     assert result_of(evidence, "enable_audit_trail")["result"] == "not_readable"
     assert evidence["summary"]["settings_not_read"] == ["audit_trail"]
@@ -154,8 +286,9 @@ def test_an_audit_search_without_a_full_answer_is_a_failed_read(collect, which, 
                              "organizations_sharing_widgets"]),
     (IP, "ip_allowlist", ["ip_allowlist_enabled", "ip_allowlist_entries", "ip_allowlist_allows_any_address",
                           "ip_allowlist_entries_changed_recently"]),
-    (DOMAINS, "domain_allowlist", ["domain_allowlist_enabled", "domain_allowlist_domains"]),
-    (CONFIGS, "org_configs", ["org_configs_total", "org_configs_changed_recently"]),
+    (DOMAINS, "domain_allowlist", []),  # the settings list has it too
+    (CONFIGS, "org_configs", ["org_configs_total", "org_configs_changed_recently", "security_contacts_total",
+                              "recommendations_that_differ"]),
     (ROLES, "roles", ["recommendations_that_differ", "admin_role_users", "custom_roles_with_users"]),
     (AUDIT, "audit_trail", ["recommendations_that_differ", "latest_audit_event_at",
                             "audit_event_older_than_7_days_at"]),
@@ -172,25 +305,29 @@ def test_a_refused_read_fails_the_run_and_is_named(collect, route, setting, null
     assert [summary[k] for k in nulls] == [None] * len(nulls)
     others = [k for k, v in summary.items() if v is None and k not in nulls]
     assert others == ["max_admin_users"]
+    assert set(summary["security_settings"].values()) == {None} if route == CONFIGS else None not in summary[
+        "security_settings"].values()
 
 
-SKIPPED = ["organizations", "ip_allowlist", "domain_allowlist"]
+SKIPPED = ["organizations", "ip_allowlist"]
 
 
 def assert_only_the_skipped_reads_are_missing(evidence, full):
     """The run says what it didn't read and why, and every other figure is the one a full read gives."""
-    summary, of_skipped = evidence["summary"], ("organizations_", "ip_allowlist_", "domain_allowlist_")
+    summary, of_skipped = evidence["summary"], ("organizations_", "ip_allowlist_")
     about = {k for k in summary if k.startswith(of_skipped)}
     assert (evidence["status"], evidence["metadata"]) == ("success", {"partial_failure": False, "api_failures": []})
     assert (summary["read_org_management"], summary["settings_not_read"]) == (False, SKIPPED)
     assert evidence["message"].startswith("Not read, because the read_org_management setting is false: ")
-    assert {summary[k] for k in about} == {None} and len(about) == 10
-    rest = {k: v for k, v in summary.items() if k not in about | {"read_org_management", "settings_not_read"}}
+    assert "the domain allowlist" not in evidence["message"]
+    assert (summary["domain_allowlist_domains"], summary["domain_allowlist_read_from"]) == (2, CONFIGS[1])
+    assert {summary[k] for k in about} == {None} and len(about) == 8
+    changed = {"read_org_management", "settings_not_read", "domain_allowlist_domains", "domain_allowlist_read_from"}
+    rest = {k: v for k, v in summary.items() if k not in about | changed}
     assert rest == {k: full["summary"][k] for k in rest} and None not in rest.values()
     rows = evidence["data"]["settings_not_read"]
     assert {r["reason"] for r in rows} == {"not collected: the read_org_management setting is false"}
-    assert [r["changes_are_counted_in"].split(".")[1] for r in rows] == [
-        "saml_configuration", "ip_allowlist", "domain_allowlist"]
+    assert [r["changes_are_counted_in"].split(".")[1] for r in rows] == ["saml_configuration", "ip_allowlist"]
     assert "not collected" in result_of(evidence, "saml_configuration")["reason"]
 
 
@@ -255,7 +392,8 @@ def test_every_read_refused_is_an_error(collect):
     {"data": {"attributes": {"entries": [], "domains": []}}},
 ])
 def test_an_allowlist_without_its_content_is_a_failed_read(collect, route, setting, body):
-    code, evidence, _ = collect({route: body})
+    bare = configs(enable_domain_allowlist=None, domain_allowlist=None)
+    code, evidence, _ = collect({route: body, CONFIGS: bare})
     assert (code, evidence["data"][setting], evidence["summary"]["settings_not_read"]) == (1, None, [setting])
 
 
@@ -270,12 +408,12 @@ def test_an_unreadable_network_is_not_read_as_a_narrow_one(collect):
 
 
 def test_a_setting_without_its_date_is_not_read_as_unchanged(collect):
-    configs = routes()[CONFIGS]["data"]
-    del configs[0]["attributes"]["modified_at"]
-    code, evidence, _ = collect({CONFIGS: {"data": configs}})
+    listed = configs()["data"]
+    del listed[0]["attributes"]["modified_at"]
+    code, evidence, _ = collect({CONFIGS: {"data": listed}})
     assert (code, evidence["summary"]["org_configs_changed_recently"]) == (0, None)
-    configs[0]["attributes"]["modified_at"] = None  # null is Datadog's "never"
-    assert collect({CONFIGS: {"data": configs}})[1]["summary"]["org_configs_changed_recently"] == ["example_setting"]
+    listed[0]["attributes"]["modified_at"] = None  # null is Datadog's "never"
+    assert collect({CONFIGS: {"data": listed}})[1]["summary"]["org_configs_changed_recently"] == ["example_setting"]
 
 
 @pytest.mark.parametrize("route, body, setting", [

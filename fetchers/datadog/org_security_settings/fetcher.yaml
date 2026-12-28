@@ -16,8 +16,9 @@ config_schema:
       Read the organization record (SAML flags, widget sharing), the IP allowlist
       and the domain allowlist. They need the org_management permission, which
       can also change these settings. When false, these three reads are skipped,
-      and their figures are null and listed in summary.settings_not_read. When
-      true, a refused read fails the run.
+      and their figures are null and listed in summary.settings_not_read, except
+      the domain allowlist, which the organization settings list also holds.
+      When true, a refused read fails the run.
   max_admin_users:
     type: integer
     required: false
@@ -80,17 +81,17 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: user_access_read (roles) and audit_logs_read (audit events), and org_management for the organization record, the IP allowlist and the domain allowlist. org_management can also change those settings and Datadog has no read-only form of it. Optional: org_management; without it, set read_org_management to false, and those settings read null and are listed in settings_not_read. Any other refused read fails the run. Datadog offers the IP allowlist to Pro+ and Enterprise plans on request, and the domain allowlist to Enterprise plans. Its docs don't say what it answers on another plan. Any error, a 404 included, fails the run, until a first run on such a plan shows what the answer means.
+    Access: user_access_read (roles) and audit_logs_read (audit events), and org_management for the organization record, the IP allowlist and the domain allowlist. org_management can also change those settings and Datadog has no read-only form of it. Optional: org_management; without it, set read_org_management to false. The SAML flags, widget sharing and the IP allowlist then read null and are listed in settings_not_read, and the domain allowlist comes from the organization settings list, which needs no permission. Any other refused read fails the run. Datadog offers the IP allowlist to Pro+ and Enterprise plans on request, and the domain allowlist to Enterprise plans. Its docs don't say what it answers on another plan. Any error, a 404 included, fails the run, until a first run on such a plan shows what the answer means.
 
     Commands Executed:
-    - GET /api/v2/org_configs — every organization setting Datadog lists, with its value and the date it last changed
+    - GET /api/v2/org_configs — every organization setting Datadog lists, with its value and the date it last changed, among them MFA enforcement, Audit Trail, session limits, sharing and the domain allowlist
     - GET /api/v1/org — SAML flags and widget sharing for each organization (only when read_org_management is true)
     - GET /api/v2/ip_allowlist — whether only listed networks can reach the Datadog UI and API, and which (only when read_org_management is true)
     - GET /api/v2/domain_allowlist — whether only listed email domains can get notifications, and which (only when read_org_management is true)
     - GET /api/v2/roles — number of users with the Datadog Admin Role and with each custom role
     - POST /api/v2/audit/events/search — the newest audit event in the last 24 hours, and the oldest from 8 to 90 days ago
 
-    Output: datadog_org_security_settings.json — one record for each recommendation in Datadog's guide (https://docs.datadoghq.com/account_management/guide/secure-configuration/), with the setting's value and a result, then the organization settings themselves. With read_org_management false, the message says which three reads were left out and why, every other figure is complete, and data.settings_not_read gives for each what it would show and where the audit trail evidence counts its changes. For the organization record that covers the SAML setup only: nothing counts changes to widget sharing. The guide has no recommendation for the IP allowlist, the domain allowlist or the other settings, so they are reported as facts with no result. SSO setup, MFA enforcement and the password policy always read not_readable: Datadog manages them outside its API. enable_audit_trail reads meets only when Datadog recorded an audit event in the last 24 hours and still holds one older than 7 days: with Audit Trail disabled, the retention is 7 days, and enabled it is 90 unless your organization chose 3, 7, 15 or 30. So a trail enabled in the last days, or with a retention of 3 or 7 days, reads not_judged. Datadog doesn't say how soon older events go once the trail is turned off, so one turned off in the last days can still read meets.
+    Output: datadog_org_security_settings.json — one record for each recommendation in Datadog's guide (https://docs.datadoghq.com/account_management/guide/secure-configuration/), with the setting's value and a result, then the organization settings themselves. data.security_settings has the settings about sign-in, sessions, invitations, sharing, audit and tokens. Datadog documents none of these names, so each one has Datadog's own description beside its value, and what the value does and doesn't show. With read_org_management false, the message says which reads were left out and why, every other figure is complete, and data.settings_not_read gives for each what it would show and where the audit trail evidence counts its changes. For the organization record that covers the SAML setup only: nothing counts changes to widget sharing. The guide has no recommendation for the IP allowlist, the domain allowlist or the other settings, so they are reported as facts with no result. SSO setup and the password policy always read not_readable: Datadog manages them outside its API. mfa_enforcement is about sign-ins with an email and password only, because people who sign in through SSO have their MFA at the identity provider. It reads differs when Datadog's setting is false, unless every organization is known to require SAML, and never meets, because true can also mean that an admin may set the policy. enable_audit_trail reads differs when audit_trail_enabled is false, and meets when it is true and Datadog recorded an audit event in the last 24 hours. When Datadog doesn't list that setting, only the events are left to tell: it then reads meets with an event from the last 24 hours and one older than 7 days, because with Audit Trail disabled Datadog keeps events for 7 days, and otherwise not_judged.
 
     Summary fields:
 
@@ -101,12 +102,30 @@ evidence_set:
       - differs (the value read is not what the guide asks for)
       - not_judged (the value was read, but the guide gives no figure to compare it with)
       - not_readable (no API holds it, or the read failed; the record's reason says which)
-    - recommendations_that_differ — List of the ids of the recommendations with result differs; null when limit_admin_role, use_custom_roles or enable_audit_trail reads not_readable. An empty list doesn't clear limit_admin_role unless max_admin_users is set: without it that one reads not_judged
+    - recommendations_that_differ — List of the ids of the recommendations with result differs; null when the organization settings were not read, or when limit_admin_role, use_custom_roles or enable_audit_trail reads not_readable. An empty list doesn't clear limit_admin_role unless max_admin_users is set, nor mfa_enforcement, which never reads meets
     - admin_role_users — Number of users with the Datadog Admin Role, as Datadog counts them; null when the roles could not be read
     - max_admin_users — Number of Datadog Admin Role users the max_admin_users setting allows; null when it is not set, and then limit_admin_role reads not_judged
     - custom_roles_with_users — Number of custom roles (any role but Datadog's three managed ones) that have at least one user; null when the roles could not be read
-    - latest_audit_event_at — Time of the newest Audit Trail event in the last 24 hours; null when there was none or the search failed. No event doesn't show that Audit Trail is off, and a new one doesn't show that it is on
+    - latest_audit_event_at — Time of the newest Audit Trail event in the last 24 hours; null when there was none or the search failed. No event doesn't show that Audit Trail is off, and a new one doesn't show that it is on; security_settings.audit_trail_enabled has the setting
     - audit_event_older_than_7_days_at — Time of the oldest event Datadog still holds from 8 to 90 days ago, which it keeps only with Audit Trail enabled; null when there is none or the search failed
+
+    How are sign-in, sessions, sharing and tokens set?
+    - security_settings — Value of each setting under Datadog's own name for it; null when Datadog didn't list it, sent a value of another kind, or the list was not read (data.security_settings says which):
+      - mfa_enforcement (false: MFA is not required for sign-ins with an email and password; true doesn't show that it is)
+      - max_session_duration (the longest a web session lasts, in seconds)
+      - idle_session_timeout (true: people are signed out after a time without activity)
+      - admin_only_invites (true: only admins can invite people)
+      - 30d_invite_expiration (true: an invitation is valid for 30 days; false: for 2 days)
+      - is_open_shared_dashboards_enabled (true: open shared dashboards can be made; not whether any exist)
+      - is_invite_shared_dashboards_enabled (true: invite-only shared dashboards can be made; not whether any exist)
+      - is_embed_shared_dashboards_enabled (true: embeddable shared dashboards can be made; not whether any exist)
+      - embedded_graphs_enabled (true: embeddable graphs can be made; not whether any exist)
+      - widget_copy_paste_public_urls (who can view the link to a copied widget: public, private or disabled)
+      - restrict_export_to_csv (true: logs and APM traces can't be exported to CSV)
+      - audit_trail_enabled (whether Audit Trail's paid features are on)
+      - personal_access_token_max_ttl_seconds (the longest life of a newly created personal access token, in seconds)
+      - otr_app_keys_enabled (true: an application key's value can be seen only when the key is made)
+    - security_contacts_total — Number of email addresses that get Datadog's security event notifications; null when Datadog didn't list that setting or it was not read
 
     Which organization settings are in place?
     - organizations_total — Number of organizations the key's organization manages, itself included; null when not read
@@ -118,13 +137,14 @@ evidence_set:
     - ip_allowlist_allows_any_address — True if an entry covers every address (a /0 network); false if none does; null when not read, or when an entry can't be read as a network
     - domain_allowlist_enabled — True if only the listed email domains can get notifications; false if any domain can; null when not read
     - domain_allowlist_domains — Number of domains on the domain allowlist; null when not read
+    - domain_allowlist_read_from — The API path those two came from: /api/v2/domain_allowlist, or /api/v2/org_configs when that read was skipped or failed; null when neither gave them
     - org_configs_total — Number of organization settings Datadog lists; null when not read
 
     What changed recently?
     - changes_days — Days the recent-change figures look back (the changes_days setting)
-    - org_configs_changed_recently — List of the organization settings changed in that window, from Datadog's own modified dates; null when not read, or when a setting comes without that date
+    - org_configs_changed_recently — List of the organization settings changed in that window, from Datadog's own modified dates. A setting whose date Datadog gives as null was never changed. Null when not read, or when a setting comes without that date
     - ip_allowlist_entries_changed_recently — Number of IP allowlist entries added or changed in that window; null when not read, or when an entry comes without its dates. A removed entry leaves no date; the audit trail records it
 
     What could not be read?
-    - read_org_management — True if the three reads that need the org_management permission were made (the read_org_management setting); false if they were left out on purpose, and then their figures are null
-    - settings_not_read — List of the settings with no value because the read failed or was skipped; data.settings_not_read gives the permission and the reason for each
+    - read_org_management — True if the three reads that need the org_management permission were made (the read_org_management setting); false if they were left out on purpose, and then their figures are null, except the domain allowlist's
+    - settings_not_read — List of the reads that failed, or were skipped with nothing else to show their values; data.settings_not_read gives the permission and the reason for each

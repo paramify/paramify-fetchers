@@ -40,11 +40,12 @@ schemas and the `paramify` CLI — not the internal code.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
-  setup, MFA enforcement and the password policy are always `not_readable`, because Datadog keeps them out of its API.
-  It also lists the organization settings, IP allowlist, domain allowlist and SAML flags, and those changed in the last
-  `changes_days`. Three of its reads need `org_management`, which can also change settings: a refused read fails the
-  run, and `read_org_management: false` skips them. That run passes, says what it left out and why, and keeps every
-  other figure. Maps to KSI-CNA-IBP.
+  setup and the password policy are always `not_readable`, because Datadog keeps them out of its API.
+  `security_settings` has MFA enforcement for password sign-ins, session limits, invitations, sharing, Audit Trail and
+  token limits, each with Datadog's own description. It also lists every organization setting, the IP allowlist, domain
+  allowlist and SAML flags, and those changed in the last `changes_days`. Three of its reads need `org_management`,
+  which can also change settings: a refused read fails the run, and `read_org_management: false` skips them. That run
+  passes, says what it left out and why, and keeps every other figure. Maps to KSI-CNA-IBP.
 - **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for
   each API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active,
   disabled or gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back
