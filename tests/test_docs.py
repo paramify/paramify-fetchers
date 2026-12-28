@@ -81,6 +81,15 @@ def test_links_between_pages_resolve():
     assert not bad, "\n".join(f"{page}: {', '.join(found)}" for page, found in bad.items())
 
 
+def test_index_lists_every_guide_and_platform():
+    index = ROOT / "docs" / "README.md"
+    targets = re.findall(r"\]\(([^)#\s]+)", _prose(index.read_text()))
+    listed = {(index.parent / target).resolve() for target in targets}
+    pages = {*(ROOT / "docs").glob("*.md"), *(ROOT / "fetchers" / p / "README.md" for p in PLATFORMS)}
+    missing = sorted(str(p.relative_to(ROOT)) for p in pages - {index} if p.resolve() not in listed)
+    assert not missing, f"docs/README.md does not link to: {', '.join(missing)}. Add a line for each."
+
+
 def _missing(platform):
     """What the platform's page lacks, or None when it has the standard shape."""
     page = ROOT / "fetchers" / platform / "README.md"

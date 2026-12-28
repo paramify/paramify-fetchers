@@ -78,6 +78,7 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 - a link to a file or a heading in this repository does not resolve
 - a platform has no page, or the **On this page** line does not link to each section in order. The headings can have other names.
 - a table row gives a fetcher the wrong evidence set or KSIs
+- a platform page, or a guide in `docs/`, is not in the [documentation index](README.md). Add a line for it.
 
 `tests/docs_page_baseline.txt` lists the pages from before this standard. When you bring a page up to the standard, remove its line. Do not add a line.
 
