@@ -10,6 +10,5 @@ knowbe4
 kubernetes
 loki
 paramify
-qualys
 rippling
 servicenow
