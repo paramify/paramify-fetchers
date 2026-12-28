@@ -1,5 +1,5 @@
 name: sentinelone_cloud_detection_rules
-version: 0.1.0
+version: 0.1.1
 description: Pulls SentinelOne custom cloud detection rules with last-alert/update timestamps; enriches with a powerQuery summary of recent data-source activity.
 category: sentinelone
 
