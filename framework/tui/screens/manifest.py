@@ -23,6 +23,7 @@ from textual.widgets import Button, Input, Static
 
 from framework import api, patterns
 from framework.contract import ManifestEntry
+from framework.envgen import EnvNameError
 from framework.issue_reports import CLOSE_AFTER_RUN, CLOSE_NEVER
 from framework.runner.manifest_loader import entry_keys
 from framework.tui import kinds, palette, render
@@ -263,6 +264,9 @@ class ManifestPanel(ButtonRowNav, Vertical):
             self._config_view = {}
         try:
             self._env_vars = api.generate_env(self.app.root_path, self._manifest, found=discovered)["variables"]
+        except EnvNameError as exc:  # the manifest's own mistake: shown under the table with its others
+            self._env_vars = []
+            self._errors = [*self._errors, str(exc)]
         except Exception:  # an unreadable .env must not kill the UI either
             self._env_vars = []
         self._paint_env_button()

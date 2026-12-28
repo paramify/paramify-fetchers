@@ -457,7 +457,7 @@ class EnvironmentModal(ButtonRowNav, ModalScreen[None]):
         try:
             self._env = how()
         except Exception as exc:  # an unreadable .env, a manifest discovery can't read
-            self.notify(f"Couldn't read the environment: {exc}", severity="error")
+            self.notify(f"Couldn't read the environment: {exc}", severity="error", markup=False)
             return False
         self._paint()
         return True

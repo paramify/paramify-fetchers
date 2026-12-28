@@ -1,5 +1,5 @@
 name: paramify_validator_results
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows the latest result of every Paramify validator carrying a chosen custom
   tag, on each evidence set it is paired with, and whether any is failing.

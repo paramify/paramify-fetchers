@@ -16,7 +16,7 @@ import requests
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("gitlab_api")
 
@@ -211,7 +211,7 @@ class IssueReader:
                 try:
                     response = http_get(f"{self.project_url}/issues", self.headers, dict(params), self.deadline)
                 except requests.exceptions.RequestException as e:
-                    raise ListFailed({"operation": operation, "type": type(e).__name__, "message": str(e)},
+                    raise ListFailed({"operation": operation, "type": type(e).__name__, "message": error_text(e)},
                                      "target_unreachable") from e
                 body = self._list_body(response, operation, f"page {page}")
                 if body is None:
@@ -287,7 +287,7 @@ class IssueReader:
                 response = http_get(url, self.headers, {**(params or {}), "per_page": 100, "page": page},
                                     self.deadline)
             except requests.exceptions.RequestException as e:
-                self.fail(operation, type(e).__name__, f"{ref}: {e}")
+                self.fail(operation, type(e).__name__, f"{ref}: {error_text(e)}")
                 return None
             body = self._list_body(response, operation, ref)
             if body is None:
@@ -341,7 +341,7 @@ def sanitize_for_filename(value: str) -> str:
 
 
 def get_env(name: str) -> str:
-    value = os.environ.get(name, "")
+    value = os.environ.get(name, "").strip()
     if not value:
         raise RuntimeError(f"Missing required env var: {name}")
     return value

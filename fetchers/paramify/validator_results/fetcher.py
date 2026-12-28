@@ -17,7 +17,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 import ver_common as vc  # noqa: E402
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("paramify_validator_results")
 
@@ -96,7 +96,7 @@ def get_page(base_url: str, token: str, path: str, params: Dict[str, Any], opera
         raise ReadError(operation, f"HTTP {status}", "; ".join(p for p in (hint, text) if p) or str(exc),
                         status) from exc
     except requests.RequestException as exc:
-        raise ReadError(operation, type(exc).__name__, str(exc)) from exc
+        raise ReadError(operation, type(exc).__name__, error_text(exc)) from exc
     except ValueError as exc:
         raise ReadError(operation, "InvalidResponse", "the response body is not JSON") from exc
 
@@ -416,7 +416,7 @@ def main() -> int:
     )
     load_dotenv()
 
-    token = os.environ.get("PARAMIFY_API_TOKEN") or os.environ.get("PARAMIFY_UPLOAD_API_TOKEN")
+    token = (os.environ.get("PARAMIFY_API_TOKEN") or os.environ.get("PARAMIFY_UPLOAD_API_TOKEN") or "").strip()
     if not token:
         report_failure("Missing required env var: PARAMIFY_API_TOKEN (or PARAMIFY_UPLOAD_API_TOKEN)", "bad_config")
         return 1

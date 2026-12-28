@@ -19,7 +19,7 @@ from dotenv import load_dotenv
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("gitlab_build_provenance")
 
@@ -61,7 +61,7 @@ def current_timestamp() -> str:
 
 
 def get_env(name: str) -> str:
-    value = os.environ.get(name, "")
+    value = os.environ.get(name, "").strip()
     if not value:
         raise RuntimeError(f"Missing required env var: {name}")
     return value
@@ -123,7 +123,7 @@ class GitLab:
         except requests.exceptions.RequestException as e:
             kind = "Timeout" if isinstance(e, requests.exceptions.Timeout) else (
                 "ConnectionError" if isinstance(e, requests.exceptions.ConnectionError) else type(e).__name__)
-            self.fail(operation, kind, f"{where}: {e}")
+            self.fail(operation, kind, f"{where}: {error_text(e)}")
             return None, None, {}
         status = response.status_code
         if status in allow:
