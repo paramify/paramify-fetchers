@@ -43,6 +43,7 @@ from datadog_paging import (  # noqa: E402
 )
 from datadog_records import read_each, switch, text, texts  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
+from fetcher_status import error_text  # noqa: E402
 
 logger = logging.getLogger("datadog_log_archives")
 
@@ -286,7 +287,7 @@ def get_log_archives() -> Dict[str, Any]:
         }, keep_summary=tuple(summary), other_failures=failures)  # a figure that depends on a failed read is already null
 
     except Exception as e:
-        return error_result(str(e), current_timestamp())
+        return error_result(error_text(e), current_timestamp())
 
 
 def main() -> int:

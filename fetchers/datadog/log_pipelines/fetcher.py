@@ -41,6 +41,7 @@ from datadog_paging import (  # noqa: E402
 )
 from datadog_records import read_each, text  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
+from fetcher_status import error_text  # noqa: E402
 
 logger = logging.getLogger("datadog_log_pipelines")
 
@@ -210,7 +211,7 @@ def get_log_pipelines() -> Dict[str, Any]:
         }, keep_summary=tuple(summary), other_failures=failures)  # an odd processor nulls only its own figures
 
     except Exception as e:
-        return error_result(str(e), current_timestamp())
+        return error_result(error_text(e), current_timestamp())
 
 
 def main() -> int:

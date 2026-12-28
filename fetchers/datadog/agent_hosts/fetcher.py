@@ -41,6 +41,7 @@ from datadog_paging import (  # noqa: E402
     with_paging_status,
 )
 from fetcher_run import run_fetcher  # noqa: E402
+from fetcher_status import error_text  # noqa: E402
 
 logger = logging.getLogger("datadog_agent_hosts")
 
@@ -193,7 +194,7 @@ def get_agent_hosts() -> Dict[str, Any]:
     except PagingError as e:
         return failure_result(e, endpoint, current_timestamp())
     except Exception as e:
-        return error_result(str(e), current_timestamp())
+        return error_result(error_text(e), current_timestamp())
 
 
 def main() -> int:
