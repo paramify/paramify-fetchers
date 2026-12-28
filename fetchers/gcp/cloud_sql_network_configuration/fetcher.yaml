@@ -1,5 +1,5 @@
 name: gcp_cloud_sql_network_configuration
-version: 0.1.0
+version: 0.2.0
 description: >
   For each Cloud SQL instance in the project, reports the boundary posture:
   whether a public IP exists, which authorized networks reach the instance
@@ -8,7 +8,10 @@ description: >
   Connect, the private path for Google Cloud services), and the per-engine
   database flags that decide connection logging and cross-database
   authentication. Instance IP addresses are not copied — the posture fact is
-  whether a public one exists, not what it is.
+  whether a public one exists, not what it is. Also lists the database users of
+  each instance with their type (built-in password user, or Cloud IAM user,
+  service account or group) and password policy status, beside whether the IAM
+  database authentication flag is on. No password is read.
 category: gcp
 
 supports_targets: true
@@ -48,6 +51,17 @@ evidence_set:
   reference_id: EVD-GCP-CLOUDSQL-NET
   name: Cloud SQL Network Configuration
   instructions: >
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_sql_network_configuration/fetcher.py. Google Cloud client library call: sqladmin
-    instances.list(). Instance IP addresses are not copied. One evidence
-    file per project.
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_sql_network_configuration/fetcher.py. Google Cloud client library calls: sqladmin
+    instances.list(), then users.list() for each instance. Instance IP
+    addresses are not copied. No password is read: only the name, host, type,
+    roles and password policy status of each user are copied. A user with no
+    type reported is a built-in (password) user. The admin user Cloud SQL
+    creates with each instance (postgres, root or sqlserver) is counted with
+    the built-in users and also on its own. Setting the IAM database
+    authentication flag does not stop a built-in user logging in with a
+    password, so the summary counts the instances with the flag on that still
+    have built-in users. A stopped instance refuses users.list: the call is
+    then listed under metadata.skipped_calls and the instance's user counts are
+    null, not 0. The summary user counts cover the instances counted in
+    instances_with_users_read. Permissions needed: cloudsql.instances.list and
+    cloudsql.users.list. One evidence file per project.
