@@ -1,12 +1,15 @@
 name: gcp_cloud_sql_backup_configuration
-version: 0.1.0
+version: 0.2.0
 description: >
   The recovery-planning evidence for Cloud SQL. For each instance in the project,
   reports whether automated backups run and in which window, whether
   point-in-time recovery is on (binary logging on MySQL, the PITR toggle
   elsewhere), how many backups and how many days of transaction log are retained,
   and whether the instance is regional (standby in a second zone, automatic
-  failover) or zonal — plus the replica topology and deletion protection.
+  failover) or zonal — plus the replica topology and deletion protection. Also
+  lists the 30 most recent backup runs of each instance with their status, type,
+  times, location, error and the Cloud KMS key and key version each run names,
+  and reports how recent the latest successful backup is.
 category: gcp
 
 supports_targets: true
@@ -45,5 +48,21 @@ evidence_set:
   reference_id: EVD-GCP-CLOUDSQL-BACKUP
   name: Cloud SQL Backup Configuration
   instructions: >
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_sql_backup_configuration/fetcher.py. Google Cloud client library call: sqladmin
-    instances.list(). One evidence file per project.
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_sql_backup_configuration/fetcher.py. Google Cloud client library calls: sqladmin
+    instances.list(), then backupRuns.list() for each instance with
+    maxResults 30. Only the 30 most recent backup runs of an instance are
+    read: backup_runs_read says how many, and more_backup_runs_exist is true
+    when older runs were left unread. Each run has its status, type
+    (AUTOMATED or ON_DEMAND), backup kind, location, window start, start and
+    end time, error, and the Cloud KMS key and key version it names (none on a
+    backup that no customer-managed key encrypts). latest_backup_run_status is
+    the newest run that has finished: a run still ENQUEUED or RUNNING is
+    passed over. days_since_latest_successful_backup is whole days from the end
+    of the newest SUCCESSFUL run to collection time; a daily backup can start
+    anywhere in its four-hour window, so 1 is normal and
+    successful_backup_in_last_day (true only for 0) can be false on a healthy
+    instance. The summary run counts cover the instances counted in
+    instances_with_backup_runs_read, and the backup_enabled_ counts only those
+    of them with automated backups on. Permissions needed:
+    cloudsql.instances.list and cloudsql.backupRuns.list. One evidence file per
+    project.
