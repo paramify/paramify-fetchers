@@ -289,6 +289,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
+  one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
+  `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks
+  run. If you relied on one, move its settings to `skip_checks`, `skip_paths` or `external_checks_dir` in the
+  manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
+  applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
+  `skip_checks` accept spaces as well as commas between IDs.
 - **Paramify VER fetchers report closed and accepted issues again.** `GET /issues` returns only `OPEN` issues unless a
   status is sent, and the fetchers sent none, so issues closed in the report period were missing from the Vulnerability
   Detail Report and Historical VER Activity, and issues Paramify marks `ACCEPTED` were missing from every report. They
