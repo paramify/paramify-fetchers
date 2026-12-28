@@ -160,6 +160,7 @@ def test_a_destination_that_does_not_say_it_is_on_makes_the_enabled_figures_unkn
 @pytest.mark.parametrize("base_url, site, location, government", [
     ("https://api.datadoghq.com", "datadoghq.com", "US", False),
     ("https://api.datadoghq.eu/", "datadoghq.eu", "EU (Germany)", False),
+    ("https://api.ddog-gov.com", "ddog-gov.com", "US", True),
     ("https://api.us2.ddog-gov.com", "us2.ddog-gov.com", "US", True),
     ("https://datadog-proxy.example.com", "datadog-proxy.example.com", None, None),
 ])

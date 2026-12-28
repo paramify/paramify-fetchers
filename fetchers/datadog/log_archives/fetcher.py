@@ -68,6 +68,7 @@ SITE_LOCATIONS = {
     "ap2.datadoghq.com": "Australia",
     "uk1.datadoghq.com": "UK",
 }
+GOVERNMENT_SITES = frozenset({"ddog-gov.com", "us2.ddog-gov.com"})
 CUSTOM_DESTINATIONS_READ = "Datadog list custom log destinations"
 CLOUD_ENCRYPTED = ("azure", "gcs")  # Datadog has no encryption setting for these
 ENCRYPTION_TYPES = ("SSE_KMS", "SSE_S3", "NO_OVERRIDE", "not_stated", "set_in_the_cloud_provider")
@@ -97,7 +98,7 @@ def datadog_site(base_url: str) -> Dict[str, Any]:
     return {
         "datadog_site": host or None,
         "datadog_site_location": SITE_LOCATIONS.get(host),
-        "datadog_site_is_government": host.endswith("ddog-gov.com") if host in SITE_LOCATIONS else None,
+        "datadog_site_is_government": host in GOVERNMENT_SITES if host in SITE_LOCATIONS else None,
     }
 
 
