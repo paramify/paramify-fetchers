@@ -1,0 +1,2958 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "summary": {
+     "clusters": {
+      "total": 0,
+      "logging_enabled": 0,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": 0,
+     "irsa_roles": 0,
+     "irsa_roles_with_wildcard_service_account": 0,
+     "irsa_roles_without_sub_condition": 0,
+     "pod_identity_roles": 0,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": [
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-1",
+         "associationId": "a-1",
+         "associationArn": "arn:a-1"
+        },
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-2",
+         "associationId": "a-2",
+         "associationArn": "arn:a-2"
+        },
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-3",
+         "associationId": "a-3",
+         "associationArn": "arn:a-3"
+        }
+       ]
+      },
+      "addons": {
+       "addons": [
+        "vpc-cni",
+        "coredns",
+        "adot"
+       ]
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": [
+       {
+        "roleName": "one-sub",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/one-sub",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [
+         "arn:a",
+         "arn:b"
+        ],
+        "inlinePolicyNames": [
+         "inline-1",
+         "inline-2"
+        ]
+       },
+       {
+        "roleName": "many-subs",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/many-subs",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:a",
+         "system:serviceaccount:payments:b?",
+         "system:serviceaccount:payments:z*"
+        ],
+        "serviceAccountWildcard": true,
+        "subCondition": true,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "equals-star",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/equals-star",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:*"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "like-plain",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/like-plain",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "all-values",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/all-values",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:?"
+        ],
+        "serviceAccountWildcard": true,
+        "subCondition": true,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "no-condition",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/no-condition",
+        "serviceAccounts": [],
+        "serviceAccountWildcard": false,
+        "subCondition": false,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "empty-condition",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/empty-condition",
+        "serviceAccounts": [],
+        "serviceAccountWildcard": false,
+        "subCondition": false,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "negated",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/negated",
+        "serviceAccounts": [],
+        "serviceAccountWildcard": false,
+        "subCondition": false,
+        "audienceCondition": true,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "not-a-string",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/not-a-string",
+        "serviceAccounts": [],
+        "serviceAccountWildcard": false,
+        "subCondition": false,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "other-key",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/other-key",
+        "serviceAccounts": [],
+        "serviceAccountWildcard": false,
+        "subCondition": false,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "second-statement-open",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/second-statement-open",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": false,
+        "audienceCondition": true,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "one-of-two-allows",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/one-of-two-allows",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "single-statement",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/single-statement",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "principal-list",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/principal-list",
+        "serviceAccounts": [],
+        "serviceAccountWildcard": false,
+        "subCondition": false,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "two-clusters",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/two-clusters",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "quoted",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/quoted",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "url-encoded",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/url-encoded",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       }
+      ],
+      "podIdentityRoles": [
+       {
+        "associationId": "a-1",
+        "namespace": "payments",
+        "serviceAccount": "a-1",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/service/pod-role",
+        "targetRoleArn": null,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "associationId": "a-2",
+        "namespace": "payments",
+        "serviceAccount": "a-2",
+        "roleArn": "arn:aws-us-gov:iam::444455556666:role/remote",
+        "targetRoleArn": "arn:aws-us-gov:iam::111122223333:role/service/pod-role",
+        "attachedPolicyArns": null,
+        "inlinePolicyNames": null
+       },
+       {
+        "associationId": "a-3",
+        "namespace": "payments",
+        "serviceAccount": "a-3",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/service/pod-role",
+        "targetRoleArn": "arn:aws-us-gov:iam::444455556666:role/remote",
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       }
+      ]
+     },
+     {
+      "clusterName": "two",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "api"
+         ],
+         "enabled": false
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/TWO",
+      "oidcProviderExists": false,
+      "irsaRoles": [
+       {
+        "roleName": "two-clusters",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/two-clusters",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:two"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       }
+      ],
+      "podIdentityRoles": []
+     },
+     {
+      "clusterName": "no-oidc",
+      "loggingConfig": {},
+      "podIdentities": {
+       "associations": [
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-4",
+         "associationId": "a-4",
+         "associationArn": "arn:a-4"
+        }
+       ]
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": null,
+      "oidcProviderExists": false,
+      "irsaRoles": [],
+      "podIdentityRoles": [
+       {
+        "associationId": "a-4",
+        "namespace": "payments",
+        "serviceAccount": "a-4",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/one-sub",
+        "targetRoleArn": null,
+        "attachedPolicyArns": [
+         "arn:a",
+         "arn:b"
+        ],
+        "inlinePolicyNames": [
+         "inline-1",
+         "inline-2"
+        ]
+       }
+      ]
+     },
+     {
+      "clusterName": "bare",
+      "loggingConfig": null,
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": null,
+      "oidcProviderExists": false,
+      "irsaRoles": [],
+      "podIdentityRoles": []
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 4,
+      "logging_enabled": 1,
+      "pod_identities": 4
+     },
+     "clusters_without_oidc_provider": 3,
+     "irsa_roles": 17,
+     "irsa_roles_with_wildcard_service_account": 2,
+     "irsa_roles_without_sub_condition": 7,
+     "pod_identity_roles": 3,
+     "pod_identity_target_roles": 2
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "no-oidc"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "two"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-1",
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-2",
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-3",
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-4",
+     "clusterName": "no-oidc"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "no-oidc"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "two"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "bare"
+    }
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "no-oidc"
+    }
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "two"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "all-values"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "empty-condition"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "equals-star"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "like-plain"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "many-subs"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "negated"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "no-condition"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "not-a-string"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-of-two-allows"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "other-key"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "principal-list"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "quoted"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "second-statement-open"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "single-statement"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "two-clusters"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "url-encoded"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "all-values"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "empty-condition"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "equals-star"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "like-plain"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "many-subs"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "negated"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "no-condition"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "not-a-string"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-of-two-allows"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "other-key"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "principal-list"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "quoted"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "second-statement-open"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "single-statement"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "two-clusters"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "url-encoded"
+    }
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "nothing_in_iam": {
+  "exit": 0,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": false,
+      "irsaRoles": [],
+      "podIdentityRoles": []
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": 1,
+     "irsa_roles": 0,
+     "irsa_roles_with_wildcard_service_account": 0,
+     "irsa_roles_without_sub_condition": 0,
+     "pod_identity_roles": 0,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "provider_name_only_begins_the_same": {
+  "exit": 0,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": false,
+      "irsaRoles": [],
+      "podIdentityRoles": []
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": 1,
+     "irsa_roles": 0,
+     "irsa_roles_with_wildcard_service_account": 0,
+     "irsa_roles_without_sub_condition": 0,
+     "pod_identity_roles": 0,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "summary": {
+     "clusters": {
+      "total": 0,
+      "logging_enabled": 0,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": null,
+     "irsa_roles": null,
+     "irsa_roles_with_wildcard_service_account": null,
+     "irsa_roles_without_sub_condition": null,
+     "pod_identity_roles": null,
+     "pod_identity_target_roles": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "summary": {
+     "clusters": {
+      "total": 0,
+      "logging_enabled": 0,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": null,
+     "irsa_roles": null,
+     "irsa_roles_with_wildcard_service_account": null,
+     "irsa_roles_without_sub_condition": null,
+     "pod_identity_roles": null,
+     "pod_identity_target_roles": null
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "cluster_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "denied",
+      "loggingConfig": {},
+      "podIdentities": {
+       "associations": [
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-1",
+         "associationId": "a-1",
+         "associationArn": "arn:a-1"
+        }
+       ]
+      },
+      "addons": {
+       "addons": [
+        "vpc-cni"
+       ]
+      },
+      "oidcIssuer": null,
+      "oidcProviderExists": null,
+      "irsaRoles": null,
+      "podIdentityRoles": [
+       {
+        "associationId": "a-1",
+        "namespace": "payments",
+        "serviceAccount": "a-1",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/service/pod-role",
+        "targetRoleArn": null,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       }
+      ]
+     },
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": [
+       {
+        "roleName": "one-sub",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/one-sub",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [
+         "arn:a",
+         "arn:b"
+        ],
+        "inlinePolicyNames": [
+         "inline-1",
+         "inline-2"
+        ]
+       }
+      ],
+      "podIdentityRoles": []
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 2,
+      "logging_enabled": 1,
+      "pod_identities": 1
+     },
+     "clusters_without_oidc_provider": null,
+     "irsa_roles": null,
+     "irsa_roles_with_wildcard_service_account": null,
+     "irsa_roles_without_sub_condition": null,
+     "pod_identity_roles": 1,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks describe-cluster (denied) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "denied"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-1",
+     "clusterName": "denied"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "denied"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "denied"
+    }
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "pods_and_addons_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": [],
+      "podIdentityRoles": null
+     },
+     {
+      "clusterName": "two",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": [
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-1",
+         "associationId": "a-1",
+         "associationArn": "arn:a-1"
+        }
+       ]
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/TWO",
+      "oidcProviderExists": false,
+      "irsaRoles": [],
+      "podIdentityRoles": [
+       {
+        "associationId": "a-1",
+        "namespace": "payments",
+        "serviceAccount": "a-1",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/service/pod-role",
+        "targetRoleArn": null,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       }
+      ]
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 2,
+      "logging_enabled": 2,
+      "pod_identities": null
+     },
+     "clusters_without_oidc_provider": 1,
+     "irsa_roles": 0,
+     "irsa_roles_with_wildcard_service_account": 0,
+     "irsa_roles_without_sub_condition": 0,
+     "pod_identity_roles": null,
+     "pod_identity_target_roles": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws eks list-pod-identity-associations (one) failed; aws eks list-addons (one) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "two"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-1",
+     "clusterName": "two"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "two"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "two"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_association_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": [
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-1",
+         "associationId": "a-1",
+         "associationArn": "arn:a-1"
+        },
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-2",
+         "associationId": "a-2",
+         "associationArn": "arn:a-2"
+        }
+       ]
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": [],
+      "podIdentityRoles": [
+       {
+        "associationId": "a-1",
+        "namespace": "payments",
+        "serviceAccount": "a-1",
+        "roleArn": null,
+        "targetRoleArn": null,
+        "attachedPolicyArns": null,
+        "inlinePolicyNames": null
+       },
+       {
+        "associationId": "a-2",
+        "namespace": "payments",
+        "serviceAccount": "a-2",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/service/pod-role",
+        "targetRoleArn": null,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       }
+      ]
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 2
+     },
+     "clusters_without_oidc_provider": 0,
+     "irsa_roles": 0,
+     "irsa_roles_with_wildcard_service_account": 0,
+     "irsa_roles_without_sub_condition": 0,
+     "pod_identity_roles": null,
+     "pod_identity_target_roles": null
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks describe-pod-identity-association (one/a-1) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-1",
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-2",
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "association_without_role": {
+  "exit": 0,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": [
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-1",
+         "associationId": "a-1",
+         "associationArn": "arn:a-1"
+        }
+       ]
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": [],
+      "podIdentityRoles": [
+       {
+        "associationId": "a-1",
+        "namespace": "payments",
+        "serviceAccount": "a-1",
+        "roleArn": null,
+        "targetRoleArn": null,
+        "attachedPolicyArns": null,
+        "inlinePolicyNames": null
+       }
+      ]
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 1
+     },
+     "clusters_without_oidc_provider": 0,
+     "irsa_roles": 0,
+     "irsa_roles_with_wildcard_service_account": 0,
+     "irsa_roles_without_sub_condition": 0,
+     "pod_identity_roles": null,
+     "pod_identity_target_roles": null
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-1",
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "providers_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": null,
+      "irsaRoles": [
+       {
+        "roleName": "one-sub",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/one-sub",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [
+         "arn:a",
+         "arn:b"
+        ],
+        "inlinePolicyNames": [
+         "inline-1",
+         "inline-2"
+        ]
+       }
+      ],
+      "podIdentityRoles": []
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": null,
+     "irsa_roles": 1,
+     "irsa_roles_with_wildcard_service_account": 0,
+     "irsa_roles_without_sub_condition": 0,
+     "pod_identity_roles": 0,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam list-open-id-connect-providers failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "roles_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": [
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-1",
+         "associationId": "a-1",
+         "associationArn": "arn:a-1"
+        }
+       ]
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": null,
+      "podIdentityRoles": [
+       {
+        "associationId": "a-1",
+        "namespace": "payments",
+        "serviceAccount": "a-1",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/service/pod-role",
+        "targetRoleArn": null,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       }
+      ]
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 1
+     },
+     "clusters_without_oidc_provider": 0,
+     "irsa_roles": null,
+     "irsa_roles_with_wildcard_service_account": null,
+     "irsa_roles_without_sub_condition": null,
+     "pod_identity_roles": 1,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws iam list-roles failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-1",
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "pod-role"
+    }
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "roles_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": null,
+      "podIdentityRoles": []
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": 0,
+     "irsa_roles": null,
+     "irsa_roles_with_wildcard_service_account": null,
+     "irsa_roles_without_sub_condition": null,
+     "pod_identity_roles": 0,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws iam list-roles failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "trust_policies_do_not_decode": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": null,
+      "podIdentityRoles": []
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": 0,
+     "irsa_roles": null,
+     "irsa_roles_with_wildcard_service_account": null,
+     "irsa_roles_without_sub_condition": null,
+     "pod_identity_roles": 0,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws iam list-roles: the trust policy of role(s) no-trust bad-0 bad-1 bad-2 bad-3 could not be decoded"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "role_policies_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": []
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": [
+       {
+        "roleName": "one-sub",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/one-sub",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": null,
+        "inlinePolicyNames": [
+         "inline-1",
+         "inline-2"
+        ]
+       },
+       {
+        "roleName": "many-subs",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/many-subs",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:a",
+         "system:serviceaccount:payments:b?",
+         "system:serviceaccount:payments:z*"
+        ],
+        "serviceAccountWildcard": true,
+        "subCondition": true,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": null
+       },
+       {
+        "roleName": "equals-star",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/equals-star",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:*"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": false,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       },
+       {
+        "roleName": "like-plain",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/like-plain",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [],
+        "inlinePolicyNames": []
+       }
+      ],
+      "podIdentityRoles": []
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": 0,
+     "irsa_roles": 4,
+     "irsa_roles_with_wildcard_service_account": 1,
+     "irsa_roles_without_sub_condition": 0,
+     "pod_identity_roles": 0,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws iam list-role-policies (many-subs) failed; aws iam list-attached-role-policies (one-sub) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "equals-star"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "like-plain"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "many-subs"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "equals-star"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "like-plain"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "many-subs"
+    }
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "clusterName": "one",
+      "loggingConfig": {
+       "clusterLogging": [
+        {
+         "types": [
+          "scheduler"
+         ],
+         "enabled": false
+        },
+        {
+         "types": [
+          "api",
+          "audit"
+         ],
+         "enabled": true
+        }
+       ]
+      },
+      "podIdentities": {
+       "associations": [
+        {
+         "clusterName": "x",
+         "namespace": "payments",
+         "serviceAccount": "a-1",
+         "associationId": "a-1",
+         "associationArn": "arn:a-1"
+        }
+       ]
+      },
+      "addons": {
+       "addons": []
+      },
+      "oidcIssuer": "https://oidc.eks.us-gov-west-1.amazonaws.com/id/ONE",
+      "oidcProviderExists": true,
+      "irsaRoles": [
+       {
+        "roleName": "one-sub",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/path/one-sub",
+        "serviceAccounts": [
+         "system:serviceaccount:payments:api"
+        ],
+        "serviceAccountWildcard": false,
+        "subCondition": true,
+        "audienceCondition": true,
+        "attachedPolicyArns": [
+         "arn:a",
+         "arn:b"
+        ],
+        "inlinePolicyNames": [
+         "inline-1",
+         "inline-2"
+        ]
+       }
+      ],
+      "podIdentityRoles": [
+       {
+        "associationId": "a-1",
+        "namespace": "payments",
+        "serviceAccount": "a-1",
+        "roleArn": "arn:aws-us-gov:iam::111122223333:role/service/pod-role",
+        "targetRoleArn": null,
+        "attachedPolicyArns": null,
+        "inlinePolicyNames": null
+       }
+      ]
+     }
+    ],
+    "summary": {
+     "clusters": {
+      "total": 1,
+      "logging_enabled": 1,
+      "pod_identities": 1
+     },
+     "clusters_without_oidc_provider": 0,
+     "irsa_roles": 1,
+     "irsa_roles_with_wildcard_service_account": 0,
+     "irsa_roles_without_sub_condition": 0,
+     "pod_identity_roles": 1,
+     "pod_identity_target_roles": 0
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "one"
+    }
+   ],
+   [
+    "eks",
+    "describe_pod_identity_association",
+    "us-gov-west-1",
+    {
+     "associationId": "a-1",
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_addons",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_pod_identity_associations",
+    "us-gov-west-1",
+    {
+     "clusterName": "one"
+    }
+   ],
+   [
+    "iam",
+    "list_attached_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_open_id_connect_providers",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "iam",
+    "list_role_policies",
+    "aws-us-gov-global",
+    {
+     "RoleName": "one-sub"
+    }
+   ],
+   [
+    "iam",
+    "list_roles",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_eks_least_privilege_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "summary": {
+     "clusters": {
+      "total": 0,
+      "logging_enabled": 0,
+      "pod_identities": 0
+     },
+     "clusters_without_oidc_provider": null,
+     "irsa_roles": null,
+     "irsa_roles_with_wildcard_service_account": null,
+     "irsa_roles_without_sub_condition": null,
+     "pod_identity_roles": null,
+     "pod_identity_target_roles": null
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

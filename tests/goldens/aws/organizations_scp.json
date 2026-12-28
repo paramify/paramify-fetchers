@@ -1,0 +1,6033 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [],
+      "ServiceControlPolicies": [],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": false,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "scps_not_enabled": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-1",
+        "PolicyTypes": [
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "PENDING_ENABLE"
+         },
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       },
+       {
+        "Id": "r-2"
+       },
+       {
+        "Id": "r-3",
+        "PolicyTypes": []
+       }
+      ],
+      "ServiceControlPolicies": [],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": false,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_root_enabled": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-1"
+       },
+       {
+        "Id": "r-2",
+        "PolicyTypes": [
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policy_details_missing": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": null,
+        "Targets": []
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": null,
+        "Targets": []
+       },
+       {
+        "Id": "p-bare",
+        "Arn": null,
+        "Name": null,
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": null,
+        "Content": null,
+        "Targets": []
+       },
+       {
+        "Id": "p-text",
+        "Arn": "arn:p-text",
+        "Name": "Text",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": null,
+        "Targets": []
+       },
+       {
+        "Id": "p-new",
+        "Arn": "arn:p-new",
+        "Name": "New",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": [],
+        "Targets": []
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-bare"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-renamed"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-text"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-bare"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-renamed"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-text"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_policy_denied": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": null
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": null,
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "error",
+       "Reason": "list-targets-for-policy (p-full): An error occurred (ThrottlingException) when calling the ListTargetsForPolicy operation: example message"
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws organizations list-targets-for-policy (p-full) failed; aws organizations describe-policy (p-deny) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "targets_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": null
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "error",
+       "Reason": "list-targets-for-policy (p-deny): An error occurred (ServiceException) when calling the ListTargetsForPolicy operation: example message"
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws organizations list-targets-for-policy (p-deny) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "member_account": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": null,
+      "ServiceControlPolicies": null,
+      "OrganizationsInUse": true,
+      "ScpsEnabled": null,
+      "PolicyRead": {
+       "Status": "denied",
+       "Reason": "list-roots: An error occurred (AccessDeniedException) when calling the ListRoots operation: example message"
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws organizations list-roots failed; aws organizations list-policies (SERVICE_CONTROL_POLICY) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": null,
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "denied",
+       "Reason": "list-policies (SERVICE_CONTROL_POLICY): An error occurred (AccessDeniedException) when calling the ListPolicies operation: example message"
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws organizations list-policies (SERVICE_CONTROL_POLICY) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "roots_throttled": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": null,
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": null,
+      "PolicyRead": {
+       "Status": "error",
+       "Reason": "list-roots: An error occurred (TooManyRequestsException) when calling the ListRoots operation: example message"
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws organizations list-roots failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "organization_denied": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": null,
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": null,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws organizations describe-organization failed: An error occurred (AccessDeniedException) when calling the DescribeOrganization operation: example message"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "everything_expired": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "Organization": null,
+      "Roots": null,
+      "ServiceControlPolicies": null,
+      "OrganizationsInUse": null,
+      "ScpsEnabled": null,
+      "PolicyRead": {
+       "Status": "error",
+       "Reason": "list-roots: An error occurred (ExpiredTokenException) when calling the ListRoots operation: example message"
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "4 AWS API failure(s); first: aws sts get-caller-identity failed; aws organizations describe-organization failed: An error occurred (ExpiredTokenException) when calling the DescribeOrganization operation: example message; aws organizations list-roots failed(+1 more)"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {},
+      "Roots": [],
+      "ServiceControlPolicies": [],
+      "OrganizationsInUse": false,
+      "Note": "account not a member of an AWS Organization (no SCPs apply)",
+      "ScpsEnabled": false,
+      "PolicyRead": {
+       "Status": "not_enabled",
+       "Reason": "account not a member of an AWS Organization"
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_effective": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {},
+      "Roots": [],
+      "ServiceControlPolicies": [],
+      "OrganizationsInUse": false,
+      "Note": "account not a member of an AWS Organization (no SCPs apply)",
+      "ScpsEnabled": false,
+      "PolicyRead": {
+       "Status": "not_enabled",
+       "Reason": "account not a member of an AWS Organization"
+      },
+      "EffectiveScpsRead": {
+       "Status": "not_enabled",
+       "Reason": "account not a member of an AWS Organization"
+      },
+      "EffectiveScps": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_no_identity": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "Organization": {},
+      "Roots": [],
+      "ServiceControlPolicies": [],
+      "OrganizationsInUse": false,
+      "Note": "account not a member of an AWS Organization (no SCPs apply)",
+      "ScpsEnabled": false,
+      "PolicyRead": {
+       "Status": "not_enabled",
+       "Reason": "account not a member of an AWS Organization"
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {},
+      "Roots": [],
+      "ServiceControlPolicies": [],
+      "OrganizationsInUse": false,
+      "Note": "account not a member of an AWS Organization (no SCPs apply)",
+      "ScpsEnabled": false,
+      "PolicyRead": {
+       "Status": "not_enabled",
+       "Reason": "account not a member of an AWS Organization"
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_named": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "333333333333",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "333333333333"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-b"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "444444444444",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "444444444444"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "111111111111",
+        "IsManagementAccount": true,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "111111111111"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "111111111111"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "333333333333"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-b"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_blank": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_only_commas": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_all": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "333333333333",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "333333333333"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-b"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "111111111111",
+        "IsManagementAccount": true,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "111111111111"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "444444444444",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "444444444444"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "555555555555",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "555555555555"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-b"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-c"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "r-root"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-b"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-c"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "r-root"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_all_no_roots": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": null,
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": null,
+      "PolicyRead": {
+       "Status": "denied",
+       "Reason": "list-roots: An error occurred (AccessDeniedException) when calling the ListRoots operation: example message"
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "333333333333",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "333333333333"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-b"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "111111111111",
+        "IsManagementAccount": true,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "111111111111"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "444444444444",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "444444444444"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "555555555555",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "555555555555"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws organizations list-roots failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "111111111111"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "333333333333"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "555555555555"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-b"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_all_branch_fails": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "333333333333",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "333333333333"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-b"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "111111111111",
+        "IsManagementAccount": true,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "111111111111"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "444444444444",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "444444444444"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "555555555555",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "555555555555"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws organizations list-accounts-for-parent (ou-a) failed; aws organizations list-organizational-units-for-parent (ou-a) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-c"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "r-root"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-c"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "r-root"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "333333333333"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-b"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_tree_with_a_cycle": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "333333333333",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "333333333333"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-b"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-b"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "r-root"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "ou-b"
+    }
+   ],
+   [
+    "organizations",
+    "list_organizational_units_for_parent",
+    "aws-us-gov-global",
+    {
+     "ParentId": "r-root"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_accounts_denied": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "denied",
+       "Reason": "list-accounts: An error occurred (AccessDeniedException) when calling the ListAccounts operation: example message"
+      },
+      "EffectiveScps": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws organizations list-accounts failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_accounts",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_asks_each_level": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": null
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "denied",
+       "Reason": "list-targets-for-policy (p-deny): An error occurred (AccessDeniedException) when calling the ListTargetsForPolicy operation: example message"
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "444444444444",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "444444444444"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws organizations list-targets-for-policy (p-deny) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "r-root"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": null,
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "denied",
+       "Reason": "list-policies (SERVICE_CONTROL_POLICY): An error occurred (AccessDeniedException) when calling the ListPolicies operation: example message"
+      },
+      "EffectiveScpsRead": {
+       "Status": "error",
+       "Reason": "111111111111: list-policies-for-target (111111111111): An error occurred (TooManyRequestsException) when calling the ListPoliciesForTarget operation: example message"
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "444444444444",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "444444444444"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "111111111111",
+        "IsManagementAccount": true,
+        "Status": "error",
+        "Reason": "list-policies-for-target (111111111111): An error occurred (TooManyRequestsException) when calling the ListPoliciesForTarget operation: example message",
+        "Path": null,
+        "Policies": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws organizations list-policies (SERVICE_CONTROL_POLICY) failed; aws organizations list-policies-for-target (111111111111) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "111111111111"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "111111111111"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "r-root"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_level_denied": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": null,
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "denied",
+       "Reason": "list-policies (SERVICE_CONTROL_POLICY): An error occurred (AccessDeniedException) when calling the ListPolicies operation: example message"
+      },
+      "EffectiveScpsRead": {
+       "Status": "denied",
+       "Reason": "444444444444: list-policies-for-target (ou-a): An error occurred (AccessDeniedException) when calling the ListPoliciesForTarget operation: example message"
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "444444444444",
+        "IsManagementAccount": false,
+        "Status": "denied",
+        "Reason": "list-policies-for-target (ou-a): An error occurred (AccessDeniedException) when calling the ListPoliciesForTarget operation: example message",
+        "Path": null,
+        "Policies": null
+       },
+       {
+        "AccountId": "333333333333",
+        "IsManagementAccount": false,
+        "Status": "denied",
+        "Reason": "list-policies-for-target (333333333333): An error occurred (AccessDeniedException) when calling the ListPoliciesForTarget operation: example message",
+        "Path": null,
+        "Policies": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws organizations list-policies (SERVICE_CONTROL_POLICY) failed; aws organizations list-policies-for-target (ou-a) failed; aws organizations list-policies-for-target (333333333333) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "333333333333"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-b"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "333333333333"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies_for_target",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY",
+     "TargetId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_describe_policy_failed": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": null,
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "error",
+       "Reason": "describe-policy (p-deny): An error occurred (ServiceException) when calling the DescribePolicy operation: example message"
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "444444444444",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "444444444444"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws organizations describe-policy (p-deny) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_one_account_fails": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "denied",
+       "Reason": "444444444444: list-parents (444444444444): An error occurred (AccessDeniedException) when calling the ListParents operation: example message"
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "333333333333",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "333333333333"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-b"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-a"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ORGANIZATIONAL_UNIT",
+          "AttachedToId": "ou-a"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       },
+       {
+        "AccountId": "444444444444",
+        "IsManagementAccount": false,
+        "Status": "denied",
+        "Reason": "list-parents (444444444444): An error occurred (AccessDeniedException) when calling the ListParents operation: example message",
+        "Path": null,
+        "Policies": null
+       },
+       {
+        "AccountId": "nope",
+        "IsManagementAccount": false,
+        "Status": "error",
+        "Reason": "not a 12-digit AWS account ID",
+        "Path": null,
+        "Policies": null
+       },
+       {
+        "AccountId": "555555555555",
+        "IsManagementAccount": false,
+        "Status": "error",
+        "Reason": "list-parents (555555555555): failed with no error output",
+        "Path": null,
+        "Policies": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws organizations list-parents (444444444444) failed; SCP_EFFECTIVE_ACCOUNTS entry 'nope' is not a 12-digit AWS account ID; aws organizations list-parents (555555555555) failed"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "333333333333"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "444444444444"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "555555555555"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-a"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-b"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_bad_ids": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "error",
+       "Reason": "12345: not a 12-digit AWS account ID"
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "12345",
+        "IsManagementAccount": false,
+        "Status": "error",
+        "Reason": "not a 12-digit AWS account ID",
+        "Path": null,
+        "Policies": null
+       },
+       {
+        "AccountId": "1234567890123",
+        "IsManagementAccount": false,
+        "Status": "error",
+        "Reason": "not a 12-digit AWS account ID",
+        "Path": null,
+        "Policies": null
+       },
+       {
+        "AccountId": "*",
+        "IsManagementAccount": false,
+        "Status": "error",
+        "Reason": "not a 12-digit AWS account ID",
+        "Path": null,
+        "Policies": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "bad_config",
+   "error": "3 AWS API failure(s); first: SCP_EFFECTIVE_ACCOUNTS entry '12345' is not a 12-digit AWS account ID; SCP_EFFECTIVE_ACCOUNTS entry '1234567890123' is not a 12-digit AWS account ID; SCP_EFFECTIVE_ACCOUNTS entry '*' is not a 12-digit AWS account ID"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_no_root_in_reach": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "error",
+       "Reason": "333333333333: list-parents: no root within 10 levels above 333333333333"
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "333333333333",
+        "IsManagementAccount": false,
+        "Status": "error",
+        "Reason": "list-parents: no root within 10 levels above 333333333333",
+        "Path": null,
+        "Policies": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws organizations list-parents (333333333333) never reached the root"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "333333333333"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-0"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-1"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-2"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-3"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-4"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-5"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-6"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-7"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-8"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_deepest": {
+  "exit": 0,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": {
+       "Id": "o-abc",
+       "Arn": "arn:o",
+       "FeatureSet": "ALL",
+       "MasterAccountId": "111111111111"
+      },
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": true,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "333333333333",
+        "IsManagementAccount": false,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "333333333333"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-0"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-1"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-2"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-3"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-4"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-5"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-6"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-7"
+         },
+         {
+          "Type": "ORGANIZATIONAL_UNIT",
+          "Id": "ou-8"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-deny",
+          "Name": "DenyLeave",
+          "AttachedToType": "ACCOUNT",
+          "AttachedToId": "333333333333"
+         },
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "333333333333"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-0"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-1"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-2"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-3"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-4"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-5"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-6"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-7"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "ou-8"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "effective_organization_denied": {
+  "exit": 1,
+  "files": {
+   "aws_organizations_scp_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Organization": null,
+      "Roots": [
+       {
+        "Id": "r-root",
+        "Arn": "arn:r",
+        "Name": "Root",
+        "PolicyTypes": [
+         {
+          "Type": "TAG_POLICY",
+          "Status": "ENABLED"
+         },
+         {
+          "Type": "SERVICE_CONTROL_POLICY",
+          "Status": "ENABLED"
+         }
+        ]
+       }
+      ],
+      "ServiceControlPolicies": [
+       {
+        "Id": "p-full",
+        "Arn": "arn:p-full",
+        "Name": "FullAWSAccess",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": true,
+        "Content": {
+         "Version": "2012-10-17",
+         "Statement": [
+          {
+           "Effect": "Allow",
+           "Action": "*",
+           "Resource": "é"
+          }
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "r-root",
+          "Arn": "arn:r-root",
+          "Name": "r-root",
+          "Type": "ROOT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       },
+       {
+        "Id": "p-deny",
+        "Arn": "arn:p-deny",
+        "Name": "DenyLeave",
+        "Type": "SERVICE_CONTROL_POLICY",
+        "AwsManaged": false,
+        "Content": {
+         "Statement": [],
+         "x": [
+          1,
+          1.5,
+          false,
+          null
+         ]
+        },
+        "Targets": [
+         {
+          "TargetId": "ou-a",
+          "Arn": "arn:ou-a",
+          "Name": "ou-a",
+          "Type": "ORGANIZATIONAL_UNIT"
+         },
+         {
+          "TargetId": "333333333333",
+          "Arn": "arn:333333333333",
+          "Name": "333333333333",
+          "Type": "ACCOUNT"
+         }
+        ]
+       }
+      ],
+      "OrganizationsInUse": null,
+      "ScpsEnabled": true,
+      "PolicyRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScpsRead": {
+       "Status": "ok",
+       "Reason": null
+      },
+      "EffectiveScps": [
+       {
+        "AccountId": "111111111111",
+        "IsManagementAccount": null,
+        "Status": "ok",
+        "Reason": null,
+        "Path": [
+         {
+          "Type": "ACCOUNT",
+          "Id": "111111111111"
+         },
+         {
+          "Type": "ROOT",
+          "Id": "r-root"
+         }
+        ],
+        "Policies": [
+         {
+          "Id": "p-full",
+          "Name": "FullAWSAccess",
+          "AttachedToType": "ROOT",
+          "AttachedToId": "r-root"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws organizations describe-organization failed: An error occurred (AccessDeniedException) when calling the DescribeOrganization operation: example message"
+  },
+  "requests": [
+   [
+    "organizations",
+    "describe_organization",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "describe_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "organizations",
+    "list_parents",
+    "aws-us-gov-global",
+    {
+     "ChildId": "111111111111"
+    }
+   ],
+   [
+    "organizations",
+    "list_policies",
+    "aws-us-gov-global",
+    {
+     "Filter": "SERVICE_CONTROL_POLICY"
+    }
+   ],
+   [
+    "organizations",
+    "list_roots",
+    "aws-us-gov-global",
+    {}
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-deny"
+    }
+   ],
+   [
+    "organizations",
+    "list_targets_for_policy",
+    "aws-us-gov-global",
+    {
+     "PolicyId": "p-full"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

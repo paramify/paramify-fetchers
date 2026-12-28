@@ -1,0 +1,5421 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": 0,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "Type": "RDS_Backup",
+      "InstanceId": "full",
+      "BackupEnabled": true,
+      "BackupRetentionPeriod": 7,
+      "BackupWindow": "05:00-06:00",
+      "BackupTarget": "outposts",
+      "LatestRestorableTime": "2026-11-01T05:00:00+00:00",
+      "CrossRegionReplication": true,
+      "ReplicationDestination": "us-west-2",
+      "StorageEncrypted": true,
+      "DeletionProtection": true,
+      "KmsKeyId": "arn:key",
+      "InstanceInfo": {
+       "DBInstanceIdentifier": "full",
+       "BackupRetentionPeriod": 7,
+       "PreferredBackupWindow": "05:00-06:00",
+       "BackupTarget": "outposts",
+       "LatestRestorableTime": "2026-11-01T05:00:00+00:00",
+       "StorageEncrypted": true,
+       "DeletionProtection": true,
+       "KmsKeyId": "arn:key",
+       "DBInstanceAutomatedBackupsReplications": [
+        {
+         "DBInstanceAutomatedBackupsArn": "arn:aws:rds:us-west-2:1:auto-backup:ab"
+        },
+        {
+         "DBInstanceAutomatedBackupsArn": "arn:aws:rds:us-east-2:1:auto-backup:cd"
+        }
+       ]
+      }
+     },
+     {
+      "Type": "RDS_Backup",
+      "InstanceId": "off",
+      "BackupEnabled": false,
+      "BackupRetentionPeriod": 0,
+      "BackupWindow": "",
+      "BackupTarget": "region",
+      "LatestRestorableTime": "N/A",
+      "CrossRegionReplication": false,
+      "ReplicationDestination": "",
+      "StorageEncrypted": false,
+      "DeletionProtection": false,
+      "KmsKeyId": "N/A",
+      "InstanceInfo": {
+       "DBInstanceIdentifier": "off",
+       "BackupRetentionPeriod": 0,
+       "StorageEncrypted": false,
+       "DeletionProtection": false,
+       "DBInstanceAutomatedBackupsReplications": []
+      }
+     },
+     {
+      "Type": "RDS_Backup",
+      "InstanceId": "bare",
+      "BackupEnabled": false,
+      "BackupRetentionPeriod": 0,
+      "BackupWindow": "",
+      "BackupTarget": "region",
+      "LatestRestorableTime": "N/A",
+      "CrossRegionReplication": false,
+      "ReplicationDestination": "",
+      "StorageEncrypted": false,
+      "DeletionProtection": false,
+      "KmsKeyId": "N/A",
+      "InstanceInfo": {
+       "DBInstanceIdentifier": "bare"
+      }
+     },
+     {
+      "Type": "RDS_Backup",
+      "InstanceId": "odd",
+      "BackupEnabled": true,
+      "BackupRetentionPeriod": 1,
+      "BackupWindow": "",
+      "BackupTarget": "region",
+      "LatestRestorableTime": "N/A",
+      "CrossRegionReplication": true,
+      "ReplicationDestination": "",
+      "StorageEncrypted": false,
+      "DeletionProtection": false,
+      "KmsKeyId": "N/A",
+      "InstanceInfo": {
+       "DBInstanceIdentifier": "odd",
+       "BackupRetentionPeriod": 1,
+       "PreferredBackupWindow": "",
+       "DBInstanceAutomatedBackupsReplications": [
+        {}
+       ]
+      }
+     },
+     {
+      "Type": "RDS_Backup",
+      "InstanceId": "short-arn",
+      "BackupEnabled": false,
+      "BackupRetentionPeriod": 0,
+      "BackupWindow": "",
+      "BackupTarget": "region",
+      "LatestRestorableTime": "N/A",
+      "CrossRegionReplication": true,
+      "ReplicationDestination": "",
+      "StorageEncrypted": false,
+      "DeletionProtection": false,
+      "KmsKeyId": "N/A",
+      "InstanceInfo": {
+       "DBInstanceIdentifier": "short-arn",
+       "DBInstanceAutomatedBackupsReplications": [
+        {
+         "DBInstanceAutomatedBackupsArn": "arn:x"
+        }
+       ]
+      }
+     },
+     {
+      "Type": "S3_Backup",
+      "BucketName": "full",
+      "VersioningEnabled": true,
+      "ReplicationEnabled": true,
+      "ReplicationDestination": "arn:aws:s3:::copy",
+      "EncryptionEnabled": true,
+      "VersioningInfo": {
+       "Status": "Enabled",
+       "MFADelete": "Disabled"
+      },
+      "ReplicationInfo": {
+       "ReplicationConfiguration": {
+        "Role": "arn:role",
+        "Rules": [
+         {
+          "Status": "Enabled",
+          "Destination": {
+           "Bucket": "arn:aws:s3:::copy"
+          }
+         },
+         {
+          "Status": "Enabled",
+          "Destination": {
+           "Bucket": "arn:aws:s3:::second"
+          }
+         }
+        ]
+       }
+      },
+      "EncryptionInfo": {
+       "ServerSideEncryptionConfiguration": {
+        "Rules": [
+         {
+          "ApplyServerSideEncryptionByDefault": {
+           "SSEAlgorithm": "AES256"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "Type": "S3_Backup",
+      "BucketName": "off",
+      "VersioningEnabled": false,
+      "ReplicationEnabled": false,
+      "ReplicationDestination": "",
+      "EncryptionEnabled": false,
+      "VersioningInfo": {
+       "Status": "Suspended"
+      },
+      "ReplicationInfo": {},
+      "EncryptionInfo": {}
+     },
+     {
+      "Type": "S3_Backup",
+      "BucketName": "bare",
+      "VersioningEnabled": false,
+      "ReplicationEnabled": true,
+      "ReplicationDestination": "N/A",
+      "EncryptionEnabled": false,
+      "VersioningInfo": {},
+      "ReplicationInfo": {
+       "ReplicationConfiguration": {
+        "Role": "arn:role",
+        "Rules": []
+       }
+      },
+      "EncryptionInfo": {}
+     },
+     {
+      "Type": "S3_Backup",
+      "BucketName": "unreadable",
+      "VersioningEnabled": false,
+      "ReplicationEnabled": false,
+      "ReplicationDestination": "",
+      "EncryptionEnabled": false,
+      "VersioningInfo": {},
+      "ReplicationInfo": {},
+      "EncryptionInfo": {}
+     },
+     {
+      "Type": "AWS_Backup_Vault",
+      "VaultName": "vault",
+      "VaultArn": "arn:vault",
+      "CreationDate": "2026-11-01T05:00:00+00:00",
+      "RecoveryPoints": {
+       "RecoveryPoints": [
+        {
+         "RecoveryPointArn": "arn:1",
+         "CreationDate": "2026-11-01T05:00:00+00:00",
+         "IsEncrypted": false
+        },
+        {
+         "RecoveryPointArn": "arn:2"
+        }
+       ]
+      }
+     },
+     {
+      "Type": "AWS_Backup_Vault",
+      "VaultName": "second",
+      "VaultArn": null,
+      "CreationDate": null,
+      "RecoveryPoints": {
+       "RecoveryPoints": []
+      }
+     }
+    ],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 2,
+      "total": 5
+     },
+     "rds_replication_coverage": {
+      "with_replication": 3,
+      "total": 5
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 1,
+      "total": 5
+     },
+     "rds_deletion_protection": {
+      "with_protection": 1,
+      "total": 5
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 1,
+      "total": 4
+     },
+     "s3_replication_coverage": {
+      "with_replication": 2,
+      "total": 4
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 1,
+      "total": 4
+     },
+     "backup_vaults": 2,
+     "backup_plans": 2,
+     "restore_testing_plans": 2,
+     "restore_jobs": {
+      "completed": 3,
+      "started_by_restore_testing": 1,
+      "total": 6
+     },
+     "unsuccessful_backup_jobs": 4
+    },
+    "backup_plans": [
+     {
+      "BackupPlanId": "plan-1",
+      "BackupPlanArn": "arn:plan-1",
+      "BackupPlanName": "daily",
+      "CreationDate": "2026-11-01T05:00:00+00:00",
+      "LastExecutionDate": "2026-11-30T05:00:00.250000-07:00",
+      "Rules": [
+       {
+        "RuleId": "rule-1",
+        "RuleName": "daily",
+        "ScheduleExpression": "cron(0 5 ? * * *)",
+        "ScheduleExpressionTimezone": "Etc/UTC",
+        "TargetBackupVaultName": "vault",
+        "TargetLogicallyAirGappedBackupVaultArn": "arn:gap",
+        "StartWindowMinutes": 60,
+        "CompletionWindowMinutes": 0,
+        "Lifecycle": {
+         "DeleteAfterDays": 365,
+         "MoveToColdStorageAfterDays": 0,
+         "DeleteAfterEvent": "DELETE_AFTER_COPY"
+        },
+        "EnableContinuousBackup": true,
+        "CopyActions": [
+         {
+          "DestinationBackupVaultArn": "arn:copy",
+          "Lifecycle": {
+           "DeleteAfterDays": 90,
+           "MoveToColdStorageAfterDays": null,
+           "DeleteAfterEvent": null
+          }
+         },
+         {
+          "DestinationBackupVaultArn": "arn:keep",
+          "Lifecycle": {
+           "DeleteAfterDays": null,
+           "MoveToColdStorageAfterDays": null,
+           "DeleteAfterEvent": null
+          }
+         }
+        ]
+       },
+       {
+        "RuleId": null,
+        "RuleName": "bare",
+        "ScheduleExpression": null,
+        "ScheduleExpressionTimezone": null,
+        "TargetBackupVaultName": "v",
+        "TargetLogicallyAirGappedBackupVaultArn": null,
+        "StartWindowMinutes": null,
+        "CompletionWindowMinutes": null,
+        "Lifecycle": {
+         "DeleteAfterDays": null,
+         "MoveToColdStorageAfterDays": null,
+         "DeleteAfterEvent": null
+        },
+        "EnableContinuousBackup": false,
+        "CopyActions": []
+       }
+      ],
+      "Selections": [
+       {
+        "SelectionId": "sel-1",
+        "SelectionName": "one",
+        "IamRoleArn": "arn:role",
+        "Resources": [
+         "*"
+        ],
+        "NotResources": [
+         "arn:no"
+        ],
+        "ListOfTags": [
+         {
+          "ConditionType": "STRINGEQUALS",
+          "ConditionKey": "k",
+          "ConditionValue": "v"
+         }
+        ],
+        "Conditions": {
+         "StringEquals": [
+          {
+           "ConditionKey": "StringEquals",
+           "ConditionValue": "v"
+          }
+         ],
+         "StringNotEquals": [
+          {
+           "ConditionKey": "StringNotEquals",
+           "ConditionValue": "v"
+          }
+         ],
+         "StringLike": [
+          {
+           "ConditionKey": "StringLike",
+           "ConditionValue": "v"
+          }
+         ],
+         "StringNotLike": [
+          {
+           "ConditionKey": "StringNotLike",
+           "ConditionValue": "v"
+          }
+         ]
+        }
+       },
+       {
+        "SelectionId": "sel-2",
+        "SelectionName": null,
+        "IamRoleArn": null,
+        "Resources": [],
+        "NotResources": [],
+        "ListOfTags": [],
+        "Conditions": {
+         "StringEquals": [],
+         "StringNotEquals": [],
+         "StringLike": [],
+         "StringNotLike": []
+        }
+       },
+       {
+        "SelectionId": "sel-3",
+        "SelectionName": null,
+        "IamRoleArn": null,
+        "Resources": null,
+        "NotResources": null,
+        "ListOfTags": null,
+        "Conditions": null
+       }
+      ]
+     },
+     {
+      "BackupPlanId": "plan-2",
+      "BackupPlanArn": null,
+      "BackupPlanName": null,
+      "CreationDate": null,
+      "LastExecutionDate": null,
+      "Rules": [],
+      "Selections": []
+     }
+    ],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [
+     {
+      "RestoreTestingPlanArn": "arn:test-1",
+      "RestoreTestingPlanName": "weekly",
+      "ScheduleExpression": "cron(0 5 ? * SUN *)",
+      "ScheduleExpressionTimezone": "Etc/UTC",
+      "StartWindowHours": 24,
+      "CreationTime": "2026-11-01T05:00:00+00:00",
+      "LastExecutionTime": "2026-11-01T05:00:00+00:00",
+      "LastUpdateTime": "2026-11-01T05:00:00+00:00",
+      "RecoveryPointSelection": {
+       "Algorithm": "LATEST_WITHIN_WINDOW",
+       "RecoveryPointTypes": [
+        "SNAPSHOT"
+       ],
+       "SelectionWindowDays": 0,
+       "IncludeVaults": [
+        "*"
+       ],
+       "ExcludeVaults": [
+        "x"
+       ]
+      },
+      "Selections": [
+       {
+        "RestoreTestingSelectionName": "databases",
+        "ProtectedResourceType": "RDS",
+        "ValidationWindowHours": 0,
+        "IamRoleArn": "arn:role",
+        "CreationTime": "2026-11-01T05:00:00+00:00"
+       },
+       {
+        "RestoreTestingSelectionName": null,
+        "ProtectedResourceType": "S3",
+        "ValidationWindowHours": null,
+        "IamRoleArn": null,
+        "CreationTime": null
+       }
+      ]
+     },
+     {
+      "RestoreTestingPlanArn": null,
+      "RestoreTestingPlanName": "bare",
+      "ScheduleExpression": null,
+      "ScheduleExpressionTimezone": null,
+      "StartWindowHours": null,
+      "CreationTime": null,
+      "LastExecutionTime": null,
+      "LastUpdateTime": null,
+      "RecoveryPointSelection": {
+       "Algorithm": null,
+       "RecoveryPointTypes": [],
+       "SelectionWindowDays": null,
+       "IncludeVaults": [],
+       "ExcludeVaults": []
+      },
+      "Selections": []
+     }
+    ],
+    "restore_jobs": [
+     {
+      "RestoreJobId": "other-zone",
+      "Status": "COMPLETED",
+      "StatusMessage": "",
+      "ResourceType": "RDS",
+      "SourceResourceArn": "arn:db",
+      "RecoveryPointArn": "arn:point",
+      "RecoveryPointCreationDate": "2026-11-01T05:00:00+00:00",
+      "CreationDate": "2026-11-20T10:00:00.250000-07:00",
+      "CompletionDate": "2026-11-20T17:25:00.600000+00:00",
+      "DurationSeconds": 1500,
+      "ValidationStatus": "SUCCESSFUL",
+      "RestoreTestingPlanArn": "arn:test-1",
+      "IsParent": false,
+      "ParentJobId": "p"
+     },
+     {
+      "RestoreJobId": "half",
+      "Status": "COMPLETED",
+      "StatusMessage": null,
+      "ResourceType": null,
+      "SourceResourceArn": null,
+      "RecoveryPointArn": null,
+      "RecoveryPointCreationDate": null,
+      "CreationDate": "2026-11-20T10:00:00+00:00",
+      "CompletionDate": "2026-11-20T10:00:02.500000+00:00",
+      "DurationSeconds": 3,
+      "ValidationStatus": null,
+      "RestoreTestingPlanArn": null,
+      "IsParent": true,
+      "ParentJobId": null
+     },
+     {
+      "RestoreJobId": "backwards",
+      "Status": "FAILED",
+      "StatusMessage": null,
+      "ResourceType": null,
+      "SourceResourceArn": null,
+      "RecoveryPointArn": null,
+      "RecoveryPointCreationDate": null,
+      "CreationDate": "2026-11-20T10:00:02.500000+00:00",
+      "CompletionDate": "2026-11-20T10:00:00+00:00",
+      "DurationSeconds": -3,
+      "ValidationStatus": null,
+      "RestoreTestingPlanArn": null,
+      "IsParent": null,
+      "ParentJobId": null
+     },
+     {
+      "RestoreJobId": "instant",
+      "Status": "COMPLETED",
+      "StatusMessage": null,
+      "ResourceType": null,
+      "SourceResourceArn": null,
+      "RecoveryPointArn": null,
+      "RecoveryPointCreationDate": null,
+      "CreationDate": "2026-11-01T05:00:00+00:00",
+      "CompletionDate": "2026-11-01T05:00:00+00:00",
+      "DurationSeconds": 0,
+      "ValidationStatus": null,
+      "RestoreTestingPlanArn": null,
+      "IsParent": null,
+      "ParentJobId": null
+     },
+     {
+      "RestoreJobId": "running",
+      "Status": "RUNNING",
+      "StatusMessage": null,
+      "ResourceType": null,
+      "SourceResourceArn": null,
+      "RecoveryPointArn": null,
+      "RecoveryPointCreationDate": null,
+      "CreationDate": "2026-11-01T05:00:00+00:00",
+      "CompletionDate": null,
+      "DurationSeconds": null,
+      "ValidationStatus": null,
+      "RestoreTestingPlanArn": null,
+      "IsParent": null,
+      "ParentJobId": null
+     },
+     {
+      "RestoreJobId": "bare",
+      "Status": "PENDING",
+      "StatusMessage": null,
+      "ResourceType": null,
+      "SourceResourceArn": null,
+      "RecoveryPointArn": null,
+      "RecoveryPointCreationDate": null,
+      "CreationDate": null,
+      "CompletionDate": null,
+      "DurationSeconds": null,
+      "ValidationStatus": null,
+      "RestoreTestingPlanArn": null,
+      "IsParent": null,
+      "ParentJobId": null
+     }
+    ],
+    "unsuccessful_backup_jobs": [
+     {
+      "BackupJobId": "job-1",
+      "State": "FAILED",
+      "StatusMessage": "No",
+      "MessageCategory": "AccessDenied",
+      "ResourceArn": "arn:db",
+      "ResourceType": "RDS",
+      "BackupVaultName": "vault",
+      "CreationDate": "2026-11-01T05:00:00+00:00",
+      "CompletionDate": "2026-11-01T05:00:00+00:00",
+      "BackupPlanId": "plan-1",
+      "BackupRuleId": "rule-1",
+      "IsParent": false,
+      "ParentJobId": "p"
+     },
+     {
+      "BackupJobId": "job-2",
+      "State": "FAILED",
+      "StatusMessage": null,
+      "MessageCategory": null,
+      "ResourceArn": null,
+      "ResourceType": null,
+      "BackupVaultName": null,
+      "CreationDate": null,
+      "CompletionDate": null,
+      "BackupPlanId": null,
+      "BackupRuleId": null,
+      "IsParent": null,
+      "ParentJobId": null
+     },
+     {
+      "BackupJobId": "job-3",
+      "State": "ABORTED",
+      "StatusMessage": null,
+      "MessageCategory": null,
+      "ResourceArn": null,
+      "ResourceType": null,
+      "BackupVaultName": null,
+      "CreationDate": null,
+      "CompletionDate": null,
+      "BackupPlanId": null,
+      "BackupRuleId": null,
+      "IsParent": null,
+      "ParentJobId": null
+     },
+     {
+      "BackupJobId": "job-4",
+      "State": "PARTIAL",
+      "StatusMessage": null,
+      "MessageCategory": null,
+      "ResourceArn": null,
+      "ResourceType": null,
+      "BackupVaultName": null,
+      "CreationDate": null,
+      "CompletionDate": null,
+      "BackupPlanId": null,
+      "BackupRuleId": null,
+      "IsParent": null,
+      "ParentJobId": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "get_backup_plan",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1"
+    }
+   ],
+   [
+    "backup",
+    "get_backup_plan",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-2"
+    }
+   ],
+   [
+    "backup",
+    "get_backup_selection",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1",
+     "SelectionId": "sel-1"
+    }
+   ],
+   [
+    "backup",
+    "get_backup_selection",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1",
+     "SelectionId": "sel-2"
+    }
+   ],
+   [
+    "backup",
+    "get_backup_selection",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1",
+     "SelectionId": "sel-3"
+    }
+   ],
+   [
+    "backup",
+    "get_restore_testing_plan",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "bare"
+    }
+   ],
+   [
+    "backup",
+    "get_restore_testing_plan",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "weekly"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_selections",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_selections",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-2"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_recovery_points_by_backup_vault",
+    "us-gov-west-1",
+    {
+     "BackupVaultName": "second"
+    }
+   ],
+   [
+    "backup",
+    "list_recovery_points_by_backup_vault",
+    "us-gov-west-1",
+    {
+     "BackupVaultName": "vault"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_testing_selections",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "bare"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_selections",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "weekly"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "bare"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "full"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "off"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "unreadable"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_replication",
+    "us-gov-west-1",
+    {
+     "Bucket": "bare"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_replication",
+    "us-gov-west-1",
+    {
+     "Bucket": "full"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_replication",
+    "us-gov-west-1",
+    {
+     "Bucket": "off"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_replication",
+    "us-gov-west-1",
+    {
+     "Bucket": "unreadable"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_versioning",
+    "us-gov-west-1",
+    {
+     "Bucket": "bare"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_versioning",
+    "us-gov-west-1",
+    {
+     "Bucket": "full"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_versioning",
+    "us-gov-west-1",
+    {
+     "Bucket": "off"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_versioning",
+    "us-gov-west-1",
+    {
+     "Bucket": "unreadable"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "some_buckets": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [
+     {
+      "Type": "S3_Backup",
+      "BucketName": "full",
+      "VersioningEnabled": true,
+      "ReplicationEnabled": true,
+      "ReplicationDestination": "arn:aws:s3:::copy",
+      "EncryptionEnabled": true,
+      "VersioningInfo": {
+       "Status": "Enabled",
+       "MFADelete": "Disabled"
+      },
+      "ReplicationInfo": {
+       "ReplicationConfiguration": {
+        "Role": "arn:role",
+        "Rules": [
+         {
+          "Status": "Enabled",
+          "Destination": {
+           "Bucket": "arn:aws:s3:::copy"
+          }
+         },
+         {
+          "Status": "Enabled",
+          "Destination": {
+           "Bucket": "arn:aws:s3:::second"
+          }
+         }
+        ]
+       }
+      },
+      "EncryptionInfo": {
+       "ServerSideEncryptionConfiguration": {
+        "Rules": [
+         {
+          "ApplyServerSideEncryptionByDefault": {
+           "SSEAlgorithm": "AES256"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "Type": "S3_Backup",
+      "BucketName": "bare",
+      "VersioningEnabled": false,
+      "ReplicationEnabled": true,
+      "ReplicationDestination": "N/A",
+      "EncryptionEnabled": false,
+      "VersioningInfo": {},
+      "ReplicationInfo": {
+       "ReplicationConfiguration": {
+        "Role": "arn:role",
+        "Rules": []
+       }
+      },
+      "EncryptionInfo": {}
+     }
+    ],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 1,
+      "total": 2
+     },
+     "s3_replication_coverage": {
+      "with_replication": 2,
+      "total": 2
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 1,
+      "total": 2
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": 0,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "bare"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "full"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_replication",
+    "us-gov-west-1",
+    {
+     "Bucket": "bare"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_replication",
+    "us-gov-west-1",
+    {
+     "Bucket": "full"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_versioning",
+    "us-gov-west-1",
+    {
+     "Bucket": "bare"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_versioning",
+    "us-gov-west-1",
+    {
+     "Bucket": "full"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBInstances",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBInstances operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "s3:ListAllMyBuckets",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListBuckets operation: User is not authorized to perform this action"
+      },
+      {
+       "operation": "backup:ListBackupVaults",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListBackupVaults operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupPlans",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListBackupPlans operation: example message"
+      },
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListRestoreTestingPlans operation: example message"
+      },
+      {
+       "operation": "backup:ListRestoreJobs",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListRestoreJobs operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListBackupJobs operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListBackupJobs operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListBackupJobs operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListBackupJobs operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": null,
+     "restore_testing_plans": null,
+     "restore_jobs": null,
+     "unsuccessful_backup_jobs": null
+    },
+    "backup_plans": null,
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "An error occurred (AccessDeniedException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": null,
+    "unsuccessful_backup_jobs": null
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "10 AWS API failure(s); first: aws rds describe-db-instances failed; aws s3api list-buckets failed; aws backup list-backup-vaults failed(+7 more)"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bucket_error_names_the_code": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListBackupVaults",
+       "type": "partial_failure",
+       "message": "An error occurred (ServiceUnavailableException) when calling the ListBackupVaults operation: example message"
+      }
+     ]
+    },
+    "results": [
+     {
+      "Type": "S3_Backup",
+      "BucketName": "off",
+      "VersioningEnabled": false,
+      "ReplicationEnabled": false,
+      "ReplicationDestination": "",
+      "EncryptionEnabled": false,
+      "VersioningInfo": {},
+      "ReplicationInfo": {},
+      "EncryptionInfo": {}
+     }
+    ],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 1
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 1
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 1
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": 0,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws backup list-backup-vaults failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "off"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_replication",
+    "us-gov-west-1",
+    {
+     "Bucket": "off"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_versioning",
+    "us-gov-west-1",
+    {
+     "Bucket": "off"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_pages_fail": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBInstances",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeDBInstances operation: example message"
+      },
+      {
+       "operation": "s3:ListAllMyBuckets",
+       "type": "rate_limited",
+       "message": "An error occurred (SlowDown) when calling the ListBuckets operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupVaults",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListBackupVaults operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupPlans",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListBackupPlans operation: example message"
+      },
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListRestoreTestingPlans operation: example message"
+      },
+      {
+       "operation": "backup:ListRestoreJobs",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListRestoreJobs operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListBackupJobs operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListBackupJobs operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListBackupJobs operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListBackupJobs operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": null,
+     "restore_testing_plans": null,
+     "restore_jobs": null,
+     "unsuccessful_backup_jobs": null
+    },
+    "backup_plans": null,
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "An error occurred (ThrottlingException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": null,
+    "unsuccessful_backup_jobs": null
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "10 AWS API failure(s); first: aws rds describe-db-instances failed; aws s3api list-buckets failed; aws backup list-backup-vaults failed(+7 more)"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "details_denied": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListRecoveryPointsByBackupVault",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListRecoveryPointsByBackupVault operation: example message"
+      },
+      {
+       "operation": "backup:GetBackupPlan",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the GetBackupPlan operation: example message"
+      },
+      {
+       "operation": "backup:GetBackupSelection",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the GetBackupSelection operation: example message"
+      },
+      {
+       "operation": "backup:ListBackupSelections",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListBackupSelections operation: example message"
+      },
+      {
+       "operation": "backup:GetRestoreTestingPlan",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the GetRestoreTestingPlan operation: example message"
+      },
+      {
+       "operation": "backup:ListRestoreTestingSelections",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListRestoreTestingSelections operation: example message"
+      }
+     ]
+    },
+    "results": [
+     {
+      "Type": "AWS_Backup_Vault",
+      "VaultName": "vault",
+      "VaultArn": "arn:vault",
+      "CreationDate": "2026-11-01T05:00:00+00:00",
+      "RecoveryPoints": {
+       "RecoveryPoints": []
+      }
+     },
+     {
+      "Type": "AWS_Backup_Vault",
+      "VaultName": "second",
+      "VaultArn": null,
+      "CreationDate": null,
+      "RecoveryPoints": {
+       "RecoveryPoints": []
+      }
+     }
+    ],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 2,
+     "backup_plans": 2,
+     "restore_testing_plans": 2,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [
+     {
+      "BackupPlanId": "plan-1",
+      "BackupPlanArn": "arn:plan-1",
+      "BackupPlanName": "daily",
+      "CreationDate": "2026-11-01T05:00:00+00:00",
+      "LastExecutionDate": "2026-11-30T05:00:00.250000-07:00",
+      "Rules": null,
+      "Selections": [
+       {
+        "SelectionId": "sel-1",
+        "SelectionName": "one",
+        "IamRoleArn": "arn:role",
+        "Resources": null,
+        "NotResources": null,
+        "ListOfTags": null,
+        "Conditions": null
+       },
+       {
+        "SelectionId": "sel-2",
+        "SelectionName": null,
+        "IamRoleArn": null,
+        "Resources": [],
+        "NotResources": [],
+        "ListOfTags": [],
+        "Conditions": {
+         "StringEquals": [],
+         "StringNotEquals": [],
+         "StringLike": [],
+         "StringNotLike": []
+        }
+       },
+       {
+        "SelectionId": "sel-3",
+        "SelectionName": null,
+        "IamRoleArn": null,
+        "Resources": null,
+        "NotResources": null,
+        "ListOfTags": null,
+        "Conditions": null
+       }
+      ]
+     },
+     {
+      "BackupPlanId": "plan-2",
+      "BackupPlanArn": null,
+      "BackupPlanName": null,
+      "CreationDate": null,
+      "LastExecutionDate": null,
+      "Rules": [],
+      "Selections": null
+     }
+    ],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [
+     {
+      "RestoreTestingPlanArn": "arn:test-1",
+      "RestoreTestingPlanName": "weekly",
+      "ScheduleExpression": "cron(0 5 ? * SUN *)",
+      "ScheduleExpressionTimezone": "Etc/UTC",
+      "StartWindowHours": 24,
+      "CreationTime": "2026-11-01T05:00:00+00:00",
+      "LastExecutionTime": "2026-11-01T05:00:00+00:00",
+      "LastUpdateTime": "2026-11-01T05:00:00+00:00",
+      "RecoveryPointSelection": null,
+      "Selections": [
+       {
+        "RestoreTestingSelectionName": "databases",
+        "ProtectedResourceType": "RDS",
+        "ValidationWindowHours": 0,
+        "IamRoleArn": "arn:role",
+        "CreationTime": "2026-11-01T05:00:00+00:00"
+       },
+       {
+        "RestoreTestingSelectionName": null,
+        "ProtectedResourceType": "S3",
+        "ValidationWindowHours": null,
+        "IamRoleArn": null,
+        "CreationTime": null
+       }
+      ]
+     },
+     {
+      "RestoreTestingPlanArn": null,
+      "RestoreTestingPlanName": "bare",
+      "ScheduleExpression": null,
+      "ScheduleExpressionTimezone": null,
+      "StartWindowHours": null,
+      "CreationTime": null,
+      "LastExecutionTime": null,
+      "LastUpdateTime": null,
+      "RecoveryPointSelection": {
+       "Algorithm": null,
+       "RecoveryPointTypes": [],
+       "SelectionWindowDays": null,
+       "IncludeVaults": [],
+       "ExcludeVaults": []
+      },
+      "Selections": null
+     }
+    ],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "6 AWS API failure(s); first: aws backup list-recovery-points-by-backup-vault (vault) failed; aws backup get-backup-plan (plan-1) failed; aws backup get-backup-selection (plan-1 sel-1) failed(+3 more)"
+  },
+  "requests": [
+   [
+    "backup",
+    "get_backup_plan",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1"
+    }
+   ],
+   [
+    "backup",
+    "get_backup_plan",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-2"
+    }
+   ],
+   [
+    "backup",
+    "get_backup_selection",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1",
+     "SelectionId": "sel-1"
+    }
+   ],
+   [
+    "backup",
+    "get_backup_selection",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1",
+     "SelectionId": "sel-2"
+    }
+   ],
+   [
+    "backup",
+    "get_backup_selection",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1",
+     "SelectionId": "sel-3"
+    }
+   ],
+   [
+    "backup",
+    "get_restore_testing_plan",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "bare"
+    }
+   ],
+   [
+    "backup",
+    "get_restore_testing_plan",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "weekly"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_selections",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-1"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_selections",
+    "us-gov-west-1",
+    {
+     "BackupPlanId": "plan-2"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_recovery_points_by_backup_vault",
+    "us-gov-west-1",
+    {
+     "BackupVaultName": "second"
+    }
+   ],
+   [
+    "backup",
+    "list_recovery_points_by_backup_vault",
+    "us-gov-west-1",
+    {
+     "BackupVaultName": "vault"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_testing_selections",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "bare"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_selections",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "weekly"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_job_state_denied": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDeniedException) when calling the ListBackupJobs operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": 0,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": null
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": null
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws backup list-backup-jobs (EXPIRED) failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "govcloud": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws-us-gov:iam::111122223333:role/reader",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": 2,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [
+     {
+      "RestoreTestingPlanArn": "arn:test-1",
+      "RestoreTestingPlanName": "weekly",
+      "ScheduleExpression": "cron(0 5 ? * SUN *)",
+      "ScheduleExpressionTimezone": "Etc/UTC",
+      "StartWindowHours": 24,
+      "CreationTime": "2026-11-01T05:00:00+00:00",
+      "LastExecutionTime": "2026-11-01T05:00:00+00:00",
+      "LastUpdateTime": "2026-11-01T05:00:00+00:00",
+      "RecoveryPointSelection": {
+       "Algorithm": "LATEST_WITHIN_WINDOW",
+       "RecoveryPointTypes": [
+        "SNAPSHOT"
+       ],
+       "SelectionWindowDays": 0,
+       "IncludeVaults": [
+        "*"
+       ],
+       "ExcludeVaults": [
+        "x"
+       ]
+      },
+      "Selections": [
+       {
+        "RestoreTestingSelectionName": "databases",
+        "ProtectedResourceType": "RDS",
+        "ValidationWindowHours": 0,
+        "IamRoleArn": "arn:role",
+        "CreationTime": "2026-11-01T05:00:00+00:00"
+       },
+       {
+        "RestoreTestingSelectionName": null,
+        "ProtectedResourceType": "S3",
+        "ValidationWindowHours": null,
+        "IamRoleArn": null,
+        "CreationTime": null
+       }
+      ]
+     },
+     {
+      "RestoreTestingPlanArn": null,
+      "RestoreTestingPlanName": "bare",
+      "ScheduleExpression": null,
+      "ScheduleExpressionTimezone": null,
+      "StartWindowHours": null,
+      "CreationTime": null,
+      "LastExecutionTime": null,
+      "LastUpdateTime": null,
+      "RecoveryPointSelection": {
+       "Algorithm": null,
+       "RecoveryPointTypes": [],
+       "SelectionWindowDays": null,
+       "IncludeVaults": [],
+       "ExcludeVaults": []
+      },
+      "Selections": []
+     }
+    ],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "get_restore_testing_plan",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "bare"
+    }
+   ],
+   [
+    "backup",
+    "get_restore_testing_plan",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "weekly"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_testing_selections",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "bare"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_selections",
+    "us-gov-west-1",
+    {
+     "RestoreTestingPlanName": "weekly"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "govcloud_testing_denied": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws-us-gov:iam::111122223333:role/reader",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "not_available",
+    "restore_testing_error": "An error occurred (AccessDeniedException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "govcloud_testing_unknown": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-east-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws-us-gov:iam::111122223333:role/reader",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "not_available",
+    "restore_testing_error": "An error occurred (UnknownOperationException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-east-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-east-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-east-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-east-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-east-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "govcloud_testing_throttled": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws-us-gov:iam::111122223333:role/reader",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the ListRestoreTestingPlans operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "An error occurred (ThrottlingException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws backup list-restore-testing-plans failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "govcloud_testing_expired": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws-us-gov:iam::111122223333:role/reader",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredTokenException) when calling the ListRestoreTestingPlans operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "An error occurred (ExpiredTokenException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws backup list-restore-testing-plans failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "govcloud_testing_unreachable": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws-us-gov:iam::111122223333:role/reader",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://backup.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "Could not connect to the endpoint URL: \"https://backup.us-gov-west-1.amazonaws.com\"",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws backup list-restore-testing-plans failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "govcloud_testing_down": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws-us-gov:iam::111122223333:role/reader",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "partial_failure",
+       "message": "An error occurred (ServiceUnavailableException) when calling the ListRestoreTestingPlans operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "An error occurred (ServiceUnavailableException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws backup list-restore-testing-plans failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "govcloud_testing_no_token": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws-us-gov:iam::111122223333:role/reader",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "partial_failure",
+       "message": "An error occurred (OtherException) when calling the ListRestoreTestingPlans operation: The SSO token could not be loaded"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "An error occurred (OtherException) when calling the ListRestoreTestingPlans operation: The SSO token could not be loaded",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws backup list-restore-testing-plans failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "govcloud_testing_denied_other_failure": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws-us-gov:iam::111122223333:role/reader",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListRestoreJobs",
+       "type": "partial_failure",
+       "message": "An error occurred (ServiceUnavailableException) when calling the ListRestoreJobs operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": null,
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "not_available",
+    "restore_testing_error": "An error occurred (AccessDeniedException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": null,
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws backup list-restore-jobs failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "commercial_testing_unknown": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "partial_failure",
+       "message": "An error occurred (UnknownOperationException) when calling the ListRestoreTestingPlans operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "An error occurred (UnknownOperationException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws backup list-restore-testing-plans failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity_in_govcloud": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "not_available",
+    "restore_testing_error": "An error occurred (AccessDeniedException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity_elsewhere": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient_us-east-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the GetCallerIdentity operation: example message"
+      },
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "partial_failure",
+       "message": "An error occurred (UnknownOperationException) when calling the ListRestoreTestingPlans operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "An error occurred (UnknownOperationException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws backup list-restore-testing-plans failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-east-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-east-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-east-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-east-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-east-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "ambient_govcloud_region": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "rate_limited",
+       "message": "An error occurred (ThrottlingException) when calling the GetCallerIdentity operation: example message"
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": null,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "not_available",
+    "restore_testing_error": "An error occurred (AccessDeniedException) when calling the ListRestoreTestingPlans operation: example message",
+    "restore_testing_plans": null,
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-east-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-east-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-east-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-east-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-east-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-east-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_backup_validation_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBInstances",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "backup:ListBackupVaults",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "backup:ListBackupPlans",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "backup:ListRestoreTestingPlans",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "backup:ListRestoreJobs",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "backup:ListBackupJobs",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": null,
+     "restore_testing_plans": null,
+     "restore_jobs": null,
+     "unsuccessful_backup_jobs": null
+    },
+    "backup_plans": null,
+    "restore_testing_status": "read_failed",
+    "restore_testing_error": "You must specify a region.",
+    "restore_testing_plans": null,
+    "restore_jobs": null,
+    "unsuccessful_backup_jobs": null
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "9 AWS API failure(s); first: aws rds describe-db-instances failed; aws backup list-backup-vaults failed; aws backup list-backup-plans failed(+6 more)"
+  },
+  "requests": [
+   [
+    "s3",
+    "list_buckets",
+    "us-east-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_7": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 7,
+     "restore_jobs_since": "2026-11-24T12:00:00Z",
+     "backup_jobs_since": "2026-11-24T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": 0,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-24T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-24T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-24T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-24T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-24T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_90": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 90,
+     "restore_jobs_since": "2026-09-02T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": 0,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-09-02T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_365": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 365,
+     "restore_jobs_since": "2025-12-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": 0,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2025-12-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_empty": {
+  "exit": 0,
+  "files": {
+   "aws_backup_validation_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "lookback_days": 30,
+     "restore_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_jobs_since": "2026-11-01T12:00:00Z",
+     "backup_job_history_limit_days": 30,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "results": [],
+    "summary": {
+     "rds_backup_coverage": {
+      "with_backups": 0,
+      "total": 0
+     },
+     "rds_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "rds_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "rds_deletion_protection": {
+      "with_protection": 0,
+      "total": 0
+     },
+     "s3_versioning_coverage": {
+      "with_versioning": 0,
+      "total": 0
+     },
+     "s3_replication_coverage": {
+      "with_replication": 0,
+      "total": 0
+     },
+     "s3_encryption_coverage": {
+      "with_encryption": 0,
+      "total": 0
+     },
+     "backup_vaults": 0,
+     "backup_plans": 0,
+     "restore_testing_plans": 0,
+     "restore_jobs": {
+      "completed": 0,
+      "started_by_restore_testing": 0,
+      "total": 0
+     },
+     "unsuccessful_backup_jobs": 0
+    },
+    "backup_plans": [],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [],
+    "restore_jobs": [],
+    "unsuccessful_backup_jobs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "ABORTED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "EXPIRED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "FAILED"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z",
+     "ByState": "PARTIAL"
+    }
+   ],
+   [
+    "backup",
+    "list_backup_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_backup_vaults",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "backup",
+    "list_restore_jobs",
+    "us-gov-west-1",
+    {
+     "ByCreatedAfter": "2026-11-01T12:00:00Z"
+    }
+   ],
+   [
+    "backup",
+    "list_restore_testing_plans",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lookback_invalid_0": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "BACKUP_JOB_LOOKBACK_DAYS must be a whole number from 1 to 365, got '0'"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "lookback_invalid_1": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "BACKUP_JOB_LOOKBACK_DAYS must be a whole number from 1 to 365, got '366'"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "lookback_invalid_2": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "BACKUP_JOB_LOOKBACK_DAYS must be a whole number from 1 to 365, got '08'"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "lookback_invalid_3": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "BACKUP_JOB_LOOKBACK_DAYS must be a whole number from 1 to 365, got '30d'"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "lookback_invalid_4": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "BACKUP_JOB_LOOKBACK_DAYS must be a whole number from 1 to 365, got '-5'"
+  },
+  "requests": [],
+  "unexpected": []
+ },
+ "lookback_invalid_5": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "BACKUP_JOB_LOOKBACK_DAYS must be a whole number from 1 to 365, got '1000'"
+  },
+  "requests": [],
+  "unexpected": []
+ }
+}
