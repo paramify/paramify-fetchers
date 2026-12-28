@@ -8,7 +8,10 @@ organization (destination, filter, whether it exports everything, whether it is
 disabled), every log bucket (retention days, locked, CMEK, lifecycle state), the
 project-level log-router CMEK and storage settings, and the log-based metrics
 paired with the alert policies that fire on them — the GCP shape of a metric
-filter with an alarm on it.
+filter with an alarm on it. Each alert policy also carries the notification
+channels it sends to (type, display name, enabled, verified, a masked recipient),
+so an alert can be followed to whoever receives it. Channel labels hold
+addresses, tokens and passwords: only the allow-listed ones are read, masked.
 
 Ported from Prowler's GCP logging and monitoring services (Apache-2.0).
 """
@@ -17,6 +20,7 @@ import logging
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -48,6 +52,32 @@ _DESTINATION_TYPES = (
     ("storage.googleapis.com", "cloud_storage"),
     ("bigquery.googleapis.com", "bigquery"),
     ("pubsub.googleapis.com", "pubsub"),
+)
+
+# The only notification-channel labels read, in the order tried, with how each is
+# shown. Every other label (service_key, auth_token, password, username and any
+# label added later) is dropped: only its key name reaches the evidence.
+_CHANNEL_TARGET_LABELS = (
+    ("email_address", "email_domain"),
+    ("number", "phone_last_4"),
+    ("url", "url_host"),
+    ("channel_name", "slack_channel"),
+    ("topic", "pubsub_topic"),
+    ("space", "chat_space"),
+)
+
+# NotificationChannel.verification_status: only UNVERIFIED means the channel cannot
+# deliver. Unspecified is a type that needs no verification, or predates it.
+_UNVERIFIED = "UNVERIFIED"
+_VERIFIED = "VERIFIED"
+
+# What an audit-log filter has to name to watch IAM policy changes. SetIamPolicy is
+# the method; the two deltas are the audit-configuration and role-binding parts of
+# the change it logs (protoPayload.serviceData.policyDelta).
+_CHANGE_SIGNALS = (
+    ("set_iam_policy", "setiampolicy"),
+    ("audit_config_deltas", "auditconfigdeltas"),
+    ("binding_deltas", "bindingdeltas"),
 )
 
 
@@ -140,6 +170,87 @@ def bucket_record(bucket: dict) -> dict:
     }
 
 
+def masked_email(value) -> str | None:
+    """`*@domain` for an email address: the mailbox name is personal, the domain shows where mail goes."""
+    _local, at, domain = str(value or "").strip().rpartition("@")
+    return f"*@{domain.lower()}" if at and domain else None
+
+
+def masked_phone(value) -> str | None:
+    """`***1234`: the last four digits of a phone number, fewer when the number is short."""
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if not digits:
+        return None
+    return "***" + digits[-4:] if len(digits) > 7 else "***"
+
+
+def url_host(value) -> str | None:
+    """The host of a URL. The path and query of a webhook URL can carry its token, and userinfo a password."""
+    try:
+        return urlsplit(str(value or "").strip()).hostname or None
+    except ValueError:
+        return None
+
+
+def channel_target(labels: dict | None) -> tuple[str | None, str | None]:
+    """(masked recipient, how it was masked) from a channel's labels, allow-listed keys only."""
+    labels = labels or {}
+    for key, kind in _CHANNEL_TARGET_LABELS:
+        value = labels.get(key)
+        if not value:
+            continue
+        if kind == "email_domain":
+            target = masked_email(value)
+        elif kind == "phone_last_4":
+            target = masked_phone(value)
+        elif kind == "url_host":
+            target = url_host(value)
+        else:
+            target = str(value)
+        return target, (kind if target else None)
+    return None, None
+
+
+def channel_record(channel: dict) -> dict:
+    """Normalize one monitoring notification channel into an evidence record.
+
+    `deliverable` is the API's own rule: an enabled channel works unless its
+    verification status is UNVERIFIED. Label values are never copied (see
+    _CHANNEL_TARGET_LABELS); `label_keys` names what the channel carries.
+    """
+    name = dig_any(channel, "name")
+    labels = dig_any(channel, "labels") or {}
+    status = dig_any(channel, "verification_status") or None
+    enabled = bool(dig_any(channel, "enabled"))
+    target, target_kind = channel_target(labels)
+    return {
+        "name": basename(name),
+        "resource_name": name or None,
+        # proto-plus spells the `type` field `type_`; REST spells it `type`.
+        "type": channel.get("type_") or channel.get("type") or None,
+        "display_name": dig_any(channel, "display_name") or None,
+        "description": dig_any(channel, "description") or None,
+        "enabled": enabled,
+        "verification_status": status,
+        "verified": status == _VERIFIED,
+        "deliverable": enabled and status != _UNVERIFIED,
+        "target": target,
+        "target_kind": target_kind,
+        "label_keys": sorted(str(k) for k in labels),
+        "user_labels": dict(sorted((dig_any(channel, "user_labels") or {}).items())),
+    }
+
+
+def change_signals(filters: list[str]) -> list[str]:
+    """Which IAM-policy-change terms the filters name, in any letter case.
+
+    "Names" and no more: a filter can name SetIamPolicy and still narrow it to one
+    resource, or negate it. The filter text stays beside this in the record.
+    """
+    text = " ".join(f or "" for f in filters).lower()
+    return [signal for signal, needle in _CHANGE_SIGNALS if needle in text]
+
+
 def alert_policy_record(policy: dict) -> dict:
     """Normalize one monitoring alert policy into an evidence record.
 
@@ -147,6 +258,7 @@ def alert_policy_record(policy: dict) -> dict:
     five condition shapes: Prowler's four, plus the PromQL condition it predates.
     """
     filters = []
+    log_match_filters = []
     for condition in dig_any(policy, "conditions") or []:
         for shape, key in (
             ("condition_threshold", "filter"),
@@ -158,6 +270,8 @@ def alert_policy_record(policy: dict) -> dict:
             value = dig_any(condition, shape, key)
             if value:
                 filters.append(value)
+                if shape == "condition_matched_log":
+                    log_match_filters.append(value)
     return {
         "name": basename(dig_any(policy, "name")),
         "display_name": dig_any(policy, "display_name") or None,
@@ -166,17 +280,106 @@ def alert_policy_record(policy: dict) -> dict:
         "condition_count": len(dig_any(policy, "conditions") or []),
         "notification_channel_count": len(dig_any(policy, "notification_channels") or []),
         "severity": dig_any(policy, "severity") or None,
+        # A log-match condition alerts on the log entry itself, with no log-based metric between.
+        "log_match_filters": log_match_filters,
+        "notification_channel_names": sorted(dig_any(policy, "notification_channels") or []),
     }
+
+
+def policy_channels(policy: dict, channels: list[dict]) -> list[dict]:
+    """The channels a policy names, each resolved against the project's channel list.
+
+    A policy may spell the project by id where the channel list spells it by number
+    (or the reverse), so a name that does not match whole is matched on its channel
+    id. One that matches nothing (deleted, or never listed) stays, as unresolved.
+    """
+    by_name = {c["resource_name"]: c for c in channels}
+    by_id = {c["name"]: c for c in channels}
+    resolved = []
+    for name in policy.get("notification_channel_names") or []:
+        channel = by_name.get(name) or by_id.get(basename(name))
+        resolved.append({
+            "name": basename(name),
+            "resolved": channel is not None,
+            "type": channel["type"] if channel else None,
+            "display_name": channel["display_name"] if channel else None,
+            "enabled": channel["enabled"] if channel else None,
+            "verification_status": channel["verification_status"] if channel else None,
+            "verified": channel["verified"] if channel else None,
+            "deliverable": channel["deliverable"] if channel else None,
+            "target": channel["target"] if channel else None,
+            "target_kind": channel["target_kind"] if channel else None,
+        })
+    return sorted(resolved, key=lambda c: (c["type"] or "", c["display_name"] or "", c["name"] or ""))
+
+
+def notification_delivery(channel_names: list[str], resolved: list[dict], channels_readable: bool) -> str:
+    """Whether a policy's notifications can reach a channel.
+
+    no_channels: the policy names none. unknown: it names some, and the channel list
+    could not be read. deliverable: at least one named channel is enabled and not
+    UNVERIFIED. not_deliverable: every named channel is disabled, unverified or gone.
+    """
+    if not channel_names:
+        return "no_channels"
+    if not channels_readable:
+        return "unknown"
+    return "deliverable" if any(c["deliverable"] for c in resolved) else "not_deliverable"
+
+
+def with_delivery(
+    policy: dict, channels: list[dict] | None, metrics: list[dict]
+) -> dict:
+    """An alert policy record plus where it delivers and what it watches.
+
+    `channels` is None when the channel list could not be read. The log-based
+    metrics are linked by the rule metric_record uses, so both sides agree.
+    """
+    readable = channels is not None
+    resolved = policy_channels(policy, channels or []) if readable else []
+    linked = [
+        m for m in metrics
+        if any(m["name"] and m["name"] in f for f in policy["condition_filters"])
+    ]
+    watched = list(policy.get("log_match_filters") or []) + [
+        m["filter"] for m in linked if m["filter"] and not m["disabled"]
+    ]
+    signals = change_signals(watched)
+    return {
+        **policy,
+        "notification_channels": resolved,
+        "deliverable_channel_count": sum(1 for c in resolved if c["deliverable"]),
+        "notification_delivery": notification_delivery(
+            policy.get("notification_channel_names") or [], resolved, readable
+        ),
+        "log_metrics": sorted(m["name"] for m in linked),
+        "watched_log_filters": watched,
+        "change_signals": signals,
+        "watches_set_iam_policy": "set_iam_policy" in signals,
+        "watches_audit_config_deltas": "audit_config_deltas" in signals,
+        "watches_binding_deltas": "binding_deltas" in signals,
+    }
+
+
+def with_alert_policies(channel: dict, alert_policies: list[dict]) -> dict:
+    """A channel record plus the alert policies that name it."""
+    using = sorted(
+        p["display_name"] or p["name"] or ""
+        for p in alert_policies
+        if any(c["resolved"] and c["name"] == channel["name"] for c in p.get("notification_channels") or [])
+    )
+    return {**channel, "alert_policies": using, "alert_policy_count": len(using)}
 
 
 def metric_record(metric: dict, alert_policies: list[dict] | None = None) -> dict:
     """Normalize one log-based metric, linked to the policies that alert on it."""
     name = dig_any(metric, "name")
-    alerting = sorted(
-        p["display_name"] or p["name"] or ""
-        for p in (alert_policies or [])
+    matching = [
+        p for p in (alert_policies or [])
         if any(name and name in f for f in p["condition_filters"])
-    )
+    ]
+    alerting = sorted(p["display_name"] or p["name"] or "" for p in matching)
+    enabled_alerting = sorted(p["display_name"] or p["name"] or "" for p in matching if p["enabled"])
     return {
         "name": name,
         "metric_type": dig_any(metric, "metric_descriptor", "type") or None,
@@ -186,6 +389,9 @@ def metric_record(metric: dict, alert_policies: list[dict] | None = None) -> dic
         "disabled": bool(dig_any(metric, "disabled")),
         "alerted": bool(alerting),
         "alerting_policies": alerting,
+        # `alerted` counts a disabled policy too; these two do not.
+        "alerted_by_enabled_policy": bool(enabled_alerting),
+        "enabled_alerting_policies": enabled_alerting,
         "description": dig_any(metric, "description") or None,
     }
 
@@ -210,9 +416,28 @@ def summarize(
     metrics: list[dict],
     alert_policies: list[dict],
     settings: dict,
+    channels: list[dict] | None = None,
 ) -> dict:
+    """`channels` is None when the notification channel list could not be read."""
     cmek_buckets = sum(1 for b in buckets if b["cmek"])
     retentions = [b["retention_days"] for b in buckets if b["retention_days"]]
+    channel_list = channels or []
+    by_type: dict[str, int] = {}
+    for channel in channel_list:
+        kind = channel["type"] or "unknown"
+        by_type[kind] = by_type.get(kind, 0) + 1
+    enabled_policies = [p for p in alert_policies if p["enabled"]]
+
+    def delivery(policies: list[dict], state: str) -> int:
+        return sum(1 for p in policies if p.get("notification_delivery") == state)
+
+    def watching(signal: str, deliverable_only: bool = False) -> int:
+        return sum(
+            1 for p in enabled_policies
+            if p.get(f"watches_{signal}")
+            and (not deliverable_only or p.get("notification_delivery") == "deliverable")
+        )
+
     return {
         "total_sinks": len(sinks),
         "project_sinks": sum(1 for s in sinks if s["scope"] == "project"),
@@ -234,6 +459,38 @@ def summarize(
         "alerted_log_metrics": sum(1 for m in metrics if m["alerted"]),
         "total_alert_policies": len(alert_policies),
         "enabled_alert_policies": sum(1 for p in alert_policies if p["enabled"]),
+        # --- who an alert reaches ---
+        # False when the channel list failed: zero channels must not read as "none exist".
+        "notification_channels_readable": channels is not None,
+        "total_notification_channels": len(channel_list),
+        "enabled_notification_channels": sum(1 for c in channel_list if c["enabled"]),
+        "unverified_notification_channels": sum(
+            1 for c in channel_list if c["verification_status"] == _UNVERIFIED
+        ),
+        "deliverable_notification_channels": sum(1 for c in channel_list if c["deliverable"]),
+        "notification_channels_by_type": dict(sorted(by_type.items())),
+        "unused_notification_channels": sum(
+            1 for c in channel_list if not c.get("alert_policy_count")
+        ),
+        "alert_policies_without_channels": delivery(alert_policies, "no_channels"),
+        "enabled_alert_policies_without_channels": delivery(enabled_policies, "no_channels"),
+        "enabled_alert_policies_with_only_undeliverable_channels": delivery(
+            enabled_policies, "not_deliverable"
+        ),
+        "enabled_alert_policies_with_deliverable_channel": delivery(enabled_policies, "deliverable"),
+        "enabled_alert_policies_with_unknown_delivery": delivery(enabled_policies, "unknown"),
+        # --- alerts on IAM policy and audit configuration changes ---
+        "alerted_log_metrics_by_enabled_policy": sum(
+            1 for m in metrics if m.get("alerted_by_enabled_policy")
+        ),
+        "enabled_alert_policies_watching_set_iam_policy": watching("set_iam_policy"),
+        "enabled_alert_policies_watching_audit_config_deltas": watching("audit_config_deltas"),
+        "enabled_alert_policies_watching_binding_deltas": watching("binding_deltas"),
+        "deliverable_alert_policies_watching_set_iam_policy": watching("set_iam_policy", True),
+        "deliverable_alert_policies_watching_audit_config_deltas": watching(
+            "audit_config_deltas", True
+        ),
+        "deliverable_alert_policies_watching_binding_deltas": watching("binding_deltas", True),
     }
 
 
@@ -371,6 +628,26 @@ def collect_alert_policies(project, creds, collector: Collector) -> list[dict]:
     return sorted(records, key=lambda r: r.get("display_name") or r.get("name") or "")
 
 
+def collect_notification_channels(project, creds, collector: Collector) -> list[dict] | None:
+    """Every notification channel of the project, or None when the list could not be read."""
+    from google.cloud import monitoring_v3
+
+    def _list():
+        client = monitoring_v3.NotificationChannelServiceClient(credentials=creds)
+        # The pager reads every page before anything is kept, so a failure part way leaves nothing.
+        return [
+            channel_record(
+                monitoring_v3.NotificationChannel.to_dict(c, use_integers_for_enums=False)
+            )
+            for c in client.list_notification_channels(name=f"projects/{project}")
+        ]
+
+    records = collector.guard("monitoring.notificationChannels.list", _list)
+    if records is None:
+        return None
+    return sorted(records, key=lambda r: (r["type"] or "", r["display_name"] or "", r["name"] or ""))
+
+
 def collect_metrics(project, creds, collector: Collector, alert_policies: list[dict]) -> list[dict]:
     from google.cloud import logging_v2
 
@@ -406,6 +683,7 @@ def main() -> int:
     buckets: list[dict] = []
     metrics: list[dict] = []
     alert_policies: list[dict] = []
+    channels: list[dict] | None = None
     settings = settings_record({})
     ancestors: list[str] = []
     if project and creds is not None:
@@ -416,8 +694,13 @@ def main() -> int:
         # Metrics are matched against the alert policies, so policies come first.
         alert_policies = collect_alert_policies(project, creds, collector)
         metrics = collect_metrics(project, creds, collector, alert_policies)
+        channels = collect_notification_channels(project, creds, collector)
     elif not project:
         collector.record("resolve_project", RuntimeError("no project id (set GOOGLE_CLOUD_PROJECT or configure ADC)"))
+
+    alert_policies = [with_delivery(p, channels, metrics) for p in alert_policies]
+    if channels is not None:
+        channels = [with_alert_policies(c, alert_policies) for c in channels]
 
     evidence = build_payload(
         project=project,
@@ -430,8 +713,9 @@ def main() -> int:
             "log_router_settings": settings,
             "log_metrics": metrics,
             "alert_policies": alert_policies,
+            "notification_channels": channels or [],
         },
-        summary=summarize(sinks, buckets, metrics, alert_policies, settings),
+        summary=summarize(sinks, buckets, metrics, alert_policies, settings, channels),
     )
 
     filename = f"gcp_cloud_logging_configuration_{sanitize_for_filename(project or 'unknown')}.json"

@@ -1,5 +1,5 @@
 name: gcp_cloud_logging_configuration
-version: 0.1.0
+version: 0.2.0
 description: >
   The GCP analogue of the CloudTrail configuration evidence set. For the project,
   reports every log sink (destination, filter, whether it exports everything,
@@ -7,6 +7,10 @@ description: >
   (retention days, locked, CMEK, lifecycle state), the project-level log-router
   CMEK and storage-location settings, and each log-based metric paired with the
   alert policies that fire on it — the GCP shape of a metric filter with an alarm.
+  Also reports the project's notification channels (type, display name, enabled,
+  verification status, a masked recipient) and, for each alert policy, the
+  channels it sends to and whether one of them can deliver, plus whether its log
+  filters name IAM policy changes and audit configuration changes.
 category: gcp
 
 supports_targets: true
@@ -48,6 +52,45 @@ evidence_set:
   instructions: >
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_logging_configuration/fetcher.py. Google Cloud client library calls: logging
     sinks.list(), buckets.list(), settings.get(), metrics.list(); monitoring
-    alertPolicies.list(); cloudresourcemanager projects.get() and
+    alertPolicies.list() and notificationChannels.list() (IAM permission
+    monitoring.notificationChannels.list); cloudresourcemanager projects.get() and
     folders.get() to walk ancestry for org and folder sinks. One evidence
     file per project.
+    Notification channels: results.notification_channels lists every channel of
+    the project, and each alert policy lists the channels it names under
+    notification_channels. A channel's label values are never written. target is
+    a masked recipient taken from one allow-listed label: the domain of an email
+    address (*@example.com), the last four digits of a phone number, the host of
+    a webhook URL, a Slack channel name, a Pub/Sub topic or a Chat space;
+    target_kind says which. Every other label (service_key, auth_token, password,
+    username) is left out and only named in label_keys. deliverable is true when
+    the channel is enabled and its verification status is not UNVERIFIED, which is
+    the Monitoring API's own rule for a channel that works; verified is true only
+    for VERIFIED, and a channel type that needs no verification reports
+    VERIFICATION_STATUS_UNSPECIFIED. A policy's notification_delivery is
+    no_channels when it names none, deliverable when at least one named channel is
+    deliverable, not_deliverable when every named channel is disabled, unverified
+    or missing from the project's list, and unknown when the channel list could
+    not be read. This shows where a notification is sent, not that one was
+    received.
+    Change alerts: watched_log_filters on an alert policy holds the filters of its
+    log-match conditions and of the enabled log-based metrics it alerts on.
+    watches_set_iam_policy, watches_audit_config_deltas and watches_binding_deltas
+    are true when one of those filters contains SetIamPolicy, auditConfigDeltas or
+    bindingDeltas in any letter case. They say the filter names the term, not that
+    it matches every such change: a filter limited to auditConfigDeltas also names
+    SetIamPolicy, so read the filter text beside them. On a log metric,
+    alerted_by_enabled_policy is true only when an enabled alert policy uses it
+    (alerted also counts a disabled policy).
+    Summary fields added in 0.2.0: notification_channels_readable (false if the
+    channel list failed), total_, enabled_, unverified_, deliverable_ and
+    unused_notification_channels, notification_channels_by_type (count per channel
+    type), alert_policies_without_channels,
+    enabled_alert_policies_without_channels,
+    enabled_alert_policies_with_only_undeliverable_channels,
+    enabled_alert_policies_with_deliverable_channel,
+    enabled_alert_policies_with_unknown_delivery,
+    alerted_log_metrics_by_enabled_policy, and the number of enabled alert
+    policies (enabled_alert_policies_watching_...) and of enabled alert policies
+    with a deliverable channel (deliverable_alert_policies_watching_...) for each
+    of set_iam_policy, audit_config_deltas and binding_deltas.
