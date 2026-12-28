@@ -162,6 +162,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "issuers": ["https://gitlab.com"],
         "providers_with_attribute_condition": 2,
         "providers_without_attribute_condition": ["ci/gitlab-open", "ci/mtls"],
+        "providers_with_condition_that_reads_no_claim": [],
         "all_usable_providers_have_attribute_condition": False,
         "multi_tenant_providers": 2,
         "multi_tenant_providers_without_tenant_condition": ["ci/gitlab-open"],
@@ -269,3 +270,52 @@ def test_a_pool_page_that_fails_part_way_keeps_no_partial_list(gcp_fake, monkeyp
     assert code == 1
     assert evidence["results"] == {"pools": [], "providers": []}
     assert evidence["summary"]["workload_identity_api_readable"] is False
+
+
+# --- review r2: a condition that restricts nothing, and input that broke the run ---
+
+def test_a_condition_that_reads_nothing_from_the_token_does_not_count_as_a_restriction():
+    pool = fetcher.pool_record(CI_POOL)
+    self_managed = {"name": f"{POOLS}/ci/providers/always", "state": "ACTIVE",
+                    "oidc": {"issuerUri": "https://gitlab.bitrip.example"}, "attributeCondition": "true"}
+    always = fetcher.provider_record(self_managed, pool)
+    # The condition is set, so the raw fact stays true, but it lets every token through.
+    assert always["has_attribute_condition"] is True and always["condition_reads_token"] is False
+    for expression in ("1 == 1", "!false", "'a' == 'a' || false"):
+        assert fetcher.provider_record({**self_managed, "attributeCondition": expression}, pool)["condition_reads_token"] is False
+    for expression in ("assertion.namespace_id == '42'", "assertion['sub'].startsWith('project_path:bitrip/')",
+                       "attribute.namespace_id == '42'", "google.subject == 'x'", "'admins' in google.groups"):
+        assert fetcher.provider_record({**self_managed, "attributeCondition": expression}, pool)["condition_reads_token"] is True
+    assert fetcher.provider_record(OPEN_PROVIDER, pool)["condition_reads_token"] is None
+
+    summary = fetcher.summarize([pool], [always])
+    assert summary["providers_with_attribute_condition"] == 1
+    assert summary["providers_without_attribute_condition"] == []
+    assert summary["providers_with_condition_that_reads_no_claim"] == ["ci/always"]
+    assert summary["all_usable_providers_have_attribute_condition"] is False
+    # A disabled provider with the same condition is listed nowhere and decides nothing.
+    off = fetcher.provider_record({**self_managed, "disabled": True}, pool)
+    assert fetcher.summarize([pool], [off])["providers_with_condition_that_reads_no_claim"] == []
+    assert fetcher.summarize([pool], [off])["all_usable_providers_have_attribute_condition"] is None
+
+
+def test_a_provider_the_api_sends_in_an_unexpected_shape_fails_the_run_and_still_writes_evidence(
+        gcp_fake, monkeypatch, tmp_path):
+    broken = {"name": f"{POOLS}/ci/providers/broken", "oidc": {"issuerUri": "https://[not-an-address"},
+              "attributeMapping": ["google.subject=assertion.sub"]}
+    gcp_fake.on(r"/workloadIdentityPools/ci/providers", {"workloadIdentityPoolProviders": [GITLAB_PROVIDER, broken]})
+    gcp_fake.on(r"/workloadIdentityPools\?", {"workloadIdentityPools": [CI_POOL]})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None
+    assert evidence["results"] == {"pools": [], "providers": []}
+    assert evidence["summary"]["workload_identity_api_readable"] is False
+    assert evidence["summary"]["all_usable_providers_have_attribute_condition"] is None
+
+
+def test_a_soft_deleted_pool_or_provider_is_never_usable():
+    deleted_pool = fetcher.pool_record({**CI_POOL, "state": "DELETED"}, 1)
+    record = fetcher.provider_record(OPEN_PROVIDER, deleted_pool)
+    assert record["usable"] is False
+    summary = fetcher.summarize([deleted_pool], [record])
+    assert summary["providers_without_attribute_condition"] == [] and summary["usable_providers"] == 0
+    assert summary["all_usable_providers_have_attribute_condition"] is None

@@ -54,6 +54,8 @@ TENANT_SCOPE_CLAIMS = {
 
 _ASSERTION_CLAIM = re.compile(r"""\bassertion(?:\.([A-Za-z_][A-Za-z0-9_]*)|\[\s*['"]([^'"\]]+)['"]\s*\])""")
 _MAPPED_ATTRIBUTE = re.compile(r"\b(google\.(?:subject|groups)|attribute\.[A-Za-z0-9_]+)")
+# Anything a condition can take from the token: a claim, or an attribute the mapping fills.
+_READS_TOKEN = re.compile(r"\b(?:assertion\b|google\.(?:subject|groups)\b|attribute\.[A-Za-z0-9_])")
 
 
 # --- pure transforms ---
@@ -83,6 +85,12 @@ def condition_claims(condition, mapping: dict) -> list[str]:
     for attribute in _MAPPED_ATTRIBUTE.findall(str(condition or "")):
         claims |= assertion_claims(mapping.get(attribute))
     return sorted(claims)
+
+
+def condition_reads_token(condition) -> bool | None:
+    """Whether a condition reads anything from the token. One that reads nothing, such as true, lets every token
+    through. None without a condition."""
+    return bool(_READS_TOKEN.search(str(condition))) if condition else None
 
 
 def provider_type(provider: dict) -> str:
@@ -125,6 +133,7 @@ def provider_record(provider: dict, pool: dict) -> dict:
         "attribute_mapping": dict(mapping),
         "has_attribute_condition": condition is not None,
         "attribute_condition": condition,
+        "condition_reads_token": condition_reads_token(condition),
         "condition_assertion_claims": claims,
         "condition_names_tenant_scope": bool(TENANT_SCOPE_CLAIMS[kind] & set(claims)) if kind in TENANT_SCOPE_CLAIMS else None,
     }
@@ -152,6 +161,8 @@ def summarize(pools: list[dict], providers: list[dict], *, api_readable: bool = 
     multi_tenant = [p for p in usable if p["multi_tenant_issuer"]]
     gitlab = [p for p in usable if p["issuer_kind"] == "gitlab"]
     unconditioned = sorted(_label(p) for p in usable if not p["has_attribute_condition"])
+    # A condition is set, but it reads nothing from the token, so it cannot turn any token away.
+    idle = sorted(_label(p) for p in usable if p["condition_reads_token"] is False)
     return {
         "workload_identity_api_readable": api_readable,
         "total_pools": len(pools),
@@ -162,7 +173,9 @@ def summarize(pools: list[dict], providers: list[dict], *, api_readable: bool = 
         "issuers": sorted({p["issuer_uri"] for p in providers if p["issuer_uri"]}),
         "providers_with_attribute_condition": sum(1 for p in usable if p["has_attribute_condition"]),
         "providers_without_attribute_condition": unconditioned,
-        "all_usable_providers_have_attribute_condition": not unconditioned if api_readable and usable else None,
+        "providers_with_condition_that_reads_no_claim": idle,
+        "all_usable_providers_have_attribute_condition":
+            not (unconditioned or idle) if api_readable and usable else None,
         "multi_tenant_providers": len(multi_tenant),
         "multi_tenant_providers_without_tenant_condition": sorted(
             _label(p) for p in multi_tenant if not p["condition_names_tenant_scope"]),
@@ -186,22 +199,25 @@ def collect_pools(project, creds, collector: Collector) -> tuple[list[dict], lis
         return None
     api, raw_pools = listed
 
+    def _providers(raw):
+        found = list_all(lambda token: api.providers().list(parent=raw["name"], pageSize=100, pageToken=token),
+                         "workloadIdentityPoolProviders")
+        pool = pool_record(raw, len(found))
+        return pool, [provider_record(p, pool) for p in found]
+
     pools, providers = [], []
-    for raw in sorted(raw_pools, key=lambda p: p.get("name") or ""):
-        if raw.get("mode") in PROVIDERLESS_MODES:
+    for raw in sorted(raw_pools, key=lambda p: first(p, "name") or ""):
+        if first(raw, "mode") in PROVIDERLESS_MODES:
             pools.append(pool_record(raw))
             continue
-        found = collector.guard(
-            f"iam.projects.locations.workloadIdentityPools.providers.list ({basename(raw.get('name'))})",
-            lambda raw=raw: list_all(
-                lambda token: api.providers().list(parent=raw["name"], pageSize=100, pageToken=token),
-                "workloadIdentityPoolProviders"),
+        read = collector.guard(
+            f"iam.projects.locations.workloadIdentityPools.providers.list ({basename(first(raw, 'name'))})",
+            lambda raw=raw: _providers(raw),
         )
-        if found is None:
+        if read is None:
             return None
-        pool = pool_record(raw, len(found))
-        pools.append(pool)
-        providers.extend(provider_record(p, pool) for p in found)
+        pools.append(read[0])
+        providers.extend(read[1])
     return pools, sorted(providers, key=lambda r: r.get("resource_name") or "")
 
 

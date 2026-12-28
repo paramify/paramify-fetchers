@@ -436,3 +436,56 @@ def test_only_a_denial_is_tolerated_above_the_project(gcp_fake, monkeypatch, tmp
     code, payload, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
     assert_withheld(code, payload, status)
     assert "cloudasset.feeds.list (organizations/1234)" in status["error"]
+
+
+# --- review r2: the join, shadowed patterns, and input that broke the run ---
+
+def test_a_search_result_of_another_asset_type_does_not_lend_its_labels():
+    # Same full resource name, another type: not the same resource, so its labels are not this record's.
+    other = {"name": RUN, "assetType": "run.googleapis.com/Revision", "displayName": "other",
+             "labels": {"owner": "someone-else"}, "state": "ACTIVE", "createTime": "2026-01-01T00:00:00Z"}
+    record = fetcher.records_from([RUN_ASSET], [other], owner_key="owner")[0]
+    assert (record["asset_type"], record["in_search_results"]) == ("run.googleapis.com/Service", False)
+    assert (record["labels"], record["owner_label"], record["state"], record["display_name"]) == (None, None, None, None)
+    # When search returns the name once for each type, the row of the asset's own type is the one used.
+    record = fetcher.records_from([RUN_ASSET], [other, RUN_FOUND], owner_key="owner")[0]
+    assert (record["in_search_results"], record["owner_label"]) == (True, "platform-team")
+    record = fetcher.records_from([RUN_ASSET], [RUN_FOUND, other], owner_key="owner")[0]
+    assert (record["in_search_results"], record["owner_label"]) == (True, "platform-team")
+    # A search row that names no type is still matched by name.
+    untyped = {"name": RUN, "labels": {"owner": "platform-team"}}
+    assert fetcher.records_from([RUN_ASSET], [untyped], owner_key="owner")[0]["owner_label"] == "platform-team"
+
+
+def test_a_pattern_that_an_earlier_pattern_shadows_is_not_reported_as_matching_nothing():
+    patterns = ["cloudbuild.googleapis.com/*", "cloudbuild.googleapis.com/Build", "k8s.io/Pod"]
+    _in_scope, excluded, unmatched = fetcher.split_scope(fetcher.records_from(ASSETS, FOUND), patterns)
+    assert [e["pattern"] for e in excluded] == ["cloudbuild.googleapis.com/*"]
+    assert unmatched == ["k8s.io/Pod"]
+
+
+@pytest.mark.parametrize("broken", [
+    {"name": 7, "assetType": "run.googleapis.com/Service"},
+    {"name": RUN, "assetType": ["run.googleapis.com/Service"]},
+    "not-an-asset",
+])
+def test_an_asset_in_an_unexpected_shape_withholds_the_inventory_and_still_writes_the_file(
+        gcp_fake, monkeypatch, tmp_path, broken):
+    route_api(gcp_fake, assets=({"assets": [BUCKET_ASSET, broken]},))
+    code, payload, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert_withheld(code, payload, status)
+
+
+def test_search_labels_in_an_unexpected_shape_withhold_the_inventory(gcp_fake, monkeypatch, tmp_path):
+    route_api(gcp_fake, search=({"results": [{**RUN_FOUND, "labels": ["owner=platform-team"]}]},))
+    code, payload, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert_withheld(code, payload, status)
+
+
+def test_a_project_with_no_listed_asset_is_complete_but_never_sent(gcp_fake, monkeypatch, tmp_path):
+    # An empty answer is not an error, so the fetcher exits 0; the framework's check is what keeps it from Paramify.
+    route_api(gcp_fake, assets=({"readTime": "2026-12-28T12:00:00Z"},), search=({},))
+    code, payload, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0 and payload["records_included"] is True and payload["data"] == []
+    verdict = inventory.check(payload, code)
+    assert verdict["complete"] is False and verdict["incomplete_because"] == ["it holds no records"]

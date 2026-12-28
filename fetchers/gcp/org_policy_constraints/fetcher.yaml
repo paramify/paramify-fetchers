@@ -70,7 +70,7 @@ evidence_set:
     - orgpolicy projects.policies.list — every policy set on the project itself
     - orgpolicy projects.policies.getEffectivePolicy (per watched constraint) — the policy in force on the project after inheritance from its folders and organization, with tag conditions evaluated for the project itself
 
-    Output: gcp_org_policy_constraints_<project>.json — each watched constraint with its type, its default, whether a policy for it is set on the project, whether its effective policy was read (effective_status), and the rules, allowed values, denied values and verdict of that effective policy, plus every policy set on the project with its rules, tag conditions and dry-run rules; an effective policy is the project's own, so a rule set above the project for tagged resources only can still exempt a tagged resource inside it.
+    Output: gcp_org_policy_constraints_<project>.json — each watched constraint with its type, its default, whether a policy for it is set on the project, how many rules of that policy apply only under a tag condition (conditional_rules_on_project), whether its effective policy was read (effective_status), and the rules, allowed values, denied values and verdict of that effective policy, plus every policy set on the project with its rules, tag conditions and dry-run rules; an effective policy is the project's own, so a rule for tagged resources only may put a tagged resource inside the project under another rule: such a rule in the project's own policy is counted and holds the two headline fields back, and one set on a folder or the organization is not read.
 
     Summary fields:
 
@@ -82,18 +82,19 @@ evidence_set:
     - watched_constraints_unreadable — List of watched constraints in the project's constraint list whose effective policy could not be read: the call failed, or answered that there is no such policy
 
     Are resource locations restricted?
-    - resource_locations_restricted — True if the effective policy for constraints/gcp.resourceLocations lets through only listed values, meaning it has allowed values or denies all values, or if the equivalent constraint paired with it is enforced; false if it allows all values, which is also what a constraint with no policy returns, or only denies listed values; null if it could not be read or its rules contradict each other
-    - resource_locations_allowed_values — List of the values the effective policy for constraints/gcp.resourceLocations allows, such as in:us-locations; empty when it names none; null if it could not be read
+    - resource_locations_restricted — True if the effective policy for constraints/gcp.resourceLocations lets through only listed values, meaning it has allowed values or denies all values, or if the equivalent constraint paired with it is enforced; false if it allows all values, which is also what a constraint with no policy returns, or only denies listed values; null if it could not be read, if its rules contradict each other, or if it would be true but the policy set on the project for it has a rule under a tag condition, so a tagged resource in the project may be allowed other locations
+    - resource_locations_allowed_values — List of the values the effective policy for constraints/gcp.resourceLocations allows for the project itself, such as in:us-locations; empty when it names none; null if it could not be read. Values a rule under a tag condition adds for tagged resources are not in this list; they are in the project policy's rules
     - resource_locations_denied_values — List of the values the effective policy for constraints/gcp.resourceLocations denies; empty when it names none; null if it could not be read
 
     Is storage public access prevention enforced?
-    - storage_public_access_prevention_enforced — True if the effective policy for constraints/storage.publicAccessPrevention, or for the equivalent constraint paired with it, has a rule that sets enforce to true; false if no rule does; null if it could not be read or its rules contradict each other
+    - storage_public_access_prevention_enforced — True if the effective policy for constraints/storage.publicAccessPrevention, or for the equivalent constraint paired with it, has a rule that sets enforce to true; false if no rule does; null if it could not be read, if its rules contradict each other, or if it would be true but the policy set on the project for it has a rule under a tag condition, which for this kind of constraint sets the opposite, so the answer may not hold for a tagged resource
 
     Which other watched constraints are in force?
     - enforced_constraints — List of watched boolean constraints whose effective policy enforces them: a rule sets enforce to true and no rule sets it to false
     - unenforced_constraints — List of watched boolean constraints whose effective policy was read and has no rule that sets enforce to true
-    - restricted_list_constraints — List of watched list constraints whose effective policy lets through only listed values: it has allowed values or denies all values
-    - unrestricted_list_constraints — List of watched list constraints whose effective policy allows all values or only denies listed values
+    - restricted_list_constraints — List of watched list constraints whose effective policy restricts values: it has allowed values or denies all values, or, for constraints/gcp.restrictNonCmekServices and constraints/gcp.restrictTLSVersion, which Google defines as deny lists, it has denied values
+    - unrestricted_list_constraints — List of watched list constraints whose effective policy allows all values, or only denies listed values where the constraint is not one of those two deny lists
+    - watched_constraints_with_conditional_rules — List of watched constraints whose policy set on the project has a rule that applies only where a tag condition matches, so a tagged resource in the project may be under another rule than the effective policy shows; null if the project's policies could not be listed. Rules under a tag condition set on a folder or the organization are not read
 
     Which policies are set on the project itself?
     - project_policies_readable — True if the policies set on the project were listed; false if the call failed or the Organization Policy API is not enabled

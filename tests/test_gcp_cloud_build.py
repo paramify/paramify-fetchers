@@ -434,6 +434,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "deploying_triggers_without_approval": ["staging-inline"],
         "all_deploying_triggers_require_approval": False,
         "triggers_with_unknown_deploy": 1,
+        "unknown_deploy_triggers_without_approval": ["legacy"],
         "builds_window_days": 30,
         "builds_window_start": "2026-11-28T00:00:00+00:00",
         "max_builds": 500,
@@ -661,3 +662,140 @@ def test_an_unusable_setting_fails_before_any_call(gcp_fake, monkeypatch, tmp_pa
     assert code == 1 and gcp_fake.calls == []
     assert status["code"] == "bad_config" and "GCP_CLOUD_BUILD_DAYS_BACK" in status["error"]
     assert evidence["summary"]["cloud_build_api_readable"] is False
+
+
+# --- review r2: states that made a verdict read true or a deploy go unseen ---
+
+def test_an_unapproved_trigger_that_may_deploy_keeps_the_approval_verdict_from_reading_true():
+    # deploy-prod is known to deploy and requires approval. legacy keeps its build config in the repository, started
+    # no build in the window and requires no approval: whether it deploys is unknown, so "all" is unknown too.
+    builds = _builds(APPROVED_BUILD)
+    triggers = fetcher.with_build_activity(
+        [fetcher.trigger_record(GITLAB_TRIGGER), fetcher.trigger_record(SOURCE_REPO_TRIGGER)], builds)
+    summary = fetcher.summarize(triggers, builds, [])
+    assert summary["deploying_triggers_without_approval"] == []
+    assert summary["unknown_deploy_triggers_without_approval"] == ["legacy"]
+    assert summary["all_deploying_triggers_require_approval"] is None
+    # The same unknown trigger with approval on no longer stands in the way.
+    gated = fetcher.with_build_activity(
+        [fetcher.trigger_record(GITLAB_TRIGGER),
+         fetcher.trigger_record({**SOURCE_REPO_TRIGGER, "approvalConfig": {"approvalRequired": True}})], builds)
+    summary = fetcher.summarize(gated, builds, [])
+    assert summary["unknown_deploy_triggers_without_approval"] == []
+    assert summary["all_deploying_triggers_require_approval"] is True
+    # A known unapproved deploy is still a plain false.
+    open_deploy = fetcher.with_build_activity(
+        [fetcher.trigger_record(INLINE_TRIGGER), fetcher.trigger_record(SOURCE_REPO_TRIGGER)], [])
+    assert fetcher.summarize(open_deploy, [], [])["all_deploying_triggers_require_approval"] is False
+
+
+def test_kubectl_and_helm_deploys_are_seen_with_flags_before_the_command():
+    def kinds(*steps):
+        return fetcher.deploy_facts(list(steps), "p")["deploy_kinds"]
+
+    assert kinds({"name": "gcr.io/cloud-builders/kubectl", "args": ["-n", "prod", "apply", "-f", "k8s/"]}) == ["kubernetes"]
+    assert kinds({"name": "bitnami/kubectl:1.31", "args": ["--namespace=prod", "set", "image", "deploy/api", "api=img"]}) == [
+        "kubernetes"]
+    assert kinds({"name": "alpine", "script": "kubectl --context c --namespace n rollout restart deploy/api"}) == ["kubernetes"]
+    assert kinds({"name": "alpine/helm:3", "args": ["--namespace", "prod", "upgrade", "--install", "api", "./chart"]}) == [
+        "kubernetes"]
+    assert kinds({"name": "alpine/helm:3", "args": ["-n", "prod", "--kube-insecure-skip-tls-verify", "install", "api", "."]}) == [
+        "kubernetes"]
+    # Commands that read, or that install something other than a release, are still not deploys.
+    assert kinds({"name": "gcr.io/cloud-builders/kubectl", "args": ["-n", "prod", "get", "pods"]}) == []
+    assert kinds({"name": "alpine/helm:3", "args": ["plugin", "install", "https://example.com/helm-diff"]}) == []
+    assert kinds({"name": "alpine/helm:3", "args": ["repo", "add", "stable", "https://charts.example.com"]}) == []
+    assert kinds({"name": "alpine", "script": "kubectl get deploy -n prod; echo apply later"}) == []
+
+
+def test_a_reached_cap_does_not_let_the_builds_read_speak_for_the_ones_left_out():
+    builds = _builds({**APPROVED_BUILD, "steps": [APPROVED_BUILD["steps"][1] | {
+        "name": f"gcr.io/google.com/cloudsdktool/cloud-sdk@{DIGEST}"}]})
+    triggers = fetcher.with_build_activity([fetcher.trigger_record(GITLAB_TRIGGER)], builds)
+    verdicts = ("all_builds_triggered", "all_builds_have_source_commit", "all_pushed_images_have_digest",
+                "all_step_images_pinned", "all_started_deploying_builds_approved")
+    whole = fetcher.summarize(triggers, builds, [], cap_reached=False)
+    cut = fetcher.summarize(triggers, builds, [], cap_reached=True)
+    for field in verdicts:
+        assert whole[field] is True, field
+        assert cut[field] is None, field
+    # A failure among the builds read is a failure whatever was left out.
+    bad = fetcher.summarize([], _builds(MANUAL_BUILD), [], cap_reached=True)
+    assert bad["all_builds_triggered"] is False and bad["all_builds_have_source_commit"] is False
+    assert bad["all_started_deploying_builds_approved"] is False
+
+
+def test_a_reached_cap_leaves_a_trigger_with_no_deploying_build_unknown_not_cleared():
+    triggers = [fetcher.trigger_record(GITHUB_TRIGGER), fetcher.trigger_record(INLINE_TRIGGER)]
+    builds = _builds(TEST_BUILD)
+    whole = {t["name"]: t["deploys"] for t in fetcher.with_build_activity(triggers, builds)}
+    cut = {t["name"]: t["deploys"] for t in fetcher.with_build_activity(triggers, builds, builds_complete=False)}
+    assert whole == {"test-pull-requests": False, "staging-inline": True}
+    # The builds left out may hold the one that deploys; a config written on the trigger is known either way.
+    assert cut == {"test-pull-requests": None, "staging-inline": True}
+
+
+def test_a_repository_the_api_sends_in_an_unexpected_shape_fails_the_run_and_still_writes_evidence(
+        gcp_fake, monkeypatch, tmp_path):
+    _route_cloud_build(gcp_fake)
+    _route_registry(gcp_fake, {"repositories": [{"name": 7, "format": "DOCKER"}]})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None
+    assert evidence["results"]["repositories"] == []
+    assert evidence["summary"]["artifact_registry_api_readable"] is False
+
+
+def test_main_says_when_the_cap_was_reached_and_holds_back_the_build_verdicts(gcp_fake, monkeypatch, tmp_path):
+    gcp_fake.on(CB + r"/v1/projects/proj-a/locations/global/triggers", {"triggers": [GITHUB_TRIGGER]})
+    gcp_fake.on(CB + r"/v1/projects/proj-a/locations/global/builds",
+                {"builds": [TEST_BUILD, {**TEST_BUILD, "id": "b-0", "createTime": "2026-12-01T00:00:00Z"}]})
+    _route_registry(gcp_fake)
+    monkeypatch.setenv("GCP_CLOUD_BUILD_REGIONS", "global")
+    monkeypatch.setenv("GCP_CLOUD_BUILD_MAX_BUILDS", "1")
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    summary = evidence["summary"]
+    assert (summary["builds_read"], summary["builds_cap_reached"]) == (1, True)
+    assert summary["all_builds_triggered"] is None and summary["all_builds_have_source_commit"] is None
+    assert [t["deploys"] for t in evidence["results"]["triggers"]] == [None]
+    assert summary["triggers_with_unknown_deploy"] == 1
+
+
+def test_no_secret_bearing_field_of_a_build_or_trigger_reaches_the_records():
+    leaky_build = {
+        **APPROVED_BUILD,
+        "statusDetail": "step 2 failed: curl -H 'Authorization: Bearer hunter2'",
+        "failureInfo": {"type": "USER_BUILD_STEP", "detail": "token glpat-SECRETTOKEN was rejected"},
+        "secrets": [{"kmsKeyName": "projects/p/locations/l/keyRings/r/cryptoKeys/k", "secretEnv": {"TOKEN": "aHVudGVyMg=="}}],
+        "availableSecrets": {"inline": [{"kmsKeyName": "k", "envMap": {"TOKEN": "aHVudGVyMg=="}}],
+                             "secretManager": [{"env": "TOKEN", "versionName": "projects/p/secrets/s3cr3t-token-value/versions/1"}]},
+        "steps": [{"name": "gcr.io/google.com/cloudsdktool/cloud-sdk", "entrypoint": "bash", "secretEnv": ["TOKEN"],
+                   "script": "echo hunter2 | docker login -u _ --password-stdin\n"
+                             "gcloud run deploy api --image \"us-docker.pkg.dev/p/r/api:1\" --project='prod-proj' "
+                             "--set-secrets=TOKEN=hunter2:latest --update-env-vars KEY=s3cr3t-token-value",
+                   "env": ["PLAIN=hunter2"]}],
+        "logUrl": "https://console.cloud.google.com/cloud-build/builds/b-3?token=hunter2",
+        "source": {"gitSource": {"url": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/bitrip/app.git", "revision": SHA}},
+        "sourceProvenance": {},
+    }
+    assert unknown_fields("cloudbuild", "v1", "Build", leaky_build) == []
+    record = fetcher.build_record(leaky_build)
+    _no_secrets(record)
+    assert "aHVudGVyMg" not in json.dumps(record)
+    assert record["source_repository"] == "https://gitlab.com/bitrip/app.git" and record["source_commit"] == SHA
+    assert (record["deploy_target_projects"], record["deploy_images"]) == (["prod-proj"], ["us-docker.pkg.dev/p/r/api:1"])
+    assert record["failure_type"] == "USER_BUILD_STEP" and record["env_names"] == ["GLOBAL_TOKEN", "PLAIN"]
+
+    leaky_trigger = {
+        **INLINE_TRIGGER,
+        "build": {**INLINE_TRIGGER["build"], "secrets": leaky_build["secrets"],
+                  "availableSecrets": leaky_build["availableSecrets"],
+                  "options": {"env": ["TOKEN=hunter2"], "secretEnv": ["TOKEN"]}},
+        "webhookConfig": {"secret": "projects/proj-a/secrets/hook/versions/1"},
+        "gitFileSource": {"path": "ci.yaml", "uri": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/bitrip/ci.git"},
+    }
+    assert unknown_fields("cloudbuild", "v1", "BuildTrigger", leaky_trigger) == []
+    record = fetcher.trigger_record(leaky_trigger)
+    _no_secrets(record)
+    assert "aHVudGVyMg" not in json.dumps(record)
+    assert record["build_config_repository"] == "https://gitlab.com/bitrip/ci.git"

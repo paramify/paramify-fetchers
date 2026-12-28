@@ -50,6 +50,8 @@ SOURCE_SUBSTITUTIONS = ("BRANCH_NAME", "COMMIT_SHA", "REF_NAME", "REPO_FULL_NAME
 
 _COMMIT = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 _GCLOUD = r"\bgcloud\b[^\n;|&]*?\b"
+# Flags between a tool and its command, as in kubectl -n prod apply. A flag's value may be the next word.
+_FLAGS = r"(?:\s+-{1,2}[A-Za-z][\w-]*(?:=\S+|\s+[^-\s]\S*)?)*?\s+"
 # What counts as a deploy step: the command a step runs, read from its image, entrypoint, arguments and script.
 DEPLOY_KINDS = (
     ("cloud_run", re.compile(_GCLOUD + r"run\s+(?:deploy|(?:services|jobs)\s+(?:deploy|update|replace))\b")),
@@ -57,8 +59,8 @@ DEPLOY_KINDS = (
     ("app_engine", re.compile(_GCLOUD + r"app\s+deploy\b")),
     ("cloud_deploy", re.compile(_GCLOUD + r"deploy\s+releases\s+(?:create|promote)\b")),
     ("kubernetes", re.compile(
-        r"\b(?:kubectl\s+(?:apply|replace|patch|set\s+image|rollout\s+restart)|gke-deploy\s+(?:run|apply)"
-        r"|helm\s+(?:upgrade|install))\b")),
+        r"\b(?:kubectl" + _FLAGS + r"(?:apply|replace|patch|set\s+image|rollout\s+restart)|gke-deploy\s+(?:run|apply)"
+        r"|helm" + _FLAGS + r"(?:upgrade|install))\b")),
     ("terraform", re.compile(r"\b(?:terraform|tofu|terragrunt)\s+(?:-chdir=\S+\s+)?apply\b")),
     ("firebase", re.compile(r"\bfirebase\s+deploy\b")),
 )
@@ -269,15 +271,18 @@ def trigger_record(trigger: dict, location: str | None = None) -> dict:
     }
 
 
-def with_build_activity(triggers: list[dict], builds: list[dict]) -> list[dict]:
-    """Each trigger with its recent builds counted, and whether it deploys: True, False, or None when nothing shows it."""
+def with_build_activity(triggers: list[dict], builds: list[dict], *, builds_complete: bool = True) -> list[dict]:
+    """Each trigger with its recent builds counted, and whether it deploys: True, False, or None when nothing shows it.
+
+    `builds_complete` is False when the cap left builds of the window out: builds that show no deploy then prove nothing.
+    """
     out = []
     for trigger in triggers:
         mine = [b for b in builds if trigger["id"] and b["trigger_id"] == trigger["id"]]
         deploying = sum(1 for b in mine if b["deploys"])
         if trigger["inline_deploy_kinds"] or deploying:
             deploys = True
-        elif mine or trigger["build_config_kind"] == "inline":
+        elif trigger["build_config_kind"] == "inline" or (mine and builds_complete):
             deploys = False
         else:
             deploys = None
@@ -425,9 +430,16 @@ def repository_record(repository: dict) -> dict:
 
 # --- pure transforms: summary ---
 
-def _verdict(readable: bool, total: int, bad: int) -> bool | None:
-    """True when all of a non-empty set pass, False when any fails, None when there is nothing to judge."""
-    return bad == 0 if readable and total else None
+def _verdict(readable: bool, total: int, bad: int, partial: bool = False) -> bool | None:
+    """True when all of a non-empty set pass, False when any fails, None when there is nothing to judge.
+
+    `partial`: the set is only part of what exists, so one failure still decides it and no failure decides nothing.
+    """
+    if not readable or not total:
+        return None
+    if bad:
+        return False
+    return None if partial else True
 
 
 def summarize(
@@ -446,6 +458,9 @@ def summarize(
 ) -> dict:
     deploying_triggers = [t for t in triggers if t["deploys"]]
     unapproved_deploying = sorted(t["name"] or t["id"] or "" for t in deploying_triggers if not t["approval_required"])
+    # A trigger that starts builds without approval and may deploy: nothing read says it does not.
+    unapproved_unknown = sorted(
+        t["name"] or t["id"] or "" for t in triggers if t["deploys"] is None and not t["approval_required"])
     statuses = {status: 0 for status in BUILD_STATUSES}
     for build in builds:
         statuses[build["status"] if build["status"] in statuses else "STATUS_UNKNOWN"] += 1
@@ -471,8 +486,10 @@ def summarize(
         "deploying_triggers": len(deploying_triggers),
         "deploying_triggers_without_approval": unapproved_deploying,
         "all_deploying_triggers_require_approval": _verdict(
-            cloud_build_readable, len(deploying_triggers), len(unapproved_deploying)),
+            cloud_build_readable, len(deploying_triggers) + len(unapproved_unknown), len(unapproved_deploying),
+            partial=bool(unapproved_unknown)),
         "triggers_with_unknown_deploy": sum(1 for t in triggers if t["deploys"] is None),
+        "unknown_deploy_triggers_without_approval": unapproved_unknown,
         "builds_window_days": days_back,
         "builds_window_start": builds_since,
         "max_builds": max_builds,
@@ -481,23 +498,25 @@ def summarize(
         "builds_by_status": statuses,
         "triggered_builds": triggered,
         "manual_builds": len(builds) - triggered,
-        "all_builds_triggered": _verdict(cloud_build_readable, len(builds), len(builds) - triggered),
+        "all_builds_triggered": _verdict(cloud_build_readable, len(builds), len(builds) - triggered, cap_reached),
         "builds_with_source_commit": with_commit,
         "builds_without_source_commit": len(builds) - with_commit,
-        "all_builds_have_source_commit": _verdict(cloud_build_readable, len(builds), len(builds) - with_commit),
+        "all_builds_have_source_commit": _verdict(
+            cloud_build_readable, len(builds), len(builds) - with_commit, cap_reached),
         "builds_with_pushed_images": sum(1 for b in builds if b["pushed_image_count"]),
         "successful_builds_without_pushed_images": sum(
             1 for b in builds if b["status"] == "SUCCESS" and not b["pushed_image_count"]),
         "pushed_images": pushed,
         "pushed_images_without_digest": undigested,
-        "all_pushed_images_have_digest": _verdict(cloud_build_readable, pushed, undigested),
+        "all_pushed_images_have_digest": _verdict(cloud_build_readable, pushed, undigested, cap_reached),
         "builds_with_unpinned_step_images": unpinned,
-        "all_step_images_pinned": _verdict(cloud_build_readable, sum(1 for b in builds if b["step_count"]), unpinned),
+        "all_step_images_pinned": _verdict(
+            cloud_build_readable, sum(1 for b in builds if b["step_count"]), unpinned, cap_reached),
         "deploying_builds": len(deploying),
         "deploying_builds_approved": sum(1 for b in deploying if b["approval_state"] == "APPROVED"),
         "deploying_builds_started_without_approval": started_unapproved,
         "all_started_deploying_builds_approved": _verdict(
-            cloud_build_readable, sum(1 for b in deploying if b["start_time"]), started_unapproved),
+            cloud_build_readable, sum(1 for b in deploying if b["start_time"]), started_unapproved, cap_reached),
         "deploy_target_projects": sorted({p for b in deploying for p in b["deploy_target_projects"]}),
         "deploying_builds_with_image_not_by_digest": loose_deploys,
         "total_repositories": len(repositories),
@@ -519,7 +538,7 @@ def _list_up_to(request_for_page, items_key: str, limit: int) -> list[dict]:
     items: list[dict] = []
     token = None
     while True:
-        response = request_for_page(token).execute(num_retries=gcp_common.API_RETRIES) or {}
+        response = gcp_common.execute(request_for_page(token)) or {}
         items.extend(response.get(items_key) or [])
         token = response.get("nextPageToken")
         if not token or len(items) > limit:
@@ -575,7 +594,7 @@ def collect_cloud_build(project, creds, collector: Collector, *, regions: list[s
 
     builds, cap_reached = newest_builds(builds, max_builds)
     unique = {t["resource_name"] or (t["location"], t["id"], t["name"]): t for t in triggers}.values()
-    triggers = sorted(with_build_activity(list(unique), builds),
+    triggers = sorted(with_build_activity(list(unique), builds, builds_complete=not cap_reached),
                       key=lambda t: (t["location"] or "", t["name"] or "", t["id"] or ""))
     return {"triggers": triggers, "builds": builds, "cap_reached": cap_reached, "locations": locations}
 
@@ -596,12 +615,12 @@ def collect_repositories(project, creds, collector: Collector) -> tuple[list[dic
         parent = f"projects/{project}/locations/{location}"
         found = collector.guard(
             f"artifactregistry.projects.locations.repositories.list ({location})",
-            lambda parent=parent: list_all(
-                lambda token: state["api"].repositories().list(parent=parent, pageToken=token), "repositories"),
+            lambda parent=parent: [repository_record(r) for r in list_all(
+                lambda token: state["api"].repositories().list(parent=parent, pageToken=token), "repositories")],
         )
         if found is None:
             return None
-        records += [repository_record(r) for r in found]
+        records += found
     return sorted(records, key=lambda r: r.get("resource_name") or ""), len(locations)
 
 

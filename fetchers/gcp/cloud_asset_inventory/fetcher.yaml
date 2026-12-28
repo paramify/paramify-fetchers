@@ -90,7 +90,7 @@ evidence_set:
 
     Commands Executed:
     - cloudasset assets.list — every resource in the project with its type, location, parent, ancestors and update time; nothing from a resource's own configuration is written
-    - cloudasset searchAllResources — the labels, create time, state and display name of each resource
+    - cloudasset searchAllResources — the labels, create time, state and display name of each resource, matched to the listed resource by full resource name and asset type
     - cloudasset feeds.list (the project, then each folder and the organization above it) — the feeds that publish asset changes to a Pub/Sub topic
 
     Output: gcp_cloud_asset_inventory_<project>.json — one record per resource under payload.data, keyed by unique_asset_identifier, the full resource name Cloud Asset Inventory returns (such as //run.googleapis.com/projects/my-project/locations/us-east4/services/api), with asset_type (such as run.googleapis.com/Service), name, display_name, service, location, project, folders, organization, parent_full_resource_name, parent_asset_type, create_time, update_time, state, labels, owner_label, criticality_label and in_search_results; labels, create_time, state and display_name are null when in_search_results is false, because searchAllResources did not return the resource; a resource that an asset_type_exclusions pattern matches gets no record and is counted under results.excluded; the feeds are under results.feeds; a run that could not read every page writes no records, and the uploader does not send it.

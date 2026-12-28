@@ -55,7 +55,7 @@ evidence_set:
     - iam projects.locations.workloadIdentityPools.list — every workload identity pool in the project that is not deleted
     - iam projects.locations.workloadIdentityPools.providers.list — the providers of a pool that are not deleted, with their issuer and attribute condition (per pool, except a trust domain pool, which can hold none)
 
-    Output: gcp_workload_identity_pools_<project>.json — each pool with its mode, state and whether it is disabled, and each provider with its type, issuer, allowed audiences, attribute mapping, attribute condition text and the token claims the condition reads; uploaded signing keys, SAML metadata and certificates are flagged or counted, not copied, and which service accounts a pool's identities can impersonate is in the IAM service accounts evidence (principalSet members).
+    Output: gcp_workload_identity_pools_<project>.json — each pool with its mode, state and whether it is disabled, and each provider with its type, issuer, allowed audiences, attribute mapping, attribute condition text, whether the condition reads anything from the token and the token claims it reads; uploaded signing keys, SAML metadata and certificates are flagged or counted, not copied, and which service accounts a pool's identities can impersonate is in the IAM service accounts evidence (principalSet members).
 
     Summary fields:
 
@@ -78,7 +78,8 @@ evidence_set:
     Does each provider limit which identities it accepts?
     - providers_with_attribute_condition — Number of usable providers that set an attribute condition, an expression every token must satisfy
     - providers_without_attribute_condition — List of usable providers, as pool/provider, with no attribute condition, so any valid token from the issuer is accepted
-    - all_usable_providers_have_attribute_condition — True if every usable provider sets an attribute condition; false if any does not; null if there is no usable provider or the lists were not read
+    - providers_with_condition_that_reads_no_claim — List of usable providers, as pool/provider, whose attribute condition reads no token claim and no mapped attribute, such as the condition true, so it accepts any valid token from the issuer
+    - all_usable_providers_have_attribute_condition — True if every usable provider sets an attribute condition that reads a token claim or a mapped attribute; false if any sets none or sets one that reads neither; null if there is no usable provider or the lists were not read. A condition that reads a claim can still be loose: the check is that it reads one, not what it compares it with
     - multi_tenant_providers — Number of usable providers whose issuer is shared by every customer of that service: gitlab.com, token.actions.githubusercontent.com or app.terraform.io
     - multi_tenant_providers_without_tenant_condition — List of usable providers on a shared issuer, as pool/provider, whose attribute condition is missing or reads no claim that names the tenant: for GitLab namespace_id, namespace_path, project_id, project_path or sub; for GitHub repository, repository_id, repository_owner, repository_owner_id or sub; for HCP Terraform terraform_organization_id, terraform_organization_name, terraform_workspace_id, terraform_full_workspace or sub. A claim counts when the condition reads it directly or through an attribute the mapping fills from it. The check is that the claim is read, not what it is compared with
     - gitlab_providers — Number of usable providers whose issuer host is gitlab.com or contains gitlab

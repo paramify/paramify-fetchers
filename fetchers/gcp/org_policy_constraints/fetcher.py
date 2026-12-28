@@ -55,6 +55,8 @@ WATCHED_CONSTRAINTS = (
     "run.allowedIngress",
     "cloudfunctions.allowedIngressSettings",
 )
+# List constraints Google defines as deny lists: an allow list is refused, and denied values are the restriction.
+DENY_LIST_CONSTRAINTS = frozenset({"constraints/gcp.restrictNonCmekServices", "constraints/gcp.restrictTLSVersion"})
 RESOURCE_LOCATIONS = "constraints/gcp.resourceLocations"
 PUBLIC_ACCESS_PREVENTION = "constraints/storage.publicAccessPrevention"
 
@@ -117,8 +119,11 @@ def _rules(spec) -> list[dict]:
     return sorted(rules, key=lambda r: (str(r["condition"]), str(r["enforce"]), r["allowed_values"], r["denied_values"]))
 
 
-def verdict(rules: list[dict], constraint_type) -> dict:
-    """What an effective policy's rules add up to. Conditions are already evaluated in an effective policy."""
+def verdict(rules: list[dict], constraint_type, *, deny_list: bool = False) -> dict:
+    """What an effective policy's rules add up to. Conditions are already evaluated in an effective policy.
+
+    `deny_list`: the constraint is one of DENY_LIST_CONSTRAINTS, so denied values restrict it.
+    """
     allow_all = any(r["allow_all"] for r in rules)
     deny_all = any(r["deny_all"] for r in rules)
     allowed = sorted({v for r in rules for v in r["allowed_values"]})
@@ -135,9 +140,10 @@ def verdict(rules: list[dict], constraint_type) -> dict:
         else:
             enforced = True in enforce
     if is_list:
-        if allow_all and (deny_all or allowed):
+        limits = deny_all or bool(allowed) or (deny_list and bool(denied))
+        if allow_all and limits:
             restricted = None
-        elif deny_all or allowed:
+        elif limits:
             restricted = True
         elif allow_all or denied:
             restricted = False
@@ -152,11 +158,15 @@ def verdict(rules: list[dict], constraint_type) -> dict:
 
 
 def effective_record(constraint: str, watch_reason: str, offered: dict | None, policy: dict | None,
-                     *, status: str, in_constraint_list: bool | None, set_on_project: bool | None) -> dict:
+                     *, status: str, in_constraint_list: bool | None, set_on_project: bool | None,
+                     conditional_rules_on_project: int | None = None) -> dict:
     """One watched constraint: what the project offers for it and the policy in force after inheritance.
 
     `status` is read, not_offered (the project has no such constraint), not_found (offered, but the read answered
     404), failed, or not_read (nothing could be asked). `policy` is None unless it is read; every verdict is then None.
+    `conditional_rules_on_project` counts the rules under a tag condition in the policy set on the project for this
+    constraint (None when those policies were not listed): the effective policy is worked out for the project
+    itself, so a tagged resource inside it can be under one of those rules instead.
     """
     offered = offered or {}
     kind = offered.get("constraint_type")
@@ -175,7 +185,8 @@ def effective_record(constraint: str, watch_reason: str, offered: dict | None, p
         "effective_status": status,
         "effective_readable": policy is not None,
         "set_on_project": set_on_project,
-        **(verdict(rules, kind) if policy is not None else blank),
+        "conditional_rules_on_project": conditional_rules_on_project,
+        **(verdict(rules, kind, deny_list=constraint in DENY_LIST_CONSTRAINTS) if policy is not None else blank),
         "rules": rules,
     }
 
@@ -221,16 +232,21 @@ def _in_force(record: dict):
 
 
 def _with_equivalent(by_id: dict[str, dict], constraint: str):
-    """The verdict across a constraint and the constraint Google pairs it with: True if either is, None if unknown."""
+    """The verdict across a constraint and the constraint Google pairs it with: True if either is, None if unknown.
+
+    A True is held back to None when the project's own policy for either has a rule under a tag condition: the
+    effective policy read is the project's, and a tagged resource inside it can be under the other rule.
+    """
     record = by_id.get(constraint)
     if record is None:
         return None
-    states = [_in_force(record)]
+    involved = [record]
     paired = by_id.get(record["equivalent_constraint"] or "")
     if paired is not None:
-        states.append(_in_force(paired))
+        involved.append(paired)
+    states = [_in_force(r) for r in involved]
     if True in states:
-        return True
+        return None if any(r["conditional_rules_on_project"] for r in involved) else True
     return None if None in states else False
 
 
@@ -258,6 +274,8 @@ def summarize(effective: list[dict], project_policies: list[dict], *, api_readab
         "unenforced_constraints": ids(lambda r: r["enforced"] is False),
         "restricted_list_constraints": ids(lambda r: r["restricted"] is True),
         "unrestricted_list_constraints": ids(lambda r: r["restricted"] is False),
+        "watched_constraints_with_conditional_rules":
+            ids(lambda r: bool(r["conditional_rules_on_project"])) if listed else None,
         "project_policies_readable": project_policies_readable,
         "total_project_policies": len(project_policies) if listed else None,
         "project_policy_constraints": sorted(p["constraint"] or "" for p in project_policies) if listed else None,
@@ -272,7 +290,7 @@ def summarize(effective: list[dict], project_policies: list[dict], *, api_readab
 # --- collection ---
 
 def _no_such_policy(exc: BaseException) -> bool:
-    """A 404, by HTTP status. gcp_common.not_found reads the message text, and a project number can hold 404."""
+    """A 404, by HTTP status only: an error that is not an HTTP answer is never taken for a missing policy."""
     return getattr(exc, "status_code", None) == 404
 
 
@@ -293,11 +311,13 @@ def read_effective(api, parent: str, constraint: str, listed: bool, collector: C
     """(the effective policy or None, its status) for one constraint."""
     operation = f"{EFFECTIVE_GET} ({basename(constraint)})"
     name = f"{parent}/policies/{basename(constraint)}"
-    policy = collector.guard(
-        operation,
-        lambda: api.policies().getEffectivePolicy(name=name).execute(num_retries=gcp_common.API_RETRIES),
-        tolerate=_no_such_policy if listed else _no_such_constraint,
-    )
+
+    def _read():
+        policy = gcp_common.execute(api.policies().getEffectivePolicy(name=name)) or {}
+        _rules(first(policy, "spec"))  # rules in a shape this code cannot read fail here, as a recorded failure
+        return policy
+
+    policy = collector.guard(operation, _read, tolerate=_no_such_policy if listed else _no_such_constraint)
     if policy is not None:
         return policy, "read"
     if any(skip["operation"] == operation for skip in collector.skipped):
@@ -314,7 +334,8 @@ def collect(project, creds, collector: Collector, extra: list[str]) -> dict:
 
     constraints = collector.guard(
         CONSTRAINTS_LIST,
-        lambda: list_all(lambda token: api.constraints().list(parent=parent, pageToken=token), "constraints"),
+        lambda: [constraint_record(c) for c in list_all(
+            lambda token: api.constraints().list(parent=parent, pageToken=token), "constraints")],
         tolerate=service_disabled,
     )
     if constraints is None and any(skip["operation"] == CONSTRAINTS_LIST for skip in collector.skipped):
@@ -322,13 +343,16 @@ def collect(project, creds, collector: Collector, extra: list[str]) -> dict:
 
     policies = collector.guard(
         POLICIES_LIST,
-        lambda: list_all(lambda token: api.policies().list(parent=parent, pageToken=token), "policies"),
+        lambda: sorted((project_policy_record(p) for p in list_all(
+            lambda token: api.policies().list(parent=parent, pageToken=token), "policies")),
+            key=lambda p: p["constraint"] or ""),
     )
-    project_policies = sorted((project_policy_record(p) for p in policies or []), key=lambda p: p["constraint"] or "")
-    in_force = {p["constraint"] for p in project_policies if p["has_spec"]}
+    project_policies = policies or []
+    # Only a spec is in force; a dry-run spec audits, so its rules and conditions change nothing.
+    in_force = {p["constraint"]: p["conditional_rule_count"] for p in project_policies if p["has_spec"]}
     offered = None
     if constraints is not None:
-        offered = {c["constraint"]: c for c in map(constraint_record, constraints) if c["constraint"]}
+        offered = {c["constraint"]: c for c in constraints if c["constraint"]}
 
     effective = []
     for constraint, reason in watch_list(offered or {}, extra):
@@ -342,6 +366,7 @@ def collect(project, creds, collector: Collector, extra: list[str]) -> dict:
         effective.append(effective_record(
             constraint, reason, (offered or {}).get(constraint), policy, status=status, in_constraint_list=listed,
             set_on_project=(constraint in in_force) if policies is not None else None,
+            conditional_rules_on_project=in_force.get(constraint, 0) if policies is not None else None,
         ))
     return {"api_readable": constraints is not None, "effective": effective, "project_policies": project_policies,
             "project_policies_readable": policies is not None}

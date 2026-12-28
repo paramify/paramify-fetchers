@@ -98,9 +98,11 @@ def record(asset: dict, found: dict | None = None, *, owner_key: str | None = No
     Nothing is read from resource.data, which is the resource's whole configuration.
     """
     name = first(asset, "name")
-    if not name:
+    if not name or not isinstance(name, str):
         raise Incomplete(f"Cloud Asset Inventory returned an asset without a name (type {first(asset, 'assetType')!r})")
     asset_type = first(asset, "assetType") or first(found, "assetType") or DEFAULT_ASSET_TYPE
+    if not isinstance(asset_type, str):
+        raise Incomplete(f"Cloud Asset Inventory returned an asset type that is not text for {name}")
     labels = None if found is None else dict(first(found, "labels") or {})
     return {
         "unique_asset_identifier": name,
@@ -125,9 +127,20 @@ def record(asset: dict, found: dict | None = None, *, owner_key: str | None = No
 def records_from(assets: list[dict], search_results: list[dict], *, owner_key: str | None = None,
                  criticality_key: str | None = None) -> list[dict]:
     """Every listed asset as a record, sorted by unique_asset_identifier. Raises Incomplete on a gap or a repeated name."""
-    found = {first(r, "name"): r for r in search_results if first(r, "name")}
-    records = [record(a, found.get(first(a, "name")), owner_key=owner_key, criticality_key=criticality_key)
-               for a in assets]
+    found: dict[str, list[dict]] = {}
+    for result in search_results:
+        if first(result, "name"):
+            found.setdefault(first(result, "name"), []).append(result)
+
+    def _same_resource(asset: dict) -> dict | None:
+        """The search result for this asset: the same name, and not another asset type."""
+        rows = found.get(first(asset, "name")) or []
+        asset_type = first(asset, "assetType")
+        typed = [r for r in rows if first(r, "assetType") == asset_type]
+        untyped = [r for r in rows if not first(r, "assetType") or not asset_type]
+        return next(iter(typed or untyped), None)
+
+    records = [record(a, _same_resource(a), owner_key=owner_key, criticality_key=criticality_key) for a in assets]
     ids = [r["unique_asset_identifier"] for r in records]
     repeated = len(ids) - len(set(ids))
     if repeated:
@@ -147,7 +160,9 @@ def split_scope(records: list[dict], patterns: list[str]) -> tuple[list[dict], l
             left_out[(item["asset_type"], pattern)] += 1
     excluded = [{"asset_type": asset_type, "pattern": pattern, "resources": count}
                 for (asset_type, pattern), count in sorted(left_out.items())]
-    unmatched = [p for p in patterns if p not in {e["pattern"] for e in excluded}]
+    # A pattern is unmatched when it fits no asset type at all, not when an earlier pattern took its resources.
+    types = {item["asset_type"] for item in records}
+    unmatched = [p for p in patterns if not any(excluded_by(t, [p]) for t in types)]
     return in_scope, excluded, unmatched
 
 
@@ -234,7 +249,7 @@ def read_pages(request_for_page, items_key: str, what: str) -> tuple[list[dict],
     pages: list[dict] = []
     token = None
     for _ in range(MAX_PAGES):
-        response = request_for_page(token).execute(num_retries=gcp_common.API_RETRIES) or {}
+        response = gcp_common.execute(request_for_page(token)) or {}
         items.extend(response.get(items_key) or [])
         pages.append({k: v for k, v in response.items() if k != items_key})
         token = response.get("nextPageToken")
@@ -244,7 +259,7 @@ def read_pages(request_for_page, items_key: str, what: str) -> tuple[list[dict],
 
 
 def _denied_above_project(exc: BaseException) -> bool:
-    """A 403, by HTTP status. gcp_common.access_denied reads the message text, and a folder number can hold 403."""
+    """A 403, by HTTP status only: an error that is not an HTTP answer is never taken for a denial."""
     return getattr(exc, "status_code", None) == 403
 
 
@@ -253,7 +268,7 @@ def collect_feeds(api, parent: str, ancestors: list[str] | None, collector: Coll
 
     def _lister(feed_parent, scope):
         def _call():
-            response = api.feeds().list(parent=feed_parent).execute(num_retries=gcp_common.API_RETRIES) or {}
+            response = gcp_common.execute(api.feeds().list(parent=feed_parent)) or {}
             return [feed_record(f, scope) for f in response.get("feeds") or []]
         return _call
 
@@ -292,10 +307,10 @@ def collect(project, creds, collector: Collector, *, owner_key: str | None, crit
         return None
     assets, list_pages = listed
     search_results, search_pages = searched
-    try:
-        records = records_from(assets, search_results, owner_key=owner_key, criticality_key=criticality_key)
-    except Incomplete as exc:
-        collector.record("inventory records", exc)
+    # Guarded as a whole: a gap, a repeated name, or a value in a shape this code cannot read withholds the inventory.
+    records = collector.guard("inventory records", lambda: records_from(
+        assets, search_results, owner_key=owner_key, criticality_key=criticality_key))
+    if records is None:
         return None
     feeds = collect_feeds(api, parent, project_ancestors(assets), collector)
     if feeds is None:

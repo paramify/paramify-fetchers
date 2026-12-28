@@ -235,6 +235,7 @@ def test_summary_answers_the_two_capability_questions_and_is_documented(assert_s
         "unenforced_constraints": [OS_LOGIN, KEY_CREATION],
         "restricted_list_constraints": [LOCATIONS],
         "unrestricted_list_constraints": [EXTERNAL_IP],
+        "watched_constraints_with_conditional_rules": [],
         "project_policies_readable": True,
         "total_project_policies": 3,
         "project_policy_constraints": [EXTERNAL_IP, CUSTOM, PAP],
@@ -444,3 +445,132 @@ def test_a_policy_list_that_fails_part_way_keeps_no_partial_list(gcp_fake, monke
     # Whether a policy is set on the project is unknown, not "no".
     assert effective_by_id(evidence)[PAP]["set_on_project"] is None
     assert summary["storage_public_access_prevention_enforced"] is True
+
+
+# --- review r2: verdicts that misread a deny list, a tag condition or a dry run ---
+
+TLS = "constraints/gcp.restrictTLSVersion"
+NON_CMEK = "constraints/gcp.restrictNonCmekServices"
+
+
+def test_a_deny_list_constraint_with_denied_values_is_restricted_not_unrestricted():
+    # Google defines these two as deny lists: an allow list is refused, and denied values are the hardened state.
+    bodies = {TLS: policy(TLS, {"values": {"deniedValues": ["TLS_VERSION_1", "TLS_VERSION_1_1"]}}),
+              NON_CMEK: policy(NON_CMEK, {"values": {"deniedValues": ["storage.googleapis.com"]}}),
+              EXTERNAL_IP: policy(EXTERNAL_IP, {"values": {"deniedValues": ["projects/p/zones/z/instances/i"]}}),
+              LOCATIONS: policy(LOCATIONS, {"values": {"deniedValues": ["in:asia-locations"]}})}
+    catalog = [offered(TLS, "list"), offered(NON_CMEK, "list"), offered(EXTERNAL_IP, "list"), offered(LOCATIONS, "list")]
+    records = {r["constraint"]: r for r in _records(bodies, catalog)}
+    assert records[TLS]["restricted"] is True and records[TLS]["denied_values"] == ["TLS_VERSION_1", "TLS_VERSION_1_1"]
+    assert records[NON_CMEK]["restricted"] is True
+    # For every other list constraint a policy that only denies some values still lets the rest through.
+    assert records[EXTERNAL_IP]["restricted"] is False and records[LOCATIONS]["restricted"] is False
+    summary = fetcher.summarize(list(records.values()), [])
+    assert summary["restricted_list_constraints"] == [NON_CMEK, TLS]
+    assert summary["unrestricted_list_constraints"] == [EXTERNAL_IP, LOCATIONS]
+    assert summary["resource_locations_restricted"] is False
+    # Unset, both deny lists allow everything.
+    unset = {r["constraint"]: r for r in _records({TLS: policy(TLS, {"allowAll": True}),
+                                                    NON_CMEK: policy(NON_CMEK, {"allowAll": True})}, catalog)}
+    assert unset[TLS]["restricted"] is False and unset[NON_CMEK]["restricted"] is False
+    assert fetcher.verdict(rules({"denyAll": True}), "list", deny_list=True)["restricted"] is True
+    assert fetcher.verdict(rules({"allowAll": True}, {"values": {"deniedValues": ["x"]}}), "list",
+                           deny_list=True)["restricted"] is None
+
+
+def _summary_with_project_policy(effective: dict, *project_policies: dict) -> dict:
+    policies = [fetcher.project_policy_record(p) for p in project_policies]
+    conditional = {p["constraint"]: p["conditional_rule_count"] for p in policies if p["has_spec"]}
+    catalog = {c["constraint"]: c for c in map(fetcher.constraint_record, CONSTRAINTS_PAGE_1 + CONSTRAINTS_PAGE_2)}
+    records = [fetcher.effective_record(
+        constraint, "default", catalog.get(constraint), body, status="read", in_constraint_list=True,
+        set_on_project=constraint in conditional, conditional_rules_on_project=conditional.get(constraint, 0))
+        for constraint, body in effective.items()]
+    return fetcher.summarize(records, policies)
+
+
+def test_a_tag_condition_on_the_projects_own_policy_keeps_the_headline_from_reading_true():
+    effective = {LOCATIONS: policy(LOCATIONS, {"values": {"allowedValues": ["in:us-locations"]}}),
+                 PAP: policy(PAP, {"enforce": True})}
+    tagged = {"expression": "resource.matchTag('123/residency', 'eu')"}
+    # The effective policy is worked out for the project itself, which has no such tag. A tagged resource inside
+    # it gets the other rule: more locations, or no public access prevention.
+    locations = {"name": f"{NUMBER}/policies/gcp.resourceLocations", "spec": {"rules": [
+        {"values": {"allowedValues": ["in:us-locations"]}},
+        {"values": {"allowedValues": ["in:eu-locations"]}, "condition": tagged}]}}
+    pap = {"name": f"{NUMBER}/policies/storage.publicAccessPrevention", "spec": {"rules": [
+        {"enforce": True}, {"enforce": False, "condition": tagged}]}}
+    summary = _summary_with_project_policy(effective, locations, pap)
+    assert summary["resource_locations_restricted"] is None
+    assert summary["storage_public_access_prevention_enforced"] is None
+    assert summary["watched_constraints_with_conditional_rules"] == [LOCATIONS, PAP]
+    # What the project itself gets is still reported, beside the warning.
+    assert summary["resource_locations_allowed_values"] == ["in:us-locations"]
+    assert summary["enforced_constraints"] == [PAP]
+
+    plain = _summary_with_project_policy(effective, PROJECT_POLICIES[0])
+    assert plain["resource_locations_restricted"] is True and plain["storage_public_access_prevention_enforced"] is True
+    assert plain["watched_constraints_with_conditional_rules"] == []
+    # A condition in a dry-run spec denies nothing and exempts nothing.
+    dry = {"name": f"{NUMBER}/policies/storage.publicAccessPrevention", "dryRunSpec": {"rules": [
+        {"enforce": True}, {"enforce": False, "condition": tagged}]}}
+    assert _summary_with_project_policy(effective, dry)["storage_public_access_prevention_enforced"] is True
+    # A verdict that is already false stays false: the exception cannot make the project compliant.
+    off = _summary_with_project_policy({PAP: policy(PAP, {"enforce": False})}, pap)
+    assert off["storage_public_access_prevention_enforced"] is False
+    unlisted = fetcher.summarize(_records(effective), [], project_policies_readable=False)
+    assert unlisted["watched_constraints_with_conditional_rules"] is None
+
+
+def test_an_effective_policy_that_holds_only_a_dry_run_spec_is_not_read_as_in_force():
+    dry_boolean = {"name": f"{NUMBER}/policies/storage.publicAccessPrevention", "dryRunSpec": {"rules": [{"enforce": True}]}}
+    dry_list = {"name": f"{NUMBER}/policies/gcp.resourceLocations",
+                "dryRunSpec": {"rules": [{"values": {"allowedValues": ["in:us-locations"]}}]}}
+    summary = fetcher.summarize(_records({PAP: dry_boolean, LOCATIONS: dry_list}), [])
+    assert summary["storage_public_access_prevention_enforced"] is False
+    assert summary["resource_locations_restricted"] is None and summary["resource_locations_allowed_values"] == []
+    assert summary["enforced_constraints"] == [] and summary["restricted_list_constraints"] == []
+
+
+def test_main_flags_a_tag_condition_on_a_headline_constraint(gcp_fake, monkeypatch, tmp_path):
+    tagged = {"expression": "resource.matchTag('123/public', 'yes')", "title": "public buckets"}
+    fake = gcp_fake
+    fake.on(r"/v2/projects/proj-a/constraints", {"constraints": CONSTRAINTS_PAGE_1 + CONSTRAINTS_PAGE_2})
+    fake.on(r"/v2/projects/proj-a/policies\?", {"policies": [
+        {"name": f"{NUMBER}/policies/storage.publicAccessPrevention",
+         "spec": {"rules": [{"enforce": True}, {"enforce": False, "condition": tagged}]}}]})
+    for constraint, body in EFFECTIVE.items():
+        fake.on(rf"/policies/{constraint.split('/', 1)[1]}:getEffectivePolicy".replace(".", r"\."), body)
+    code, evidence, _status = fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    record = effective_by_id(evidence)[PAP]
+    assert (record["enforced"], record["set_on_project"], record["conditional_rules_on_project"]) == (True, True, 1)
+    assert effective_by_id(evidence)[LOCATIONS]["conditional_rules_on_project"] == 0
+    assert evidence["summary"]["storage_public_access_prevention_enforced"] is None
+    assert evidence["summary"]["watched_constraints_with_conditional_rules"] == [PAP]
+    assert evidence["summary"]["resource_locations_restricted"] is True
+
+
+def test_a_policy_the_api_sends_in_an_unexpected_shape_fails_the_run_and_still_writes_evidence(
+        gcp_fake, monkeypatch, tmp_path):
+    route_api(gcp_fake, effective={PAP: {"name": "x", "spec": {"rules": [
+        {"values": {"allowedValues": [1, "a"]}}, {"values": {"allowedValues": ["b", 2]}}]}}})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None
+    record = effective_by_id(evidence)[PAP]
+    assert (record["effective_status"], record["enforced"]) == ("failed", None)
+    assert evidence["summary"]["storage_public_access_prevention_enforced"] is None
+    # The constraints read before and after it keep their verdicts.
+    assert evidence["summary"]["resource_locations_restricted"] is True
+
+
+def test_a_condition_left_in_an_effective_policy_never_turns_into_a_plain_pass():
+    # Google documents that an effective policy carries no condition. If one ever does, the rules are still read
+    # together: a boolean pair that disagrees has no verdict, and a list policy reports every value any rule allows.
+    tagged = {"expression": "resource.matchTag('123/env', 'edge')"}
+    assert fetcher.verdict(rules({"enforce": False}, {"enforce": True, "condition": tagged}), "boolean")["enforced"] is None
+    assert fetcher.verdict(rules({"enforce": True}, {"enforce": False, "condition": tagged}), "boolean")["enforced"] is None
+    mixed = fetcher.verdict(rules({"values": {"allowedValues": ["in:us-locations"]}},
+                                  {"values": {"allowedValues": ["in:eu-locations"]}, "condition": tagged}), "list")
+    assert mixed["allowed_values"] == ["in:eu-locations", "in:us-locations"]
+    assert fetcher.verdict(rules({"denyAll": True}, {"allowAll": True, "condition": tagged}), "list")["restricted"] is None
