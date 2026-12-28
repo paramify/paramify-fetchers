@@ -83,7 +83,7 @@ class AppHeader(Horizontal):
             id="app-header-left",
         )
         yield UpdateNotice(id="app-header-update")
-        yield Static(self._crumb, id="app-header-crumb")
+        yield Static(Text(self._crumb), id="app-header-crumb")
         yield Static("", id="app-header-clock")
 
     def on_mount(self) -> None:
@@ -123,7 +123,7 @@ class AppHeader(Horizontal):
 
     def set_crumb(self, crumb: str) -> None:
         self._crumb = crumb
-        self.query_one("#app-header-crumb", Static).update(crumb)
+        self.query_one("#app-header-crumb", Static).update(Text(crumb))  # a file name, not markup
 
 
 class HintFooter(Static):
