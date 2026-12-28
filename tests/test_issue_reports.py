@@ -932,8 +932,9 @@ def test_sidecar_is_written_atomically_via_a_temp_file_and_replace(tmp_path, mon
     monkeypatch.setattr(issue_reports.os, "replace",
                         lambda src, dst: (calls.append((Path(src).name, Path(dst).name)), real(src, dst))[1])
     _record(tmp_path, "a.csv")
-    assert ("_issue_reports.json.tmp", "_issue_reports.json") in calls
-    assert not (tmp_path / ISSUE_REPORTS_DIR / "_issue_reports.json.tmp").exists()
+    [(tmp, final)] = calls
+    assert tmp.startswith("_issue_reports.json.") and final == "_issue_reports.json"
+    assert not list((tmp_path / ISSUE_REPORTS_DIR).glob("*.tmp"))
 
 
 def test_a_failed_write_leaves_the_previous_sidecar_intact(tmp_path, monkeypatch):
@@ -949,7 +950,7 @@ def test_a_failed_write_leaves_the_previous_sidecar_intact(tmp_path, monkeypatch
     monkeypatch.setattr(issue_reports.os, "replace", boom)
     assert _record(tmp_path, "b.csv") == []          # reported as not recorded
     assert path.read_bytes() == before, "a half-finished write must not touch the index"
-    assert not (tmp_path / ISSUE_REPORTS_DIR / "_issue_reports.json.tmp").exists()
+    assert not list((tmp_path / ISSUE_REPORTS_DIR).glob("*.tmp"))
 
 
 def test_a_corrupt_sidecar_is_kept_and_the_new_index_cannot_close(tmp_path):

@@ -1,5 +1,5 @@
 name: gitlab_ci_cd_pipeline_config
-version: 0.2.0
+version: 0.2.1
 description: >-
   FedRAMP KSI-CMT-VTD evidence. Pulls .gitlab-ci.yml for a GitLab project and analyzes it
   for test stages, security scanning, deployment jobs, and artifact configuration. Records
