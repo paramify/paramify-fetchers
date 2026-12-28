@@ -136,10 +136,10 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 - **Names must be exact.** Use a comma between names. A name that contains a comma does not work.
 - **A wrong name does not fail the run.** The result is then `null`, which means "not measured". A `0` means that nobody completed the training. Look at `config_resolution` in the evidence before you use it. See [the details](DETAILS.md).
 - **More than one campaign.** A user counts as complete only when each of their assignments in the named campaigns has the status **Passed**. An assignment that KnowBe4 calls **Completed** does not count.
-- **KnowBe4 limits requests**: 4 each second, 50 each minute, and each day 2,000 plus one for each licensed user. The fetchers do not wait and try again. If a run fails in a large account, run one fetcher at a time.
+- **KnowBe4 limits requests**: 4 each second, 50 each minute, and each day 2,000 plus one for each licensed user. The fetchers wait between requests, and try a refused request again, 4 times at most. If a run fails with `HTTP 429` in a large account, run one fetcher at a time.
 - **Personal data.** The evidence contains the email address of each user.
 
-`encountered 3 API failure(s) during collection` means that some requests failed. The usual causes are a wrong token or region, or the request limit. [Test the token](#test-the-token).
+`encountered 3 API failure(s) during collection` means that some requests failed. The message then gives each request and its result, for example `HTTP 401`. The codes have the same meaning as in [Test the token](#test-the-token).
 
 ## Change the token
 

@@ -1,0 +1,39 @@
+# Data pulled out of Splunk: each target is one dataset with its own destination.
+# See docs/splunk_data_guide.md for the role, the columns and the Paramify setup.
+#
+# Set before running:
+#   export SPLUNK_DATA_TOKEN=<token of a user with the paramify_data role>
+
+run:
+  output_dir: ./evidence
+
+  fetchers:
+    - use: splunk_inventory
+      targets:
+        - name: servers                    # EVD-SPLUNK-INVENTORY-SERVERS
+          base_url: https://splunk.example.com:8089
+          search: '| inputlookup paramify_servers.csv'
+          count_search: '| inputlookup paramify_servers.csv | stats count'
+          secrets:
+            token: ${env:SPLUNK_DATA_TOKEN}
+        - name: network-devices            # EVD-SPLUNK-INVENTORY-NETWORK-DEVICES
+          base_url: https://splunk.example.com:8089
+          search: '| savedsearch "Paramify network devices"'
+          secrets:
+            token: ${env:SPLUNK_DATA_TOKEN}
+
+    # Before you send these, give each target its assessment:
+    #   paramify assessments select splunk_vulnerability_report --target system-a
+    - use: splunk_vulnerability_report
+      targets:
+        - name: system-a
+          base_url: https://splunk.example.com:8089
+          search: 'search index=vulns system="A" | stats latest(*) as * by finding_id'
+          earliest: -30d
+          secrets:
+            token: ${env:SPLUNK_DATA_TOKEN}
+        - name: system-b
+          base_url: https://splunk.example.com:8089
+          search: '| savedsearch "Paramify system B findings"'
+          secrets:
+            token: ${env:SPLUNK_DATA_TOKEN}
