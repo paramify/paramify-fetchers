@@ -1,0 +1,109 @@
+name: gcp_secure_web_proxy_configuration
+version: 0.1.0
+status: beta
+description: >-
+  Lists each Secure Web Proxy gateway with its security policy, its allow and
+  deny rules with the source each matches, and URL lists, or shows that no
+  proxy exists.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_secure_web_proxy_configuration.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+      Secure Web Proxy gateways live in the project that owns the VPC network
+      (the host project of a Shared VPC), so name that project.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-CNA-RNT
+  - KSI-CNA-MAT
+
+evidence_set:
+  reference_id: EVD-GCP-SECURE-WEB-PROXY-CONFIG
+  name: Secure Web Proxy Configuration
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/secure_web_proxy_configuration/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, lists the locations, pages the list calls, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The networkservices.locations.list and networkservices.gateways.list permissions on the project. When the project has a Secure Web Proxy gateway, also networksecurity.gatewaySecurityPolicies.list, networksecurity.gatewaySecurityPolicyRules.list, networksecurity.urlLists.list and networksecurity.authzPolicies.list. A custom role that holds only these permissions is enough.
+
+    Commands Executed:
+    - networkservices projects.locations.list — the locations the Network Services API offers the project
+    - networkservices projects.locations.gateways.list — the gateways of each location; only those of type SECURE_WEB_GATEWAY are kept (per location)
+    - networksecurity projects.locations.gatewaySecurityPolicies.list — the gateway security policies, with the TLS inspection policy each names (per location that has a proxy)
+    - networksecurity projects.locations.gatewaySecurityPolicies.rules.list — the rules of each policy: priority, enabled, allow or deny, session matcher and application matcher (per policy)
+    - networksecurity projects.locations.urlLists.list — the URL lists the rules can refer to (per location that has a proxy)
+    - networksecurity projects.locations.authzPolicies.list — the authorization policies, kept when they name a proxy gateway as a target (per location that has a proxy)
+
+    Output: gcp_secure_web_proxy_configuration_<project>.json — each Secure Web Proxy gateway with its addresses, ports, network, subnetwork, gateway security policy and TLS inspection policy; each policy with the gateways that use it; each rule with its two matcher expressions and the source read from the session matcher (source_restriction is workload_identity when every way to match names a service account or secure tag, ip_range when every way names a source but at least one names only a source IP range, none when some way to match names no source, and unparsed when the expression is not one of the forms Google documents, in which case nothing is guessed); each URL list with its number of entries and up to 500 of them; and each authorization policy that targets a proxy.
+
+    Summary fields:
+
+    Could the configuration be read?
+    - network_services_api_readable — True if the gateways of every location were listed; false if the Network Services API is not enabled on the project (the call is then listed under metadata.skipped_calls) or a call failed
+    - policies_readable — True if the policies, rules, URL lists and authorization policies were read; false if the Network Security API is not enabled or a call failed; null if the project has no proxy, so none were asked for
+    - locations_checked — Number of locations whose gateways were listed
+
+    Is Secure Web Proxy in use?
+    - secure_web_proxy_in_use — True if the project has at least one Secure Web Proxy gateway; false if it has none or the Network Services API is not enabled; null if the gateways could not be listed
+    - total_proxies — Number of Secure Web Proxy gateways in the project
+    - proxy_locations — List of the locations that hold a Secure Web Proxy gateway, each once
+
+    Does each proxy have a policy?
+    - proxies_with_gateway_security_policy — Number of proxies that name a gateway security policy found in the same location of the project
+    - proxies_with_policy_not_found — Number of proxies that name a gateway security policy the project does not hold in that location
+    - proxies_with_authz_policy — Number of proxies that an authorization policy names as a target
+    - proxies_without_policy — Number of proxies that name no gateway security policy and that no authorization policy targets
+    - proxies_with_tls_inspection_policy — Number of proxies whose gateway security policy names a TLS inspection policy
+    - total_gateway_security_policies — Number of gateway security policies in the locations that hold a proxy
+    - attached_gateway_security_policies — Number of gateway security policies that at least one proxy uses
+    - total_authz_policies — Number of authorization policies that name a proxy as a target
+
+    Which rules are enforced?
+    - enforced_rules — Number of enforced rules; a rule is enforced when it is enabled and its policy is used by at least one proxy
+    - enforced_allow_rules — Number of enforced rules whose action is ALLOW
+    - enforced_deny_rules — Number of enforced rules whose action is DENY
+    - disabled_rules — Number of rules that are not enabled, in policies that at least one proxy uses
+    - rules_with_tls_inspection — Number of enforced rules that turn TLS inspection on
+
+    Does every allow rule name the source it lets out?
+    - allow_rules_with_workload_identity — Number of enforced allow rules whose source_restriction is workload_identity: every way to match the session matcher names a service account or a secure tag
+    - allow_rules_with_ip_range_only — Number of enforced allow rules whose source_restriction is ip_range: every way to match names a source, and at least one names only a source IP range
+    - allow_rules_without_source_identity — Number of enforced allow rules whose source_restriction is none: some way to match names no service account, secure tag or source IP range (a range ending in /0 counts as none)
+    - allow_rules_unparsed — Number of enforced allow rules whose session matcher is not one of the documented forms, so the source it matches is not known
+    - catch_all_allow_rules — Number of enforced allow rules whose session matcher is the single word true and that have no application matcher, so they let every request out
+    - source_service_accounts — List of the service accounts that enforced allow rules name, each once
+    - source_secure_tags — List of the secure tag values that enforced allow rules name, each once
+    - authz_allow_rules_without_source — Number of rules that name no source, in authorization policies with action ALLOW that target a proxy
+
+    Which destinations do the URL lists hold?
+    - total_url_lists — Number of URL lists in the locations that hold a proxy
+    - url_list_entries — Number of entries in those URL lists, added up
+    - url_lists_truncated — Number of URL lists with more than 500 entries, of which the evidence holds the first 500 in alphabetical order
