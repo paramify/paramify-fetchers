@@ -4,7 +4,6 @@ alertmanager
 cornerstone
 datadog
 istio
-k8s
 keycloak
 knowbe4
 kubernetes

@@ -36,7 +36,7 @@ permissions:
 [KnowBe4](../fetchers/knowbe4/README.md) ·
 [GitHub](../fetchers/github/README.md) ·
 [GitLab](../fetchers/gitlab/README.md) ·
-[Kubernetes](../fetchers/k8s/README.md) ·
+[Kubernetes (EKS)](../fetchers/k8s/README.md) ·
 [Rippling](../fetchers/rippling/README.md) ·
 [Paramify](../fetchers/paramify/README.md) ·
 [Checkov](../fetchers/checkov/README.md) ·
