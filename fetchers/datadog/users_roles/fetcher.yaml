@@ -24,9 +24,14 @@ config_schema:
       The Datadog permission names that make a role privileged,
       comma-separated, in place of the default: user_access_manage,
       service_account_write, org_management, org_connections_write,
-      org_app_keys_write, api_keys_write, api_keys_delete, audit_logs_write,
-      data_scanner_write, data_scanner_unmask, logs_delete_data and
-      billing_edit.
+      governance_console_write, org_app_keys_write, api_keys_write,
+      api_keys_delete, audit_logs_write, data_scanner_write,
+      data_scanner_unmask, billing_edit, logs_delete_data, rum_delete_data,
+      logs_write_archives, logs_write_forwarding_rules, flex_logs_config_write,
+      apm_retention_filter_write, apm_service_ingest_write,
+      rum_extend_retention and ci_ingestion_control_write. api_keys_read, which
+      shows the value of every API key, is not on it, because Datadog's Standard
+      Role has it. Add it if your policy treats it as privileged.
   user_inactive_days:
     type: integer
     required: false
@@ -86,15 +91,15 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: user_access_read. A refused read fails the run.
+    Access: user_access_read. A refused read fails the run, and so does an account that comes back without its state or roles, or a role without its name or permissions.
 
     Commands Executed:
     - GET /api/v2/users — every person and service account, deactivated ones included, with their roles, MFA and last sign-in
     - GET /api/v2/roles — every role with its permissions
     - GET /api/v2/permissions — the name of each permission
-    - GET /api/v2/authn_mappings — which SAML attribute gives which role
+    - GET /api/v2/authn_mappings — which SAML attribute gives which role (Datadog lists a mapping to a team only when asked for those)
 
-    Output: datadog_users_roles.json — one record per account, per role (with its permissions and members) and per SAML role mapping. An account is privileged when one of its roles holds a permission on the list in privileged_permission_rule; a role's name alone never decides it. mfa_enabled is Datadog's own MFA, which covers only people who sign in with an email and password. It reads false for people who sign in only through SSO, whose MFA the identity provider holds, so false is not a finding by itself. The API can't show whether MFA is required, how SSO is set up or which sign-in method a person uses.
+    Output: datadog_users_roles.json — one record per account, per role (with its permissions and members) and per SAML role mapping. An account is privileged when one of its roles holds a permission on the list in privileged_permission_rule; a role's name alone never decides it. The figures name a service account by its handle or id, because it can share a person's email. mfa_enabled is Datadog's own MFA, which covers only people who sign in with an email and password. It reads false for people who sign in only through SSO, whose MFA the identity provider holds, so false is not a finding by itself. The API can't show whether MFA is required, how SSO is set up or which sign-in method a person uses.
 
     Summary fields:
 
@@ -103,10 +108,10 @@ evidence_set:
       - active (can sign in)
       - pending (invited, has not signed in yet)
       - disabled (deactivated)
-    - service_accounts_enabled — Number of service accounts that are not disabled; null when not read
+    - service_accounts_enabled — Number of service accounts that are not disabled; null when not read. This and every count of people are also null when an account doesn't say whether it is a service account
     - inactive_days — Days without a sign-in after which a person counts as inactive (the user_inactive_days setting, 90 unless set)
     - active_users_inactive — Number of active people with no sign-in in that many days, counted from the day the account was created when they never signed in; null when not read, or when a date is missing
-    - active_users_never_signed_in — Number of active people for whom Datadog shows no sign-in; null when not read
+    - active_users_never_signed_in — Number of active people Datadog says never signed in; null when not read, or when an account comes without its last sign-in
     - active_users_with_mfa — Number of active people with Datadog's own MFA on; null when not read
     - active_users_without_mfa — Number of active people with Datadog's own MFA off, which includes everyone who signs in only through SSO; null when not read
 
@@ -114,16 +119,16 @@ evidence_set:
     - roles_total — Number of roles; null when the list was not read to its end
     - custom_roles — Number of roles other than Datadog's three managed ones (Datadog Admin Role, Datadog Standard Role, Datadog Read Only Role); null when not read
     - roles_without_members — List of the roles that no enabled account has; null when the roles or users were not read
-    - roles_changed_recently — Number of roles created or changed in the last changes_days days, from Datadog's own dates; null when not read
+    - roles_changed_recently — Number of roles created or changed in the last changes_days days, from Datadog's own dates; null when not read, or when a role comes without its dates
     - changes_days — Days the recent-change figures look back (the changes_days setting, 30 unless set)
 
     Who has privileged access?
     - privileged_permission_rule — List of the permission names that make a role privileged (the privileged_permissions setting, or the default list)
-    - privileged_permissions_not_in_datadog — List of the names in that rule that Datadog has no permission for, such as a typing mistake; null when the permissions were not read
+    - privileged_permissions_not_in_datadog — List of the names in that rule that Datadog has no permission for, such as a typing mistake or one your Datadog site doesn't have; null when the permissions were not read
     - privileged_roles — List of the roles that hold at least one of those permissions; null when a role's permissions are not all known
     - privileged_users — Number of enabled people (active or pending) with a privileged role; null when any enabled account's roles or permissions are not all known
     - privileged_service_accounts — Number of enabled service accounts with a privileged role; null in the same cases
-    - admin_role_members — Number of enabled accounts with the Datadog Admin Role; null when the roles or users were not read
+    - admin_role_members — Number of enabled accounts with the Datadog Admin Role; null when the roles or users were not read, or when that role is not in the list
     - approved_privileged_users — List of the accounts the approved_privileged_users setting allows; null when it is not set, and then nobody is judged
     - privileged_not_approved — List of the enabled privileged accounts that are not on that list; null when it is not set, or when privileged access is not known
     - approved_users_not_found — List of the entries on that list that match no enabled account; null when it is not set or the users were not read
@@ -131,4 +136,4 @@ evidence_set:
     Which SAML attributes give a role?
     - saml_role_mappings — Number of SAML role mappings; null when not read
     - saml_mappings_to_privileged_roles — Number of mappings that give a privileged role; null when not read, or when a mapped role's permissions are not known
-    - saml_mappings_changed_recently — Number of mappings created or changed in the last changes_days days, from Datadog's own dates; null when not read
+    - saml_mappings_changed_recently — Number of mappings created or changed in the last changes_days days, from Datadog's own dates; null when not read, or when a mapping comes without its dates

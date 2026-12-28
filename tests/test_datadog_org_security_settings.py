@@ -11,11 +11,21 @@ SHORT = "org_security_settings"
 CONFIGS, ORGS = ("GET", "/api/v2/org_configs"), ("GET", "/api/v1/org")
 IP, DOMAINS = ("GET", "/api/v2/ip_allowlist"), ("GET", "/api/v2/domain_allowlist")
 ROLES, AUDIT = ("GET", "/api/v2/roles"), ("POST", "/api/v2/audit/events/search")
-NEWEST = "2026-12-28T10:00:00.000Z"
+NEWEST, KEPT = ago(0.1), ago(80)
 
 
 def role(name, users):
     return {"type": "roles", "id": f"id-{name}", "attributes": {"name": name, "user_count": users}}
+
+
+def audit(newest=None, older=None):
+    """One answer for each of the two searches: a list of event times, or a status or body to return as is."""
+    def answer(call):
+        found = (older if call["body"]["filter"]["to"] == "now-8d" else newest)
+        found = ([KEPT] if call["body"]["filter"]["to"] == "now-8d" else [NEWEST]) if found is None else found
+        return {"data": [{"id": "a", "type": "audit", "attributes": {"timestamp": t}} for t in found],
+                "meta": {"status": "done"}} if isinstance(found, list) else found
+    return answer
 
 
 def routes(**changes):
@@ -42,7 +52,7 @@ def routes(**changes):
             "enabled": True, "domains": ["@example.com"]}}},
         ROLES: [role("Datadog Admin Role", 3), role("Datadog Standard Role", 9), role("Datadog Read Only Role", 0),
                 role("Log Operators", 4), role("Unused", 0)],
-        AUDIT: {"data": [{"id": "a", "type": "audit", "attributes": {"timestamp": NEWEST}}], "meta": {"status": "done"}},
+        AUDIT: audit(),
     }
     base.update(changes.pop("over", {}))
     return base
@@ -65,7 +75,7 @@ def test_a_full_read(collect, assert_summary_documented):
     assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
     assert summary["admin_role_users"] == 3
     assert summary["custom_roles_with_users"] == 1
-    assert summary["latest_audit_event_at"] == NEWEST
+    assert (summary["latest_audit_event_at"], summary["audit_event_older_than_7_days_at"]) == (NEWEST, KEPT)
     assert summary["organizations_with_saml_enabled"] == 1
     assert summary["organizations_requiring_saml"] == 0
     assert summary["ip_allowlist_allows_any_address"] is False
@@ -95,17 +105,33 @@ def test_no_custom_role_in_use_differs(collect):
     assert evidence["summary"]["recommendations_that_differ"] == ["use_custom_roles"]
 
 
-def test_no_audit_event_is_not_read_as_off(collect):
-    code, evidence, _ = collect({AUDIT: {"data": [], "meta": {"status": "done"}}})
+def test_audit_trail_meets_only_on_an_event_kept_past_7_days(collect):
+    assert result_of(collect()[1], "enable_audit_trail")["value"] == KEPT
+    code, evidence, _ = collect({AUDIT: audit(older=[])})
     record = result_of(evidence, "enable_audit_trail")
-    assert (code, record["result"]) == (0, "not_judged")
-    assert "doesn't show that it is off" in record["reason"]
+    assert (code, record["result"], record["value"]) == (0, "not_judged", NEWEST)
+    assert "neither on nor off" in record["reason"]
 
 
-def test_a_timed_out_audit_search_is_a_failed_read(collect):
-    code, evidence, _ = collect({AUDIT: {"data": [], "meta": {"status": "timeout"}}})
+def test_no_audit_event_is_not_read_as_off(collect):
+    code, evidence, _ = collect({AUDIT: audit(newest=[], older=[])})
+    record = result_of(evidence, "enable_audit_trail")
+    assert (code, record["result"], record["value"]) == (0, "not_judged", None)
+
+
+@pytest.mark.parametrize("which", ["newest", "older"])
+@pytest.mark.parametrize("answer", [
+    403, {"data": [], "meta": {"status": "timeout"}}, {"data": [], "meta": {"warnings": [{"code": "partial"}]}},
+    {"data": [{"id": "a", "attributes": {}}]}, {"data": ["not an event"]}, [ago(0.1), "x"],
+])
+def test_an_audit_search_without_a_full_answer_is_a_failed_read(collect, which, answer):
+    if which == "newest" and isinstance(answer, list):
+        answer = ["not a time"]
+    code, evidence, _ = collect({AUDIT: audit(**{which: answer})})
     assert (code, evidence["status"]) == (1, "partial_failure")
     assert result_of(evidence, "enable_audit_trail")["result"] == "not_readable"
+    assert evidence["summary"]["settings_not_read"] == ["audit_trail"]
+    assert evidence["summary"]["recommendations_that_differ"] is None
 
 
 @pytest.mark.parametrize("route, setting, nulls", [
@@ -116,7 +142,8 @@ def test_a_timed_out_audit_search_is_a_failed_read(collect):
     (DOMAINS, "domain_allowlist", ["domain_allowlist_enabled", "domain_allowlist_domains"]),
     (CONFIGS, "org_configs", ["org_configs_total", "org_configs_changed_recently"]),
     (ROLES, "roles", ["recommendations_that_differ", "admin_role_users", "custom_roles_with_users"]),
-    (AUDIT, "audit_trail", ["recommendations_that_differ", "latest_audit_event_at"]),
+    (AUDIT, "audit_trail", ["recommendations_that_differ", "latest_audit_event_at",
+                            "audit_event_older_than_7_days_at"]),
 ])
 def test_a_refused_read_fails_the_run_and_is_named(collect, route, setting, nulls):
     code, evidence, status = collect({route: 403})
@@ -149,10 +176,58 @@ def test_every_read_refused_is_an_error(collect):
     assert evidence["metadata"]["partial_failure"] is False
 
 
-@pytest.mark.parametrize("body", [{}, {"data": None}, {"errors": ["sent with a 200"]}])
-def test_a_body_without_its_content_is_a_failed_read(collect, body):
-    code, evidence, _ = collect({IP: body})
-    assert (code, evidence["summary"]["ip_allowlist_enabled"]) == (1, None)
+@pytest.mark.parametrize("route, setting", [(IP, "ip_allowlist"), (DOMAINS, "domain_allowlist")])
+@pytest.mark.parametrize("body", [
+    404, {}, {"data": None}, {"errors": ["sent with a 200"]}, {"data": {}}, {"data": {"attributes": {"enabled": True}}},
+    {"data": {"attributes": {"entries": [], "domains": []}}},
+])
+def test_an_allowlist_without_its_content_is_a_failed_read(collect, route, setting, body):
+    code, evidence, _ = collect({route: body})
+    assert (code, evidence["data"][setting], evidence["summary"]["settings_not_read"]) == (1, None, [setting])
+
+
+def test_an_unreadable_network_is_not_read_as_a_narrow_one(collect):
+    def answer(*entries):
+        return {IP: {"data": {"attributes": {"enabled": True, "entries": [{"data": {"attributes": e}} for e in entries]}}}}
+
+    assert collect(answer({"note": "x"}))[1]["summary"]["ip_allowlist_allows_any_address"] is None
+    both = collect(answer({"note": "x"}, {"cidr_block": "0.0.0.0/0"}))[1]
+    assert both["summary"]["ip_allowlist_allows_any_address"] is True
+    assert both["summary"]["ip_allowlist_entries_changed_recently"] is None  # neither entry has a date
+
+
+def test_a_setting_without_its_date_is_not_read_as_unchanged(collect):
+    configs = routes()[CONFIGS]["data"]
+    del configs[0]["attributes"]["modified_at"]
+    code, evidence, _ = collect({CONFIGS: {"data": configs}})
+    assert (code, evidence["summary"]["org_configs_changed_recently"]) == (0, None)
+    configs[0]["attributes"]["modified_at"] = None  # null is Datadog's "never"
+    assert collect({CONFIGS: {"data": configs}})[1]["summary"]["org_configs_changed_recently"] == ["example_setting"]
+
+
+@pytest.mark.parametrize("route, body, setting", [
+    (CONFIGS, {"data": [{"id": "c1", "attributes": {"name": "monitor_timezone"}}]}, "org_configs"),
+    (CONFIGS, {"data": ["monitor_timezone"]}, "org_configs"),
+    (ORGS, {"orgs": []}, "organizations"),
+    (ROLES, {"data": []}, "roles"),
+])
+def test_an_answer_that_cant_be_whole_is_a_failed_read(collect, route, body, setting):
+    code, evidence, _ = collect({route: body})
+    assert (code, evidence["summary"]["settings_not_read"]) == (1, [setting])
+
+
+@pytest.mark.parametrize("roles", [
+    [role("Datadog Standard Role", 9)], [role("Datadog Admin Role", 1), role("Odd", None)],
+    [role("Datadog Admin Role", 1), role(None, 2)],
+])
+def test_a_role_list_that_cant_be_judged_leaves_what_differs_unknown(collect, roles):
+    assert collect({ROLES: roles})[1]["summary"]["recommendations_that_differ"] is None
+
+
+def test_a_key_in_a_note_is_withheld(collect):
+    entry = {"data": {"attributes": {"cidr_block": "203.0.113.0/24", "note": "for key_" + "0123456789abcdef" * 2}}}
+    _, evidence, _ = collect({IP: {"data": {"attributes": {"enabled": True, "entries": [entry]}}}})
+    assert evidence["data"]["ip_allowlist"]["entries"][0]["note"] == "for key_<withheld>"
 
 
 def test_a_missing_saml_flag_is_unknown_not_off(collect):

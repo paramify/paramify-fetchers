@@ -31,6 +31,8 @@ CHANGES = [
     event("e8", "Access Management", "created", "application_key"), event("e9", "Monitor", "modified", "monitor"),
 ]
 VIEWS = [event("v1", "Sensitive Data Scanner", "accessed", "redacted_value")]
+KEY_VIEWS = [event("k1", "Authentication", "accessed", "api_key", "cat@example.com")]
+KEPT = [event("o1", "Request", "accessed", "api", at=80)]
 NEWEST = [event("r1", "Request", "accessed", "api", at=0.01)]
 
 
@@ -41,11 +43,12 @@ def paged(events, call, size=4):
     return {"data": events[start:after], "meta": meta}
 
 
-def audit(newest=NEWEST, changes=CHANGES, views=VIEWS):
-    """One answer for each of the three searches: a list to page through, or a status or body to return as is."""
+def audit(newest=NEWEST, older=KEPT, changes=CHANGES, views=VIEWS, key_views=KEY_VIEWS):
+    """One answer for each search: a list to page through, or a status or body to return as is."""
     def answer(call):
-        query = call["body"]["filter"]["query"]
-        found = newest if query == "*" else views if "redacted_value" in query else changes
+        query, until = call["body"]["filter"]["query"], call["body"]["filter"]["to"]
+        found = (older if until == "now-8d" else newest) if query == "*" else \
+            views if "redacted_value" in query else key_views if "@action:accessed" in query.split(" -")[0] else changes
         found = found(call) if callable(found) else found
         return paged(found, call) if isinstance(found, list) else found
     return {SEARCH: answer}
@@ -66,11 +69,13 @@ def test_a_full_read(collect, assert_summary_documented):
 
     assert (code, status, evidence["status"]) == (0, None, "success")
     assert summary["audit_trail_recording"] is True
-    assert summary["events_total"] == 10
+    assert summary["event_older_than_7_days_at"] == KEPT[0]["attributes"]["timestamp"]
+    assert summary["events_total"] == 11
     assert summary["events_by_category"] == {
         "sign_ins": 2, "keys_and_tokens": 2, "people_and_access": 1, "organization": 1, "configuration": 2,
-        "redacted_value_views": 1, "security_notifications": 1}
-    assert (summary["audit_trail_setting_changes"], summary["actors_total"]) == (1, 2)
+        "redacted_value_views": 1, "key_views": 1, "security_notifications": 1}
+    assert (summary["audit_trail_setting_changes"], summary["actors_total"]) == (1, 3)
+    assert summary["events_without_actor"] == 0
     assert "Integration" in summary["event_names_with_no_events"]
     assert "Monitor" not in summary["event_names_with_no_events"]
     assert evidence["data"]["audit_trail_setting_changes"][0]["id"] == "e5"
@@ -87,10 +92,14 @@ def test_the_searches_share_one_window_and_leave_out_reads(monkeypatch, tmp_path
     fake = Datadog(routes())
     _, evidence, _ = run(monkeypatch, tmp_path, SHORT, fake, DATADOG_AUDIT_LOOKBACK_DAYS="7")
     filters = [c["body"]["filter"] for c in fake.calls]
-    assert {f["from"] for f in filters} == {evidence["summary"]["window"]["from"]}
-    assert "-@action:accessed" in filters[1]["query"] and '"Access Management"' in filters[1]["query"]
-    assert [c["body"]["page"].get("cursor") for c in fake.calls[1:4]] == [None, "4", "8"]
-    assert {c["body"]["page"]["limit"] for c in fake.calls[1:]} == {1000}
+    assert (filters[1]["from"], filters[1]["to"], fake.calls[1]["body"]["sort"]) == ("now-90d", "now-8d", "timestamp")
+    assert {f["from"] for f in [filters[0], *filters[2:]]} == {evidence["summary"]["window"]["from"]}
+    assert '"Access Management"' in filters[2]["query"]
+    assert [c["body"]["page"].get("cursor") for c in fake.calls[2:5]] == [None, "4", "8"]
+    assert {c["body"]["page"]["limit"] for c in fake.calls[2:]} == {1000}
+    searches = evidence["data"]["searches"]
+    assert searches[0]["leaves_out"] == ["@action:accessed", "@asset.type:logs_query"]
+    assert [" -".join([s["finds"], *s["leaves_out"]]) for s in searches] == [f["query"] for f in filters[2:3] + filters[5:]]
 
 
 def test_nothing_that_can_hold_a_secret_is_kept(collect):
@@ -98,21 +107,25 @@ def test_nothing_that_can_hold_a_secret_is_kept(collect):
     leaky["attributes"]["attributes"]["asset"] = {"type": "api_key", "id": API_KEY_SHAPE, "name": f"old {APP_KEY_SHAPE}"}
     token = event("y", "Authentication", "deleted", "personal_access_token")
     token["attributes"]["attributes"]["asset"]["name"] = "ddpat_abc_madeup"
-    code, evidence, _ = collect(changes=[*CHANGES, leaky, token])
+    joined = event("z", "Authentication", "deleted", "api_key")
+    joined["attributes"]["attributes"]["asset"]["name"] = f"key_{API_KEY_SHAPE}_prod svc_ddapp_madeup"
+    code, evidence, _ = collect(changes=[*CHANGES, leaky, token, joined])
     text = str(evidence)
     assert code == 0
-    assert not [s for s in (PLANTED, API_KEY_SHAPE, APP_KEY_SHAPE, "ddpat_abc") if s in text]
+    assert not [s for s in (PLANTED, API_KEY_SHAPE, APP_KEY_SHAPE, "ddpat_abc", "ddapp_") if s in text]
     assert next(e for e in evidence["data"]["events"] if e["id"] == "x")["asset_name"] == "old <withheld>"
 
 
 def test_the_fields_of_an_event(collect):
-    assert set(collect()[1]["data"]["events"][0]) == {
+    [first] = [e for e in collect()[1]["data"]["events"] if e["id"] == "e4"]
+    assert (first["actor"], first["client_ip"], first["status"]) == ("ada@example.com", "203.0.113.9", "info")
+    assert set(first) == {
         "id", "at", "event", "action", "asset_type", "asset_id", "asset_name", "actor_type", "actor", "actor_id",
         "client_ip", "status", "category"}
 
 
 def test_no_event_at_all_is_not_read_as_off(collect):
-    code, evidence, status = collect(newest=[], changes=[], views=[])
+    code, evidence, status = collect(newest=[], older=[], changes=[], views=[], key_views=[])
     assert (code, status, evidence["status"]) == (0, None, "partial_or_empty")
     assert (evidence["summary"]["audit_trail_recording"], evidence["summary"]["events_total"]) == (None, 0)
     assert "doesn't show that Audit Trail is off" in evidence["message"]
@@ -125,16 +138,30 @@ def test_an_old_newest_event_does_not_show_that_it_records_now(collect):
 
 @pytest.mark.parametrize("status, code", [(401, "auth_failed"), (403, "not_authorized")])
 def test_a_refused_search_is_not_an_empty_one(collect, status, code):
-    exit_code, evidence, status_file = collect(newest=status, changes=status, views=status)
+    exit_code, evidence, status_file = collect(newest=status, older=status, changes=status, views=status,
+                                               key_views=status)
     summary = evidence["summary"]
     assert (exit_code, evidence["status"], status_file["code"]) == (1, "error", code)
     assert (summary["events_total"], summary["audit_trail_recording"], summary["audit_trail_setting_changes"]) == (
         None, None, None)
     assert set(summary["events_by_category"].values()) == {None}
+    assert (summary["events_listed"], summary["event_older_than_7_days_at"]) == (None, None)
+    assert {k: v for k, v in evidence["data"].items() if k != "searches"} == {
+        "event_types": None, "audit_trail_setting_changes": None, "events": None}
+
+
+@pytest.mark.parametrize("which", ["changes", "views", "key_views"])
+def test_one_refused_search_is_not_an_empty_list(collect, which):
+    quiet = {"changes": [], "views": [], "key_views": [], which: 403}
+    code, evidence, _ = collect(**quiet)
+    assert (code, evidence["data"]["events"], evidence["data"]["event_types"]) == (1, None, None)
+    assert (evidence["data"]["audit_trail_setting_changes"] is None) == (which == "changes")
 
 
 @pytest.mark.parametrize("later", [
-    500, {"errors": ["sent with a 200"]},
+    500, {"errors": ["sent with a 200"]}, {"data": ["not an event"]},
+    {"data": [{"id": "x", "attributes": {"timestamp": ago(1), "attributes": {"action": "deleted"}}}]},
+    {"data": [{"id": "x", "attributes": {"attributes": {"evt": {"name": "Monitor"}}}}]},
     {"data": CHANGES[4:], "meta": {"status": "timeout"}},
     {"data": CHANGES[4:], "meta": {"status": "done", "warnings": [{"code": "partial"}]}},
     {"data": CHANGES[4:], "meta": {"page": {"after": "4"}}},
@@ -168,7 +195,44 @@ def test_the_list_is_cut_by_category_and_the_counts_are_not(collect):
 
 
 def test_an_event_on_two_pages_counts_once(collect):
-    assert collect(changes=[*CHANGES[:4], CHANGES[3], *CHANGES[4:]])[1]["summary"]["events_total"] == 10
+    assert collect(changes=[*CHANGES[:4], CHANGES[3], *CHANGES[4:]])[1]["summary"]["events_total"] == 11
+
+
+@pytest.mark.parametrize("older", [[], 403, [event("o", "Request", "accessed", "api", at=1)]])
+def test_only_an_event_past_7_days_says_the_trail_was_enabled(collect, older):
+    code, evidence, _ = collect(older=older)
+    assert evidence["summary"]["event_older_than_7_days_at"] is None
+    assert code == (0 if older == [] else 1)
+
+
+@pytest.mark.parametrize("names, unsearched", [
+    ("Monitor", ["sign_ins", "keys_and_tokens", "people_and_access", "organization", "security_notifications"]),
+    ("authentication", ["organization", "security_notifications", "configuration"]),
+])
+def test_a_category_nobody_searched_has_no_count(collect, names, unsearched):
+    changes = [CHANGES[8]] if names == "Monitor" else CHANGES[:3]
+    _, evidence, _ = collect({"DATADOG_AUDIT_EVENT_NAMES": names}, changes=changes)
+    assert [k for k, v in evidence["summary"]["events_by_category"].items() if v is None] == unsearched
+    assert evidence["summary"]["event_names_with_no_events"] == []
+
+
+@pytest.mark.parametrize("field", ["action", "asset"])
+def test_an_event_that_cant_be_placed_leaves_its_categories_unknown(collect, field):
+    odd = event("odd", "Authentication", "created", "api_key")
+    del odd["attributes"]["attributes"][field]
+    by_category = collect(changes=[*CHANGES, odd])[1]["summary"]["events_by_category"]
+    assert [k for k, v in by_category.items() if v is None] == ["sign_ins", "keys_and_tokens", "people_and_access"]
+
+
+def test_events_that_name_nobody_are_not_read_as_no_actor(collect):
+    def nameless(found):
+        return {**found, "attributes": {**found["attributes"], "attributes": {
+            k: v for k, v in found["attributes"]["attributes"].items() if k != "usr"}}}
+
+    some = collect(changes=[nameless(CHANGES[0]), *CHANGES[1:]])[1]["summary"]
+    assert (some["events_without_actor"], some["actors_total"]) == (1, 3)
+    none = collect(changes=[nameless(c) for c in CHANGES], views=[], key_views=[])[1]["summary"]
+    assert (none["events_without_actor"], none["actors_total"]) == (9, None)
 
 
 def test_dotted_attribute_names_are_read_too(collect):

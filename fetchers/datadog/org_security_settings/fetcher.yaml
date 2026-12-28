@@ -80,17 +80,17 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: user_access_read (roles) and audit_logs_read (audit events), and org_management for the organization record, the IP allowlist and the domain allowlist. org_management can also change those settings and Datadog has no read-only form of it. Optional: org_management; without it, set read_org_management to false, and those settings read null and are listed in settings_not_read. Any other refused read fails the run.
+    Access: user_access_read (roles) and audit_logs_read (audit events), and org_management for the organization record, the IP allowlist and the domain allowlist. org_management can also change those settings and Datadog has no read-only form of it. Optional: org_management; without it, set read_org_management to false, and those settings read null and are listed in settings_not_read. Any other refused read fails the run. Datadog offers the IP allowlist to Pro+ and Enterprise plans on request, and the domain allowlist to Enterprise plans. Its docs don't say what it answers on another plan. Any error, a 404 included, fails the run, until a first run on such a plan shows what the answer means.
 
     Commands Executed:
     - GET /api/v2/org_configs — every organization setting Datadog lists, with its value and the date it last changed
     - GET /api/v1/org — SAML flags and widget sharing for each organization
-    - GET /api/v2/ip_allowlist — whether only listed networks can reach Datadog, and which
+    - GET /api/v2/ip_allowlist — whether only listed networks can reach the Datadog UI and API, and which
     - GET /api/v2/domain_allowlist — whether only listed email domains can get notifications, and which
     - GET /api/v2/roles — number of users with the Datadog Admin Role and with each custom role
-    - POST /api/v2/audit/events/search — the newest audit event in the last 24 hours
+    - POST /api/v2/audit/events/search — the newest audit event in the last 24 hours, and the oldest from 8 to 90 days ago
 
-    Output: datadog_org_security_settings.json — one record for each recommendation in Datadog's guide (https://docs.datadoghq.com/account_management/guide/secure-configuration/), with the setting's value and a result, then the organization settings themselves. The guide has no recommendation for the IP allowlist, the domain allowlist or the other settings, so they are reported as facts with no result. SSO setup, MFA enforcement and the password policy always read not_readable: Datadog manages them outside its API.
+    Output: datadog_org_security_settings.json — one record for each recommendation in Datadog's guide (https://docs.datadoghq.com/account_management/guide/secure-configuration/), with the setting's value and a result, then the organization settings themselves. The guide has no recommendation for the IP allowlist, the domain allowlist or the other settings, so they are reported as facts with no result. SSO setup, MFA enforcement and the password policy always read not_readable: Datadog manages them outside its API. enable_audit_trail reads meets only when Datadog still holds an audit event older than 7 days: with Audit Trail disabled, the retention is 7 days, and enabled it is 90 unless your organization chose 3, 7, 15 or 30. So a trail enabled in the last days, or with a retention of 3 or 7 days, reads not_judged. Datadog doesn't say how soon older events go once the trail is turned off, so one turned off in the last days can still read meets.
 
     Summary fields:
 
@@ -101,28 +101,29 @@ evidence_set:
       - differs (the value read is not what the guide asks for)
       - not_judged (the value was read, but the guide gives no figure to compare it with)
       - not_readable (no API holds it, or the read failed; the record's reason says which)
-    - recommendations_that_differ — List of the ids of the recommendations with result differs; null when the roles or the audit events could not be read
+    - recommendations_that_differ — List of the ids of the recommendations with result differs; null when limit_admin_role, use_custom_roles or enable_audit_trail reads not_readable. An empty list doesn't clear limit_admin_role unless max_admin_users is set: without it that one reads not_judged
     - admin_role_users — Number of users with the Datadog Admin Role, as Datadog counts them; null when the roles could not be read
     - max_admin_users — Number of Datadog Admin Role users the max_admin_users setting allows; null when it is not set, and then limit_admin_role reads not_judged
     - custom_roles_with_users — Number of custom roles (any role but Datadog's three managed ones) that have at least one user; null when the roles could not be read
-    - latest_audit_event_at — Time of the newest Audit Trail event in the last 24 hours; null when there was none or the search failed. No event doesn't show that Audit Trail is off
+    - latest_audit_event_at — Time of the newest Audit Trail event in the last 24 hours; null when there was none or the search failed. No event doesn't show that Audit Trail is off, and a new one doesn't show that it is on
+    - audit_event_older_than_7_days_at — Time of the oldest event Datadog still holds from 8 to 90 days ago, which it keeps only with Audit Trail enabled; null when there is none or the search failed
 
     Which organization settings are in place?
     - organizations_total — Number of organizations the key's organization manages, itself included; null when not read
     - organizations_with_saml_enabled — Number of those organizations with SAML sign-in enabled; null when not read or when one doesn't say
     - organizations_requiring_saml — Number of organizations where every user must sign in with SAML (strict mode); null when not read or when one doesn't say
     - organizations_sharing_widgets — Number of organizations whose users can share widgets outside Datadog; null when not read or when one doesn't say
-    - ip_allowlist_enabled — True if only the listed networks can reach Datadog; false if any network can; null when not read
+    - ip_allowlist_enabled — True if only the listed networks can reach the Datadog UI and API; false if any network can; null when not read. The allowlist doesn't cover data sent to Datadog, public dashboards or Datadog Support
     - ip_allowlist_entries — Number of networks on the IP allowlist; null when not read
-    - ip_allowlist_allows_any_address — True if an entry covers every address (a /0 network); false if none does; null when not read
+    - ip_allowlist_allows_any_address — True if an entry covers every address (a /0 network); false if none does; null when not read, or when an entry can't be read as a network
     - domain_allowlist_enabled — True if only the listed email domains can get notifications; false if any domain can; null when not read
     - domain_allowlist_domains — Number of domains on the domain allowlist; null when not read
     - org_configs_total — Number of organization settings Datadog lists; null when not read
 
     What changed recently?
     - changes_days — Days the recent-change figures look back (the changes_days setting)
-    - org_configs_changed_recently — List of the organization settings changed in that window, from Datadog's own modified dates; null when not read
-    - ip_allowlist_entries_changed_recently — Number of IP allowlist entries added or changed in that window; null when not read. A removed entry leaves no date; the audit trail records it
+    - org_configs_changed_recently — List of the organization settings changed in that window, from Datadog's own modified dates; null when not read, or when a setting comes without that date
+    - ip_allowlist_entries_changed_recently — Number of IP allowlist entries added or changed in that window; null when not read, or when an entry comes without its dates. A removed entry leaves no date; the audit trail records it
 
     What could not be read?
     - settings_not_read — List of the settings with no value because the read failed or was skipped; data.settings_not_read gives the permission and the reason for each

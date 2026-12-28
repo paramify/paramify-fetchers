@@ -7,8 +7,9 @@ list with `.error` set, never an empty list, and `finish` turns the ledger into 
 from __future__ import annotations
 
 import os
+import re
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 import requests
 from datadog_paging import (
@@ -23,9 +24,17 @@ from datadog_paging import (
 from fetcher_status import error_text
 
 PAGE_SIZE = 100  # Datadog's maximum for these lists
+NEVER_EMPTY = "the list came back empty, and it always holds at least one record"
 
 ADMIN_ROLE = "Datadog Admin Role"
 MANAGED_ROLES = (ADMIN_ROLE, "Datadog Standard Role", "Datadog Read Only Role")
+
+
+# The shapes of a Datadog API key, application key or access token value, also inside a longer name.
+SECRET_SHAPE = re.compile(r"[0-9a-f]{32,}|dd(?:app|pat|sat)_\w+", re.IGNORECASE)
+
+# What `related` gives when the response leaves the relationship out. Datadog sends null for "none".
+MISSING = object()
 
 
 class SettingError(ValueError):
@@ -77,6 +86,29 @@ def days_since(value: Any, now: datetime) -> Optional[int]:
     return None if then is None else (now - then).days
 
 
+def without_keys(text: Any) -> Optional[str]:
+    """Text a person typed, with anything shaped like a key value replaced."""
+    return SECRET_SHAPE.sub("<withheld>", text) if isinstance(text, str) else None
+
+
+def changed_within(attrs: Dict[str, Any], fields: Iterable[str], days: int, now: datetime) -> Optional[bool]:
+    """Whether a date in `fields` is in the last `days`; None when one is missing or unreadable, not null."""
+    ages = {f: days_since(attrs.get(f), now) for f in fields}
+    if any(age is not None and age <= days for age in ages.values()):
+        return True
+    return None if any(age is None and attrs.get(f, MISSING) is not None for f, age in ages.items()) else False
+
+
+def account_state(attrs: Dict[str, Any]) -> Optional[str]:
+    """active, pending or disabled; None when Datadog's answer doesn't say."""
+    status, disabled = str(attrs.get("status") or "").lower(), attrs.get("disabled")
+    if disabled is True or status == "disabled":
+        return "disabled"
+    if status in ("active", "pending"):
+        return status
+    return "active" if disabled is False and not status else None
+
+
 def count_true(values: Iterable[Any]) -> Optional[int]:
     """How many are true; None when any is unknown."""
     seen = list(values)
@@ -88,18 +120,24 @@ def attributes(item: Dict[str, Any]) -> Dict[str, Any]:
     return found if isinstance(found, dict) else {}
 
 
+def related(item: Dict[str, Any], name: str) -> Any:
+    """`relationships.<name>.data`, or MISSING."""
+    found = (item.get("relationships") or {}).get(name, MISSING)
+    return found.get("data", MISSING) if isinstance(found, dict) else found
+
+
 def related_id(item: Dict[str, Any], name: str) -> Optional[str]:
     """The id at `relationships.<name>.data`, or None."""
-    data = ((item.get("relationships") or {}).get(name) or {}).get("data")
+    data = related(item, name)
     return data.get("id") if isinstance(data, dict) else None
 
 
 def related_ids(item: Dict[str, Any], name: str) -> Optional[List[str]]:
     """The ids at `relationships.<name>.data`; None when the response has no such list."""
-    data = ((item.get("relationships") or {}).get(name) or {}).get("data")
-    if not isinstance(data, list):
+    data = related(item, name)
+    if not isinstance(data, list) or not all(isinstance(d, dict) and d.get("id") for d in data):
         return None
-    return [d["id"] for d in data if isinstance(d, dict) and d.get("id")]
+    return [d["id"] for d in data]
 
 
 def complete(records: Optional[PagedRecords]) -> bool:
@@ -139,7 +177,7 @@ class Reads:
         return f"this read failed ({failure['status_code'] or failure['type']})"
 
     def one(self, operation: str, path: str, key: str, shape: type, *, method: str = "GET",
-            body: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+            body: Optional[Dict[str, Any]] = None, never_empty: bool = False) -> Optional[Dict[str, Any]]:
         """One response holding a `shape` at `key`, or None with an entry in the ledger."""
         try:
             payload = request_json(method, f"{self.base_url}{path}", self.headers, body=body)
@@ -147,39 +185,53 @@ class Reads:
             if not isinstance(found, shape):
                 raise ValueError(f"expected {'a list' if shape is list else 'an object'} at {key}, "
                                  f"got {type(found).__name__}")
+            if shape is list and not all(isinstance(r, dict) for r in found):
+                raise ValueError(f"a record in {key} is not an object")
+            if never_empty and not found:
+                raise ValueError(NEVER_EMPTY)
         except (requests.exceptions.RequestException, ValueError) as exc:
             self._record(PagingError(operation, "single request", 0, [], exc))
             return None
         self.answered += 1
         return payload
 
-    def every(self, operation: str, path: str, params: Optional[Dict[str, Any]] = None) -> Optional[PagedRecords]:
+    def every(self, operation: str, path: str, *, never_empty: bool = False) -> Optional[PagedRecords]:
         """Every record of a page[number] list, once each; None when its first page failed.
 
-        The list comes back with `.error` set when a later page failed or when it ended with fewer
-        records than `meta.page.total_filtered_count` reports."""
+        The list comes back with `.error` set when a later page failed, when it ended with fewer records
+        than `meta.page.total_filtered_count` reports, or when records repeat and there is no such total."""
         last: Dict[str, Any] = {"page": 0, "total": None}
+        seen: Set[str] = set()
 
         def fetch(page: int) -> Tuple[List[Dict[str, Any]], Optional[int]]:
-            query = {**(params or {}), "page[size]": PAGE_SIZE, "page[number]": page}
+            query = {"page[size]": PAGE_SIZE, "page[number]": page}
             payload = request_json("GET", f"{self.base_url}{path}", self.headers, params=query)
             data = records_at(payload, "data")
-            if not all(isinstance(r, dict) for r in data):
-                raise ValueError("a record in data is not an object")
+            if not all(isinstance(r, dict) and r.get("id") for r in data):
+                raise ValueError("a record in data is not an object with an id")
+            if never_empty and page == 0 and not data:
+                raise ValueError(NEVER_EMPTY)
+            new = {r["id"] for r in data} - seen
+            seen.update(new)
             total = ((payload.get("meta") or {}).get("page") or {}).get("total_filtered_count")
             last.update(page=page, total=total if type(total) is int else last["total"])
-            return data, (page + 1 if len(data) >= PAGE_SIZE else None)
+            return data, (page + 1 if len(data) >= PAGE_SIZE and new else None)
 
         try:
             records = walk(operation, fetch, 0, lambda page: f"page {page}")
         except PagingError as exc:
             self._record(exc)
             return None
-        unique = PagedRecords({(r.get("id") or f"#{i}"): r for i, r in enumerate(records)}.values())
+        unique = PagedRecords({r["id"]: r for r in records}.values())
         unique.error = records.error
-        if unique.error is None and last["total"] is not None and len(unique) < last["total"]:
-            unique.error = PagingError(operation, f"page {last['page'] + 1}", last["page"] + 1, list(unique), ShortWalk(
-                f"the list ended with {len(unique)} of the {last['total']} records total_filtered_count reports"))
+        short = None
+        if last["total"] is None and len(unique) < len(records):
+            short = f"{len(records) - len(unique)} records came twice, with no total to show that none is missing"
+        elif last["total"] is not None and len(unique) < last["total"]:
+            short = f"the list ended with {len(unique)} of the {last['total']} records total_filtered_count reports"
+        if unique.error is None and short:
+            unique.error = PagingError(operation, f"page {last['page'] + 1}", last["page"] + 1, list(unique),
+                                       ShortWalk(short))
         self.answered += 1
         if unique.error is not None:
             self._record(unique.error)
@@ -196,6 +248,8 @@ class Reads:
             page = {"limit": page_size, **({"cursor": cursor} if cursor else {})}
             payload = request_json("POST", f"{self.base_url}{path}", self.headers, body={**body, "page": page})
             data = records_at(payload, "data")
+            if not all(isinstance(event, dict) for event in data):
+                raise ValueError("an event in data is not an object")
             meta = payload.get("meta") or {}
             if meta.get("status") == "timeout" or meta.get("warnings"):
                 raise ValueError("Datadog marked this page as timed out or possibly partial")
@@ -229,17 +283,33 @@ class Reads:
 AUDIT_SEARCH_PATH = "/api/v2/audit/events/search"
 
 
-def latest_audit_event(reads: Reads, operation: str, since: str) -> Tuple[Optional[str], bool]:
-    """(timestamp of the newest audit event of any type since `since`, whether Datadog answered).
+def audit_event(reads: Reads, operation: str, since: str, until: str = "now", *,
+                oldest: bool = False) -> Tuple[Optional[str], bool]:
+    """(time of the newest, or oldest, audit event of any type in the window, whether Datadog answered).
 
     `(None, True)` is a search that found no event. It does not mean that Audit Trail is off."""
-    body = {"filter": {"query": "*", "from": since, "to": "now"}, "sort": "-timestamp", "page": {"limit": 1}}
+    body = {"filter": {"query": "*", "from": since, "to": until}, "sort": "timestamp" if oldest else "-timestamp",
+            "page": {"limit": 1}}
     payload = reads.one(operation, AUDIT_SEARCH_PATH, "data", list, method="POST", body=body)
     if payload is None:
         return None, False
-    if payload["data"]:
-        return attributes(payload["data"][0]).get("timestamp"), True
-    if (payload.get("meta") or {}).get("status") == "timeout":
-        reads.add_failure(operation, "the search timed out before it found an event")
+    meta = payload.get("meta") or {}
+    at = attributes(payload["data"][0]).get("timestamp") if payload["data"] else None
+    if meta.get("status") == "timeout" or meta.get("warnings"):
+        reads.add_failure(operation, "Datadog marked this search as timed out or possibly partial")
+    elif payload["data"] and parse_time(at) is None:
+        reads.add_failure(operation, "the event came back without a readable time")
+    else:
+        return at, True
+    return None, False
+
+
+def event_older_than_7_days(reads: Reads, operation: str, now: datetime) -> Tuple[Optional[str], bool]:
+    """The oldest audit event from 8 to 90 days ago, as `audit_event` gives it.
+
+    With Audit Trail disabled Datadog keeps events for 7 days, so only an enabled trail holds one."""
+    at, answered = audit_event(reads, operation, "now-90d", "now-8d", oldest=True)
+    if at and (days_since(at, now) or 0) < 7:
+        reads.add_failure(operation, "the event Datadog returned is not from the window asked for")
         return None, False
-    return None, True
+    return at, answered

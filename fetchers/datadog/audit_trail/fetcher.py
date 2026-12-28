@@ -2,10 +2,10 @@
 """Datadog Audit Trail: whether it is recording, and who changed access, keys, the organization and its settings."""
 
 import logging
-import re
 import sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -18,11 +18,13 @@ from datadog_access import (  # noqa: E402
     Reads,
     SettingError,
     attributes,
+    audit_event,
     complete,
+    event_older_than_7_days,
     int_setting,
-    latest_audit_event,
     list_setting,
     parse_time,
+    without_keys,
 )
 from datadog_client import current_timestamp, get_base_url, get_dd_headers  # noqa: E402
 from datadog_paging import PagedRecords, error_result  # noqa: E402
@@ -31,8 +33,10 @@ from fetcher_run import run_fetcher  # noqa: E402
 logger = logging.getLogger("datadog_audit_trail")
 
 FIND_LATEST = "Datadog search for the newest audit event"
+FIND_KEPT = "Datadog search audit events older than 7 days"
 SEARCH_EVENTS = "Datadog search audit events"
-SEARCH_VIEWS = "Datadog search views of redacted values"
+SEARCH_VALUE_VIEWS = "Datadog search views of redacted values"
+SEARCH_KEY_VIEWS = "Datadog search views of keys"
 PAGE_SIZE = 1000  # Datadog's maximum for this search
 RECORDING_HOURS = 24
 
@@ -42,24 +46,30 @@ EVENT_NAMES = (
     "Governance", "Integration", "Log Management", "Sensitive Data Scanner", "Monitor", "Cloud Security Platform",
     "Security Notification",
 )
-VIEWS_QUERY = '@evt.name:"Sensitive Data Scanner" @asset.type:redacted_value'
+VALUE_VIEWS_QUERY = '@evt.name:"Sensitive Data Scanner" @asset.type:redacted_value'
+KEY_VIEWS_QUERY = "@evt.name:Authentication @asset.type:(api_key OR application_key) @action:accessed"
+# Reads and log queries, which are use and not change.
+LEFT_OUT = ("@action:accessed", "@asset.type:logs_query")
 
-CATEGORIES = ("sign_ins", "keys_and_tokens", "people_and_access", "organization", "configuration",
-              "redacted_value_views", "security_notifications")
+# The event names behind each category of the main search; configuration is every other name.
+CATEGORY_NAMES = {
+    "sign_ins": {"authentication"},
+    "keys_and_tokens": {"authentication", "access management"},
+    "people_and_access": {"authentication", "access management", "teams management", "oauth"},
+    "organization": {"organization management", "audit trail", "governance"},
+    "security_notifications": {"security notification"},
+}
+TOLD_APART = ("sign_ins", "keys_and_tokens", "people_and_access")
 KEY_TYPES = {"api_key", "public_api_key", "application_key", "personal_access_token", "service_access_token",
              "delegated_user_token"}
 
 
-# The shapes of a Datadog API key, application key or access token value.
-SECRET_SHAPE = re.compile(r"\b(?:[0-9a-f]{32}|[0-9a-f]{40})\b|\bdd(?:app|pat|sat)_\w+", re.IGNORECASE)
-
-
 def events_query(names: List[str]) -> str:
-    """The search for `names`, without reads (`accessed`) and log queries, which are use and not change."""
+    """The search for `names`, before LEFT_OUT is taken off it."""
     if any('"' in n or "\\" in n for n in names):
         raise SettingError("DATADOG_AUDIT_EVENT_NAMES can't hold a quote or a backslash")
     quoted = " OR ".join(f'"{n}"' for n in names)
-    return f"@evt.name:({quoted}) -@action:accessed -@asset.type:logs_query"
+    return f"@evt.name:({quoted})"
 
 
 def dig(tree: Dict[str, Any], path: str) -> Any:
@@ -70,7 +80,7 @@ def dig(tree: Dict[str, Any], path: str) -> Any:
         for part in path.split("."):
             found = found.get(part) if isinstance(found, dict) else None
     if isinstance(found, str):
-        return SECRET_SHAPE.sub("<withheld>", found)
+        return without_keys(found)
     return found if isinstance(found, (int, float, bool)) else None
 
 
@@ -89,8 +99,10 @@ def category(event: Dict[str, Any]) -> str:
     return "organization" if name in ("Organization Management", "Audit Trail", "Governance") else "configuration"
 
 
-def keep(item: Dict[str, Any]) -> Dict[str, Any]:
-    """Who, what, when and which action. Never the message, URL, request or old and new values: they can hold a secret."""
+def keep(item: Dict[str, Any], view: Optional[str] = None) -> Dict[str, Any]:
+    """Who, what, when and which action. Never the message, URL, request or old and new values: they can hold a secret.
+
+    `view` is the category of an event from one of the two searches for views."""
     outer = attributes(item)
     found = attributes(outer)
     event = {
@@ -107,7 +119,16 @@ def keep(item: Dict[str, Any]) -> Dict[str, Any]:
         "client_ip": dig(found, "network.client.ip") or dig(found, "client.ip"),
         "status": dig(found, "status"),
     }
-    return {**event, "category": category(event)}
+    if not event["event"] or parse_time(event["at"]) is None:
+        raise ValueError("an event came back without its name or a readable time")
+    return {**event, "category": view or category(event)}
+
+
+def searched_categories(names: List[str]) -> Dict[str, bool]:
+    """Whether one of the event names searched feeds each category. A category nobody searched has no count."""
+    wanted = {n.lower() for n in names}
+    fed = {c: bool(wanted & of) for c, of in CATEGORY_NAMES.items()}
+    return {**fed, "configuration": bool(wanted - set().union(*CATEGORY_NAMES.values()))}
 
 
 def by_type(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -118,8 +139,8 @@ def by_type(events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     rows = [{
         "category": key[0], "event": key[1], "action": key[2], "asset_type": key[3], "count": len(found),
         "actors": len({e["actor"] for e in found if e["actor"]}),
-        "first_at": min((str(e["at"]) for e in found if e["at"]), default=None),
-        "last_at": max((str(e["at"]) for e in found if e["at"]), default=None),
+        "first_at": min(str(e["at"]) for e in found),
+        "last_at": max(str(e["at"]) for e in found),
     } for key, found in groups.items()]
     return sorted(rows, key=lambda r: (-r["count"], str(r["event"]), str(r["action"]), str(r["asset_type"])))
 
@@ -148,51 +169,65 @@ def get_audit_trail() -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
     start, end = (d.strftime("%Y-%m-%dT%H:%M:%SZ") for d in (now - timedelta(days=lookback_days), now))
     reads = Reads(base_url, headers)
-    latest, answered = latest_audit_event(reads, FIND_LATEST, start)
+    latest, answered = audit_event(reads, FIND_LATEST, start)
+    kept, kept_answered = event_older_than_7_days(reads, FIND_KEPT, now)
 
-    def search(operation: str, text: str) -> Optional[PagedRecords]:
+    def search(operation: str, text: str, view: Optional[str] = None) -> Optional[PagedRecords]:
         body = {"filter": {"query": text, "from": start, "to": end}, "sort": "timestamp"}
-        return reads.search(operation, AUDIT_SEARCH_PATH, body, PAGE_SIZE, keep)
+        return reads.search(operation, AUDIT_SEARCH_PATH, body, PAGE_SIZE, partial(keep, view=view))
 
-    changes, views = search(SEARCH_EVENTS, query), search(SEARCH_VIEWS, VIEWS_QUERY)
-    events = list({e["id"] or f"#{i}": e for i, e in enumerate([*(changes or []), *(views or [])])}.values())
-    known, views_known = complete(changes), complete(views)
+    changes = search(SEARCH_EVENTS, " ".join([query, *(f"-{term}" for term in LEFT_OUT)]))
+    value_views = search(SEARCH_VALUE_VIEWS, VALUE_VIEWS_QUERY, "redacted_value_views")
+    key_views = search(SEARCH_KEY_VIEWS, KEY_VIEWS_QUERY, "key_views")
+    searches = (changes, value_views, key_views)
+    found = [e for s in searches for e in s or []]
+    events = list({e["id"] or f"#{i}": e for i, e in enumerate(found)}.values())
+    known, all_known = complete(changes), all(complete(s) for s in searches)
     counts = Counter(e["category"] for e in events)
+    # Without its action or asset type, an event can't be told apart between the first three categories.
+    placed = all(e["action"] and (e["asset_type"] or e["category"] == "sign_ins")
+                 for e in changes or [] if e["category"] in TOLD_APART)
+    counted = {**{c: known and fed and (placed or c not in TOLD_APART) for c, fed in searched_categories(names).items()},
+               "redacted_value_views": complete(value_views), "key_views": complete(key_views)}
+    # An empty list says that there was nothing, which takes an answer to every search behind it.
+    listable = bool(events) or all(s is not None for s in searches)
+    seen_names = {str(e["event"]).lower() for e in events}
+    actors = {e["actor"] for e in events if e["actor"]}
 
     latest_time = parse_time(latest)
     hours = None if latest_time is None else round((now - latest_time).total_seconds() / 3600, 1)
-    settings_changes = [e for e in events if e["asset_type"] == "audit_logs_settings"]
+    settings_changes = None if changes is None else [e for e in changes if e["asset_type"] == "audit_logs_settings"]
     listed = newest(events, limit)
 
-    nothing = answered and not latest and not events
+    nothing = answered and kept_answered and all_known and not latest and not kept and not events
     return reads.finish({
         "status": "partial_or_empty" if nothing else "success",
         **({"message": f"No audit event in the last {lookback_days} days. This doesn't show that Audit Trail is off."}
            if nothing else {}),
         "api_endpoint": f"{base_url}{AUDIT_SEARCH_PATH}",
         "data": {
-            "queries": [query, VIEWS_QUERY],
-            "event_types": by_type(events),
+            "searches": [{"finds": query, "leaves_out": list(LEFT_OUT)}, {"finds": VALUE_VIEWS_QUERY, "leaves_out": []},
+                         {"finds": KEY_VIEWS_QUERY, "leaves_out": []}],
+            "event_types": by_type(events) if listable else None,
             "audit_trail_setting_changes": settings_changes,
-            "events": listed,
+            "events": listed if listable else None,
         },
         "summary": {
             "audit_trail_recording": True if hours is not None and hours <= RECORDING_HOURS else None,
             "latest_event_at": latest,
             "hours_since_latest_event": hours,
-            "audit_trail_setting_changes": len(settings_changes) if known else None,
+            "event_older_than_7_days_at": kept,
+            "audit_trail_setting_changes": len(settings_changes) if settings_changes is not None and known else None,
             "lookback_days": lookback_days,
             "window": {"from": start, "to": end},
-            "events_total": len(events) if known and views_known else None,
-            "events_by_category": {c: counts[c] if (views_known if c == "redacted_value_views" else known) else None
-                                   for c in CATEGORIES},
+            "events_total": len(events) if all_known else None,
+            "events_by_category": {c: counts[c] if is_known else None for c, is_known in counted.items()},
             "event_names_searched": names,
-            "event_names_with_no_events": [n for n in names if n not in {e["event"] for e in events}]
-            if known and views_known else None,
-            "actors_total": len({e["actor"] for e in events if e["actor"]})
-            if known and views_known else None,
-            "events_listed": len(listed),
-            "events_not_listed": len(events) - len(listed) if known and views_known else None,
+            "event_names_with_no_events": [n for n in names if n.lower() not in seen_names] if all_known else None,
+            "actors_total": len(actors) if all_known and (actors or not events) else None,
+            "events_without_actor": sum(1 for e in events if not e["actor"]) if all_known else None,
+            "events_listed": len(listed) if listable else None,
+            "events_not_listed": len(events) - len(listed) if all_known else None,
         },
         "retrieved_at": current_timestamp(),
     })

@@ -109,7 +109,11 @@ def test_an_approved_list_names_who_is_not_on_it(collect):
 def test_a_service_account_is_not_approved_by_a_shared_email(collect):
     people = [user("ada", "admin"), user("bot", "admin", service=True, email="ada@example.com")]
     _, evidence, _ = collect({USERS: people}, DATADOG_APPROVED_PRIVILEGED_USERS="ada@example.com")
-    assert evidence["summary"]["privileged_not_approved"] == ["ada@example.com"]
+    assert evidence["summary"]["privileged_not_approved"] == ["bot-handle"]
+    assert evidence["data"]["roles"][0]["members"] == ["ada@example.com", "bot-handle"]
+    people[1]["attributes"]["handle"] = "ada@example.com"  # a handle that is the shared email names nobody
+    _, evidence, _ = collect({USERS: people}, DATADOG_APPROVED_PRIVILEGED_USERS="cat@example.com")
+    assert evidence["summary"]["privileged_not_approved"] == ["ada@example.com", "bot"]
     _, evidence, _ = collect({USERS: people}, DATADOG_APPROVED_PRIVILEGED_USERS="ada@example.com,bot")
     assert evidence["summary"]["privileged_not_approved"] == []
 
@@ -118,7 +122,7 @@ def test_a_permission_with_no_name_leaves_the_role_unknown(collect):
     _, evidence, _ = collect({PERMISSIONS: {"data": [permission("p1", "org_management")]}})
     roles = {r["id"]: r for r in evidence["data"]["roles"]}
     assert (roles["admin"]["privileged"], roles["standard"]["privileged"]) == (True, None)
-    assert roles["standard"]["permissions_unnamed"] == 1
+    assert (roles["standard"]["permissions_unnamed"], roles["standard"]["privileged_permissions"]) == (1, None)
     assert (evidence["summary"]["privileged_roles"], evidence["summary"]["privileged_users"]) == (None, None)
 
 
@@ -170,3 +174,122 @@ def test_a_missing_mfa_flag_is_unknown_not_off(collect):
     del quiet["attributes"]["mfa_enabled"]
     summary = collect({USERS: [quiet]})[1]["summary"]
     assert (summary["active_users_with_mfa"], summary["active_users_without_mfa"]) == (None, None)
+
+
+def without(items, *fields):
+    for item in items:
+        for field in fields:
+            item["attributes"].pop(field, None)
+    return items
+
+
+@pytest.mark.parametrize("field, nulls", [
+    ("last_login_time", ["active_users_inactive", "active_users_never_signed_in"]),
+    ("service_account", ["users_by_state", "service_accounts_enabled", "active_users_inactive",
+                         "active_users_never_signed_in", "active_users_with_mfa", "active_users_without_mfa",
+                         "privileged_users", "privileged_service_accounts"]),
+])
+def test_a_missing_field_is_unknown_not_never(collect, field, nulls):
+    code, evidence, _ = collect({USERS: without(routes()[USERS], field)},
+                                DATADOG_APPROVED_PRIVILEGED_USERS="ada@example.com")
+    assert code == 0
+    assert {k for k, v in evidence["summary"].items() if v is None} == set(nulls)
+
+
+@pytest.mark.parametrize("field", ["created_at", "modified_at"])
+def test_a_missing_date_is_not_read_as_unchanged(collect, field):
+    roles = without([role("admin", "Datadog Admin Role", "p1")], field)
+    mappings = [mapping("m1", "admin")]
+    mappings[0]["attributes"].update(created_at=ago(60), modified_at=ago(60))
+    _, evidence, _ = collect({ROLES: roles, MAPPINGS: without(mappings, field)})
+    assert (evidence["summary"]["roles_changed_recently"], evidence["summary"]["saml_mappings_changed_recently"]) == (
+        None, None)
+
+
+def test_a_null_last_sign_in_means_never(collect):
+    [fay] = [u for u in collect()[1]["data"]["users"] if u["id"] == "fay"]
+    assert (fay["never_signed_in"], fay["inactive"]) == (True, True)
+
+
+def test_a_user_without_a_state_is_a_failed_read(collect):
+    people = [user("ada", "admin"), *without([user("ben", "standard")], "status", "disabled")]
+    code, evidence, _ = collect({USERS: people})
+    assert (code, users_of(evidence)["ben"]["state"]) == (1, None)
+    assert (evidence["summary"]["users_by_state"], evidence["summary"]["admin_role_members"]) == (None, None)
+
+
+def test_a_role_without_a_name_is_a_failed_read(collect):
+    code, evidence, _ = collect({ROLES: [*routes()[ROLES], role("odd", None, "p3")]})
+    assert (code, evidence["summary"]["custom_roles"], evidence["summary"]["roles_total"]) == (1, None, 6)
+
+
+def test_no_admin_role_in_the_list_is_not_read_as_no_admins(collect):
+    assert collect({ROLES: routes()[ROLES][1:]})[1]["summary"]["admin_role_members"] is None
+
+
+@pytest.mark.parametrize("route", [ROLES, PERMISSIONS])
+def test_unknown_privilege_is_not_an_empty_list(collect, route):
+    _, evidence, _ = collect({route: 403})
+    unknown = [r for r in [*evidence["data"]["users"], *(evidence["data"]["roles"] or [])] if r["privileged"] is None]
+    assert unknown and {str(r["privileged_permissions"]) for r in unknown} == {"None"}
+
+
+def test_disabled_accounts_are_not_role_members(collect):
+    _, evidence, _ = collect()
+    assert evidence["data"]["roles"][0]["members"] == ["ada@example.com"]  # dan has the role and is disabled
+    assert evidence["summary"]["admin_role_members"] == 1
+
+
+PEOPLE = [user(f"u{i}", "standard") for i in range(250)]
+
+
+def pages(*found, **meta):
+    return lambda call: {"data": found[call["params"]["page[number]"]], "meta": meta}
+
+
+@pytest.mark.parametrize("meta", [{}, {"page": {"total_filtered_count": 250}}])
+def test_a_page_that_repeats_records_leaves_the_list_incomplete(collect, meta):
+    code, evidence, _ = collect({USERS: pages(PEOPLE[:100], [*PEOPLE[:50], *PEOPLE[150:200]], PEOPLE[200:], **meta)})
+    assert (code, evidence["summary"]["users_by_state"], len(evidence["data"]["users"])) == (1, None, 200)
+
+
+def test_a_server_that_ignores_the_page_number_is_asked_twice(monkeypatch, tmp_path):
+    fake = Datadog(routes({USERS: lambda call: {"data": PEOPLE[:100], "meta": {}}}))
+    code, evidence, _ = run(monkeypatch, tmp_path, SHORT, fake)
+    assert (code, evidence["summary"]["users_by_state"]) == (1, None)
+    assert len([c for c in fake.calls if c["path"] == "/api/v2/users"]) == 2
+
+
+def test_a_record_on_two_pages_counts_once_when_the_total_fits(collect):
+    found = pages(PEOPLE[:100], [PEOPLE[99], *PEOPLE[100:149]], page={"total_filtered_count": 149})
+    code, evidence, _ = collect({USERS: found})
+    assert (code, evidence["summary"]["users_by_state"]["active"]) == (0, 149)
+    assert len(evidence["data"]["users"]) == 149
+
+
+@pytest.mark.parametrize("route", [USERS, ROLES])
+def test_a_list_that_is_never_empty_is_a_failed_read_when_it_is(collect, route):
+    code, evidence, _ = collect({route: []})
+    assert (code, evidence["summary"]["privileged_users"]) == (1, None)
+
+
+def test_the_default_rule_covers_deleting_and_keeping_data(collect):
+    names = ["rum_delete_data", "logs_write_archives", "governance_console_write", "api_keys_read"]
+    roles = [role(n, n, n) for n in names]
+    _, evidence, _ = collect({ROLES: roles, PERMISSIONS: {"data": [permission(n, n) for n in names]}})
+    assert evidence["summary"]["privileged_roles"] == names[:3]
+
+
+def test_a_role_with_no_id_on_an_account_is_not_dropped(collect):
+    ada = user("ada", "standard")
+    ada["relationships"]["roles"]["data"].append({"type": "roles"})
+    code, evidence, _ = collect({USERS: [ada]})
+    assert (code, evidence["summary"]["privileged_users"]) == (1, None)
+
+
+def test_a_record_with_no_id_is_a_failed_page(collect):
+    nameless = user("x", "standard")
+    del nameless["id"]
+    code, evidence, _ = collect({USERS: [user("ada", "admin"), nameless]})
+    assert (code, evidence["data"]["users"]) == (1, None)
+    assert "not an object with an id" in evidence["message"]

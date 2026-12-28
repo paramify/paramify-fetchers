@@ -43,7 +43,7 @@ def routes(over=None):
         API: [api_key("k1", "alice", ago(400), ago(2)), api_key("k2", "bob", ago(50), None),
               api_key("k3", "ghost", ago(5), None), api_key("k4", None, ago(100), ago(40))],
         APP: [app_key("a1", "svc", ago(20), ago(1), scopes=["monitors_read"]),
-              app_key("a2", "alice", ago(200), None, scopes=None), app_key("a3", "alice", ago(20), ago(1))],
+              app_key("a2", "alice", ago(200), None, scopes=None), app_key("a3", "alice", ago(20), ago(1), scopes=None)],
         TOKENS: [token("t1", "alice", "personal_access_tokens", ago(-90)),
                  token("t2", "svc", "service_access_tokens", None, leak="leak1")],
         USERS: [user("alice"), user("bob", "Disabled"), user("svc", service=True), user("new", "Pending")],
@@ -70,7 +70,7 @@ def test_a_full_read(collect, assert_summary_documented):
     assert (summary["api_keys_older_than_max_age"], summary["api_keys_unused"]) == (2, 2)
     assert summary["application_keys_with_all_owner_rights"] == 2
     assert summary["application_keys_owned_by_service_accounts"] == 1
-    assert summary["access_tokens_by_type"] == {"personal": 1, "service": 1}
+    assert summary["access_tokens_by_type"] == {"personal": 1, "service": 1, "other": 0}
     assert (summary["access_tokens_that_never_expire"], summary["access_tokens_leaked"]) == (1, 1)
     assert_summary_documented("datadog/api_app_keys", summary)
 
@@ -99,7 +99,7 @@ def test_no_scopes_means_every_right_of_the_owner(collect):
     keys = by_id(collect({APP: [app_key("none", "alice", ago(9), None), app_key("null", "alice", ago(9), None, scopes=None),
                                 app_key("empty", "alice", ago(9), None, scopes=[]),
                                 app_key("one", "alice", ago(9), None, scopes=["x"])]})[1], "application_keys")
-    assert {k: v["has_all_owner_rights"] for k, v in keys.items()} == {"none": True, "null": True, "empty": True,
+    assert {k: v["has_all_owner_rights"] for k, v in keys.items()} == {"none": None, "null": True, "empty": True,
                                                                        "one": False}
 
 
@@ -127,8 +127,9 @@ def test_a_refused_list_gives_null_counts_and_fails_the_run(collect, route, pref
     assert {v for k, v in evidence["summary"].items() if k.startswith(prefix)} == {None}
 
 
-def test_tokens_are_not_counted_when_only_the_callers_own_may_be_listed(collect):
-    _, evidence, _ = collect({APP: 403})
+@pytest.mark.parametrize("answer", [403, 404, 500, {"data": None}])
+def test_tokens_are_not_counted_when_only_the_callers_own_may_be_listed(collect, answer):
+    _, evidence, _ = collect({APP: answer})
     assert evidence["summary"]["access_tokens_total"] is None
     assert evidence["summary"]["api_keys_total"] == 4
 
@@ -169,3 +170,69 @@ def test_a_token_with_no_leak_answer_is_unknown(collect):
 def test_an_organization_with_no_tokens_is_a_normal_answer(collect):
     code, evidence, _ = collect({TOKENS: []})
     assert (code, evidence["summary"]["access_tokens_total"]) == (0, 0)
+
+
+def without(items, field=None):
+    """The records without one attribute, or without their relationships."""
+    for item in items:
+        if field:
+            item["attributes"].pop(field, None)
+        else:
+            del item["relationships"]
+    return items
+
+
+@pytest.mark.parametrize("route, prefix", [(API, "api_keys"), (APP, "application_keys"), (TOKENS, "access_tokens")])
+def test_a_key_that_doesnt_say_whose_it_is_is_a_failed_read(collect, route, prefix):
+    code, evidence, _ = collect({route: without(routes()[route])})
+    summary = evidence["summary"]
+    assert (code, evidence["status"]) == (1, "partial_failure")
+    assert (summary[f"{prefix}_orphaned"], summary[f"{prefix}_by_owner_state"]) == (None, None)
+    assert summary[f"{prefix}_total"] == len(evidence["data"][prefix])
+    assert {(r["owner"]["state"], r["orphaned"]) for r in evidence["data"][prefix]} == {(None, None)}
+
+
+@pytest.mark.parametrize("route, field, prefix, unknown", [
+    (API, "date_last_used", "api_keys", 4), (APP, "last_used_at", "application_keys", 3),
+    (TOKENS, "last_used_at", "access_tokens", 2)])
+def test_a_missing_last_use_is_unknown_not_unused(collect, route, field, prefix, unknown):
+    summary = collect({route: without(routes()[route], field)})[1]["summary"]
+    assert (summary[f"{prefix}_unused"], summary[f"{prefix}_use_unknown"]) == (0, unknown)
+
+
+@pytest.mark.parametrize("route, field, figure", [
+    (TOKENS, "expires_at", "access_tokens_that_never_expire"),
+    (APP, "scopes", "application_keys_with_all_owner_rights"),
+    (USERS, "service_account", "application_keys_owned_by_service_accounts"),
+])
+def test_a_missing_field_leaves_its_figure_unknown(collect, route, field, figure):
+    assert collect({route: without(routes()[route], field)})[1]["summary"][figure] is None
+
+
+def test_an_owner_whose_state_is_missing_is_not_active(collect):
+    people = without(without(routes()[USERS], "status"), "disabled")
+    _, evidence, _ = collect({USERS: people})
+    assert by_id(evidence, "api_keys")["k1"]["owner"]["state"] is None
+    assert evidence["summary"]["api_keys_orphaned"] is None
+
+
+@pytest.mark.parametrize("name", ["agent 0123456789abcdef0123456789abcdef", "key_0123456789ABCDEF0123456789abcdef_prod",
+                                  "cafe0123456789abcdef0123456789abcdef", "svc_ddapp_madeup", "ddpat_madeup"])
+def test_a_key_value_typed_into_a_name_is_withheld(collect, name):
+    keys = [api_key("k", "alice", ago(1), None)], [app_key("a", "alice", ago(1), None)]
+    for [item] in keys:
+        item["attributes"]["name"] = name
+    _, evidence, _ = collect({API: keys[0], APP: keys[1]})
+    assert "0123456789abcdef" not in str(evidence).lower() and "madeup" not in str(evidence)
+    assert "<withheld>" in evidence["data"]["api_keys"][0]["name"]
+
+
+@pytest.mark.parametrize("route", [API, USERS])
+def test_a_list_that_is_never_empty_is_a_failed_read_when_it_is(collect, route):
+    code, evidence, _ = collect({route: []})
+    assert (code, evidence["summary"]["api_keys_orphaned"]) == (1, None)
+
+
+def test_a_new_kind_of_token_shows(collect):
+    kinds = [token("t", "alice", "made_up_tokens", None)]
+    assert collect({TOKENS: kinds})[1]["summary"]["access_tokens_by_type"] == {"personal": 0, "service": 0, "other": 1}

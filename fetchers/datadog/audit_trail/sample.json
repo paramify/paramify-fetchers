@@ -7,17 +7,25 @@
   "reviewed": false,
   "collections": [
     {
-      "path": "data.event_types[]",
-      "records": 9,
+      "path": "data.searches[]",
+      "records": 3,
       "fields": {
-        "category": 9,
-        "event": 9,
-        "action": 9,
-        "asset_type": 9,
-        "count": 9,
-        "actors": 9,
-        "first_at": 9,
-        "last_at": 9
+        "finds": 3,
+        "leaves_out": 1
+      }
+    },
+    {
+      "path": "data.event_types[]",
+      "records": 10,
+      "fields": {
+        "category": 10,
+        "event": 10,
+        "action": 10,
+        "asset_type": 10,
+        "count": 10,
+        "actors": 10,
+        "first_at": 10,
+        "last_at": 10
       }
     },
     {
@@ -41,21 +49,21 @@
     },
     {
       "path": "data.events[]",
-      "records": 10,
+      "records": 11,
       "fields": {
-        "id": 10,
-        "at": 10,
-        "event": 10,
-        "action": 10,
-        "asset_type": 10,
-        "asset_id": 10,
-        "asset_name": 10,
-        "actor_type": 10,
-        "actor": 10,
-        "actor_id": 10,
-        "client_ip": 10,
-        "status": 10,
-        "category": 10
+        "id": 11,
+        "at": 11,
+        "event": 11,
+        "action": 11,
+        "asset_type": 11,
+        "asset_id": 11,
+        "asset_name": 11,
+        "actor_type": 11,
+        "actor": 11,
+        "actor_id": 11,
+        "client_ip": 11,
+        "status": 11,
+        "category": 11
       }
     }
   ],
@@ -63,9 +71,14 @@
     "status": "success",
     "api_endpoint": "https://api.example.invalid/api/v2/audit/events/search",
     "data": {
-      "queries": [
-        "@evt.name:(\"Authentication\" OR \"Access Management\" OR \"Teams Management\" OR \"OAuth\" OR \"Organization Management\" OR \"Audit Trail\" OR \"Governance\" OR \"Integration\" OR \"Log Management\" OR \"Sensitive Data Scanner\" OR \"Monitor\" OR \"Cloud Security Platform\" OR \"Security Notification\") -@action:accessed user1@example.com:logs_query",
-        "@evt.name:\"Sensitive Data Scanner\" @example-1.com:redacted_value"
+      "searches": [
+        {
+          "finds": "@evt.name:(\"Authentication\" OR \"Access Management\" OR \"Teams Management\" OR \"OAuth\" OR \"Organization Management\" OR \"Audit Trail\" OR \"Governance\" OR \"Integration\" OR \"Log Management\" OR \"Sensitive Data Scanner\" OR \"Monitor\" OR \"Cloud Security Platform\" OR \"Security Notification\")",
+          "leaves_out": [
+            "@action:accessed",
+            "@asset.type:logs_query"
+          ]
+        }
       ],
       "event_types": [
         {
@@ -75,21 +88,21 @@
           "asset_type": "user",
           "count": 2,
           "actors": 2,
-          "first_at": "2026-12-19T18:21:50.000Z",
-          "last_at": "2026-12-27T18:21:50.000Z"
+          "first_at": "2026-12-19T18:50:19.000Z",
+          "last_at": "2026-12-27T18:50:19.000Z"
         }
       ],
       "audit_trail_setting_changes": [
         {
           "id": "e5",
-          "at": "2026-12-23T18:21:50.000Z",
+          "at": "2026-12-23T18:50:19.000Z",
           "event": "Organization Management",
           "action": "modified",
           "asset_type": "audit_logs_settings",
           "asset_id": "id-e5",
           "asset_name": "asset e5",
           "actor_type": "USER",
-          "actor": "user2@example.com",
+          "actor": "user1@example.com",
           "actor_id": "u-ada",
           "client_ip": "10.0.0.1",
           "status": "info",
@@ -99,14 +112,14 @@
       "events": [
         {
           "id": "e2",
-          "at": "2026-12-27T18:21:50.000Z",
+          "at": "2026-12-27T18:50:19.000Z",
           "event": "Authentication",
           "action": "login",
           "asset_type": "user",
           "asset_id": "id-e2",
           "asset_name": "asset e2",
           "actor_type": "USER",
-          "actor": "user3@example.com",
+          "actor": "user2@example.com",
           "actor_id": "u-ada",
           "client_ip": "10.0.0.1",
           "status": "info",
@@ -116,23 +129,25 @@
     },
     "summary": {
       "audit_trail_recording": true,
-      "latest_event_at": "2026-12-28T18:07:26.000Z",
+      "latest_event_at": "2026-12-28T18:35:55.000Z",
       "hours_since_latest_event": 0.2,
+      "event_older_than_7_days_at": "2026-10-09T18:50:19.000Z",
       "audit_trail_setting_changes": 1,
       "lookback_days": 30,
       "window": {
-        "from": "2026-11-28T18:21:50Z",
-        "to": "2026-12-28T18:21:50Z"
+        "from": "2026-11-28T18:50:19Z",
+        "to": "2026-12-28T18:50:19Z"
       },
-      "events_total": 10,
+      "events_total": 11,
       "events_by_category": {
         "sign_ins": 2,
         "keys_and_tokens": 2,
         "people_and_access": 1,
         "organization": 1,
+        "security_notifications": 1,
         "configuration": 2,
         "redacted_value_views": 1,
-        "security_notifications": 1
+        "key_views": 1
       },
       "event_names_searched": [
         "Authentication",
@@ -144,11 +159,12 @@
         "OAuth",
         "Audit Trail"
       ],
-      "actors_total": 2,
-      "events_listed": 10,
+      "actors_total": 3,
+      "events_without_actor": 0,
+      "events_listed": 11,
       "events_not_listed": 0
     },
-    "retrieved_at": "2026-12-28T18:21:50Z",
+    "retrieved_at": "2026-12-28T18:50:19Z",
     "metadata": {
       "partial_failure": false,
       "api_failures": []

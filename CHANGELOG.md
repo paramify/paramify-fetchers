@@ -21,7 +21,8 @@ schemas and the `paramify` CLI — not the internal code.
   run, and `read_org_management: false` skips them and names the gap. Maps to KSI-CNA-IBP.
 - **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for
   each API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active,
-  disabled or gone, scopes (none means every right the owner has), age, last use and expiry. It calls the list routes
+  disabled or gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back
+  without its owner fails the run, and one without its last use counts as unknown. It calls the list routes
   only, never the one that returns a key's value, and copies named fields, so no value or last four characters reach
   the evidence. Age and unused limits come from `max_key_age_days` (90) and `key_unused_days` (30). A last use older
   than Datadog shows is counted as unknown, not unused. Maps to KSI-IAM-SNU and KSI-SVC-ASM.
@@ -33,9 +34,10 @@ schemas and the `paramify` CLI — not the internal code.
 - **`datadog_audit_trail` 0.1.0: is Datadog's Audit Trail recording, and what did it record?** Sign-ins and changes to
   access, keys, the organization and its configuration in the last `audit_lookback_days` (30), counted by event type
   and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,
-  request or old and new values. No event never reads as "off": `audit_trail_recording` is true or null. A search that
-  stops early, or that Datadog marks as timed out or partial, gives null counts and fails the run. It needs
-  `audit_logs_read`. Maps to KSI-CMT-LMC and KSI-MLA-LET.
+  request or old and new values. No event never reads as "off": `audit_trail_recording` is true or null. Datadog
+  documents a 7-day retention with Audit Trail disabled, so only an older event (`event_older_than_7_days_at`) shows
+  that it was enabled. A search that stops early, or that Datadog marks as timed out or partial, gives null counts and
+  fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
