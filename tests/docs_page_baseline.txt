@@ -4,5 +4,4 @@ cornerstone
 datadog
 knowbe4
 paramify
-rippling
 servicenow
