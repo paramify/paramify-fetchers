@@ -19,6 +19,12 @@ schemas and the `paramify` CLI — not the internal code.
   It also lists the organization settings, IP allowlist, domain allowlist and SAML flags, and those changed in the last
   `changes_days`. Three of its reads need `org_management`, which can also change settings: a refused read fails the
   run, and `read_org_management: false` skips them and names the gap. Maps to KSI-CNA-IBP.
+- **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for
+  each API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active,
+  disabled or gone, scopes (none means every right the owner has), age, last use and expiry. It calls the list routes
+  only, never the one that returns a key's value, and copies named fields, so no value or last four characters reach
+  the evidence. Age and unused limits come from `max_key_age_days` (90) and `key_unused_days` (30). A last use older
+  than Datadog shows is counted as unknown, not unused. Maps to KSI-IAM-SNU and KSI-SVC-ASM.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

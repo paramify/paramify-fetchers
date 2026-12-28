@@ -1,0 +1,133 @@
+name: datadog_api_app_keys
+version: 0.1.0
+status: beta
+description: Lists every Datadog API key, application key and access token with its owner, scopes, age and last use, never its value.
+category: datadog
+
+supports_targets: false
+
+config_schema:
+  max_key_age_days:
+    type: integer
+    required: false
+    default: 90
+    env: DATADOG_MAX_KEY_AGE_DAYS
+    description: >-
+      The oldest a key may be, in days since it was created, before it counts
+      as older than your limit. Set it to your own rotation period.
+  key_unused_days:
+    type: integer
+    required: false
+    default: 30
+    env: DATADOG_KEY_UNUSED_DAYS
+    description: >-
+      A key with no use in this many days counts as unused. Datadog shows a last
+      use only from the past 30 days (90 when Audit Trail is on), so above 30 a
+      key with no last use shown counts as unknown, not unused.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: datadog_api_app_keys.json
+
+secrets:
+- name: api_key
+  env: DATADOG_API_KEY
+  description: >-
+    Datadog API key, which identifies the organization (Organization Settings → API
+    Keys).
+- name: app_key
+  env: DATADOG_APP_KEY
+  description: >-
+    Datadog application key of a service account with a role that has
+    api_keys_read, org_app_keys_read and user_access_read (Organization
+    Settings → Service Accounts → the account → New Key).
+- name: base_url
+  env: DATADOG_BASE_URL
+  required: false
+  description: >-
+    Datadog API base URL. Defaults to https://api.ddog-gov.com (Datadog for Government);
+    set https://api.datadoghq.com for commercial US1, or your site's API host.
+
+ksis:
+  - KSI-IAM-SNU   # keys and service accounts: who owns them, what they can do
+  - KSI-SVC-ASM   # key age and last use, for rotation
+
+evidence_set:
+  reference_id: EVD-DD-API-APP-KEYS
+  name: Datadog API and Application Keys
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/api_app_keys/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_access.py — runs each read, keeps the list of failed reads and sets the status from it
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors, retries and the record list; a failed read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: api_keys_read, org_app_keys_read and user_access_read. Datadog's api_keys_read permission also lets its holder retrieve the value of an API key; this script never makes that call. A refused read fails the run.
+
+    Commands Executed:
+    - GET /api/v2/api_keys — every API key, with who created it and when it was last used
+    - GET /api/v2/application_keys — every application key, with its owner and scopes
+    - GET /api/v2/personal_access_tokens — every personal and service access token, with its owner, scopes and expiry
+    - GET /api/v2/users — every user and service account, deactivated ones included, to show whether each owner is still active
+
+    Output: datadog_api_app_keys.json — one record per API key, application key and access token. Only the list calls above are made, never the call that returns one key, because that call returns the key's secret value. The records are built from named fields, and leave out the last four characters and the public part of a token as well. API keys and application keys have no expiry date in Datadog. Disabling a user revokes that user's application keys but not the API keys that user created.
+
+    Summary fields:
+
+    Which limits are used?
+    - max_key_age_days — Days after which a key counts as older than the limit (the max_key_age_days setting, 90 unless set)
+    - key_unused_days — Days without use after which a key counts as unused (the key_unused_days setting, 30 unless set)
+
+    Which API keys exist, and is each one owned, recent and in use?
+    - api_keys_total — Number of API keys; null when the list was not read to its end
+    - api_keys_by_owner_state — Number of API keys for each state of the user who created them; null when either list was not read to its end:
+      - active (the user can sign in)
+      - pending (the user was invited and has not signed in yet)
+      - disabled (the user was deactivated)
+      - not_found (the user is not in the organization's user list)
+      - none (Datadog names no user on the key)
+    - api_keys_orphaned — Number of API keys whose creator is disabled or not found; null when either list was not read to its end
+    - api_keys_older_than_max_age — Number of API keys created more than max_key_age_days ago; null when not read, or when a key has no creation date
+    - api_keys_unused — Number of API keys with no use in the last key_unused_days days; a key younger than that never counts; null when not read
+    - api_keys_use_unknown — Number of API keys whose last use Datadog's data can't settle, because key_unused_days is above 30 and no last use is shown; null when not read
+
+    Which application keys exist, and what can they do?
+    - application_keys_total — Number of application keys; null when the list was not read to its end
+    - application_keys_by_owner_state — Number of application keys for each state of their owner; null when either list was not read to its end:
+      - active (the user can sign in)
+      - pending (the user was invited and has not signed in yet)
+      - disabled (the user was deactivated)
+      - not_found (the user is not in the organization's user list)
+      - none (Datadog names no user on the key)
+    - application_keys_orphaned — Number of application keys whose owner is disabled or not found; null when either list was not read to its end
+    - application_keys_older_than_max_age — Number of application keys created more than max_key_age_days ago; null when not read, or when a key has no creation date
+    - application_keys_unused — Number of application keys with no use in the last key_unused_days days; a key younger than that never counts; null when not read
+    - application_keys_use_unknown — Number of application keys whose last use Datadog's data can't settle, because key_unused_days is above 30 and no last use is shown; null when not read
+    - application_keys_with_all_owner_rights — Number of application keys with no scopes, which Datadog gives every permission their owner has; null when not read
+    - application_keys_owned_by_service_accounts — Number of application keys whose owner is a service account; null when either list was not read to its end
+
+    Which access tokens exist, and do they expire?
+    - access_tokens_total — Number of personal and service access tokens; null when the list was not read to its end, or when the application key list was refused, because Datadog can then answer with only the caller's own tokens
+    - access_tokens_by_owner_state — Number of access tokens for each state of their owner; null in the same cases, or when the user list was not read:
+      - active (the user can sign in)
+      - pending (the user was invited and has not signed in yet)
+      - disabled (the user was deactivated)
+      - not_found (the user is not in the organization's user list)
+      - none (Datadog names no user on the token)
+    - access_tokens_orphaned — Number of access tokens whose owner is disabled or not found; null when that can't be told
+    - access_tokens_older_than_max_age — Number of access tokens created more than max_key_age_days ago; null when not read, or when a token has no creation date
+    - access_tokens_unused — Number of access tokens with no use in the last key_unused_days days; a token younger than that never counts; null when not read
+    - access_tokens_use_unknown — Number of access tokens whose last use Datadog's data can't settle, because key_unused_days is above 30 and no last use is shown; null when not read
+    - access_tokens_by_type — Number of access tokens of each type; null when not read:
+      - personal (belongs to a user; Datadog requires an expiry of one year or less)
+      - service (belongs to a service account; an expiry is optional)
+    - access_tokens_that_never_expire — Number of access tokens with no expiry date; null when not read
+    - access_tokens_leaked — Number of access tokens Datadog has found exposed in public; null when not read, or when Datadog doesn't say for a token

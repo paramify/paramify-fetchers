@@ -1,6 +1,6 @@
 # Datadog
 
-Datadog fetchers pull security monitoring, logging, infrastructure, APM, and incident evidence from the Datadog API. They cover Cloud SIEM detection rules and signals, SIEM operational configuration, log pipelines, indexes, and archives, infrastructure host and container inventory, agent check results, APM service catalog, and incident records with timelines — providing broad coverage across KSIs for monitoring/logging, infrastructure, incident response, and availability. A second group covers how the Datadog organization itself is secured: its security settings.
+Datadog fetchers pull security monitoring, logging, infrastructure, APM, and incident evidence from the Datadog API. They cover Cloud SIEM detection rules and signals, SIEM operational configuration, log pipelines, indexes, and archives, infrastructure host and container inventory, agent check results, APM service catalog, and incident records with timelines — providing broad coverage across KSIs for monitoring/logging, infrastructure, incident response, and availability. A second group covers how the Datadog organization itself is secured: its security settings, and its keys and tokens.
 
 ## Environment variables
 
@@ -15,6 +15,8 @@ Datadog fetchers pull security monitoring, logging, infrastructure, APM, and inc
 | `DATADOG_READ_ORG_MANAGEMENT` | No | `datadog_org_security_settings` config `read_org_management`: set `false` to skip the reads that need `org_management` (default: `true`) |
 | `DATADOG_MAX_ADMIN_USERS` | No | `datadog_org_security_settings` config `max_admin_users`: the most Datadog Admin Role users your policy allows (default: none, so the count is reported and not judged) |
 | `DATADOG_CHANGES_DAYS` | No | `datadog_org_security_settings` config `changes_days`: how far back "changed recently" looks (default: `30`) |
+| `DATADOG_MAX_KEY_AGE_DAYS` | No | `datadog_api_app_keys` config `max_key_age_days`: the age past which a key counts as too old (default: `90`) |
+| `DATADOG_KEY_UNUSED_DAYS` | No | `datadog_api_app_keys` config `key_unused_days`: days without use before a key counts as unused (default: `30`, the longest Datadog can always answer for) |
 
 ## Creating a service account and API credentials
 
@@ -67,8 +69,10 @@ These read settings that Datadog keeps from the Read Only role. Create a custom 
 | Fetcher | Permissions | Which managed role has them |
 |---|---|---|
 | `datadog_org_security_settings` | `user_access_read`, `audit_logs_read`, `org_management` | `audit_logs_read` and `org_management`: Admin only |
+| `datadog_api_app_keys` | `api_keys_read`, `org_app_keys_read`, `user_access_read` | `api_keys_read` and `org_app_keys_read`: Standard and Admin |
 
 - `user_access_read` is in Datadog's API reference but not in its [list of role permissions](https://docs.datadoghq.com/account_management/rbac/permissions/), which doesn't say which managed role has it.
+- `api_keys_read` also lets its holder retrieve the value of any API key. Datadog has no permission that only lists them. `datadog_api_app_keys` calls the list routes only, which don't return values, and a test holds it to that.
 - `org_management` can also change organization settings. Datadog has no read-only form of it. To run without it, set `read_org_management` to `false`: the SAML flags, the IP allowlist and the domain allowlist then read null and are listed in `summary.settings_not_read`, and the run succeeds. With the setting left on, a refused read fails the run.
 
 ## Wiring into a manifest
@@ -175,6 +179,13 @@ paramify manifest set-secret datadog_org_security_settings base_url DATADOG_BASE
 # Optional: judge the number of admins, and skip the reads that need org_management
 paramify manifest set-config datadog_org_security_settings max_admin_users=5
 paramify manifest set-config datadog_org_security_settings read_org_management=false
+
+paramify manifest add datadog_api_app_keys
+paramify manifest set-secret datadog_api_app_keys api_key DATADOG_API_KEY
+paramify manifest set-secret datadog_api_app_keys app_key DATADOG_APP_KEY
+paramify manifest set-secret datadog_api_app_keys base_url DATADOG_BASE_URL
+# Optional: your own rotation period
+paramify manifest set-config datadog_api_app_keys max_key_age_days=180
 ```
 
 Use `paramify catalog` to see all available Datadog fetchers.
@@ -232,6 +243,7 @@ If `valid` is `false` or you receive a 403, the credentials are invalid or the s
 | `datadog_incidents_list` | Incident records within the lookback window — severity, state, commander, resolution time | `EVD-DD-INCIDENTS-LIST` |
 | `datadog_incident_timelines` | Per-incident timeline entries — cell type, timestamps, author, content | `EVD-DD-INCIDENT-TIMELINES` |
 | `datadog_org_security_settings` | Organization settings, IP and domain allowlists, SAML flags, each beside what Datadog's secure configuration guide says | `EVD-DD-ORG-SECURITY-SETTINGS` |
+| `datadog_api_app_keys` | API keys, application keys and access tokens — owner and whether the owner is still active, scopes, age, last use, expiry; never a value | `EVD-DD-API-APP-KEYS` |
 
 ## Audit indexes
 
@@ -265,6 +277,7 @@ When you change a Datadog fetcher or this shared code, show what the change does
 ## Notes
 
 - `datadog_org_security_settings` compares settings only with [Datadog's secure configuration guide](https://docs.datadoghq.com/account_management/guide/secure-configuration/), one record per recommendation: `meets`, `differs`, `not_judged` (read, but the guide gives no figure to compare it with) or `not_readable`. SSO setup, MFA enforcement and the password policy are always `not_readable`, because Datadog keeps them out of its API. No audit event in the last 24 hours reads `not_judged`, never "off".
+- `datadog_api_app_keys` can say a key was unused only as far back as Datadog shows: 30 days, or 90 with Audit Trail on. With `key_unused_days` above 30, a key with no last use shown is counted in `*_use_unknown`, not as unused.
 - Datadog GovCloud (`ddog-gov.com`) and commercial (`datadoghq.com`) are separate tenants with separate credentials. The fetchers default to GovCloud. Set `DATADOG_BASE_URL=https://api.datadoghq.com` for commercial tenants.
 - Application keys are scoped to the creating service account. If the service account is deleted, the application key is invalidated immediately. Always use a dedicated service account, not a personal account.
 - Datadog does not enforce API or application key expiration by default. Establish a rotation schedule (90 days is a common baseline) and track it outside the platform.
