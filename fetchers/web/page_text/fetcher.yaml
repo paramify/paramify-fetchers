@@ -1,9 +1,9 @@
 name: web_page_text
-version: 0.1.0
+version: 0.2.0
 description: >-
-  Fetches one public web page and records the text it served: the visible
-  text of an HTML page, a JSON document parsed and verbatim, or plain text as
-  served. Credential-free.
+  Fetches one public web page and records the text it served, the links on an
+  HTML page, and the TLS connection and certificate that served it.
+  Credential-free.
 
 category: web
 
@@ -56,6 +56,27 @@ evidence_set:
     (after gzip is removed) and `text_sha256` of `text` (UTF-8).
     `text_sha256` is the stable change signal: `sha256` also changes when only
     markup, scripts or per-request tokens change.
+
+    `verify_ssl` is the setting the run used. `tls` is null for a plain-HTTP
+    page; for https it describes the connection that served the final URL:
+    `verified` (equal to `verify_ssl`: the chain and host name passed
+    verification, or the run would have failed with tls_error), `protocol`,
+    `cipher`, and `certificate` with `subject`, `issuer`, `subject_alt_names`
+    (DNS names), `serial_number`, `not_before` and `not_after` (UTC),
+    `days_until_expiry` (whole days from `collected_at`; negative once
+    expired) and `sha256_fingerprint` of the DER certificate. With
+    `verify_ssl` false, Python does not decode the certificate, so every
+    certificate field but `sha256_fingerprint` is null. Valid HTTPS reads as
+    `http_status` 200, `verify_ssl` true and `tls.verified` true, with
+    `final_url` starting https://. Redirect hops are not described.
+
+    `links` lists every <a href> on an HTML page in document order, duplicates
+    kept, outside script, style, template, svg and head: `text` (the visible
+    link text, else its aria-label, title or image alt; null if none), `href`
+    as written, and `url`, resolved against <base href> or `final_url` (null
+    for javascript: and empty hrefs). mailto: links keep their address. The
+    list stops at 5000 (`links_truncated`); `link_count` is the full count.
+    Both are null for JSON and plain text. Links are not followed or checked.
 
     For HTML, `text` is the visible text, one line per block element (table
     cells on a row joined by a space). Script, style, noscript, template, svg

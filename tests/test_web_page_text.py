@@ -12,6 +12,7 @@ import json
 import re
 import socket
 import sys
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, Tuple
@@ -59,8 +60,19 @@ DPA_CLAUSE = (
 
 FIXED_FIELDS = [
     "collected_at", "target_name", "url", "final_url", "redirects", "http_status",
-    "content_type", "title", "last_updated", "text_length", "sha256", "text_sha256",
+    "content_type", "verify_ssl", "tls", "title", "last_updated", "text_length", "sha256", "text_sha256",
+    "link_count", "links_truncated", "links",
 ]
+
+LINKS_PAGE = b"""<html><head><title>Links</title><base href="/docs/">
+<script>document.write('<a href="/from-script">no</a>')</script></head>
+<body><nav><a href="policy.html">Security <b>policy</b></a></nav>
+<p>Email <a href="mailto:security@example.test">security@example.test</a>.</p>
+<a href="https://other.example.test/x" aria-label="Other site"><img src="i.png" alt="logo"></a>
+<a href="#top"><img src="up.png" alt="Back to top"></a>
+<a href="/card"><div>Title</div><div>Blurb</div></a>
+<a href="javascript:void(0)">Menu</a><a name="anchor">not a link</a><a href=""><svg></svg></a>
+</body></html>"""
 
 # path -> (status, headers, body). Built per test by the `site` fixture.
 Routes = Dict[str, Tuple[int, Dict[str, str], bytes]]
@@ -119,6 +131,7 @@ def site(server, monkeypatch, tmp_path):
         "/nocontenttype": (200, {}, b"<p>hello</p>"),
         "/badjson": (200, {"Content-Type": "application/json"}, b'{"policies": [1, 2'),
         "/shell": (200, html, JS_SHELL),
+        "/links": (200, html, LINKS_PAGE),
         "/unauthorized": (401, html, b"<p>Sign in</p>"),
         "/forbidden": (403, html, b"<p>Forbidden</p>"),
         "/ratelimited": (429, {"Content-Type": "text/plain", "Retry-After": "60"}, b"slow down"),
@@ -275,6 +288,8 @@ def test_non_200_fails(site, path, contract_code, http_status):
     code, ev, status = site(path)
     _assert_failed(code, ev, status, "http_error", contract_code, f"HTTP {http_status}")
     assert ev["http_status"] == http_status
+    assert ev["verify_ssl"] is True and ev["tls"] is None  # plain HTTP
+    assert ev["links"] is None and ev["link_count"] is None
 
 
 def test_network_error_fails(site):
@@ -407,3 +422,153 @@ def test_every_env_var_read_is_declared():
     assert read - {"EVIDENCE_DIR", "LOG_LEVEL"} <= declared
     assert spec["version"] == wpt.VERSION and spec["name"] == wpt.NAME
     assert "ksis" not in spec
+
+
+# --- verify_ssl, TLS details and links -----------------------------------------
+
+def test_plain_http_records_verify_ssl_and_no_tls(site):
+    code, ev, _ = site("/asa")
+    assert code == 0
+    assert ev["verify_ssl"] is True and ev["tls"] is None
+
+
+def test_verify_ssl_false_is_recorded(site, monkeypatch):
+    monkeypatch.setenv("WEB_VERIFY_SSL", "false")
+    code, ev, _ = site("/asa")
+    assert code == 0 and ev["verify_ssl"] is False
+
+
+def test_tls_details_of_the_serving_connection_are_recorded(site, monkeypatch):
+    seen = {}
+
+    def fake_details(sock, verify_ssl, now=None):
+        seen["sock"], seen["verify_ssl"] = sock, verify_ssl
+        return {"verified": verify_ssl, "protocol": "TLSv1.3"}
+
+    monkeypatch.setattr(wp, "tls_details", fake_details)
+    # The test server speaks HTTP/1.0 and closes each connection, so the socket is found on the response.
+    code, ev, _ = site("/error")
+    assert code == 1
+    assert isinstance(seen["sock"], socket.socket) and seen["verify_ssl"] is True
+    assert ev["tls"] == {"verified": True, "protocol": "TLSv1.3"}, "a failed run keeps what the connection showed"
+
+
+def test_https_without_a_readable_connection_is_not_reported_as_plain_http(monkeypatch):
+    response = requests.Response()
+    response.url = "https://www.example.test/"
+    response.raw = None
+    assert wp._response_tls(response, True) == {
+        "verified": True, "protocol": None, "cipher": None, "certificate": None}
+    response.url = "http://www.example.test/"
+    assert wp._response_tls(response, True) is None
+
+
+def test_bad_config_failure_still_has_every_field(site, monkeypatch):
+    monkeypatch.delenv("WEB_PAGE_URL", raising=False)
+    code = run_fetcher()
+    assert code == 1
+    ev = json.loads((Path(__import__("os").environ["EVIDENCE_DIR"]) / "web_page_text_legal_page.json").read_text())
+    assert list(ev)[: len(FIXED_FIELDS)] == FIXED_FIELDS
+    assert ev["verify_ssl"] is None and ev["tls"] is None
+
+
+class _FakeTLSSocket:
+    """Answers what tls_details() asks an ssl.SSLSocket."""
+
+    def __init__(self, cert, der=b"certificate-bytes"):
+        self._cert, self._der = cert, der
+
+    def version(self):
+        return "TLSv1.3"
+
+    def cipher(self):
+        return ("TLS_AES_256_GCM_SHA384", "TLSv1.3", 256)
+
+    def getpeercert(self, binary_form=False):
+        return self._der if binary_form else self._cert
+
+
+CERT = {
+    "subject": ((("commonName", "www.example.test"),),),
+    "issuer": ((("countryName", "US"),), (("organizationName", "Example CA"),), (("commonName", "R1"),)),
+    "serialNumber": "0A1B",
+    "notBefore": "Dec  1 00:00:00 2026 GMT",
+    "notAfter": "Mar  1 12:00:00 2027 GMT",
+    "subjectAltName": (("DNS", "www.example.test"), ("DNS", "example.test"), ("IP Address", "192.0.2.1")),
+}
+NOW = datetime(2026, 12, 28, 20, 0, 0, tzinfo=timezone.utc)
+
+
+def test_tls_details_of_a_verified_certificate():
+    details = wp.tls_details(_FakeTLSSocket(CERT), True, NOW)
+    assert details == {
+        "verified": True,
+        "protocol": "TLSv1.3",
+        "cipher": "TLS_AES_256_GCM_SHA384",
+        "certificate": {
+            "subject": {"commonName": "www.example.test"},
+            "issuer": {"countryName": "US", "organizationName": "Example CA", "commonName": "R1"},
+            "subject_alt_names": ["www.example.test", "example.test"],
+            "serial_number": "0A1B",
+            "not_before": "2026-12-01T00:00:00Z",
+            "not_after": "2027-03-01T12:00:00Z",
+            "days_until_expiry": 62,
+            "sha256_fingerprint": __import__("hashlib").sha256(b"certificate-bytes").hexdigest(),
+        },
+    }
+
+
+def test_an_expired_certificate_has_negative_days():
+    details = wp.tls_details(_FakeTLSSocket(CERT), True, datetime(2027, 3, 5, tzinfo=timezone.utc))
+    assert details["certificate"]["days_until_expiry"] == -4
+
+
+def test_unverified_tls_keeps_only_the_fingerprint():
+    details = wp.tls_details(_FakeTLSSocket({}), False, NOW)
+    cert = details["certificate"]
+    assert details["verified"] is False and details["protocol"] == "TLSv1.3"
+    assert cert["sha256_fingerprint"] and all(v is None for k, v in cert.items() if k != "sha256_fingerprint")
+
+
+def test_plain_socket_has_no_tls_details():
+    assert wp.tls_details(None, True) is None
+    with socket.socket() as plain:
+        assert wp.tls_details(plain, True) is None
+
+
+def test_links_are_recorded_in_document_order(site, server):
+    code, ev, _ = site("/links")
+    assert code == 0
+    assert ev["links"] == [
+        {"text": "Security policy", "href": "policy.html", "url": f"{server}/docs/policy.html"},
+        {"text": "security@example.test", "href": "mailto:security@example.test",
+         "url": "mailto:security@example.test"},
+        {"text": "Other site", "href": "https://other.example.test/x", "url": "https://other.example.test/x"},
+        {"text": "Back to top", "href": "#top", "url": f"{server}/docs/#top"},
+        {"text": "Title Blurb", "href": "/card", "url": f"{server}/card"},
+        {"text": "Menu", "href": "javascript:void(0)", "url": None},
+        {"text": None, "href": "", "url": None},
+    ]
+    assert ev["link_count"] == 7 and ev["links_truncated"] is False
+    assert "from-script" not in json.dumps(ev["links"])
+
+
+def test_links_resolve_against_the_final_url_after_a_redirect(site, server):
+    _Handler.routes["/moved"] = (301, {"Location": "/links"}, b"")
+    code, ev, _ = site("/moved")
+    assert code == 0 and ev["final_url"] == f"{server}/links"
+    assert ev["links"][0]["url"] == f"{server}/docs/policy.html"
+
+
+def test_links_are_capped(site, monkeypatch):
+    monkeypatch.setattr(wpt, "MAX_LINKS", 2)
+    code, ev, _ = site("/links")
+    assert code == 0
+    assert ev["link_count"] == 7 and ev["links_truncated"] is True and len(ev["links"]) == 2
+
+
+@pytest.mark.parametrize("path", ["/trust.json", "/readme.txt"])
+def test_links_are_null_for_non_html(site, path):
+    code, ev, _ = site(path)
+    assert code == 0
+    assert ev["links"] is None and ev["link_count"] is None and ev["links_truncated"] is False

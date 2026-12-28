@@ -12,6 +12,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`web_page_text` 0.2.0 records how the page was served over TLS, and its links.** `verify_ssl` is the setting the
+  run used. `tls` describes the connection that served the final URL: protocol, cipher and the certificate's subject,
+  issuer, DNS names, serial number, validity dates, `days_until_expiry` and SHA-256 fingerprint (null for plain HTTP).
+  A validator can now check for valid HTTPS from the evidence itself, not from the run's configuration. `links` lists
+  every `<a href>` on an HTML page with its visible text, the href as written and the absolute URL, so a validator can
+  check where a link points, such as a `mailto:` contact. A failed run's file now keeps `verify_ssl` and any TLS
+  details already read.
 - **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
   unresolved and in-progress threats and cloud-detection alerts, and records the age of each. The new `summary` counts
   those awaiting review within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those
