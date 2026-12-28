@@ -21,7 +21,7 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("rippling_all_employees")
 
@@ -31,7 +31,7 @@ def current_timestamp() -> str:
 
 
 def get_env(name: str) -> str:
-    value = os.environ.get(name, "")
+    value = os.environ.get(name, "").strip()
     if not value:
         raise RuntimeError(f"Missing required env var: {name}")
     return value
@@ -74,8 +74,8 @@ def fetch_all_employees(
         try:
             payload = rippling_get(base_url, token, path, params={"limit": page_size, "offset": offset})
         except requests.exceptions.RequestException as e:
-            api_failures.append({"endpoint": path, "offset": offset, "type": type(e).__name__, "message": str(e)})
-            logger.warning("Pagination interrupted at offset=%d: %s", offset, e)
+            api_failures.append({"endpoint": path, "offset": offset, "type": type(e).__name__, "message": error_text(e)})
+            logger.warning("Pagination interrupted at offset=%d: %s", offset, error_text(e))
             break
 
         page = extract_records(payload)

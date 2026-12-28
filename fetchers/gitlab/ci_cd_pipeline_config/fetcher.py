@@ -32,7 +32,7 @@ from dotenv import load_dotenv
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("gitlab_ci_cd_pipeline_config")
 
@@ -58,7 +58,7 @@ def current_timestamp() -> str:
 
 
 def get_env(name: str) -> str:
-    value = os.environ.get(name, "")
+    value = os.environ.get(name, "").strip()
     if not value:
         raise RuntimeError(f"Missing required env var: {name}")
     return value
@@ -299,7 +299,7 @@ def get_gitlab_ci_config(
     except Exception as e:
         return {
             "status": "error",
-            "message": str(e),
+            "message": error_text(e),
             "project_id": project_id,
             "retrieved_at": current_timestamp(),
         }
@@ -465,7 +465,7 @@ def get_merged_config(
             return failed("HTTPError", f"{response.status_code} {response.text[:200]}")
         lint = response.json()
     except (requests.exceptions.RequestException, ValueError) as e:
-        return failed(type(e).__name__, str(e))
+        return failed(type(e).__name__, error_text(e))
     if not isinstance(lint, dict) or not isinstance(lint.get("valid"), bool):
         return failed("TypeError", "the answer is not a lint result")
 
