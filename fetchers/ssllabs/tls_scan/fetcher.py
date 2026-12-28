@@ -21,7 +21,7 @@ logger = logging.getLogger("ssllabs_tls_scan")
 
 API_V4_URL = "https://api.ssllabs.com/api/v4/analyze"
 API_V4_INFO_URL = "https://api.ssllabs.com/api/v4/info"
-TERMS_URL = "https://www.ssllabs.com/about/terms.html"
+TERMS_URL = "https://www.ssllabs.com/downloads/Qualys_SSL_Labs_Terms_of_Use.pdf"
 POLL_INTERVAL_SECS = 30
 MAX_POLL_ATTEMPTS = 40  # ~20 minutes max per host
 REQUEST_TIMEOUT_SECS = 30
@@ -171,8 +171,8 @@ def _scan_timeout(host: str, message: str, last_poll_failure: Optional[Dict[str,
     return _scan_failure(host, message, "TimeoutError", status="timeout", code=code)
 
 
-def _read_scan(host: str, response: requests.Response) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
-    """The Host object in a response, or the failure it reports."""
+def _read_response(host: str, response: requests.Response) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+    """The JSON object in a response, or the failure it reports."""
     try:
         data = response.json()
     except (json.JSONDecodeError, ValueError) as e:
@@ -188,30 +188,70 @@ def _read_scan(host: str, response: requests.Response) -> Tuple[Dict[str, Any], 
     return data, None
 
 
-def show_terms_and_messages(email: str) -> None:
+def _get_with_retries(
+    subject: str, url: str, params: Optional[Dict[str, str]], headers: Dict[str, str], deadline: float
+) -> Tuple[Optional[requests.Response], Optional[Dict[str, Any]]]:
+    """A 200 or 400 response, or the failure left once capacity and network errors were retried."""
+    for attempt in range(INITIAL_REQUEST_CAPACITY_RETRIES + 1):
+        try:
+            response = requests.get(url, params=params, headers=headers, timeout=REQUEST_TIMEOUT_SECS)
+        except requests.exceptions.RequestException as e:
+            failure = _network_failure(subject, e)
+            reason = type(e).__name__
+        else:
+            if response.status_code in (200, 400):
+                return response, None
+            failure = _http_failure(subject, response)
+            if response.status_code not in (429, 529, 503):
+                return None, failure
+            reason = f"HTTP {response.status_code}"
+
+        if attempt == INITIAL_REQUEST_CAPACITY_RETRIES:
+            break
+        wait = INITIAL_REQUEST_BACKOFF_SECS[min(attempt, len(INITIAL_REQUEST_BACKOFF_SECS) - 1)]
+        if _monotonic() + wait > deadline:
+            break
+        logger.warning(
+            "%s: SSL Labs request failed (%s); waiting %ds before retry %d/%d",
+            subject,
+            reason,
+            wait,
+            attempt + 1,
+            INITIAL_REQUEST_CAPACITY_RETRIES,
+        )
+        time.sleep(wait)
+    return None, failure
+
+
+def _notice(text: str) -> None:
+    print(f"NOTICE: {' '.join(text.split())}", flush=True)
+
+
+def show_terms_and_messages(email: str, deadline: float) -> Optional[Dict[str, Any]]:
     """Print what the SSL Labs terms require an open source tool to show before it submits a scan.
 
     That is the terms, the fact that Qualys runs the scan and receives the data, and every message
-    from the info request. It goes to stdout because the runner shows only stdout while a fetcher runs.
+    from the info request. `paramify run` shows a fetcher's stdout line only when it starts with
+    NOTICE. Returns the failure if the messages could not be read: then no scan may be submitted.
     """
-    print(
-        f"This fetcher uses the Qualys SSL Labs API. Its terms and conditions apply: {TERMS_URL}\n"
-        "It works by sending assessment requests to remote SSL Labs servers. The host names you scan "
-        "and the results are shared with Qualys.",
-        flush=True,
+    _notice(f"This fetcher uses the Qualys SSL Labs API. Its terms and conditions apply: {TERMS_URL}")
+    _notice("Scan only hosts whose owners have given you permission.")
+    _notice(
+        "It works by sending assessment requests to remote SSL Labs servers. Your information, such as "
+        "the host names you scan and your registered email address, is shared with Qualys."
     )
-    messages: List[Any] = []
-    try:
-        response = requests.get(API_V4_INFO_URL, headers={"email": email}, timeout=REQUEST_TIMEOUT_SECS)
-        if response.status_code == 200:
-            messages = response.json().get("messages") or []
-        else:
-            logger.warning("could not read the SSL Labs service messages: HTTP %d", response.status_code)
-    except (requests.exceptions.RequestException, ValueError) as e:
-        # A real outage also fails the scans, which record it.
-        logger.warning("could not read the SSL Labs service messages: %s", e)
+    response, failure = _get_with_retries("info", API_V4_INFO_URL, None, {"email": email}, deadline)
+    if response is None:
+        return failure
+    info, failure = _read_response("info", response)
+    if failure:
+        return failure
+    messages = info.get("messages") or []
     for message in messages:
-        print(f"Message from SSL Labs: {message}", flush=True)
+        _notice(f"Message from SSL Labs: {message}")
+    if not messages:
+        _notice("SSL Labs sent no service messages.")
+    return None
 
 
 def analyze_host(host: str, email: str, deadline: float) -> Dict[str, Any]:
@@ -229,38 +269,11 @@ def analyze_host(host: str, email: str, deadline: float) -> Dict[str, Any]:
         "ignoreMismatch": "on",
     }
 
-    response: Optional[requests.Response] = None
-    for attempt in range(INITIAL_REQUEST_CAPACITY_RETRIES + 1):
-        try:
-            response = requests.get(API_V4_URL, params=params, headers=headers, timeout=REQUEST_TIMEOUT_SECS)
-        except requests.exceptions.RequestException as e:
-            failure = _network_failure(host, e)
-            reason = type(e).__name__
-        else:
-            if response.status_code in (200, 400):
-                break
-            failure = _http_failure(host, response)
-            if response.status_code not in (429, 529, 503):
-                return failure
-            reason = f"HTTP {response.status_code}"
-
-        if attempt == INITIAL_REQUEST_CAPACITY_RETRIES:
-            return failure
-        wait = INITIAL_REQUEST_BACKOFF_SECS[min(attempt, len(INITIAL_REQUEST_BACKOFF_SECS) - 1)]
-        if _monotonic() + wait > deadline:
-            return failure
-        logger.warning(
-            "%s: could not start the scan (%s); waiting %ds before retry %d/%d",
-            host,
-            reason,
-            wait,
-            attempt + 1,
-            INITIAL_REQUEST_CAPACITY_RETRIES,
-        )
-        time.sleep(wait)
-
-    assert response is not None
-    data, read_failure = _read_scan(host, response)
+    response, failure = _get_with_retries(host, API_V4_URL, params, headers, deadline)
+    if response is None:
+        assert failure is not None
+        return failure
+    data, read_failure = _read_response(host, response)
     if read_failure:
         return read_failure
 
@@ -291,7 +304,7 @@ def analyze_host(host: str, email: str, deadline: float) -> Dict[str, Any]:
         if response.status_code != 200:
             return _http_failure(host, response)
 
-        data, read_failure = _read_scan(host, response)
+        data, read_failure = _read_response(host, response)
         if read_failure:
             return read_failure
         last_poll_failure = None
@@ -403,7 +416,7 @@ def worst_grade(grades: List[str]) -> str:
 
 def run_scan(hosts: List[str], email: str) -> Tuple[Dict[str, Any], Optional[str]]:
     deadline = _monotonic() + RUN_BUDGET_SECS
-    show_terms_and_messages(email)
+    info_failure = show_terms_and_messages(email, deadline)
     host_results: List[Dict[str, Any]] = []
     api_failures: List[Dict[str, Any]] = []
     failure_code: Optional[str] = None
@@ -411,7 +424,11 @@ def run_scan(hosts: List[str], email: str) -> Tuple[Dict[str, Any], Optional[str
     hosts_failing = 0
 
     for host in hosts:
-        raw = analyze_host(host, email, deadline)
+        if info_failure:
+            reason = f"Not scanned: could not read the SSL Labs service messages first: {info_failure['message']}"
+            raw = {**info_failure, "host": host, "message": reason}
+        else:
+            raw = analyze_host(host, email, deadline)
 
         if raw.get("status") in ("error", "timeout"):
             msg = raw.get("message") or "Unknown SSL Labs error"

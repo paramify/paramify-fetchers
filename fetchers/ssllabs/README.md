@@ -11,19 +11,16 @@
 
 Register the email once at `https://api.ssllabs.com/api/v4/register`. See the [SSL Labs API documentation](https://github.com/ssllabs/ssllabs-scan/blob/master/ssllabs-api-docs-v4.md).
 
-## Qualys terms of use
+## Qualys SSL Labs terms of use
 
-The scan runs on Qualys's servers, not locally. The fetcher sends assessment requests to remote SSL Labs servers, so the host names you configure and the results are shared with Qualys, and the servers you scan are told the IP address of the machine that asked.
+Use of the API is subject to the [Qualys SSL Labs terms of use (PDF)](https://www.ssllabs.com/downloads/Qualys_SSL_Labs_Terms_of_Use.pdf). Read them before you run this fetcher.
 
-Use of the API is subject to the [SSL Labs terms of use](https://www.ssllabs.com/about/terms.html):
+- **Scan only with permission.** Put a host in `SSLLABS_HOSTS` only if its owner has given you permission to scan it.
+- **Your information is shared with Qualys.** The fetcher works by sending assessment requests to remote SSL Labs servers, which run the scan. Qualys receives the host names, your registered email address and the results. The servers you scan are told the IP address of the machine that asked.
+- **Service messages come first.** Each run shows these terms and every message from the SSL Labs `info` request before it submits a scan. If the messages can't be read, nothing is scanned and the run fails.
+- **Non-commercial, open source use.** The terms allow the API in freely downloadable, non-commercial tools released under an OSI-approved open source license. This repository is free to download under the GPL-3.0, and you run the fetcher yourself against your own hosts. Charging for scans, or running them as a service for others, needs Qualys's express permission.
 
-- They allow the API in freely downloadable, non-commercial tools released under an OSI-approved open source license. This repository is free to download under the GPL-3.0, and you run the fetcher yourself, with your own registered email, against your own hosts.
-- They allow scans only of hosts whose owner has given you permission.
-- They don't allow commercial use without Qualys's express permission. Charging for scans, or running them as a service for others, needs that permission.
-
-Each run prints these terms and any message from the SSL Labs service before it submits a scan.
-
-This fetcher is not affiliated with or officially supported by SSL Labs.
+This project is not affiliated with or officially supported by SSL Labs.
 
 ## Wiring into a manifest
 

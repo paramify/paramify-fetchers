@@ -222,18 +222,26 @@ def test_terms_and_service_messages_are_shown_before_any_scan(monkeypatch, tmp_p
     info = _resp(200, {"messages": ["Maintenance on Sunday", "[Private] Slow down"]})
     rc, _out, _status, _clock = _run(monkeypatch, tmp_path, "app.example.com", get, info)
     assert rc == 0
-    assert "https://www.ssllabs.com/about/terms.html" in shown[0]
+    assert "https://www.ssllabs.com/downloads/Qualys_SSL_Labs_Terms_of_Use.pdf" in shown[0]
     assert "shared with Qualys" in shown[0]
     assert "Maintenance on Sunday" in shown[0]
     assert "[Private] Slow down" in shown[0]
+    # `paramify run` hides any line without the marker.
+    assert all(line.startswith("NOTICE: ") for line in shown[0].splitlines())
 
 
-def test_unreadable_service_messages_do_not_stop_the_scan(monkeypatch, tmp_path):
-    rc, out, _status, _clock = _run(
-        monkeypatch, tmp_path, "app.example.com", lambda *_: _resp(200, _ready_payload()), _resp(503)
+def test_nothing_is_scanned_when_service_messages_cannot_be_read(monkeypatch, tmp_path):
+    scans = []
+    rc, out, status, _clock = _run(
+        monkeypatch, tmp_path, "a.example.com,b.example.com", lambda host, _new: scans.append(host), _resp(529)
     )
-    assert rc == 0
-    assert out["summary"]["all_hosts_pass"] is True
+    assert rc == 1
+    assert scans == []
+    assert [r["status"] for r in out["results"]] == ["error", "error"]
+    assert "could not read the SSL Labs service messages" in out["results"][0]["message"]
+    assert out["summary"]["hosts_with_errors"] == 2
+    assert out["summary"]["all_hosts_pass"] is None
+    assert status["code"] == "rate_limited"
 
 
 def _untested_endpoint() -> dict:

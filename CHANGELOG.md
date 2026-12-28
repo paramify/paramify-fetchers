@@ -16,8 +16,8 @@ schemas and the `paramify` CLI — not the internal code.
   the SSL Labs API v4 (`EVD-SSLLABS-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
   known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
   detected vulnerability and no TLS 1.1 or older. If a host or one of its endpoints cannot be tested, the pass counts are
-  `null` and the run exits 1. Needs an email registered with SSL Labs, not a token. Each run prints Qualys's terms
-  and service messages before it scans.
+  `null` and the run exits 1. Needs an email registered with SSL Labs, not a token. Each run shows Qualys's terms
+  and service messages before it scans, and scans nothing if the messages can't be read.
   Three validators check that every host passes, that every endpoint was tested and offers no TLS 1.1 or older, and that
   the protocol fields are present. Maps to KSI-SVC-SIN.
 - **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
@@ -197,6 +197,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
+  stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
 - **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
   targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
   `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file
