@@ -75,6 +75,47 @@ def test_location_ids_are_sorted_and_skip_entries_without_an_id():
     assert gcp_common.location_ids(Locations(), "proj-a") == ["global", "us-east4"]
 
 
+def test_list_all_refuses_a_page_that_left_locations_out():
+    for key in ("unreachable", "unreachableLocations"):
+        request_for_page, _tokens, _retries = _pages({"services": [{"name": "a"}], key: ["projects/p/locations/us-east4"]})
+        with pytest.raises(gcp_common.IncompleteList, match="us-east4"):
+            gcp_common.list_all(request_for_page, "services")
+    assert gcp_common._failure_code({"type": "IncompleteList", "message": "the list left out unreachable locations: x"}) \
+        == "target_unreachable"
+
+
+def test_execute_uses_the_shared_retries():
+    seen = []
+    assert gcp_common.execute(_Request({"ok": True}, seen)) == {"ok": True}
+    assert seen == [gcp_common.API_RETRIES]
+
+
+class _ApiError(Exception):
+    def __init__(self, message, **attrs):
+        super().__init__(message)
+        self.__dict__.update(attrs)
+
+
+URL_WITH_NUMBERS = "https://iap.googleapis.com/v1/projects/403404429401/iap_web:getIamPolicy"
+
+
+def test_a_status_in_the_request_url_is_not_read_as_the_error():
+    denied = _ApiError(f'<HttpError 403 when requesting {URL_WITH_NUMBERS} returned "denied">', status_code=403)
+    missing = _ApiError(f'<HttpError 404 when requesting {URL_WITH_NUMBERS} returned "missing">', status_code=404)
+    broken = RuntimeError(f"<HttpError 500 when requesting {URL_WITH_NUMBERS} returned \"backend error\">")
+    assert (gcp_common.access_denied(denied), gcp_common.not_found(denied)) == (True, False)
+    assert (gcp_common.access_denied(missing), gcp_common.not_found(missing)) == (False, True)
+    assert (gcp_common.access_denied(broken), gcp_common.not_found(broken)) == (False, False)
+    assert gcp_common._failure_code({"type": "HttpError", "message": str(broken)}) == "internal_error"
+    assert gcp_common._failure_code({"type": "HttpError", "message": str(denied)}) == "not_authorized"
+
+
+def test_api_core_errors_are_read_by_their_code():
+    assert gcp_common.not_found(_ApiError("no such key ring", code=404)) is True
+    assert gcp_common.access_denied(_ApiError("404 pages were denied", code=403)) is True
+    assert gcp_common.not_found(_ApiError("404 pages were denied", code=403)) is False
+
+
 @pytest.mark.parametrize("exc, expected", [
     (RuntimeError('<HttpError 404 when requesting https://x returned "Resource was not found">'), True),
     (type("NotFound", (Exception,), {})("no such policy"), True),

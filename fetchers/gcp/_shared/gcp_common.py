@@ -145,7 +145,7 @@ _FAILURE_SIGNATURES = (
     )),
     ("target_unreachable", (
         "serviceunavailable", "deadlineexceeded", "connectionerror", "timeout", "timed out",
-        "name resolution", "getaddrinfo", "503", "504",
+        "name resolution", "getaddrinfo", "503", "504", "incompletelist",
     )),
     ("bad_config", ("invalidargument", "badrequest", "notfound", "no project id", "400")),
 )
@@ -155,8 +155,27 @@ _MAX_REPORTED_FAILURES = 3
 _MAX_REPORTED_MESSAGE_CHARS = 200
 
 
+_URL = re.compile(r"https?://\S+")
+
+
+def _error_text(exc_type: str, message: Any) -> str:
+    """Type and message, lowercased, without URLs: a project number or a resource id in a request URL can hold
+    "403" or "404", and must not be read as the status.
+    """
+    return f"{exc_type} {_URL.sub(' ', str(message))}".lower()
+
+
+def _http_status(exc: BaseException) -> Optional[int]:
+    """The HTTP status an API error carries (discovery HttpError.status_code, api_core's .code), or None."""
+    for name in ("status_code", "code"):
+        value = getattr(exc, name, None)
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return None
+
+
 def _failure_code(failure: Dict[str, str]) -> str:
-    blob = f"{failure.get('type', '')} {failure.get('message', '')}".lower()
+    blob = _error_text(failure.get("type", ""), failure.get("message", ""))
     for code, signatures in _FAILURE_SIGNATURES:
         if any(sig in blob for sig in signatures):
             return code
@@ -170,7 +189,7 @@ def service_disabled(exc: BaseException) -> bool:
     a project with container.googleapis.com off reads as a failure when it is
     evidence: this project runs no GKE. Pass as `guard(tolerate=...)`.
     """
-    text = f"{type(exc).__name__} {exc}".lower()
+    text = _error_text(type(exc).__name__, exc)
     return any(
         marker in text
         for marker in (
@@ -186,7 +205,10 @@ def not_found(exc: BaseException) -> bool:
     """True for a 404: the resource does not exist, which for an optional singleton
     (a policy never set, a database never created) is the answer and not a failure.
     """
-    text = f"{type(exc).__name__} {exc}".lower()
+    status = _http_status(exc)
+    if status is not None:
+        return status == 404
+    text = _error_text(type(exc).__name__, exc)
     return any(marker in text for marker in ("notfound", "not_found", "404"))
 
 
@@ -196,7 +218,10 @@ def access_denied(exc: BaseException) -> bool:
     Tolerable only for reads *above* the project, which a project-scoped role is
     not granted; project-scoped it is a missing permission the operator must fix.
     """
-    text = f"{type(exc).__name__} {exc}".lower()
+    status = _http_status(exc)
+    if status is not None:
+        return status == 403
+    text = _error_text(type(exc).__name__, exc)
     return any(marker in text for marker in ("permissiondenied", "forbidden", "403"))
 
 
@@ -326,16 +351,29 @@ def rest_service(api: str, version: str, creds: Any) -> Any:
     return build(api, version, credentials=creds, cache_discovery=False)
 
 
+class IncompleteList(RuntimeError):
+    """A list call answered, but said it left locations out."""
+
+
+def execute(request: Any) -> Any:
+    """Run one discovery request, with the retries list_all uses."""
+    return request.execute(num_retries=API_RETRIES)
+
+
 def list_all(request_for_page: Callable[[Optional[str]], Any], items_key: str) -> List[Dict[str, Any]]:
     """Every item of a discovery list method, following nextPageToken to the end.
 
     `request_for_page(token)` returns the request for one page, e.g.
     `lambda token: service.projects().topics().list(project=parent, pageToken=token)`.
+    A page that names unreachable locations raises IncompleteList: its items are only part of the answer.
     """
     items: List[Dict[str, Any]] = []
     token: Optional[str] = None
     while True:
-        response = request_for_page(token).execute(num_retries=API_RETRIES) or {}
+        response = execute(request_for_page(token)) or {}
+        unreachable = response.get("unreachable") or response.get("unreachableLocations")
+        if unreachable:
+            raise IncompleteList(f"the list left out unreachable locations: {', '.join(sorted(map(str, unreachable)))}")
         items.extend(response.get(items_key) or [])
         token = response.get("nextPageToken")
         if not token:
