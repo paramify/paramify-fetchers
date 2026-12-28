@@ -1,0 +1,285 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_ec2_public_exposure_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_ec2_public_exposure_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "InstanceId": "i-public",
+      "State": "running",
+      "PublicIpAddress": "203.0.113.5",
+      "PublicDnsName": "ec2-203-0-113-5.example.com",
+      "PrivateIpAddress": "10.0.0.5",
+      "SubnetId": "subnet-1",
+      "HttpTokens": "optional",
+      "HttpEndpoint": "disabled",
+      "SecurityGroups": [
+       "sg-2",
+       "sg-1"
+      ]
+     },
+     {
+      "InstanceId": "i-b",
+      "State": "running",
+      "PublicIpAddress": null,
+      "PublicDnsName": "",
+      "PrivateIpAddress": "10.0.0.5",
+      "SubnetId": "subnet-1",
+      "HttpTokens": "required",
+      "HttpEndpoint": "enabled",
+      "SecurityGroups": [
+       "sg-1"
+      ]
+     },
+     {
+      "InstanceId": "i-a",
+      "State": "stopped",
+      "PublicIpAddress": null,
+      "PublicDnsName": "",
+      "PrivateIpAddress": "10.0.0.5",
+      "SubnetId": "subnet-1",
+      "HttpTokens": "required",
+      "HttpEndpoint": "enabled",
+      "SecurityGroups": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_ec2_public_exposure_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "InstanceId": "i-1",
+      "State": null,
+      "PublicIpAddress": null,
+      "PublicDnsName": null,
+      "PrivateIpAddress": null,
+      "SubnetId": null,
+      "HttpTokens": null,
+      "HttpEndpoint": null,
+      "SecurityGroups": null
+     },
+     {
+      "InstanceId": null,
+      "State": null,
+      "PublicIpAddress": null,
+      "PublicDnsName": null,
+      "PrivateIpAddress": null,
+      "SubnetId": null,
+      "HttpTokens": null,
+      "HttpEndpoint": null,
+      "SecurityGroups": null
+     },
+     {
+      "InstanceId": null,
+      "State": null,
+      "PublicIpAddress": null,
+      "PublicDnsName": null,
+      "PrivateIpAddress": null,
+      "SubnetId": null,
+      "HttpTokens": null,
+      "HttpEndpoint": null,
+      "SecurityGroups": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_ec2_public_exposure_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-instances (list) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_ec2_public_exposure_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-instances (list) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_ec2_public_exposure_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "InstanceId": "i-public",
+      "State": "running",
+      "PublicIpAddress": "203.0.113.5",
+      "PublicDnsName": "ec2-203-0-113-5.example.com",
+      "PrivateIpAddress": "10.0.0.5",
+      "SubnetId": "subnet-1",
+      "HttpTokens": "optional",
+      "HttpEndpoint": "disabled",
+      "SecurityGroups": [
+       "sg-2",
+       "sg-1"
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

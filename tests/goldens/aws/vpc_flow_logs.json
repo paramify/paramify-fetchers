@@ -1,0 +1,344 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_vpc_flow_logs_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_vpc_flow_logs_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "CidrBlock": "10.0.0.0/16",
+      "FlowLogsEnabled": true,
+      "FlowLogs": [
+       {
+        "Destination": "s3",
+        "LogDestination": "arn:aws:s3:::logs",
+        "TrafficType": "REJECT",
+        "Status": "ACTIVE"
+       },
+       {
+        "Destination": "cloud-watch-logs",
+        "LogDestination": "arn:aws:s3:::logs",
+        "TrafficType": "ALL",
+        "Status": "ACTIVE"
+       }
+      ]
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "CidrBlock": "10.0.0.0/16",
+      "FlowLogsEnabled": false,
+      "FlowLogs": []
+     },
+     {
+      "Id": "vpc-c",
+      "Name": "",
+      "Default": false,
+      "CidrBlock": "10.0.0.0/16",
+      "FlowLogsEnabled": true,
+      "FlowLogs": [
+       {
+        "Destination": "s3",
+        "LogDestination": "arn:aws:s3:::logs",
+        "TrafficType": "ALL",
+        "Status": "ACTIVE"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_flow_logs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_vpc_flow_logs_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-1",
+      "Name": "",
+      "Default": null,
+      "CidrBlock": null,
+      "FlowLogsEnabled": true,
+      "FlowLogs": [
+       {
+        "Destination": null,
+        "LogDestination": null,
+        "TrafficType": null,
+        "Status": null
+       }
+      ]
+     },
+     {
+      "Id": "vpc-2",
+      "Name": "",
+      "Default": null,
+      "CidrBlock": null,
+      "FlowLogsEnabled": false,
+      "FlowLogs": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_flow_logs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_flow_logs": {
+  "exit": 0,
+  "files": {
+   "aws_vpc_flow_logs_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "CidrBlock": "10.0.0.0/16",
+      "FlowLogsEnabled": false,
+      "FlowLogs": []
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "CidrBlock": "10.0.0.0/16",
+      "FlowLogsEnabled": false,
+      "FlowLogs": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_flow_logs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "vpcs_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_flow_logs_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-vpcs (list) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "flow_logs_denied": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_flow_logs_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-flow-logs failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_flow_logs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "flow_logs_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_vpc_flow_logs_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-flow-logs failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_flow_logs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

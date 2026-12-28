@@ -1,0 +1,2627 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [],
+     "summary": {
+      "total_gateways": 0,
+      "total_attachments": 0,
+      "unassociated_attachments": 0,
+      "total_route_tables": 0,
+      "total_associations": 0,
+      "total_routes": 0,
+      "static_routes": 0,
+      "propagated_routes": 0,
+      "blackhole_routes": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [
+      {
+       "TransitGatewayId": "tgw-1",
+       "TransitGatewayArn": "arn:tgw-1",
+       "Description": "hub é",
+       "State": "available",
+       "OwnerId": "111122223333",
+       "attachments": [
+        {
+         "TransitGatewayAttachmentId": "att-1",
+         "Name": "att-1",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-1",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-b",
+         "AssociationState": "associated"
+        },
+        {
+         "TransitGatewayAttachmentId": "att-2",
+         "Name": "att-2",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-2",
+         "State": "available",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-3",
+         "Name": "att-3",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-3",
+         "State": "deleted",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-4",
+         "Name": "att-4",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-4",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-a",
+         "AssociationState": "associated"
+        }
+       ],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-b",
+         "Name": "n-rtb-b",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-1",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-1",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": "att-9",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-9",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": null,
+           "ResourceType": null,
+           "ResourceId": null,
+           "State": null
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "0.0.0.0/0",
+           "Type": "static",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          },
+          {
+           "DestinationCidrBlock": "10.0.0.0/8",
+           "Type": "static",
+           "State": "blackhole",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          },
+          {
+           "DestinationCidrBlock": "10.1.0.0/16",
+           "Type": "propagated",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          },
+          {
+           "State": "blackhole"
+          }
+         ],
+         "summary": {
+          "total_associations": 3,
+          "total_routes": 4,
+          "static_routes": 2,
+          "propagated_routes": 1,
+          "blackhole_routes": 2
+         }
+        },
+        {
+         "TransitGatewayRouteTableId": "rtb-a",
+         "Name": null,
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-4",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-4",
+           "State": "associated"
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "10.4.0.0/16",
+           "Type": "propagated",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          }
+         ],
+         "summary": {
+          "total_associations": 1,
+          "total_routes": 1,
+          "static_routes": 0,
+          "propagated_routes": 1,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      },
+      {
+       "TransitGatewayId": "tgw-0",
+       "TransitGatewayArn": null,
+       "Description": "",
+       "State": null,
+       "OwnerId": null,
+       "attachments": [],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-c",
+         "Name": "n-rtb-c",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [],
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": 0,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_gateways": 2,
+      "total_attachments": 4,
+      "unassociated_attachments": 1,
+      "total_route_tables": 3,
+      "total_associations": 4,
+      "total_routes": 5,
+      "static_routes": 2,
+      "propagated_routes": 2,
+      "blackhole_routes": 2
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_gateways_in_answer": {
+  "exit": 0,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [],
+     "summary": {
+      "total_gateways": 0,
+      "total_attachments": 0,
+      "unassociated_attachments": 0,
+      "total_route_tables": 0,
+      "total_associations": 0,
+      "total_routes": 0,
+      "static_routes": 0,
+      "propagated_routes": 0,
+      "blackhole_routes": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_tables_in_answer": {
+  "exit": 0,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [
+      {
+       "TransitGatewayId": "tgw-1",
+       "TransitGatewayArn": "arn:tgw-1",
+       "Description": "hub é",
+       "State": "available",
+       "OwnerId": "111122223333",
+       "attachments": [
+        {
+         "TransitGatewayAttachmentId": "a",
+         "Name": "a",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-a",
+         "State": "available",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        }
+       ],
+       "route_tables": []
+      }
+     ],
+     "summary": {
+      "total_gateways": 1,
+      "total_attachments": 1,
+      "unassociated_attachments": 1,
+      "total_route_tables": 0,
+      "total_associations": 0,
+      "total_routes": 0,
+      "static_routes": 0,
+      "propagated_routes": 0,
+      "blackhole_routes": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "more_routes_without_a_token": {
+  "exit": 0,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [
+      {
+       "TransitGatewayId": "tgw-1",
+       "TransitGatewayArn": "arn:tgw-1",
+       "Description": "hub é",
+       "State": "available",
+       "OwnerId": "111122223333",
+       "attachments": [
+        {
+         "TransitGatewayAttachmentId": "att-1",
+         "Name": "att-1",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-1",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-b",
+         "AssociationState": "associated"
+        },
+        {
+         "TransitGatewayAttachmentId": "att-2",
+         "Name": "att-2",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-2",
+         "State": "available",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-3",
+         "Name": "att-3",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-3",
+         "State": "deleted",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-4",
+         "Name": "att-4",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-4",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-a",
+         "AssociationState": "associated"
+        }
+       ],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-b",
+         "Name": "n-rtb-b",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-1",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-1",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": "att-9",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-9",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": null,
+           "ResourceType": null,
+           "ResourceId": null,
+           "State": null
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "0.0.0.0/0",
+           "Type": "static",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          }
+         ],
+         "summary": {
+          "total_associations": 3,
+          "total_routes": 1,
+          "static_routes": 1,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        },
+        {
+         "TransitGatewayRouteTableId": "rtb-a",
+         "Name": null,
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-4",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-4",
+           "State": "associated"
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "10.4.0.0/16",
+           "Type": "propagated",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          }
+         ],
+         "summary": {
+          "total_associations": 1,
+          "total_routes": 1,
+          "static_routes": 0,
+          "propagated_routes": 1,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      },
+      {
+       "TransitGatewayId": "tgw-0",
+       "TransitGatewayArn": null,
+       "Description": "",
+       "State": null,
+       "OwnerId": null,
+       "attachments": [],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-c",
+         "Name": "n-rtb-c",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [],
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": 0,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_gateways": 2,
+      "total_attachments": 4,
+      "unassociated_attachments": 1,
+      "total_route_tables": 3,
+      "total_associations": 4,
+      "total_routes": 2,
+      "static_routes": 1,
+      "propagated_routes": 1,
+      "blackhole_routes": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "gateways_denied": {
+  "exit": 1,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [],
+     "summary": {
+      "total_gateways": 0,
+      "total_attachments": 0,
+      "unassociated_attachments": 0,
+      "total_route_tables": 0,
+      "total_associations": 0,
+      "total_routes": 0,
+      "static_routes": 0,
+      "propagated_routes": 0,
+      "blackhole_routes": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-transit-gateways failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "tables_denied": {
+  "exit": 1,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [
+      {
+       "TransitGatewayId": "tgw-1",
+       "TransitGatewayArn": "arn:tgw-1",
+       "Description": "hub é",
+       "State": "available",
+       "OwnerId": "111122223333",
+       "attachments": [
+        {
+         "TransitGatewayAttachmentId": "att-1",
+         "Name": "att-1",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-1",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-b",
+         "AssociationState": "associated"
+        },
+        {
+         "TransitGatewayAttachmentId": "att-2",
+         "Name": "att-2",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-2",
+         "State": "available",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-3",
+         "Name": "att-3",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-3",
+         "State": "deleted",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-4",
+         "Name": "att-4",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-4",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-a",
+         "AssociationState": "associated"
+        }
+       ],
+       "route_tables": []
+      },
+      {
+       "TransitGatewayId": "tgw-0",
+       "TransitGatewayArn": null,
+       "Description": "",
+       "State": null,
+       "OwnerId": null,
+       "attachments": [],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-c",
+         "Name": "n-rtb-c",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [],
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": 0,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_gateways": 2,
+      "total_attachments": 4,
+      "unassociated_attachments": 1,
+      "total_route_tables": 1,
+      "total_associations": 0,
+      "total_routes": 0,
+      "static_routes": 0,
+      "propagated_routes": 0,
+      "blackhole_routes": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-transit-gateway-route-tables (tgw-1) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "attachments_denied": {
+  "exit": 1,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [
+      {
+       "TransitGatewayId": "tgw-1",
+       "TransitGatewayArn": "arn:tgw-1",
+       "Description": "hub é",
+       "State": "available",
+       "OwnerId": "111122223333",
+       "attachments": null,
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-b",
+         "Name": "n-rtb-b",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-1",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-1",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": "att-9",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-9",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": null,
+           "ResourceType": null,
+           "ResourceId": null,
+           "State": null
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "0.0.0.0/0",
+           "Type": "static",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          },
+          {
+           "DestinationCidrBlock": "10.0.0.0/8",
+           "Type": "static",
+           "State": "blackhole",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          },
+          {
+           "DestinationCidrBlock": "10.1.0.0/16",
+           "Type": "propagated",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          },
+          {
+           "State": "blackhole"
+          }
+         ],
+         "summary": {
+          "total_associations": 3,
+          "total_routes": 4,
+          "static_routes": 2,
+          "propagated_routes": 1,
+          "blackhole_routes": 2
+         }
+        },
+        {
+         "TransitGatewayRouteTableId": "rtb-a",
+         "Name": null,
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-4",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-4",
+           "State": "associated"
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "10.4.0.0/16",
+           "Type": "propagated",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          }
+         ],
+         "summary": {
+          "total_associations": 1,
+          "total_routes": 1,
+          "static_routes": 0,
+          "propagated_routes": 1,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      },
+      {
+       "TransitGatewayId": "tgw-0",
+       "TransitGatewayArn": null,
+       "Description": "",
+       "State": null,
+       "OwnerId": null,
+       "attachments": [],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-c",
+         "Name": "n-rtb-c",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [],
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": 0,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_gateways": 2,
+      "total_attachments": null,
+      "unassociated_attachments": null,
+      "total_route_tables": 3,
+      "total_associations": 4,
+      "total_routes": 5,
+      "static_routes": 2,
+      "propagated_routes": 2,
+      "blackhole_routes": 2
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-transit-gateway-attachments (tgw-1) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "routes_denied": {
+  "exit": 1,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [
+      {
+       "TransitGatewayId": "tgw-1",
+       "TransitGatewayArn": "arn:tgw-1",
+       "Description": "hub é",
+       "State": "available",
+       "OwnerId": "111122223333",
+       "attachments": [
+        {
+         "TransitGatewayAttachmentId": "att-1",
+         "Name": "att-1",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-1",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-b",
+         "AssociationState": "associated"
+        },
+        {
+         "TransitGatewayAttachmentId": "att-2",
+         "Name": "att-2",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-2",
+         "State": "available",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-3",
+         "Name": "att-3",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-3",
+         "State": "deleted",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-4",
+         "Name": "att-4",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-4",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-a",
+         "AssociationState": "associated"
+        }
+       ],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-b",
+         "Name": "n-rtb-b",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-1",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-1",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": "att-9",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-9",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": null,
+           "ResourceType": null,
+           "ResourceId": null,
+           "State": null
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": 3,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        },
+        {
+         "TransitGatewayRouteTableId": "rtb-a",
+         "Name": null,
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-4",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-4",
+           "State": "associated"
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "10.4.0.0/16",
+           "Type": "propagated",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          }
+         ],
+         "summary": {
+          "total_associations": 1,
+          "total_routes": 1,
+          "static_routes": 0,
+          "propagated_routes": 1,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      },
+      {
+       "TransitGatewayId": "tgw-0",
+       "TransitGatewayArn": null,
+       "Description": "",
+       "State": null,
+       "OwnerId": null,
+       "attachments": [],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-c",
+         "Name": "n-rtb-c",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [],
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": 0,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_gateways": 2,
+      "total_attachments": 4,
+      "unassociated_attachments": 1,
+      "total_route_tables": 3,
+      "total_associations": 4,
+      "total_routes": 1,
+      "static_routes": 0,
+      "propagated_routes": 1,
+      "blackhole_routes": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 search-transit-gateway-routes (rtb-b) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "associations_denied": {
+  "exit": 1,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [
+      {
+       "TransitGatewayId": "tgw-1",
+       "TransitGatewayArn": "arn:tgw-1",
+       "Description": "hub é",
+       "State": "available",
+       "OwnerId": "111122223333",
+       "attachments": [
+        {
+         "TransitGatewayAttachmentId": "att-1",
+         "Name": "att-1",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-1",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-b",
+         "AssociationState": "associated"
+        },
+        {
+         "TransitGatewayAttachmentId": "att-2",
+         "Name": "att-2",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-2",
+         "State": "available",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-3",
+         "Name": "att-3",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-3",
+         "State": "deleted",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-4",
+         "Name": "att-4",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-4",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-a",
+         "AssociationState": "associated"
+        }
+       ],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-b",
+         "Name": "n-rtb-b",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": null,
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "0.0.0.0/0",
+           "Type": "static",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          },
+          {
+           "DestinationCidrBlock": "10.0.0.0/8",
+           "Type": "static",
+           "State": "blackhole",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          },
+          {
+           "DestinationCidrBlock": "10.1.0.0/16",
+           "Type": "propagated",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          },
+          {
+           "State": "blackhole"
+          }
+         ],
+         "summary": {
+          "total_associations": null,
+          "total_routes": 4,
+          "static_routes": 2,
+          "propagated_routes": 1,
+          "blackhole_routes": 2
+         }
+        },
+        {
+         "TransitGatewayRouteTableId": "rtb-a",
+         "Name": null,
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-4",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-4",
+           "State": "associated"
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "10.4.0.0/16",
+           "Type": "propagated",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          }
+         ],
+         "summary": {
+          "total_associations": 1,
+          "total_routes": 1,
+          "static_routes": 0,
+          "propagated_routes": 1,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      },
+      {
+       "TransitGatewayId": "tgw-0",
+       "TransitGatewayArn": null,
+       "Description": "",
+       "State": null,
+       "OwnerId": null,
+       "attachments": [],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-c",
+         "Name": "n-rtb-c",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [],
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": 0,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_gateways": 2,
+      "total_attachments": 4,
+      "unassociated_attachments": 1,
+      "total_route_tables": 3,
+      "total_associations": null,
+      "total_routes": 5,
+      "static_routes": 2,
+      "propagated_routes": 2,
+      "blackhole_routes": 2
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 get-transit-gateway-route-table-associations (rtb-b) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "later_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [
+      {
+       "TransitGatewayId": "tgw-1",
+       "TransitGatewayArn": "arn:tgw-1",
+       "Description": "hub é",
+       "State": "available",
+       "OwnerId": "111122223333",
+       "attachments": [
+        {
+         "TransitGatewayAttachmentId": "att-1",
+         "Name": "att-1",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-1",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-b",
+         "AssociationState": "associated"
+        },
+        {
+         "TransitGatewayAttachmentId": "att-2",
+         "Name": "att-2",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-2",
+         "State": "available",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-3",
+         "Name": "att-3",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-3",
+         "State": "deleted",
+         "AssociatedRouteTableId": null,
+         "AssociationState": null
+        },
+        {
+         "TransitGatewayAttachmentId": "att-4",
+         "Name": "att-4",
+         "ResourceOwnerId": "444455556666",
+         "ResourceType": "vpc",
+         "ResourceId": "vpc-att-4",
+         "State": "available",
+         "AssociatedRouteTableId": "rtb-a",
+         "AssociationState": "associated"
+        }
+       ],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-b",
+         "Name": "n-rtb-b",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-1",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-1",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": "att-9",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-9",
+           "State": "associated"
+          },
+          {
+           "TransitGatewayAttachmentId": null,
+           "ResourceType": null,
+           "ResourceId": null,
+           "State": null
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": 3,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        },
+        {
+         "TransitGatewayRouteTableId": "rtb-a",
+         "Name": null,
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [
+          {
+           "TransitGatewayAttachmentId": "att-4",
+           "ResourceType": "vpc",
+           "ResourceId": "vpc-att-4",
+           "State": "associated"
+          }
+         ],
+         "routes_truncated": false,
+         "routes": [
+          {
+           "DestinationCidrBlock": "10.4.0.0/16",
+           "Type": "propagated",
+           "State": "active",
+           "TransitGatewayAttachments": [
+            {
+             "TransitGatewayAttachmentId": "a",
+             "ResourceType": "vpc"
+            }
+           ]
+          }
+         ],
+         "summary": {
+          "total_associations": 1,
+          "total_routes": 1,
+          "static_routes": 0,
+          "propagated_routes": 1,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      },
+      {
+       "TransitGatewayId": "tgw-0",
+       "TransitGatewayArn": null,
+       "Description": "",
+       "State": null,
+       "OwnerId": null,
+       "attachments": [],
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-c",
+         "Name": "n-rtb-c",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": [],
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": 0,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_gateways": 2,
+      "total_attachments": 4,
+      "unassociated_attachments": 1,
+      "total_route_tables": 3,
+      "total_associations": 4,
+      "total_routes": 1,
+      "static_routes": 0,
+      "propagated_routes": 1,
+      "blackhole_routes": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ec2 search-transit-gateway-routes (rtb-b) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-0"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-a"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "all_denied_below": {
+  "exit": 1,
+  "files": {
+   "aws_transit_gateway_routes_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "transit_gateways": [
+      {
+       "TransitGatewayId": "tgw-1",
+       "TransitGatewayArn": "arn:tgw-1",
+       "Description": "hub é",
+       "State": "available",
+       "OwnerId": "111122223333",
+       "attachments": null,
+       "route_tables": [
+        {
+         "TransitGatewayRouteTableId": "rtb-b",
+         "Name": "n-rtb-b",
+         "State": "available",
+         "DefaultAssociationRouteTable": false,
+         "DefaultPropagationRouteTable": true,
+         "associations": null,
+         "routes_truncated": false,
+         "routes": [],
+         "summary": {
+          "total_associations": null,
+          "total_routes": 0,
+          "static_routes": 0,
+          "propagated_routes": 0,
+          "blackhole_routes": 0
+         }
+        }
+       ]
+      }
+     ],
+     "summary": {
+      "total_gateways": 1,
+      "total_attachments": null,
+      "unassociated_attachments": null,
+      "total_route_tables": 1,
+      "total_associations": null,
+      "total_routes": 0,
+      "static_routes": 0,
+      "propagated_routes": 0,
+      "blackhole_routes": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws ec2 describe-transit-gateway-attachments (tgw-1) failed; aws ec2 search-transit-gateway-routes (rtb-b) failed; aws ec2 get-transit-gateway-route-table-associations (rtb-b) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_transit_gateway_attachments",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateway_route_tables",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "transit-gateway-id",
+       "Values": [
+        "tgw-1"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_transit_gateways",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "ec2",
+    "get_transit_gateway_route_table_associations",
+    "us-gov-west-1",
+    {
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "ec2",
+    "search_transit_gateway_routes",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "state",
+       "Values": [
+        "active",
+        "blackhole"
+       ]
+      }
+     ],
+     "TransitGatewayRouteTableId": "rtb-b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

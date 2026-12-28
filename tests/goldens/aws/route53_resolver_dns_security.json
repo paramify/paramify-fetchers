@@ -1,0 +1,1887 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "OrphanedDnssecConfigs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "DnssecValidation": "ENABLED",
+      "DnsFirewall": {
+       "Associated": true,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "UPDATING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        },
+        {
+         "Id": "g-1",
+         "Name": "n-g-1",
+         "Priority": 0,
+         "Status": "COMPLETE",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "list",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": "NODATA",
+           "DomainListId": "l-1",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "threats"
+          },
+          {
+           "Name": "unknown",
+           "Priority": 0,
+           "Action": "ALERT",
+           "BlockResponse": null,
+           "DomainListId": "l-9",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          },
+          {
+           "Name": "no-name",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": "l-2",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": true,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-FAILED",
+         "Status": "FAILED",
+         "Error": "ACCESS_DENIED"
+        },
+        {
+         "ConfigId": "rqlc-ACTIVE",
+         "Status": "ACTIVE",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "DnssecValidation": "NOT_CONFIGURED",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "DELETING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-ACTION_NEEDED",
+         "Status": "ACTION_NEEDED",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-c",
+      "Name": "",
+      "Default": false,
+      "DnssecValidation": "USE_LOCAL_RESOURCE_SETTING",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": []
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": []
+      }
+     }
+    ],
+    "OrphanedDnssecConfigs": [
+     {
+      "Id": "2",
+      "ResourceId": "vpc-gone",
+      "ValidationStatus": "ENABLED"
+     },
+     {
+      "Id": "5",
+      "ResourceId": null,
+      "ValidationStatus": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-1"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-2"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-3"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "vpcs_with_nothing": {
+  "exit": 0,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "DnssecValidation": "NOT_CONFIGURED",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": []
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": []
+      }
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "DnssecValidation": "NOT_CONFIGURED",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": []
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": []
+      }
+     },
+     {
+      "Id": "vpc-c",
+      "Name": "",
+      "Default": false,
+      "DnssecValidation": "NOT_CONFIGURED",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": []
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": []
+      }
+     }
+    ],
+    "OrphanedDnssecConfigs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-1",
+      "Name": "",
+      "Default": null,
+      "DnssecValidation": "NOT_CONFIGURED",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": [
+        {
+         "Id": "g",
+         "Name": null,
+         "Priority": null,
+         "Status": null,
+         "MutationProtection": null,
+         "Rules": [
+          {
+           "Name": null,
+           "Priority": null,
+           "Action": null,
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": null
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": [
+        {
+         "ConfigId": null,
+         "Status": null,
+         "Error": null
+        }
+       ]
+      }
+     }
+    ],
+    "OrphanedDnssecConfigs": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "vpcs_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "OrphanedDnssecConfigs": null
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-vpcs failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-1"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-2"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-3"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "dnssec_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "DnssecValidation": null,
+      "DnsFirewall": {
+       "Associated": true,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "UPDATING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        },
+        {
+         "Id": "g-1",
+         "Name": "n-g-1",
+         "Priority": 0,
+         "Status": "COMPLETE",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "list",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": "NODATA",
+           "DomainListId": "l-1",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "threats"
+          },
+          {
+           "Name": "unknown",
+           "Priority": 0,
+           "Action": "ALERT",
+           "BlockResponse": null,
+           "DomainListId": "l-9",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          },
+          {
+           "Name": "no-name",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": "l-2",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": true,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-FAILED",
+         "Status": "FAILED",
+         "Error": "ACCESS_DENIED"
+        },
+        {
+         "ConfigId": "rqlc-ACTIVE",
+         "Status": "ACTIVE",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "DnssecValidation": null,
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "DELETING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-ACTION_NEEDED",
+         "Status": "ACTION_NEEDED",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-c",
+      "Name": "",
+      "Default": false,
+      "DnssecValidation": null,
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": []
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": []
+      }
+     }
+    ],
+    "OrphanedDnssecConfigs": null
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws route53resolver list-resolver-dnssec-configs failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-1"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-2"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-3"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "DnssecValidation": "ENABLED",
+      "DnsFirewall": {
+       "Associated": null,
+       "RuleGroups": null
+      },
+      "QueryLogging": {
+       "Enabled": true,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-FAILED",
+         "Status": "FAILED",
+         "Error": "ACCESS_DENIED"
+        },
+        {
+         "ConfigId": "rqlc-ACTIVE",
+         "Status": "ACTIVE",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "DnssecValidation": "NOT_CONFIGURED",
+      "DnsFirewall": {
+       "Associated": null,
+       "RuleGroups": null
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-ACTION_NEEDED",
+         "Status": "ACTION_NEEDED",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-c",
+      "Name": "",
+      "Default": false,
+      "DnssecValidation": "USE_LOCAL_RESOURCE_SETTING",
+      "DnsFirewall": {
+       "Associated": null,
+       "RuleGroups": null
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": []
+      }
+     }
+    ],
+    "OrphanedDnssecConfigs": [
+     {
+      "Id": "2",
+      "ResourceId": "vpc-gone",
+      "ValidationStatus": "ENABLED"
+     },
+     {
+      "Id": "5",
+      "ResourceId": null,
+      "ValidationStatus": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws route53resolver list-firewall-rule-group-associations failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "rules_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "DnssecValidation": "ENABLED",
+      "DnsFirewall": {
+       "Associated": true,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "UPDATING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        },
+        {
+         "Id": "g-1",
+         "Name": "n-g-1",
+         "Priority": 0,
+         "Status": "COMPLETE",
+         "MutationProtection": "DISABLED",
+         "Rules": null
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": true,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-FAILED",
+         "Status": "FAILED",
+         "Error": "ACCESS_DENIED"
+        },
+        {
+         "ConfigId": "rqlc-ACTIVE",
+         "Status": "ACTIVE",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "DnssecValidation": "NOT_CONFIGURED",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "DELETING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-ACTION_NEEDED",
+         "Status": "ACTION_NEEDED",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-c",
+      "Name": "",
+      "Default": false,
+      "DnssecValidation": "USE_LOCAL_RESOURCE_SETTING",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": []
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": []
+      }
+     }
+    ],
+    "OrphanedDnssecConfigs": [
+     {
+      "Id": "2",
+      "ResourceId": "vpc-gone",
+      "ValidationStatus": "ENABLED"
+     },
+     {
+      "Id": "5",
+      "ResourceId": null,
+      "ValidationStatus": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws route53resolver list-firewall-rules (g-1) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-1"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-2"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-3"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "DnssecValidation": "ENABLED",
+      "DnsFirewall": {
+       "Associated": true,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "UPDATING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        },
+        {
+         "Id": "g-1",
+         "Name": "n-g-1",
+         "Priority": 0,
+         "Status": "COMPLETE",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "list",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": "NODATA",
+           "DomainListId": "l-1",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          },
+          {
+           "Name": "unknown",
+           "Priority": 0,
+           "Action": "ALERT",
+           "BlockResponse": null,
+           "DomainListId": "l-9",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          },
+          {
+           "Name": "no-name",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": "l-2",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": true,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-FAILED",
+         "Status": "FAILED",
+         "Error": "ACCESS_DENIED"
+        },
+        {
+         "ConfigId": "rqlc-ACTIVE",
+         "Status": "ACTIVE",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "DnssecValidation": "NOT_CONFIGURED",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "DELETING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-ACTION_NEEDED",
+         "Status": "ACTION_NEEDED",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-c",
+      "Name": "",
+      "Default": false,
+      "DnssecValidation": "USE_LOCAL_RESOURCE_SETTING",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": []
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": []
+      }
+     }
+    ],
+    "OrphanedDnssecConfigs": [
+     {
+      "Id": "2",
+      "ResourceId": "vpc-gone",
+      "ValidationStatus": "ENABLED"
+     },
+     {
+      "Id": "5",
+      "ResourceId": null,
+      "ValidationStatus": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws route53resolver list-firewall-domain-lists failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-1"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-2"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-3"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "logs_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "DnssecValidation": "ENABLED",
+      "DnsFirewall": {
+       "Associated": true,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "UPDATING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        },
+        {
+         "Id": "g-1",
+         "Name": "n-g-1",
+         "Priority": 0,
+         "Status": "COMPLETE",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "list",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": "NODATA",
+           "DomainListId": "l-1",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "threats"
+          },
+          {
+           "Name": "unknown",
+           "Priority": 0,
+           "Action": "ALERT",
+           "BlockResponse": null,
+           "DomainListId": "l-9",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          },
+          {
+           "Name": "no-name",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": "l-2",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": null,
+       "Associations": null
+      }
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "DnssecValidation": "NOT_CONFIGURED",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "DELETING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": null,
+       "Associations": null
+      }
+     },
+     {
+      "Id": "vpc-c",
+      "Name": "",
+      "Default": false,
+      "DnssecValidation": "USE_LOCAL_RESOURCE_SETTING",
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": []
+      },
+      "QueryLogging": {
+       "Enabled": null,
+       "Associations": null
+      }
+     }
+    ],
+    "OrphanedDnssecConfigs": [
+     {
+      "Id": "2",
+      "ResourceId": "vpc-gone",
+      "ValidationStatus": "ENABLED"
+     },
+     {
+      "Id": "5",
+      "ResourceId": null,
+      "ValidationStatus": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws route53resolver list-resolver-query-log-config-associations failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-1"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-2"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-3"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Id": "vpc-b",
+      "Name": "prod é",
+      "Default": false,
+      "DnssecValidation": null,
+      "DnsFirewall": {
+       "Associated": true,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "UPDATING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        },
+        {
+         "Id": "g-1",
+         "Name": "n-g-1",
+         "Priority": 0,
+         "Status": "COMPLETE",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "list",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": "NODATA",
+           "DomainListId": "l-1",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "threats"
+          },
+          {
+           "Name": "unknown",
+           "Priority": 0,
+           "Action": "ALERT",
+           "BlockResponse": null,
+           "DomainListId": "l-9",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          },
+          {
+           "Name": "no-name",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": "l-2",
+           "FirewallThreatProtectionId": null,
+           "DnsThreatProtection": null,
+           "ConfidenceThreshold": null,
+           "DomainListName": "unknown"
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": true,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-FAILED",
+         "Status": "FAILED",
+         "Error": "ACCESS_DENIED"
+        },
+        {
+         "ConfigId": "rqlc-ACTIVE",
+         "Status": "ACTIVE",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-a",
+      "Name": "",
+      "Default": true,
+      "DnssecValidation": null,
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": [
+        {
+         "Id": "g-2",
+         "Name": "n-g-2",
+         "Priority": 0,
+         "Status": "DELETING",
+         "MutationProtection": "DISABLED",
+         "Rules": [
+          {
+           "Name": "advanced",
+           "Priority": 0,
+           "Action": "BLOCK",
+           "BlockResponse": null,
+           "DomainListId": null,
+           "FirewallThreatProtectionId": "t-1",
+           "DnsThreatProtection": "DGA",
+           "ConfidenceThreshold": "HIGH",
+           "DomainListName": null
+          }
+         ]
+        }
+       ]
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": [
+        {
+         "ConfigId": "rqlc-ACTION_NEEDED",
+         "Status": "ACTION_NEEDED",
+         "Error": "NONE"
+        }
+       ]
+      }
+     },
+     {
+      "Id": "vpc-c",
+      "Name": "",
+      "Default": false,
+      "DnssecValidation": null,
+      "DnsFirewall": {
+       "Associated": false,
+       "RuleGroups": []
+      },
+      "QueryLogging": {
+       "Enabled": false,
+       "Associations": []
+      }
+     }
+    ],
+    "OrphanedDnssecConfigs": null
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws route53resolver list-resolver-dnssec-configs failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-1"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-2"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rules",
+    "us-gov-west-1",
+    {
+     "FirewallRuleGroupId": "g-3"
+    }
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "all_denied": {
+  "exit": 1,
+  "files": {
+   "aws_route53_resolver_dns_security_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [],
+    "OrphanedDnssecConfigs": null
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "5 AWS API failure(s); first: aws ec2 describe-vpcs failed; aws route53resolver list-resolver-dnssec-configs failed; aws route53resolver list-firewall-rule-group-associations failed(+2 more)"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_vpcs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_domain_lists",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_firewall_rule_group_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_dnssec_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "route53resolver",
+    "list_resolver_query_log_config_associations",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

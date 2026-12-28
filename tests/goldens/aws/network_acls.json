@@ -1,0 +1,303 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_network_acls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_network_acls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_network_acls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "NetworkAclId": "acl-b",
+      "VpcId": "vpc-1",
+      "IsDefault": true,
+      "Entries": [
+       {
+        "RuleNumber": 100,
+        "Direction": "OUTBOUND",
+        "Protocol": "-1",
+        "RuleAction": "allow",
+        "FromPort": null,
+        "ToPort": null,
+        "CidrBlock": "0.0.0.0/0"
+       },
+       {
+        "RuleNumber": 90,
+        "Direction": "INBOUND",
+        "Protocol": "6",
+        "RuleAction": "deny",
+        "FromPort": 22,
+        "ToPort": 23,
+        "CidrBlock": "10.0.0.0/8"
+       }
+      ]
+     },
+     {
+      "NetworkAclId": "acl-none",
+      "VpcId": "vpc-1",
+      "IsDefault": false,
+      "Entries": []
+     },
+     {
+      "NetworkAclId": "acl-a",
+      "VpcId": "vpc-2é",
+      "IsDefault": false,
+      "Entries": [
+       {
+        "RuleNumber": 101,
+        "Direction": "INBOUND",
+        "Protocol": "17",
+        "RuleAction": "allow",
+        "FromPort": 0,
+        "ToPort": 0,
+        "CidrBlock": "::/0"
+       },
+       {
+        "RuleNumber": 0,
+        "Direction": "INBOUND",
+        "Protocol": "1",
+        "RuleAction": "allow",
+        "FromPort": null,
+        "ToPort": null,
+        "CidrBlock": ""
+       },
+       {
+        "RuleNumber": null,
+        "Direction": "INBOUND",
+        "Protocol": null,
+        "RuleAction": null,
+        "FromPort": null,
+        "ToPort": null,
+        "CidrBlock": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_network_acls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_network_acls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "NetworkAclId": "acl-1",
+      "VpcId": null,
+      "IsDefault": null,
+      "Entries": [
+       {
+        "RuleNumber": 5,
+        "Direction": "INBOUND",
+        "Protocol": null,
+        "RuleAction": null,
+        "FromPort": null,
+        "ToPort": null,
+        "CidrBlock": null
+       }
+      ]
+     },
+     {
+      "NetworkAclId": null,
+      "VpcId": null,
+      "IsDefault": null,
+      "Entries": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_network_acls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_network_acls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-network-acls (list) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_network_acls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_network_acls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-network-acls (list) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_network_acls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_network_acls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "NetworkAclId": "a",
+      "VpcId": "vpc-1",
+      "IsDefault": false,
+      "Entries": [
+       {
+        "RuleNumber": 90,
+        "Direction": "INBOUND",
+        "Protocol": "6",
+        "RuleAction": "deny",
+        "FromPort": 22,
+        "ToPort": 23,
+        "CidrBlock": "10.0.0.0/8"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_network_acls",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
