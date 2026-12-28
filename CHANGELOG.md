@@ -23,6 +23,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
+  DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
+  target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`
+  record for each vault with its lock settings, and a `Backup_Job` record for each backup job AWS Backup still lists
+  (the last 30 days, every state). A failed call sets `metadata.partial_failure` and adds an entry to
+  `metadata.api_failures`. The new permissions are listed under Changed.
 - **`web_tls_scan` 0.1.0: the TLS grade of each public host.** Scans every host in `WEB_TLS_SCAN_HOSTS` with
   the Qualys SSL Labs API v4 (`EVD-WEB-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
   known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
@@ -222,6 +228,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
+  `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
+  `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
+  fails the run without them.
 - **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher except
   `aws_backup_recovery_high_availability`, and each one gets a patch version. The file name, every key and value, the
   exit code and the failure code are unchanged. CI compares each fetcher with recordings of its bash version. Three
@@ -296,6 +306,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
+  never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
+  was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so
+  one fetcher took over 20 minutes and all seven over two hours. A connection now gets 30 seconds to open, TLS
+  handshake included (still 120 to answer). Once every attempt of one call has failed to open a connection (timed
+  out, refused, or the host name did not resolve), the fetcher's later calls fail at once as `target_unreachable`
+  without trying again. A connection that opened and then dropped is retried as before and does not stop later
+  calls. The evidence and exit code are unchanged. The new versions:
+  `splunk_alert_delivery`, `splunk_alert_rules`, `splunk_data_inputs`, `splunk_index_activity`,
+  `splunk_index_retention`, `splunk_log_source_freshness` and `splunk_role_index_access`, each 0.1.1.
 - **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
   one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
   `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks
