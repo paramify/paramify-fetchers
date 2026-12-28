@@ -92,11 +92,24 @@ def _reach(fetchers: List[Tuple[str, Path, str]], name: str) -> Set[str]:
     # Python imports, followed transitively (fetcher_run imports failure_rules and fetcher_status).
     ("datadog/agent_hosts", {"_lib/failure_rules.py", "_lib/fetcher_run.py", "_lib/fetcher_status.py",
                              "datadog/_shared/datadog_client.py", "datadog/_shared/datadog_paging.py"}),
-    # bash `source`, followed into aws.sh, which sources status.sh.
-    ("aws/s3_public_access_block", {"aws/_shared/aws.sh", "_lib/status.sh"}),
+    # bash `.` and `source`.
+    ("checkov/kubernetes", {"checkov/_shared/clone.sh", "_lib/status.sh"}),
 ])
 def test_reach_follows_imports_and_source(fetchers, fetcher: str, expected: set) -> None:
     assert _reach(fetchers, fetcher) == expected
+
+
+def test_reach_follows_source_through_a_shared_bash_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    files = {"demo/one/fetcher.sh": 'source "$(dirname "$0")/../_shared/demo.sh"\n',
+             "demo/_shared/demo.sh": 'source "$(dirname "${BASH_SOURCE[0]}")/../../_lib/status.sh"\n',
+             "_lib/status.sh": ""}
+    root = tmp_path.resolve()
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    monkeypatch.setattr(shared_code, "FETCHERS", root)
+    reached = shared_code.relative(shared_code.reached(root / "demo/one/fetcher.sh"))
+    assert reached == {"demo/_shared/demo.sh", "_lib/status.sh"}
 
 
 def test_order_puts_the_files_the_entry_calls_first(fetchers) -> None:

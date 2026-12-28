@@ -1,0 +1,528 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_s3_encryption_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "object": []
+     },
+     "summary": {
+      "total_storage": 0,
+      "encrypted_storage": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_s3_encryption_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "object": [
+       {
+        "name": "logs",
+        "type": "s3",
+        "encrypted": true,
+        "encryption_type": "AES256",
+        "kms_key_id": "None",
+        "bucket_key_enabled": false
+       },
+       {
+        "name": "app",
+        "type": "s3",
+        "encrypted": true,
+        "encryption_type": "aws:kms",
+        "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+        "bucket_key_enabled": true
+       },
+       {
+        "name": "backup",
+        "type": "s3",
+        "encrypted": true,
+        "encryption_type": "aws:kms:dsse",
+        "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+        "bucket_key_enabled": false
+       },
+       {
+        "name": "plain",
+        "type": "s3",
+        "encrypted": false,
+        "encryption_type": "None",
+        "kms_key_id": "None",
+        "bucket_key_enabled": false
+       }
+      ]
+     },
+     "summary": {
+      "total_storage": 4,
+      "encrypted_storage": 3,
+      "encryption_percentage": 75
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "app"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "backup"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "logs"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "plain"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bare_rules": {
+  "exit": 0,
+  "files": {
+   "aws_s3_encryption_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "object": [
+       {
+        "name": "no-rules",
+        "type": "s3",
+        "encrypted": true,
+        "encryption_type": "None",
+        "kms_key_id": "None",
+        "bucket_key_enabled": false
+       },
+       {
+        "name": "no-default",
+        "type": "s3",
+        "encrypted": true,
+        "encryption_type": "None",
+        "kms_key_id": "None",
+        "bucket_key_enabled": true
+       },
+       {
+        "name": "nothing",
+        "type": "s3",
+        "encrypted": false,
+        "encryption_type": "None",
+        "kms_key_id": "None",
+        "bucket_key_enabled": false
+       }
+      ]
+     },
+     "summary": {
+      "total_storage": 3,
+      "encrypted_storage": 2,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "no-default"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "no-rules"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "nothing"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bucket_denied": {
+  "exit": 0,
+  "files": {
+   "aws_s3_encryption_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "object": [
+       {
+        "name": "a",
+        "type": "s3",
+        "encrypted": true,
+        "encryption_type": "AES256",
+        "kms_key_id": "None",
+        "bucket_key_enabled": false
+       },
+       {
+        "name": "b",
+        "type": "s3",
+        "encrypted": false,
+        "encryption_type": "None",
+        "kms_key_id": "None",
+        "bucket_key_enabled": false
+       },
+       {
+        "name": "c",
+        "type": "s3",
+        "encrypted": true,
+        "encryption_type": "AES256",
+        "kms_key_id": "None",
+        "bucket_key_enabled": false
+       }
+      ]
+     },
+     "summary": {
+      "total_storage": 3,
+      "encrypted_storage": 2,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "a"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "b"
+    }
+   ],
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "c"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_s3_encryption_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-east-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "object": [
+       {
+        "name": "a",
+        "type": "s3",
+        "encrypted": true,
+        "encryption_type": "AES256",
+        "kms_key_id": "None",
+        "bucket_key_enabled": false
+       }
+      ]
+     },
+     "summary": {
+      "total_storage": 1,
+      "encrypted_storage": 1,
+      "encryption_percentage": 100
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-east-1",
+    {
+     "Bucket": "a"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-east-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-east-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_s3_encryption_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "object": []
+     },
+     "summary": {
+      "total_storage": 0,
+      "encrypted_storage": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws s3api list-buckets failed"
+  },
+  "requests": [
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_s3_encryption_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "storage_inventory": {
+      "object": []
+     },
+     "summary": {
+      "total_storage": 0,
+      "encrypted_storage": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws s3api list-buckets failed"
+  },
+  "requests": [
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_s3_encryption_status_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "storage_inventory": {
+      "object": [
+       {
+        "name": "b",
+        "type": "s3",
+        "encrypted": false,
+        "encryption_type": "None",
+        "kms_key_id": "None",
+        "bucket_key_enabled": false
+       }
+      ]
+     },
+     "summary": {
+      "total_storage": 1,
+      "encrypted_storage": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "s3",
+    "get_bucket_encryption",
+    "us-gov-west-1",
+    {
+     "Bucket": "b"
+    }
+   ],
+   [
+    "s3",
+    "list_buckets",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

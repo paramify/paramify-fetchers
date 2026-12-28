@@ -1,0 +1,414 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_sns_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "topics": [],
+     "summary": {
+      "total_topics": 0,
+      "encrypted_topics": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_sns_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "topics": [],
+     "summary": {
+      "total_topics": 0,
+      "encrypted_topics": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_sns_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "topics": [
+      {
+       "name": "orders",
+       "arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:orders",
+       "encrypted": true,
+       "kms_master_key_id": "alias/aws/sns"
+      },
+      {
+       "name": "alerts",
+       "arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:alerts",
+       "encrypted": false,
+       "kms_master_key_id": "None"
+      },
+      {
+       "name": "audit.fifo",
+       "arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:audit.fifo",
+       "encrypted": true,
+       "kms_master_key_id": "1234abcd-example"
+      },
+      {
+       "name": "blank",
+       "arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:blank",
+       "encrypted": true,
+       "kms_master_key_id": ""
+      }
+     ],
+     "summary": {
+      "total_topics": 4,
+      "encrypted_topics": 3,
+      "encryption_percentage": 75
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:alerts"
+    }
+   ],
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:audit.fifo"
+    }
+   ],
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:blank"
+    }
+   ],
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:orders"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "attributes_missing": {
+  "exit": 0,
+  "files": {
+   "aws_sns_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "topics": [
+      {
+       "name": "a",
+       "arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:a",
+       "encrypted": false,
+       "kms_master_key_id": "None"
+      },
+      {
+       "name": "b",
+       "arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:b",
+       "encrypted": false,
+       "kms_master_key_id": "None"
+      },
+      {
+       "name": "c",
+       "arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:c",
+       "encrypted": true,
+       "kms_master_key_id": "alias/key"
+      }
+     ],
+     "summary": {
+      "total_topics": 3,
+      "encrypted_topics": 1,
+      "encryption_percentage": 33
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:a"
+    }
+   ],
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:b"
+    }
+   ],
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:c"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "topic_denied": {
+  "exit": 1,
+  "files": {
+   "aws_sns_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "topics": [
+      {
+       "name": "a",
+       "arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:a",
+       "encrypted": true,
+       "kms_master_key_id": "alias/key"
+      },
+      {
+       "name": "c",
+       "arn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:c",
+       "encrypted": true,
+       "kms_master_key_id": "alias/key"
+      }
+     ],
+     "summary": {
+      "total_topics": 3,
+      "encrypted_topics": 2,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sns get-topic-attributes (arn:aws-us-gov:sns:us-gov-west-1:111122223333:b) failed"
+  },
+  "requests": [
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:a"
+    }
+   ],
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:b"
+    }
+   ],
+   [
+    "sns",
+    "get_topic_attributes",
+    "us-gov-west-1",
+    {
+     "TopicArn": "arn:aws-us-gov:sns:us-gov-west-1:111122223333:c"
+    }
+   ],
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_sns_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "topics": [],
+     "summary": {
+      "total_topics": 0,
+      "encrypted_topics": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sns list-topics (list) failed"
+  },
+  "requests": [
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_sns_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "topics": [],
+     "summary": {
+      "total_topics": 0,
+      "encrypted_topics": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws sns list-topics (list) failed"
+  },
+  "requests": [
+   [
+    "sns",
+    "list_topics",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

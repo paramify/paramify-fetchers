@@ -1,0 +1,677 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_sagemaker_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "notebook_instances": [],
+     "training_jobs": [],
+     "endpoint_configs": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sagemaker",
+    "list_endpoint_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_notebook_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_training_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_lists": {
+  "exit": 0,
+  "files": {
+   "aws_sagemaker_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "notebook_instances": [],
+     "training_jobs": [],
+     "endpoint_configs": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sagemaker",
+    "list_endpoint_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_notebook_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_training_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_sagemaker_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "notebook_instances": [
+      {
+       "name": "nb-2",
+       "type": "notebook_instance",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:notebook-instance/nb-2",
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+       "volume_encrypted": true
+      },
+      {
+       "name": "nb-1",
+       "type": "notebook_instance",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:notebook-instance/nb-1",
+       "kms_key_id": "None",
+       "volume_encrypted": false
+      },
+      {
+       "name": "nb-3",
+       "type": "notebook_instance",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:notebook-instance/nb-3",
+       "kms_key_id": "",
+       "volume_encrypted": true
+      }
+     ],
+     "training_jobs": [
+      {
+       "name": "job-1",
+       "type": "training_job",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:training-job/job-1",
+       "volume_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+       "volume_encrypted": true,
+       "inter_container_encryption": true
+      },
+      {
+       "name": "job-2",
+       "type": "training_job",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:training-job/job-2",
+       "volume_kms_key_id": "None",
+       "volume_encrypted": false,
+       "inter_container_encryption": false
+      },
+      {
+       "name": "job-0",
+       "type": "training_job",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:training-job/job-0",
+       "volume_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+       "volume_encrypted": true,
+       "inter_container_encryption": false
+      },
+      {
+       "name": "job-3",
+       "type": "training_job",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:training-job/job-3",
+       "volume_kms_key_id": "",
+       "volume_encrypted": true,
+       "inter_container_encryption": false
+      }
+     ],
+     "endpoint_configs": [
+      {
+       "name": "ec-1",
+       "type": "endpoint_config",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:endpoint-config/ec-1",
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+       "volume_encrypted": true
+      },
+      {
+       "name": "ec-0",
+       "type": "endpoint_config",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:endpoint-config/ec-0",
+       "kms_key_id": "None",
+       "volume_encrypted": false
+      },
+      {
+       "name": "ec-2",
+       "type": "endpoint_config",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:endpoint-config/ec-2",
+       "kms_key_id": "",
+       "volume_encrypted": true
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sagemaker",
+    "describe_endpoint_config",
+    "us-gov-west-1",
+    {
+     "EndpointConfigName": "ec-0"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_endpoint_config",
+    "us-gov-west-1",
+    {
+     "EndpointConfigName": "ec-1"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_endpoint_config",
+    "us-gov-west-1",
+    {
+     "EndpointConfigName": "ec-2"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_notebook_instance",
+    "us-gov-west-1",
+    {
+     "NotebookInstanceName": "nb-1"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_notebook_instance",
+    "us-gov-west-1",
+    {
+     "NotebookInstanceName": "nb-2"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_notebook_instance",
+    "us-gov-west-1",
+    {
+     "NotebookInstanceName": "nb-3"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_training_job",
+    "us-gov-west-1",
+    {
+     "TrainingJobName": "job-0"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_training_job",
+    "us-gov-west-1",
+    {
+     "TrainingJobName": "job-1"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_training_job",
+    "us-gov-west-1",
+    {
+     "TrainingJobName": "job-2"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_training_job",
+    "us-gov-west-1",
+    {
+     "TrainingJobName": "job-3"
+    }
+   ],
+   [
+    "sagemaker",
+    "list_endpoint_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_notebook_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_training_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_sagemaker_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "notebook_instances": [],
+     "training_jobs": [
+      {
+       "name": "bare",
+       "type": "training_job",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:training-job/bare",
+       "volume_kms_key_id": "None",
+       "volume_encrypted": false,
+       "inter_container_encryption": false
+      }
+     ],
+     "endpoint_configs": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sagemaker",
+    "describe_training_job",
+    "us-gov-west-1",
+    {
+     "TrainingJobName": "bare"
+    }
+   ],
+   [
+    "sagemaker",
+    "list_endpoint_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_notebook_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_training_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "items_denied": {
+  "exit": 1,
+  "files": {
+   "aws_sagemaker_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "notebook_instances": [
+      {
+       "name": "nb-2",
+       "type": "notebook_instance",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:notebook-instance/nb-2",
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+       "volume_encrypted": true
+      }
+     ],
+     "training_jobs": [
+      {
+       "name": "job-1",
+       "type": "training_job",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:training-job/job-1",
+       "volume_kms_key_id": "None",
+       "volume_encrypted": false,
+       "inter_container_encryption": false
+      }
+     ],
+     "endpoint_configs": [
+      {
+       "name": "ec-2",
+       "type": "endpoint_config",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:endpoint-config/ec-2",
+       "kms_key_id": "None",
+       "volume_encrypted": false
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws sagemaker describe-notebook-instance (nb-1) failed; aws sagemaker describe-training-job (job-2) failed; aws sagemaker describe-endpoint-config (ec-1) failed"
+  },
+  "requests": [
+   [
+    "sagemaker",
+    "describe_endpoint_config",
+    "us-gov-west-1",
+    {
+     "EndpointConfigName": "ec-1"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_endpoint_config",
+    "us-gov-west-1",
+    {
+     "EndpointConfigName": "ec-2"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_notebook_instance",
+    "us-gov-west-1",
+    {
+     "NotebookInstanceName": "nb-1"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_notebook_instance",
+    "us-gov-west-1",
+    {
+     "NotebookInstanceName": "nb-2"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_training_job",
+    "us-gov-west-1",
+    {
+     "TrainingJobName": "job-1"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_training_job",
+    "us-gov-west-1",
+    {
+     "TrainingJobName": "job-2"
+    }
+   ],
+   [
+    "sagemaker",
+    "list_endpoint_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_notebook_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_training_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "item_answers_nothing": {
+  "exit": 1,
+  "files": {
+   "aws_sagemaker_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "notebook_instances": [],
+     "training_jobs": [],
+     "endpoint_configs": []
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "3 AWS API failure(s); first: aws sagemaker describe-notebook-instance (nb) failed; aws sagemaker describe-training-job (job) failed; aws sagemaker describe-endpoint-config (ec) failed"
+  },
+  "requests": [
+   [
+    "sagemaker",
+    "describe_endpoint_config",
+    "us-gov-west-1",
+    {
+     "EndpointConfigName": "ec"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_notebook_instance",
+    "us-gov-west-1",
+    {
+     "NotebookInstanceName": "nb"
+    }
+   ],
+   [
+    "sagemaker",
+    "describe_training_job",
+    "us-gov-west-1",
+    {
+     "TrainingJobName": "job"
+    }
+   ],
+   [
+    "sagemaker",
+    "list_endpoint_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_notebook_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_training_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_denied": {
+  "exit": 1,
+  "files": {
+   "aws_sagemaker_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "notebook_instances": [],
+     "training_jobs": [],
+     "endpoint_configs": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws sagemaker list-notebook-instances (list) failed; aws sagemaker list-training-jobs (list) failed; aws sagemaker list-endpoint-configs (list) failed"
+  },
+  "requests": [
+   [
+    "sagemaker",
+    "list_endpoint_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_notebook_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_training_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "jobs_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_sagemaker_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "notebook_instances": [],
+     "training_jobs": [],
+     "endpoint_configs": [
+      {
+       "name": "ec",
+       "type": "endpoint_config",
+       "arn": "arn:aws-us-gov:sagemaker:us-gov-west-1:111122223333:endpoint-config/ec",
+       "kms_key_id": "None",
+       "volume_encrypted": false
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws sagemaker list-training-jobs (list) failed"
+  },
+  "requests": [
+   [
+    "sagemaker",
+    "describe_endpoint_config",
+    "us-gov-west-1",
+    {
+     "EndpointConfigName": "ec"
+    }
+   ],
+   [
+    "sagemaker",
+    "list_endpoint_configs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_notebook_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sagemaker",
+    "list_training_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

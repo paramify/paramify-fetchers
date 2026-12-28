@@ -1,0 +1,432 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_ebs_snapshot_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_volumes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_ebs_snapshot_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "VolumeId": "vol-2",
+      "Encrypted": false,
+      "HasSnapshot": true,
+      "Snapshots": [
+       {
+        "SnapshotId": "snap-2",
+        "VolumeId": "vol-2",
+        "Encrypted": false,
+        "StartTime": "2026-01-02T03:04:05.678000+00:00",
+        "Public": true
+       }
+      ]
+     },
+     {
+      "VolumeId": "vol-1",
+      "Encrypted": true,
+      "HasSnapshot": true,
+      "Snapshots": [
+       {
+        "SnapshotId": "snap-3",
+        "VolumeId": "vol-1",
+        "Encrypted": true,
+        "StartTime": "2026-01-02T03:04:05.678000+00:00",
+        "Public": false
+       },
+       {
+        "SnapshotId": "snap-1",
+        "VolumeId": "vol-1",
+        "Encrypted": false,
+        "StartTime": "2026-01-02T03:04:05.678000+00:00",
+        "Public": false
+       }
+      ]
+     },
+     {
+      "VolumeId": "vol-0",
+      "Encrypted": true,
+      "HasSnapshot": false,
+      "Snapshots": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ],
+     "RestorableByUserIds": [
+      "all"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_volumes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_ebs_snapshot_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "VolumeId": "vol-1",
+      "Encrypted": null,
+      "HasSnapshot": true,
+      "Snapshots": [
+       {
+        "SnapshotId": "snap-1",
+        "VolumeId": "vol-1",
+        "Encrypted": null,
+        "StartTime": null,
+        "Public": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ],
+     "RestorableByUserIds": [
+      "all"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_volumes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "snapshots_denied": {
+  "exit": 1,
+  "files": {
+   "aws_ebs_snapshot_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "VolumeId": "vol-1",
+      "Encrypted": true,
+      "HasSnapshot": false,
+      "Snapshots": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-snapshots failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_volumes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "public_denied": {
+  "exit": 1,
+  "files": {
+   "aws_ebs_snapshot_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "VolumeId": "vol-1",
+      "Encrypted": true,
+      "HasSnapshot": true,
+      "Snapshots": [
+       {
+        "SnapshotId": "snap-1",
+        "VolumeId": "vol-1",
+        "Encrypted": true,
+        "StartTime": "2026-01-02T03:04:05.678000+00:00",
+        "Public": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-snapshots (public) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ],
+     "RestorableByUserIds": [
+      "all"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_volumes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "volumes_denied": {
+  "exit": 1,
+  "files": {
+   "aws_ebs_snapshot_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-volumes failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ],
+     "RestorableByUserIds": [
+      "all"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_volumes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_pages_fail": {
+  "exit": 1,
+  "files": {
+   "aws_ebs_snapshot_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "2 AWS API failure(s); first: aws ec2 describe-snapshots failed; aws ec2 describe-volumes failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_snapshots",
+    "us-gov-west-1",
+    {
+     "OwnerIds": [
+      "self"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_volumes",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

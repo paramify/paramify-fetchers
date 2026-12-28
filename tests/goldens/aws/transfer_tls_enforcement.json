@@ -1,0 +1,407 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_transfer_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "transfer",
+    "list_servers",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_transfer_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "transfer",
+    "list_servers",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_transfer_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:transfer:us-gov-west-1:111122223333:server/s-0123456789abcdef2",
+      "id": "s-0123456789abcdef2",
+      "protocols": [
+       "FTPS",
+       "AS2",
+       "FTP"
+      ],
+      "security_policy_name": "TransferSecurityPolicy-2018-11",
+      "endpoint_type": "VPC",
+      "state": "OFFLINE"
+     },
+     {
+      "arn": "arn:aws-us-gov:transfer:us-gov-west-1:111122223333:server/s-0123456789abcdef1",
+      "id": "s-0123456789abcdef1",
+      "protocols": [
+       "SFTP"
+      ],
+      "security_policy_name": "TransferSecurityPolicy-FIPS-2024-01",
+      "endpoint_type": "PUBLIC",
+      "state": "ONLINE"
+     },
+     {
+      "arn": "arn:aws-us-gov:transfer:us-gov-west-1:111122223333:server/s-0123456789abcdef3",
+      "id": "s-0123456789abcdef3",
+      "protocols": [],
+      "security_policy_name": "",
+      "endpoint_type": "VPC_ENDPOINT",
+      "state": "STARTING"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef1"
+    }
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef2"
+    }
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef3"
+    }
+   ],
+   [
+    "transfer",
+    "list_servers",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_transfer_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:transfer:us-gov-west-1:111122223333:server/s-0123456789abcdef1",
+      "id": "s-0123456789abcdef1",
+      "protocols": null,
+      "security_policy_name": null,
+      "endpoint_type": null,
+      "state": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef1"
+    }
+   ],
+   [
+    "transfer",
+    "list_servers",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "server_denied": {
+  "exit": 1,
+  "files": {
+   "aws_transfer_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "arn": "arn:aws-us-gov:transfer:us-gov-west-1:111122223333:server/s-0123456789abcdef1",
+      "id": "s-0123456789abcdef1",
+      "protocols": null,
+      "security_policy_name": null,
+      "endpoint_type": null,
+      "state": "ONLINE"
+     },
+     {
+      "arn": "arn:aws-us-gov:transfer:us-gov-west-1:111122223333:server/s-0123456789abcdef3",
+      "id": "s-0123456789abcdef3",
+      "protocols": null,
+      "security_policy_name": null,
+      "endpoint_type": null,
+      "state": "ONLINE"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws transfer describe-server (s-0123456789abcdef2) failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef1"
+    }
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef2"
+    }
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef3"
+    }
+   ],
+   [
+    "transfer",
+    "list_servers",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_server_denied": {
+  "exit": 1,
+  "files": {
+   "aws_transfer_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws transfer describe-server (s-0123456789abcdef1) failed; aws transfer describe-server (s-0123456789abcdef2) failed; aws transfer describe-server (s-0123456789abcdef3) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef1"
+    }
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef2"
+    }
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef3"
+    }
+   ],
+   [
+    "transfer",
+    "describe_server",
+    "us-gov-west-1",
+    {
+     "ServerId": "s-0123456789abcdef4"
+    }
+   ],
+   [
+    "transfer",
+    "list_servers",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_transfer_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws transfer list-servers failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "transfer",
+    "list_servers",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_transfer_tls_enforcement_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws transfer list-servers failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "transfer",
+    "list_servers",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
