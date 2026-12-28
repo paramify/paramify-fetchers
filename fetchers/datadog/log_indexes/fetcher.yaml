@@ -45,6 +45,7 @@ secrets:
 
 ksis:
   - KSI-MLA-LET
+  - KSI-MLA-OSM   # how long audit logs are kept
 
 evidence_set:
   reference_id: EVD-DD-LOG-INDEXES

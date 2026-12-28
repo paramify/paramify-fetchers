@@ -63,6 +63,7 @@ secrets:
     set https://api.datadoghq.com for commercial US1, or your site's API host.
 
 ksis:
+  - KSI-IAM-ELP   # which application keys carry every permission their owner has
   - KSI-IAM-SNU   # keys and service accounts: who owns them, what they can do
   - KSI-SVC-ASM   # key age and last use, for rotation
 

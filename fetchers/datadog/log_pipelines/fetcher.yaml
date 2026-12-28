@@ -33,6 +33,7 @@ secrets:
 
 ksis:
   - KSI-MLA-LET
+  - KSI-SVC-SIN   # whether a step removes an attribute from the logs
 
 evidence_set:
   reference_id: EVD-DD-LOG-PIPELINES
