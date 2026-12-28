@@ -16,8 +16,12 @@ non-interactive sign-in.
 `KUBERNETES_EXCLUDED_NAMESPACES` (default `kube-system,kube-public,kube-node-lease`) leaves out the cluster's own
 workloads; set it to an empty value to include every namespace.
 
-For `kubernetes_workload_resilience`, give the identity this read-only access and nothing else. It reads no secrets,
-can't exec into pods and writes nothing. Change the subject to your user, group or service account.
+For `kubernetes_workload_resilience`, give the identity this read-only access and nothing else. It reads no Secret or
+ConfigMap, can't exec into pods and writes nothing. Change the subject to your user, group or service account.
+
+Version 0.2.0 added `persistentvolumeclaims` to this role. Without it, the run still writes all the other evidence, but
+the claim fields are `null`, `metadata.api_failures` names the missing permission, and the run fails as
+`not_authorized`.
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -34,7 +38,7 @@ rules:
   resources: [horizontalpodautoscalers]
   verbs: [list]
 - apiGroups: [""]
-  resources: [pods, nodes]
+  resources: [pods, nodes, persistentvolumeclaims]
   verbs: [list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -1,8 +1,8 @@
 {
   "sample_schema_version": "1.0",
   "fetcher_name": "aws_backup_validation",
-  "fetcher_version": "0.2.0",
-  "source": "live",
+  "fetcher_version": "0.3.0",
+  "source": "synthetic",
   "captured_on": "2026-09-28",
   "reviewed": false,
   "collections": [
@@ -45,6 +45,140 @@
         "Destination": 1,
         "DeleteMarkerReplication": 1
       }
+    },
+    {
+      "path": "backup_plans[]",
+      "records": 2,
+      "fields": {
+        "BackupPlanId": 2,
+        "BackupPlanArn": 2,
+        "BackupPlanName": 2,
+        "CreationDate": 2,
+        "LastExecutionDate": 1,
+        "Rules": 1,
+        "Selections": 1
+      }
+    },
+    {
+      "path": "backup_plans[].Rules[]",
+      "records": 2,
+      "fields": {
+        "RuleId": 2,
+        "RuleName": 2,
+        "ScheduleExpression": 2,
+        "ScheduleExpressionTimezone": 1,
+        "TargetBackupVaultName": 2,
+        "TargetLogicallyAirGappedBackupVaultArn": 0,
+        "StartWindowMinutes": 1,
+        "CompletionWindowMinutes": 1,
+        "Lifecycle": 2,
+        "EnableContinuousBackup": 2,
+        "CopyActions": 1
+      }
+    },
+    {
+      "path": "backup_plans[].Rules[].CopyActions[]",
+      "records": 1,
+      "fields": {
+        "DestinationBackupVaultArn": 1,
+        "Lifecycle": 1
+      }
+    },
+    {
+      "path": "backup_plans[].Selections[]",
+      "records": 2,
+      "fields": {
+        "SelectionId": 2,
+        "SelectionName": 2,
+        "IamRoleArn": 2,
+        "Resources": 2,
+        "NotResources": 1,
+        "ListOfTags": 1,
+        "Conditions": 2
+      }
+    },
+    {
+      "path": "backup_plans[].Selections[].ListOfTags[]",
+      "records": 1,
+      "fields": {
+        "ConditionType": 1,
+        "ConditionKey": 1,
+        "ConditionValue": 1
+      }
+    },
+    {
+      "path": "backup_plans[].Selections[].Conditions.StringEquals[]",
+      "records": 1,
+      "fields": {
+        "ConditionKey": 1,
+        "ConditionValue": 1
+      }
+    },
+    {
+      "path": "restore_testing_plans[]",
+      "records": 1,
+      "fields": {
+        "RestoreTestingPlanArn": 1,
+        "RestoreTestingPlanName": 1,
+        "ScheduleExpression": 1,
+        "ScheduleExpressionTimezone": 1,
+        "StartWindowHours": 1,
+        "CreationTime": 1,
+        "LastExecutionTime": 1,
+        "LastUpdateTime": 0,
+        "RecoveryPointSelection": 1,
+        "Selections": 1
+      }
+    },
+    {
+      "path": "restore_testing_plans[].Selections[]",
+      "records": 1,
+      "fields": {
+        "RestoreTestingSelectionName": 1,
+        "ProtectedResourceType": 1,
+        "ValidationWindowHours": 1,
+        "IamRoleArn": 1,
+        "CreationTime": 1
+      }
+    },
+    {
+      "path": "restore_jobs[]",
+      "records": 2,
+      "fields": {
+        "RestoreJobId": 2,
+        "Status": 2,
+        "StatusMessage": 0,
+        "ResourceType": 2,
+        "SourceResourceArn": 2,
+        "RecoveryPointArn": 2,
+        "RecoveryPointCreationDate": 2,
+        "CreationDate": 2,
+        "CompletionDate": 1,
+        "DurationSeconds": 1,
+        "ValidationStatus": 1,
+        "RestoreTestingPlanArn": 1,
+        "IsParent": 2,
+        "ParentJobId": 0
+      }
+    },
+    {
+      "path": "unsuccessful_backup_jobs[]",
+      "records": 3,
+      "fields": {
+        "BackupJobId": 3,
+        "State": 3,
+        "StatusMessage": 3,
+        "MessageCategory": 3,
+        "ResourceArn": 3,
+        "ResourceType": 3,
+        "BackupVaultName": 3,
+        "CreationDate": 3,
+        "CompletionDate": 0,
+        "BackupPlanId": 3,
+        "BackupRuleId": 3,
+        "IsParent": 3,
+        "ParentJobId": 0
+      }
     }
   ],
   "payload": {
@@ -53,7 +187,13 @@
       "region": "us-east-2",
       "datetime": "2026-09-28T17:10:56Z",
       "account_id": "111111111111",
-      "arn": "arn:aws:iam::111111111111:user/user1@example.com"
+      "arn": "arn:aws:iam::111111111111:user/user1@example.com",
+      "lookback_days": 30,
+      "restore_jobs_since": "2026-08-29T17:10:56Z",
+      "backup_jobs_since": "2026-08-29T17:10:56Z",
+      "backup_job_history_limit_days": 30,
+      "partial_failure": false,
+      "api_failures": []
     },
     "results": [
       {
@@ -133,7 +273,150 @@
         "with_encryption": 6,
         "total": 6
       },
-      "backup_vaults": 1
-    }
+      "backup_vaults": 1,
+      "backup_plans": 2,
+      "restore_testing_plans": 1,
+      "restore_jobs": {
+        "completed": 1,
+        "started_by_restore_testing": 1,
+        "total": 2
+      },
+      "unsuccessful_backup_jobs": 3
+    },
+    "backup_plans": [
+      {
+        "BackupPlanId": "plan-1",
+        "BackupPlanArn": "arn:aws:backup:us-east-2:111111111111:plan:plan-1",
+        "BackupPlanName": "example-daily",
+        "CreationDate": "2026-06-30T10:10:55-07:00",
+        "LastExecutionDate": "2026-09-28T05:10:55-07:00",
+        "Rules": [
+          {
+            "RuleId": "rule-1",
+            "RuleName": "daily",
+            "ScheduleExpression": "cron(0 5 ? * * *)",
+            "ScheduleExpressionTimezone": "Etc/UTC",
+            "TargetBackupVaultName": "example-vault",
+            "TargetLogicallyAirGappedBackupVaultArn": null,
+            "StartWindowMinutes": 60,
+            "CompletionWindowMinutes": 180,
+            "Lifecycle": {
+              "DeleteAfterDays": 365,
+              "MoveToColdStorageAfterDays": 30,
+              "DeleteAfterEvent": null
+            },
+            "EnableContinuousBackup": true,
+            "CopyActions": [
+              {
+                "DestinationBackupVaultArn": "arn:aws:backup:us-east-2:111111111111:backup-vault:example-copy-vault",
+                "Lifecycle": {
+                  "DeleteAfterDays": 90,
+                  "MoveToColdStorageAfterDays": null,
+                  "DeleteAfterEvent": null
+                }
+              }
+            ]
+          }
+        ],
+        "Selections": [
+          {
+            "SelectionId": "sel-2",
+            "SelectionName": "tagged",
+            "IamRoleArn": "arn:aws:iam::111111111111:role/example-backup-role",
+            "Resources": [
+              "*"
+            ],
+            "NotResources": [],
+            "ListOfTags": [
+              {
+                "ConditionType": "STRINGEQUALS",
+                "ConditionKey": "backup",
+                "ConditionValue": "daily"
+              }
+            ],
+            "Conditions": {
+              "StringEquals": [
+                {
+                  "ConditionKey": "aws:ResourceTag/tier",
+                  "ConditionValue": "prod"
+                }
+              ],
+              "StringNotEquals": [],
+              "StringLike": [],
+              "StringNotLike": []
+            }
+          }
+        ]
+      }
+    ],
+    "restore_testing_status": "read",
+    "restore_testing_error": null,
+    "restore_testing_plans": [
+      {
+        "RestoreTestingPlanArn": "arn:aws:backup:us-east-2:111111111111:restore-testing-plan:example_weekly-1",
+        "RestoreTestingPlanName": "example_weekly",
+        "ScheduleExpression": "cron(0 5 ? * SUN *)",
+        "ScheduleExpressionTimezone": "Etc/UTC",
+        "StartWindowHours": 24,
+        "CreationTime": "2026-06-30T10:10:55-07:00",
+        "LastExecutionTime": "2026-09-26T10:10:55-07:00",
+        "LastUpdateTime": null,
+        "RecoveryPointSelection": {
+          "Algorithm": "LATEST_WITHIN_WINDOW",
+          "RecoveryPointTypes": [
+            "SNAPSHOT"
+          ],
+          "SelectionWindowDays": 30,
+          "IncludeVaults": [
+            "*"
+          ],
+          "ExcludeVaults": []
+        },
+        "Selections": [
+          {
+            "RestoreTestingSelectionName": "databases",
+            "ProtectedResourceType": "RDS",
+            "ValidationWindowHours": 4,
+            "IamRoleArn": "arn:aws:iam::111111111111:role/example-backup-role",
+            "CreationTime": "2026-06-30T10:10:55-07:00"
+          }
+        ]
+      }
+    ],
+    "restore_jobs": [
+      {
+        "RestoreJobId": "restore-1",
+        "Status": "COMPLETED",
+        "StatusMessage": null,
+        "ResourceType": "RDS",
+        "SourceResourceArn": "arn:aws:rds:us-east-2:111111111111:db:example-db",
+        "RecoveryPointArn": "arn:aws:rds:us-east-2:111111111111:snapshot:awsbackup:job-1",
+        "RecoveryPointCreationDate": "2026-09-25T10:10:55-07:00",
+        "CreationDate": "2026-09-26T10:10:55.250000-07:00",
+        "CompletionDate": "2026-09-26T17:35:55.600000+00:00",
+        "DurationSeconds": 1500,
+        "ValidationStatus": "SUCCESSFUL",
+        "RestoreTestingPlanArn": "arn:aws:backup:us-east-2:111111111111:restore-testing-plan:example_weekly-1",
+        "IsParent": false,
+        "ParentJobId": null
+      }
+    ],
+    "unsuccessful_backup_jobs": [
+      {
+        "BackupJobId": "job-1",
+        "State": "FAILED",
+        "StatusMessage": "Insufficient privileges",
+        "MessageCategory": "FAILURE",
+        "ResourceArn": "arn:aws:rds:us-east-2:111111111111:db:example-db",
+        "ResourceType": "RDS",
+        "BackupVaultName": "example-vault",
+        "CreationDate": "2026-09-27T10:10:55-07:00",
+        "CompletionDate": null,
+        "BackupPlanId": "plan-1",
+        "BackupRuleId": "rule-1",
+        "IsParent": false,
+        "ParentJobId": null
+      }
+    ]
   }
 }

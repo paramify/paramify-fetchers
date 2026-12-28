@@ -12,7 +12,6 @@ import json
 import re
 import socket
 import sys
-import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, Tuple
@@ -20,6 +19,8 @@ from typing import Dict, Tuple
 import pytest
 import requests
 import yaml
+
+from tests.local_http import serving
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER_DIR = REPO_ROOT / "fetchers" / "web" / "page_text"
@@ -100,11 +101,8 @@ class _QuietServer(ThreadingHTTPServer):
 
 @pytest.fixture(scope="module")
 def server():
-    httpd = _QuietServer(("127.0.0.1", 0), _Handler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    yield f"http://127.0.0.1:{httpd.server_address[1]}"
-    httpd.shutdown()
+    with serving(_QuietServer(("127.0.0.1", 0), _Handler)) as url:
+        yield url
 
 
 @pytest.fixture

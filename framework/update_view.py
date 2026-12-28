@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime
 import fnmatch
+import re
 from contextlib import contextmanager
 from typing import Any, Iterator, List, Optional, Sequence, Tuple
 
@@ -42,6 +43,18 @@ def line(*parts: Tuple[str, str], indent: int = 2) -> Text:
     for text, style in parts:
         t.append(text, style=style or None)
     return t
+
+
+# A leading `NAME="…"` assignment, which gets a row of its own.
+_LEADING_ENV = re.compile(r'^([A-Z_][A-Z0-9_]*="[^"]*") (.+)$')
+
+
+def command(cmd: str, indent: int) -> List[Text]:
+    """A command as rows to copy; a leading `NAME="…"` ends its row with ` \\`, so no row is cut."""
+    m = _LEADING_ENV.match(cmd)
+    if not m:
+        return [line((cmd, "cyan"), indent=indent)]
+    return [line((m.group(1) + " \\", "cyan"), indent=indent), line((m.group(2), "cyan"), indent=indent + 2)]
 
 
 class _Wrapped:
@@ -390,14 +403,16 @@ def done(label: str, tries: Sequence[str], *, rollback: bool, rebuild: Optional[
     if rollback:
         out.append(line(("Changed your mind? ", "dim"), ("paramify update --rollback", "cyan")))
     if rebuild:
-        out.append(line(("Run it in Docker too? Rebuild the image: ", "dim"), (rebuild, "cyan")))
+        out.append(line(("Run it in Docker too? Rebuild the image:", "dim")))
+        out += command(rebuild, indent=4)
     return out
 
 
 def container(advice: dict) -> List[RenderableType]:
     out = [fail("There is no git clone here, so there is nothing to update in place.")]
     out.append(line(("This looks like the container image. Update the clone on the host, then rebuild:", "")))
-    out += [line((cmd, "cyan"), indent=4) for cmd in advice["commands"]]
+    for cmd in advice["commands"]:
+        out += command(cmd, indent=4)
     return out
 
 

@@ -10,6 +10,10 @@ envelope metadata.error the uploader would ship.
 
 from __future__ import annotations
 
+import json
+
+import pytest
+
 from framework.contract import (
     EvidenceSet,
     Fetcher,
@@ -18,7 +22,8 @@ from framework.contract import (
     Secret,
 )
 from framework.envelope import build_metadata
-from framework.runner.executor import _is_sensitive_env_name, _redact, run_entry
+from framework.runner.executor import _redact, run_entry
+from framework.secret_resolver import is_sensitive_env_name
 
 # --------------------------------------------------------------------------- #
 # Builders
@@ -62,6 +67,27 @@ def test_redact_longest_first_prevents_partial_leak():
     out = _redact("token=abcdef-TAIL", {"abcdef", "abcdef-TAIL"})
     assert out == "token=***REDACTED***"
     assert "TAIL" not in out
+
+
+@pytest.mark.parametrize("secret, text", [
+    ("fake-token-value\n", "sent fake-token-value to the API"),
+    (" fake-token-value\r\n", "Invalid header value b'Bearer  fake-token-value\\r\\n'"),
+    ("fake-token\nsecond-half", "bad header: 'Bearer fake-token\\nsecond-half'"),
+    ("fake-token\nsecond-half", "bad header: Bearer fake-token second-half"),   # report_failure joins lines with a space
+    ('fake"token\\second-half', json.dumps({"token": 'fake"token\\second-half'})),
+    ("fake-tökén-second-half", json.dumps("fake-tökén-second-half")),
+    ("a-long-first-line-of-a-key\nsecond-half", "a-long-first-line-of-a-key"),   # one line of live output
+])
+def test_redact_masks_the_stripped_and_escaped_forms(secret, text):
+    out = _redact(text, {secret})
+    assert "***REDACTED***" in out
+    assert "fake" not in out and "second-half" not in out and "first-line" not in out
+
+
+def test_redact_keeps_the_minimum_length_for_every_form():
+    # The raw value is long enough to mask, but the text without its line breaks is not.
+    assert _redact("enabled=true", {"true\n\n"}) == "enabled=true"
+    assert _redact("role admin of 2", {"admin-password-1\nadmin\n2"}) == "role admin of 2"
 
 
 def test_redact_safe_on_empty_inputs():
@@ -131,17 +157,17 @@ def test_redaction_does_not_disturb_clean_output(tmp_path, monkeypatch):
 # passthrough_env: mask ambient CREDENTIALS, preserve identity/region selectors
 # --------------------------------------------------------------------------- #
 
-def test_is_sensitive_env_name_classification():
+def testis_sensitive_env_name_classification():
     # Credential material -> masked
-    assert _is_sensitive_env_name("AWS_SECRET_ACCESS_KEY") is True
-    assert _is_sensitive_env_name("AWS_SESSION_TOKEN") is True
-    assert _is_sensitive_env_name("MY_API_PASSWORD") is True
+    assert is_sensitive_env_name("AWS_SECRET_ACCESS_KEY") is True
+    assert is_sensitive_env_name("AWS_SESSION_TOKEN") is True
+    assert is_sensitive_env_name("MY_API_PASSWORD") is True
     # Identity/region selectors and path/endpoint vars -> NOT masked (evidence content)
-    assert _is_sensitive_env_name("AWS_PROFILE") is False
-    assert _is_sensitive_env_name("AWS_DEFAULT_REGION") is False
-    assert _is_sensitive_env_name("AWS_ACCESS_KEY_ID") is False          # identifier, appears in evidence
-    assert _is_sensitive_env_name("AWS_WEB_IDENTITY_TOKEN_FILE") is False  # path, not the token
-    assert _is_sensitive_env_name("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI") is False  # endpoint
+    assert is_sensitive_env_name("AWS_PROFILE") is False
+    assert is_sensitive_env_name("AWS_DEFAULT_REGION") is False
+    assert is_sensitive_env_name("AWS_ACCESS_KEY_ID") is False          # identifier, appears in evidence
+    assert is_sensitive_env_name("AWS_WEB_IDENTITY_TOKEN_FILE") is False  # path, not the token
+    assert is_sensitive_env_name("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI") is False  # endpoint
 
 
 _PASSTHROUGH_LEAK_FETCHER = """\
@@ -219,3 +245,30 @@ def test_secret_in_the_status_file_is_redacted(tmp_path, monkeypatch):
     assert _SECRET not in meta["error"]
     assert "***REDACTED***" in meta["error"]
     assert meta["error_code"] == "auth_failed"
+
+
+_HEADER_ERROR_FETCHER = """\
+import json, os, sys
+error = "Invalid header value: %r" % ("Bearer " + os.environ["API_TOKEN"])
+print("live", os.environ["API_TOKEN"])
+print(error, file=sys.stderr)
+with open(os.environ["FETCHER_STATUS_FILE"], "w") as f:
+    json.dump({"error": error}, f)
+sys.exit(1)
+"""
+
+
+@pytest.mark.parametrize("value", [_SECRET + "\n", _SECRET + "\r\n", _SECRET + "\n" + _SECRET[::-1]])
+def test_a_secret_with_line_breaks_is_redacted_everywhere(tmp_path, monkeypatch, value):
+    fdir = tmp_path / "fetcher"
+    fdir.mkdir()
+    (fdir / "fetcher.py").write_text(_HEADER_ERROR_FETCHER)
+    monkeypatch.setenv("SRC_TOKEN", value)
+    fetcher = make_fetcher(fdir, secrets=[Secret(name="api_token", env="API_TOKEN")])
+    entry = ManifestEntry(use="t_fetcher", secrets={"api_token": "${env:SRC_TOKEN}"})
+
+    lines = []
+    result = run_entry(fetcher, entry, tmp_path / "out", on_line=lines.append)[0]
+    captured = "\n".join([result.stdout, result.stderr, result.error, *lines])
+    assert "Invalid header value" in result.error and "***REDACTED***" in result.error
+    assert _SECRET not in captured and _SECRET[::-1] not in captured

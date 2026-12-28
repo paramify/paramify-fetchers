@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-ACM-CERT
   name: ACM Certificate Status
-  instructions: 'Script: aws/acm_certificate_status/fetcher.sh. Commands executed: aws acm list-certificates, aws acm describe-certificate.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/acm_certificate_status/fetcher.sh. Commands executed: aws acm list-certificates, aws acm describe-certificate.'

@@ -1,5 +1,5 @@
 name: sentinelone_user_config
-version: 0.1.0
+version: 0.1.1
 description: Pulls SentinelOne user accounts with 2FA enrollment status, admin role counts, and last-login metadata.
 category: sentinelone
 
@@ -32,4 +32,4 @@ ksis:
 evidence_set:
   reference_id: EVD-S1-USER
   name: SentinelOne User Config
-  instructions: 'Script: sentinelone/user_config/fetcher.py. Calls the SentinelOne API endpoint /web/api/v2.1/users using ApiToken authorization, pages with cursor, and writes JSON and CSV summary.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sentinelone/user_config/fetcher.py. Calls the SentinelOne API endpoint /web/api/v2.1/users using ApiToken authorization, pages with cursor, and writes JSON and CSV summary.'

@@ -1,0 +1,60 @@
+name: sentinelone_sites
+version: 0.1.0
+description: Lists each SentinelOne site with its license, data retention settings and groups, and shows which groups inherit the site's policy.
+category: sentinelone
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: sentinelone_sites.json
+
+secrets:
+- name: api_token
+  env: SENTINELONE_API_TOKEN
+  description: >-
+    API token of a SentinelOne service user with the Viewer role at Account scope
+    (Settings → Users → Service Users → Generate API Token).
+- name: api_url
+  env: SENTINELONE_API_URL
+  description: >-
+    SentinelOne console base URL, no trailing slash (e.g.
+    https://your-instance.s1gov.net).
+
+evidence_set:
+  reference_id: EVD-S1-SITE
+  name: SentinelOne Sites
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sentinelone/sites/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The Viewer role at Account scope in SentinelOne. A token with a narrower scope lists only the sites it can see.
+
+    Commands Executed:
+    - GET /web/api/v2.1/sites — every site, with its license and data retention settings
+    - GET /web/api/v2.1/groups — every group, with its site, agent count and policy inheritance
+
+    Output: sentinelone_sites.json — each site with its groups listed under it. Registration tokens, which can enroll an agent, are left out.
+
+    Summary fields:
+
+    Which sites exist?
+    - total_sites — Number of sites; null if any call failed
+    - active_sites — Number of sites whose state is active; null if any call failed
+    - next_license_expiration — Earliest license expiration time among active sites, in UTC; null if no active site has one or any call failed
+
+    Do the groups follow their site's policy?
+    - total_groups — Number of groups in all sites; null if any call failed
+    - groups_inheriting_policy — Number of groups that inherit their site's policy; null if any call failed
+    - groups_overriding_policy — Number of groups with a policy of their own; null if any call failed
+    - groups_policy_unknown — Number of groups for which SentinelOne doesn't say whether they inherit; null if any call failed
+    - groups_without_listed_site — Number of groups whose site isn't in the site list; null if any call failed
+
+    How many agents do the groups hold?
+    - total_agents — Number of agents in all groups, as SentinelOne counts them; null if any call failed

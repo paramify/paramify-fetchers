@@ -169,6 +169,7 @@ def test_an_emptied_list_stays_empty_while_the_category_list_is_a_reference():
 
 def _dotenv_root(tmp_path: Path, monkeypatch) -> tuple:
     """A repo root whose .env alone holds the variable a target reads, and a manifest with that target."""
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
     monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
     monkeypatch.setenv("TUI_SUB", "x")  # set first, so the undo also removes what refresh_env sets
     monkeypatch.delenv("TUI_SUB")

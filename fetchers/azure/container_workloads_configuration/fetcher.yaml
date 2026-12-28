@@ -1,5 +1,5 @@
 name: azure_container_workloads_configuration
-version: 0.3.0
+version: 0.3.1
 description: >-
   Shows whether Container Apps and Container Instances are exposed to the Internet, require sign-in, keep secrets out of their configuration, pin their images and export their logs.
 category: azure
@@ -105,7 +105,7 @@ evidence_set:
   reference_id: EVD-AZURE-CONTAINER-WORKLOADS-CONFIG
   name: Azure Container Workloads Configuration
   instructions: |
-    Script: azure/container_workloads_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/container_workloads_configuration/fetcher.py
 
     Access: Reader on the subscription.
 

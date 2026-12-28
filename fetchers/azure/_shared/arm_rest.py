@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from azure_common import arm_endpoint
-from read_boundaries import target_subscription_scope, validate_read_url
+from azure_common import arm_endpoint, read_scope
+from read_boundaries import validate_read_url
 
 # A guard, not a cap: reaching it means ARM kept handing back nextLinks.
 MAX_PAGES = 1000
@@ -37,7 +37,7 @@ def get_json(client, url: str) -> Dict[str, Any]:
     if not relative and not url.lower().startswith(endpoint + "/"):
         raise ValueError(f"refusing to send the ARM token outside {endpoint}: {url[:120]}")
 
-    scope = target_subscription_scope()
+    scope = read_scope()
     if scope is not None:
         validate_read_url(client.format_url(url), arm_endpoint(), scope)
 

@@ -1,5 +1,5 @@
 name: rippling_current_employees
-version: 0.1.0
+version: 0.1.1
 description: Pulls currently active Rippling employees via the Platform API. Evidence for the current employee roster.
 category: rippling
 
@@ -26,4 +26,4 @@ ksis:
 evidence_set:
   reference_id: EVD-RIPPLING-CURRENT-EMPLOYEES
   name: Rippling Current Employees
-  instructions: 'Script: rippling/current_employees/fetcher.py. Commands executed: curl GET /platform/api/employees with limit/offset pagination'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/rippling/current_employees/fetcher.py. Commands executed: curl GET /platform/api/employees with limit/offset pagination'

@@ -55,6 +55,7 @@ def fetcher(monkeypatch):
             self.content = b"" if payload is None else json.dumps(payload).encode()
             self.headers = {}
             self.text = ""
+            self.reason = "OK" if status < 400 else "Error"
 
         def json(self):
             return self._payload
@@ -92,7 +93,7 @@ def test_assigned_super_admin_role_is_counted(fetcher):
     assert evidence_fetcher.client.api_failures == []
 
 
-def test_refused_role_lookup_does_not_fail_or_keep_calling(monkeypatch):
+def test_refused_role_lookup_is_a_recorded_failure(monkeypatch):
     monkeypatch.setenv("OKTA_ORG_URL", "https://example.okta.com")
     monkeypatch.setenv("OKTA_API_TOKEN", "token")
     monkeypatch.delenv("OKTA_KNOWN_SUPER_ADMINS", raising=False)
@@ -107,9 +108,10 @@ def test_refused_role_lookup_does_not_fail_or_keep_calling(monkeypatch):
         content = b""
         headers = {}
         text = ""
+        reason = "Forbidden"
 
         def json(self):
-            return []
+            return {"errorCode": "E0000006", "errorSummary": "You do not have permission"}
 
         def raise_for_status(self):
             import requests
@@ -123,6 +125,7 @@ def test_refused_role_lookup_does_not_fail_or_keep_calling(monkeypatch):
                 "status_code": 200,
                 "content": b"[]",
                 "headers": {},
+                "reason": "OK",
                 "json": lambda self: [
                     _user("u-a", "a@example.com"),
                     _user("u-b", "b@example.com"),
@@ -135,8 +138,7 @@ def test_refused_role_lookup_does_not_fail_or_keep_calling(monkeypatch):
     monkeypatch.setattr(module.requests, "request", lambda method, url, **kw: respond(url))
     evidence_fetcher = module.OktaIAMEvidenceFetcher(skip_compatibility_check=True)
     evidence = evidence_fetcher.collect_least_privilege()
-    assert evidence["summary"]["super_admin_count"] == 0
     assert calls.count("/api/v1/users/u-a/roles") == 1
-    assert "/api/v1/users/u-b/roles" not in calls
-    assert evidence_fetcher.client.api_failures == []
-    assert evidence_fetcher.client.roles_unreadable is True
+    assert any(f.get("endpoint") == "/users/u-a/roles" and f.get("status_code") == 403
+               for f in evidence_fetcher.client.api_failures)
+    assert evidence["summary"]["super_admin_count"] is None

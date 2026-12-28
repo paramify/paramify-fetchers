@@ -65,6 +65,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from framework import upload_config  # noqa: E402
 from framework.clock import utc_now  # noqa: E402
+from framework.code_stamp import note_token  # noqa: E402
 from framework.issue_reports import (  # noqa: E402
     CLOSE_AFTER_RUN,
     CLOSE_CYCLE_FIELD,
@@ -72,6 +73,7 @@ from framework.issue_reports import (  # noqa: E402
     INTAKE_LOG_NAME,
     ISSUE_REPORTS_DIR,
     SIDECAR_NAME,
+    target_label,
 )
 from framework.paramify.connection import open_workspace  # noqa: E402
 from framework.paramify.pipelines import (  # noqa: E402
@@ -90,6 +92,7 @@ from framework.paramify.pipelines import (  # noqa: E402
     job_summary,
     wait_for_jobs,
 )
+from framework.run_files import write_text_atomic  # noqa: E402
 
 logger = logging.getLogger("paramify_issues_uploader")
 
@@ -239,7 +242,7 @@ def write_intake_log(
     body = {"updated_at": utc_now(), "uploaded": uploaded, "jobs": jobs}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(body, indent=2))
+        write_text_atomic(path, json.dumps(body, indent=2))
     except OSError as e:
         logger.error(
             "could not write %s (%s) — a re-run will duplicate these uploads", path, e
@@ -262,6 +265,9 @@ def build_artifact_meta(record: dict) -> Dict:
         f"run_id={record.get('run_id')}",
         f"status={record.get('status')}",
     ]
+    code = note_token(record)
+    if code:
+        note_parts.append(code)
     if record.get("sha256"):
         note_parts.append(f"sha256={record['sha256']}")
     if record.get("target"):
@@ -277,7 +283,11 @@ def build_artifact_meta(record: dict) -> Dict:
 # Planning: which reports go to which assessment, and may its cycle close
 # --------------------------------------------------------------------------- #
 def _resolve(overrides: Dict, fetcher_name: Optional[str], item: dict, field: str):
-    """An override from the uploader config wins over what the run recorded."""
+    """An override from the uploader config wins over what the run recorded, except over a
+    value the target set for itself: the override names a fetcher, and applying it would
+    merge targets that each have their own assessment."""
+    if (item.get("target") or {}).get(field):
+        return item.get(field)
     override = (overrides.get(fetcher_name) or {}) if fetcher_name else {}
     return override.get(field) or item.get(field)
 
@@ -372,9 +382,7 @@ def close_decision(
 
 
 def _target_label(target: Optional[dict]) -> str:
-    if not target:
-        return ""
-    value = next((str(v) for v in target.values() if v), None)
+    value = target_label(target)
     return f"[{value}]" if value else ""
 
 

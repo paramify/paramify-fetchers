@@ -28,6 +28,7 @@ from azure_common import (  # noqa: E402
     REGISTRATION_UNKNOWN,
     Collector,
     arm_client_kwargs,
+    bad_read_scope_exit,
     build_payload,
     classify_failure_code,
     coverage_percentage,
@@ -35,6 +36,7 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    read_scope_ok,
     report_failure,
     resolve_subscription,
     resource_group_from_id,
@@ -378,6 +380,8 @@ def main() -> int:
     exclusions = ResourceExclusions.from_env()
     exclusions.record_invalid(collector)
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_rbac_custom_roles")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

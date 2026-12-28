@@ -1,0 +1,20 @@
+key: sentinelone_sites_remote_shell_field_present
+name: SentinelOne Sites Remote Shell Field Present
+type: AUTOMATED
+role: integrity
+statement: >-
+  Asserts that sentinelone_sites includes at least one non-empty
+  remote_shell_availability setting so sentinelone_sites_remote_shell_disabled
+  cannot silently pass when the upstream field is renamed or missing. Does not
+  assert that Remote Shell is disabled (that is checked by its configuration
+  partner).
+
+regex: '"remote_shell_availability":\s*"[^"]+"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-S1-SITE

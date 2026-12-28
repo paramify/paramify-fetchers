@@ -1,5 +1,5 @@
 name: azure_entra_diagnostic_settings
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows which Entra ID log categories the tenant exports, where each goes, and whether audit and sign-in logs reach a Sentinel workspace.
 category: azure
@@ -48,7 +48,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-DIAGNOSTIC-SETTINGS
   name: Azure Entra ID Diagnostic Settings
   instructions: |
-    Script: azure/entra_diagnostic_settings/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_diagnostic_settings/fetcher.py
 
     Access: Security Reader or Global Reader in Entra ID. Optional: Microsoft Sentinel Reader on the destination workspaces; without it, whether a category reaches Sentinel reads as unknown (null).
 

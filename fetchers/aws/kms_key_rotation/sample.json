@@ -1,9 +1,9 @@
 {
   "sample_schema_version": "1.0",
   "fetcher_name": "aws_kms_key_rotation",
-  "fetcher_version": "0.2.0",
-  "source": "live",
-  "captured_on": "2026-09-28",
+  "fetcher_version": "0.3.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-16",
   "reviewed": false,
   "collections": [
     {
@@ -14,47 +14,85 @@
         "key_arn": 7,
         "key_state": 7,
         "key_usage": 7,
-        "rotation_enabled": 6,
+        "rotation_enabled": 7,
         "rotation_status": 7,
         "key_policy": 7,
-        "collection_error": 1
+        "origin": 7,
+        "key_manager": 7,
+        "deletion_status": 7,
+        "custom_key_store_id": 2,
+        "cloud_hsm_cluster_id": 2,
+        "deletion_date": 1,
+        "pending_deletion_window_in_days": 1,
+        "expiration_model": 2,
+        "valid_to": 1
+      }
+    },
+    {
+      "path": "results.custom_key_stores[]",
+      "records": 2,
+      "fields": {
+        "custom_key_store_id": 2,
+        "name": 2,
+        "type": 2,
+        "cloud_hsm_cluster_id": 1,
+        "connection_state": 2,
+        "connection_error_code": 1
       }
     }
   ],
   "payload": {
     "metadata": {
       "profile": "example-profile",
-      "region": "us-east-2",
-      "datetime": "2026-09-28T17:12:44Z",
+      "region": "us-gov-west-1",
+      "datetime": "2026-12-16T17:00:00Z",
       "account_id": "111111111111",
-      "arn": "arn:aws:iam::111111111111:user/user1@example.com"
+      "arn": "arn:aws-us-gov:iam::111111111111:role/example-evidence-reader",
+      "partial_failure": false,
+      "api_failures": []
     },
     "results": {
       "kms_keys": {
         "object": [
           {
-            "key_id": "00000000-0000-4000-8000-222222222222",
-            "key_arn": "arn:aws:kms:us-east-2:111111111111:key/00000000-0000-4000-8000-222222222222",
-            "key_state": "Enabled",
+            "key_id": "00000000-0000-4000-8000-000000000004",
+            "key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111111111111:key/00000000-0000-4000-8000-000000000004",
+            "key_state": "PendingDeletion",
             "key_usage": "ENCRYPT_DECRYPT",
-            "rotation_enabled": true,
-            "rotation_status": "enabled",
+            "rotation_enabled": false,
+            "rotation_status": "disabled",
             "key_policy": {
-              "Policy": "{\n  \"Version\" : \"2012-10-17\",\n  \"Id\" : \"auto-backup-1\",\n  \"Statement\" : [ {\n    \"Sid\" : \"Allow access through Backup for all principals in the account that are authorized to use Backup Storage\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"AWS\" : \"*\"\n    },\n    \"Action\" : [ \"kms:CreateGrant\", \"kms:Decrypt\", \"kms:GenerateDataKey*\" ],\n    \"Resource\" : \"*\",\n    \"Condition\" : {\n      \"StringEquals\" : {\n        \"kms:CallerAccount\" : \"111111111111\",\n        \"kms:ViaService\" : \"backup.us-east-2.amazonaws.com\"\n      }\n    }\n  }, {\n    \"Sid\" : \"Allow direct access to key metadata to the account\",\n    \"Effect\" : \"Allow\",\n    \"Principal\" : {\n      \"AWS\" : \"arn:aws:iam::111111111111:root\"\n    },\n    \"Action\" : [ \"kms:Describe*\", \"kms:Get*\", \"kms:List*\", \"kms:RevokeGrant\" ],\n    \"Resource\" : \"*\"\n  } ]\n}",
+              "Policy": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Sid\": \"Enable IAM policies\", \"Effect\": \"Allow\", \"Principal\": {\"AWS\": \"arn:aws-us-gov:iam::111111111111:root\"}, \"Action\": \"kms:*\", \"Resource\": \"*\"}]}",
               "PolicyName": "default"
-            }
+            },
+            "origin": "AWS_CLOUDHSM",
+            "key_manager": "CUSTOMER",
+            "deletion_status": "scheduled_can_be_cancelled",
+            "custom_key_store_id": "cks-00000000000000001",
+            "cloud_hsm_cluster_id": "cluster-1a23b4cdefg",
+            "deletion_date": "2026-12-30T10:00:00+00:00"
           }
         ]
       },
+      "custom_key_stores": [
+        {
+          "custom_key_store_id": "cks-00000000000000001",
+          "name": "example-hsm-store",
+          "type": "AWS_CLOUDHSM",
+          "cloud_hsm_cluster_id": "cluster-1a23b4cdefg",
+          "connection_state": "FAILED",
+          "connection_error_code": "INSUFFICIENT_CLOUDHSM_HSMS"
+        }
+      ],
       "config_rule": {
         "ComplianceByConfigRules": []
       },
       "summary": {
         "total_keys": 7,
-        "readable_keys": 6,
-        "unreadable_keys": 1,
-        "rotated_keys": 6,
-        "rotation_percentage": 100
+        "readable_keys": 7,
+        "unreadable_keys": 0,
+        "rotated_keys": 1,
+        "rotation_percentage": 14
       }
     }
   }

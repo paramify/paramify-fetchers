@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-NEPTUNE-ENC
   name: Neptune Encryption
-  instructions: 'Script: aws/neptune_encryption_status/fetcher.sh. Commands executed: aws neptune describe-db-clusters.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/neptune_encryption_status/fetcher.sh. Commands executed: aws neptune describe-db-clusters.'

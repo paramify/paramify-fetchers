@@ -29,12 +29,14 @@ from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Label, Static
 
 from framework import api, ask_claude
 from framework.config_loader import discover_fetchers
+from framework.targets import entry_evidence_sets, set_label
 from framework.tui import palette
 from framework.tui.components.table import DataTable
 from framework.tui.modals import ConfirmModal, ReportModal
@@ -734,13 +736,14 @@ class ValidatorsPage(Vertical):
         for entry in (manifest.get("run") or {}).get("fetchers") or []:
             name = entry.get("use") if isinstance(entry, dict) else None
             fetcher = fetchers.get(name) if name else None
-            if not fetcher or not fetcher.evidence_set or fetcher.is_pipeline:
+            if not fetcher or fetcher.is_pipeline:
                 continue
-            ref = fetcher.evidence_set.reference_id
-            avail = sorted(available_for(ref, registry),
-                           key=lambda v: (v.source != "paramify", v.role != "completeness", v.key))
-            self._fetchers.append({"entry": entry, "name": name, "ref": ref, "available": avail,
-                                   "source": fetcher.source, "fetcher": fetcher})
+            for es in entry_evidence_sets(entry, fetcher):
+                ref = es.reference_id
+                avail = sorted(available_for(ref, registry),
+                               key=lambda v: (v.source != "paramify", v.role != "completeness", v.key))
+                self._fetchers.append({"entry": entry, "name": set_label(name, fetcher, es), "ref": ref,
+                                       "available": avail, "source": fetcher.source, "fetcher": fetcher})
         self._draw_fetchers()
 
     def _want_results(self, item: dict) -> None:
@@ -847,8 +850,8 @@ class ValidatorsPage(Vertical):
         tracked = self._tracked(item)
         self._shown = list(item["available"])
         self._want_results(item)
-        right.border_title = f"{item['name']}  ·  {item['ref']}" + (
-            f"  ·  [{palette.ORANGE}]community fetcher[/]" if item.get("source") == "community" else "")
+        community = f"  ·  [{palette.ORANGE}]community fetcher[/]" if item.get("source") == "community" else ""
+        right.border_title = Content.from_markup(f"$name  ·  $ref{community}", name=item["name"], ref=item["ref"])
         self._rows = []
         for source in ORDER:
             group = [v for v in self._shown if v.source == source]

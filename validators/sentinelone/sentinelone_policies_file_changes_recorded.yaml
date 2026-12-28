@@ -1,0 +1,24 @@
+key: sentinelone_policies_file_changes_recorded
+name: SentinelOne Policies Record File Changes
+type: AUTOMATED
+role: configuration
+statement: >-
+  Asserts that sentinelone_policies reports at least one SentinelOne group and
+  that every group's policy records file creation, modification, deletion, and
+  rename events (groups_recording_file_changes equals total_groups),
+  substantiating endpoint activity recording and file integrity telemetry under
+  KSI-CNA-EIS. Does not assert that alerts are configured on file changes or
+  that telemetry is forwarded to a SIEM.
+
+regex: '"total_groups":\s*(?<total_groups>[1-9][0-9]*)[\s\S]*?"groups_recording_file_changes":\s*(?<groups_recording_file_changes>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # total_groups
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }            # groups_recording_file_changes
+
+evidence_sets:
+  - EVD-S1-POLICY

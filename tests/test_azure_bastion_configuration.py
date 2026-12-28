@@ -23,7 +23,8 @@ azure_rest = sys.modules["azure_rest"]
 Collector = sys.modules["azure_common"].Collector
 ResourceExclusions = sys.modules["resource_exclusions"].ResourceExclusions
 
-SUB = "/subscriptions/s1"
+SUB_ID = "00000000-0000-4000-8000-000000000001"
+SUB = f"/subscriptions/{SUB_ID}"
 HUB_SUB = "s2"
 NET = f"{SUB}/resourceGroups/rg-net/providers/Microsoft.Network"
 VNET_A = f"{NET}/virtualNetworks/vnet-a"
@@ -273,7 +274,7 @@ class _Cred:
 def _collect(arm, exclusions=None):
     client = azure_rest.AzureRestClient(_Cred(), session=arm)
     collector = Collector(logging.getLogger("test"))
-    results, summary = bs.collect(client, "s1", collector, exclusions)
+    results, summary = bs.collect(client, SUB_ID, collector, exclusions)
     return results, summary, collector
 
 
@@ -449,7 +450,7 @@ def test_target_subscription_only_does_not_read_a_peered_subscription(monkeypatc
     """AZURE_TARGET_SUBSCRIPTION_ONLY: the peered subscription is outside the read scope, so it is not read and the
     run does not fail; a machine reachable only through it reads unknown."""
     monkeypatch.setenv("AZURE_TARGET_SUBSCRIPTION_ONLY", "true")
-    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", "s1")
+    monkeypatch.setenv("AZURE_SUBSCRIPTION_ID", SUB_ID)
     arm = _Arm()
     results, summary, collector = _collect(arm)
     assert collector.ok, collector.failures

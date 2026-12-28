@@ -46,6 +46,18 @@ def test_stacks_and_evidence_by_reference(fake, res):
     assert got["EVD-A"].channels[0].stack_id == stack.id
 
 
+def test_stacks_accepts_wrapped_or_bare_list(fake, res, monkeypatch):
+    """Production GET /stacks returns {"stacks": [...]}; a bare list still works."""
+    fake.add_stack("prod")
+    assert [s.name for s in res.stacks()] == ["prod"]
+
+    def bare(_path, _params=None):
+        return [{"id": "st-bare", "name": "bare"}]
+
+    monkeypatch.setattr(res._client, "get", bare)
+    assert [s.name for s in res.stacks()] == ["bare"]
+
+
 def test_channels_carry_their_owners_username(fake, res):
     stack = fake.add_stack("prod")
     fake.add_evidence("EVD-A", channels=[stack.id, stack.id], owners=["Owner A", None])
@@ -55,12 +67,16 @@ def test_channels_carry_their_owners_username(fake, res):
 
 @pytest.mark.parametrize("raw, owner", [
     ({"owner": {"type": "user", "username": "Owner A", "email": "a@example.test"}}, "Owner A"),
+    ({"owner": {"type": "team", "name": "GRC"}}, "GRC"),
+    ({"owner": {"type": "user", "username": "Owner A", "name": "Display"}}, "Owner A"),
     ({}, None),
     ({"owner": None}, None),
     ({"owner": "Owner A"}, None),
     ({"owner": {"type": "user", "email": "a@example.test"}}, None),
     ({"owner": {"type": "user", "username": ""}}, None),
-], ids=["present", "missing", "null", "not-a-dict", "no-username", "blank-username"])
+    ({"owner": {"type": "team", "name": ""}}, None),
+], ids=["user", "team", "user-wins-over-name", "missing", "null", "not-a-dict",
+        "no-username", "blank-username", "blank-team-name"])
 def test_channel_owner_is_parsed_defensively(raw, owner):
     from framework.paramify.resources import _channel
 
@@ -352,3 +368,57 @@ def test_a_create_that_returns_no_id_fails_that_action(fake, res):
     with pytest.raises(ApiError, match="returned no id") as e:
         res.create_script("n", "d", "code")
     assert not e.value.fatal
+
+
+ID_CALLS = {
+    "batch": (lambda r, i: r.batch(i), "/batches/{}"),
+    "artifacts": (lambda r, i: r.artifacts(i), "/evidence/{}/artifacts"),
+    "update_evidence": (lambda r, i: r.update_evidence(i, {}), "/evidence/{}"),
+    "upload_to_batch": (lambda r, i: r.upload_to_batch(i, "a.json", b"{}", {}), "/batches/{}/artifacts/upload"),
+    "upload_to_evidence": (lambda r, i: r.upload_to_evidence(i, "a.json", b"{}", {}), "/evidence/{}/artifacts/upload"),
+    "submit_batch": (lambda r, i: r.submit_batch(i), "/batches/{}/submit"),
+    "add_tags": (lambda r, i: r.add_tags("evidence", i, ["t"]), "/custom-tags/evidence/{}"),
+    "associate": (lambda r, i: r.associate(i, "SCRIPT", "s-1"), "/evidence/{}/associate"),
+    "update_script": (lambda r, i: r.update_script(i, "n", "d", "c"), "/scripts/{}"),
+    "update_validator": (lambda r, i: r.update_validator(i, {}), "/validators/{}"),
+}
+
+
+class _PathsOnly:
+    """A session that records each request's path and then stops the call."""
+
+    def __init__(self):
+        self.headers = {}
+        self.paths = []
+
+    def request(self, _method, url, **_kw):
+        self.paths.append(url[len("https://api.example.test"):])
+        raise requests.RequestException("recorded")
+
+
+@pytest.mark.parametrize("name", ID_CALLS)
+def test_an_id_stays_one_segment_of_the_path(name):
+    call, route = ID_CALLS[name]
+    session = _PathsOnly()
+    res = Resources(Client("t", "https://api.example.test", session=session))
+    for value in ("ev-1", "../a/b?c=#d%2e"):
+        with pytest.raises(ApiError, match="recorded"):
+            call(res, value)
+    assert session.paths == [route.format("ev-1"), route.format("..%2Fa%2Fb%3Fc%3D%23d%252e")]
+    for bad in ("", ".", ".."):
+        with pytest.raises(ApiError, match="not a valid Paramify id"):
+            call(res, bad)
+    assert len(session.paths) == 2
+
+
+def test_the_artifact_list_sends_the_id_as_one_path_segment(monkeypatch):
+    from framework import api
+
+    paths = []
+    monkeypatch.setattr(api, "_workspace_get", lambda path: paths.append(path) or {"artifacts": []})
+    assert api.list_artifacts("x/../../projects?") == []
+    assert paths == ["/evidence/x%2F..%2F..%2Fprojects%3F/artifacts"]
+    for bad in ("", ".", ".."):
+        with pytest.raises(RuntimeError, match="no request was sent"):
+            api.list_artifacts(bad)
+    assert len(paths) == 1

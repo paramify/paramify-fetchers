@@ -49,7 +49,7 @@ evidence_set:
   reference_id: EVD-OCI-IAM-POLICIES
   name: IAM Policy Least Privilege Review
   instructions: |
-    Script: oci/iam_policies/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/iam_policies/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope; dynamic groups are read at the tenancy root.
 

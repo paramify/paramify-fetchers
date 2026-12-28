@@ -65,7 +65,7 @@ evidence_set:
   reference_id: EVD-EKS-UPDATE-EVENTS
   name: EKS Update Events
   instructions: |
-    Script: aws/eks_update_events/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_update_events/fetcher.sh
 
     Access: sts:GetCallerIdentity and cloudtrail:LookupEvents. Read-only; the fetcher makes no write call.
 

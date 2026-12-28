@@ -1,0 +1,143 @@
+name: gitlab_incidents
+version: 0.1.0
+status: beta
+description: Lists GitLab incidents with their severity, when each was closed, the linked post-incident review and corrective actions, and the configured sections of each description.
+category: gitlab
+
+supports_targets: true
+
+target_schema:
+  project_id:
+    type: string
+    required: true
+    env: GITLAB_PROJECT_ID
+    description: GitLab project path, e.g. "group/project"
+  url:
+    type: string
+    required: true
+    env: GITLAB_URL
+    description: GitLab instance URL
+  labels:
+    type: string
+    required: false
+    env: GITLAB_INCIDENT_LABELS
+    description: >-
+      Comma-separated labels that also mark an incident, e.g. "incident". The
+      fetcher always reads the issues of type incident. An issue with one or
+      more of these labels is an incident too.
+  review_label:
+    type: string
+    required: false
+    env: GITLAB_INCIDENT_REVIEW_LABEL
+    description: >-
+      The label of a post-incident review issue, e.g. "post-incident-review". A
+      linked issue with this label is the incident's review. When unset,
+      review_issues and closed_without_review are null.
+  action_label:
+    type: string
+    required: false
+    env: GITLAB_INCIDENT_ACTION_LABEL
+    description: >-
+      The label of a corrective action issue, e.g. "corrective-action". Linked
+      issues with this label are the incident's corrective actions. When unset,
+      corrective_actions and open_corrective_actions_past_due are null.
+  severity_label_prefix:
+    type: string
+    required: false
+    env: GITLAB_INCIDENT_SEVERITY_LABEL_PREFIX
+    description: >-
+      The start of a severity label, e.g. "severity::". The rest of the first
+      label with this start is the severity. Without such a label, the
+      incident's own severity field is used.
+  days_back:
+    type: integer
+    required: false
+    default: 365
+    env: GITLAB_INCIDENT_DAYS_BACK
+    description: How many days back to read incidents, by the date each incident was last updated
+  max_results:
+    type: integer
+    required: false
+    default: 200
+    env: GITLAB_INCIDENT_MAX_RESULTS
+    description: >-
+      Maximum number of incidents to read, the most recently updated first.
+      When more incidents match, summary.truncated is true.
+  section_headings:
+    type: string
+    required: false
+    default: Root cause,Timeline,Impact,Corrective actions
+    env: GITLAB_INCIDENT_SECTION_HEADINGS
+    description: >-
+      Comma-separated headings of the incident description to keep. Only these
+      sections are kept. Set it to an empty value to keep no description text.
+  section_max_chars:
+    type: integer
+    required: false
+    default: 2000
+    env: GITLAB_INCIDENT_SECTION_MAX_CHARS
+    description: Maximum number of characters to keep from each section. A longer section is cut and has truncated true.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gitlab_incidents.json
+  aggregation: per_target
+
+secrets:
+- name: api_token
+  env: GITLAB_API_TOKEN
+  per_target: true
+  description: >-
+    GitLab project access token with the read_api scope and the Reporter role
+    (project Settings → Access Tokens).
+
+ksis:
+  - KSI-INR-RIR
+  - KSI-INR-AAR
+  - KSI-INR-RPI
+
+evidence_set:
+  reference_id: EVD-GITLAB-INCIDENTS
+  name: GitLab Incidents
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/incidents/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/_shared/gitlab_api.py — reads the issues and the lists of each issue, records failed reads and writes the evidence
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/_shared/gitlab_sections.py — finds each configured section of the description by its heading
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fedramp_scn.py — the Markdown helpers that the section reader uses
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A project access token with the read_api scope and the Reporter role on the project. All calls work on the Free tier. A linked issue in a project that the token cannot read is not in the list that GitLab returns, so a review or corrective action in such a project is not seen.
+
+    Commands Executed:
+    - GET /projects/:id/issues (issue_type incident) — the incidents updated in the period, with their severity and labels
+    - GET /projects/:id/issues (labels) — the issues updated in the period that have a configured incident label, one call for each label
+    - GET /projects/:id/labels (include_ancestor_groups) — the labels of the project and its groups, to find a configured incident label that does not exist (only when labels is set)
+    - GET /projects/:id/issues/:iid/resource_label_events — when each label on the incident was added, and by whom (per incident with a label)
+    - GET /projects/:id/issues/:iid/links — the linked issues, with their state, labels, due date and close date (per incident)
+
+    Output: gitlab_incidents_<project>.json — each incident with its state, confidential, severity, dates, who closed it, labels with the date each was added, linked issues, review issues, corrective actions and the configured description sections, and a summary. Severity comes from the first label that starts with severity_label_prefix, else from the incident's severity field; UNKNOWN or no value is null. A corrective action is past_due when its state is opened and its due date is before today (UTC). An incident's findings list closed_without_review or open_corrective_actions_past_due; its unknown list names each list that could not be read. A list that could not be read is null, the run fails, and metadata.api_failures gives the reason. A configured incident label that does not exist is a LabelNotFound failure in metadata.api_failures, and the run fails. The review and action labels are not checked, because they are on linked issues, which can be in other projects. If the issues list could not be read, the records and the summary are null. Of the description, only the configured sections are kept, each with present, filled_in, the text and the ticked checkboxes. A task list is content: its lines stay in the text, and a task with a label makes the section filled in. A checkbox outside the section does not stand in for it. A heading or a rule in a code block does not start or end a section. The text of comments is not kept, only note_count. The title of a confidential incident is kept; confidential is true for it. Incident timeline events are not read: GitLab gives them only through GraphQL.
+
+    Summary fields:
+
+    Which incidents are there?
+    - total — Number of incidents: issues of type incident, or with a configured incident label, updated in the period, each counted once
+    - open — Number of incidents whose state is opened
+    - closed — Number of incidents whose state is closed
+    - by_severity — Number of incidents for each severity; incidents with no known severity count under unknown
+    - truncated — True if more incidents matched than max_results, so the summary counts only the max_results most recently updated incidents; false if all matching incidents were read
+
+    Is each incident written up and reviewed?
+    - missing_sections — Number of incidents for each configured section heading whose section is absent, empty or only a placeholder such as N/A or TBD; a task list under the heading is content
+    - closed_without_review — Number of closed incidents with no linked issue that has review_label; null if review_label is not set, or if the links of a closed incident could not be read; GitLab leaves out a linked issue that the token cannot read, so a review in such a project is not seen and this count can be too high
+
+    Are corrective actions done on time?
+    - open_corrective_actions_past_due — Number of corrective actions, each counted once, whose state is opened and whose due date is before today; null if action_label is not set, or if the links of an incident could not be read; GitLab leaves out a linked issue that the token cannot read, so a corrective action in such a project is not counted and this count can be too low
+
+    How long do incidents stay open?
+    - median_days_to_close — Median of days from created to closed, for the closed incidents; null if no incident is closed

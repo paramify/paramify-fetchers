@@ -1,5 +1,5 @@
 name: k8s_eks_pod_inventory
-version: 0.1.0
+version: 0.1.2
 description: For each EKS cluster in the account/region, lists all pods with their namespace, node, status, and container images. Evidence for pod inventory.
 category: k8s
 
@@ -24,4 +24,4 @@ ksis:
 evidence_set:
   reference_id: EVD-EKS-POD-INVENTORY
   name: EKS Pod Inventory
-  instructions: 'Script: k8s/eks_pod_inventory/fetcher.sh. Commands executed: kubectl get pods, kubectl describe pods'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/k8s/eks_pod_inventory/fetcher.sh. Commands executed: aws eks list-clusters, aws eks update-kubeconfig, kubectl get pods --all-namespaces -o json'

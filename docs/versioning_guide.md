@@ -101,8 +101,10 @@ The image is built from your clone, with no git history in it. Inside it,
 `paramify update` explains this and prints the two commands to run on the host:
 
 ```bash
-paramify update                                     # in your clone, on the host
-docker compose -f deploy/docker-compose.yml build   # rebuild the image
+paramify update   # in your clone, on the host
+# then rebuild the image, with the code stamp (see deploy/README.md)
+PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+  docker compose -f deploy/docker-compose.yml build
 ```
 
 ---
@@ -155,7 +157,7 @@ Here, `0.4.0-beta` made three KnowBe4 settings required. What each bump means:
 
 ## 3. Switch, reinstall, validate
 
-Switch, reinstall with [your extras](../README.md#install), and validate each
+Switch, reinstall with [your extras](install_guide.md#script-options), and validate each
 manifest. **Skipping the reinstall can fail with `ModuleNotFoundError`**:
 releases add dependencies.
 
@@ -169,6 +171,9 @@ pip install -q -e '.[all]'
 paramify validate manifests/<your manifest>.yaml
 ```
 </details>
+
+Then [stamp the code](envelope_guide.md#stamp-your-runs-with-the-code-that-ran), so
+your evidence names the new release.
 
 Set what it names as the entry says
 ([manifest commands](cli_guide.md#building-a-manifest)), then validate again.

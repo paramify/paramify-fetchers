@@ -75,7 +75,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-AUTH-METHODS-POLICY
   name: Microsoft Entra ID Authentication Methods Policy
   instructions: |
-    Script: azure/entra_authentication_policy/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_authentication_policy/fetcher.py
 
     Access: Microsoft Graph application permissions Policy.Read.All and Directory.Read.All. Optional: Organization.Read.All and PublicKeyInfrastructure.Read.All; without either, the certificate authorities in its trust store (classic or PKI-based) and the certificate authority counts read null.
 

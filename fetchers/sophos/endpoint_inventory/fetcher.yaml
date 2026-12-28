@@ -38,7 +38,7 @@ evidence_set:
   reference_id: EVD-SOPHOS-ENDPOINT-INVENTORY
   name: Sophos Central Endpoint Inventory
   instructions: |
-    Script: sophos/endpoint_inventory/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sophos/endpoint_inventory/fetcher.py
 
     Access: A Sophos Central API credential with the Service Principal Read-Only role.
 

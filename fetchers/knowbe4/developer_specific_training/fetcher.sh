@@ -44,9 +44,10 @@ _TMP_GROUPS_PRESENT="$(mktemp -t ${FETCHER}_gpresent.XXXXXX)"
 _TMP_CAMPAIGNS_PRESENT="$(mktemp -t ${FETCHER}_cpresent.XXXXXX)"
 _TMP_GROUP_RES="$(mktemp -t ${FETCHER}_gres.XXXXXX)"
 _TMP_CAMPAIGN_RES="$(mktemp -t ${FETCHER}_cres.XXXXXX)"
+_TMP_GROUP_IDS="$(mktemp -t ${FETCHER}_gids.XXXXXX)"
 trap 'rm -f "$_FAILURE_LOG" "$_TMP_ENROLLMENTS" "$_TMP_MEMBERS" \
       "$_TMP_MATCHED_GROUPS" "$_TMP_MATCHED_CAMPAIGNS" "$_TMP_GROUPS_PRESENT" \
-      "$_TMP_CAMPAIGNS_PRESENT" "$_TMP_GROUP_RES" "$_TMP_CAMPAIGN_RES"' EXIT
+      "$_TMP_CAMPAIGNS_PRESENT" "$_TMP_GROUP_RES" "$_TMP_CAMPAIGN_RES" "$_TMP_GROUP_IDS"' EXIT
 
 log_info()  { printf '%s INFO %s %s\n'  "$(date -u +'%Y-%m-%d %H:%M:%S')" "$FETCHER" "$*" >&2; }
 log_warn()  { printf '%s WARN %s %s\n'  "$(date -u +'%Y-%m-%d %H:%M:%S')" "$FETCHER" "$*" >&2; }
@@ -80,51 +81,7 @@ split_config() {
     done
 }
 
-# printf '%s', never echo: bash's echo leaves backslashes alone but sh's and zsh's
-# do not, and KnowBe4 group and campaign titles are free text.
-make_api_call() {
-    local endpoint=$1
-    local url="https://${KNOWBE4_REGION}.api.knowbe4.com/v1/${endpoint}"
-    local response
-    if ! response=$(curl -sf -H "Authorization: Bearer ${KNOWBE4_API_KEY}" \
-                         -H "Content-Type: application/json" "${url}"); then
-        printf 'GET %s\n' "$endpoint" >> "$_FAILURE_LOG"
-        printf '%s' '[]'
-        return 1
-    fi
-    # Anything that is not a JSON array is an error body, not a page. Recording it
-    # rather than treating it as data is what stops pagination looping forever on a
-    # 200-with-error-payload.
-    if ! printf '%s' "$response" | jq -e 'type == "array"' >/dev/null 2>&1; then
-        printf 'GET %s (response was not a JSON array)\n' "$endpoint" >> "$_FAILURE_LOG"
-        printf '%s' '[]'
-        return 1
-    fi
-    printf '%s' "$response"
-}
-
-_MAX_PAGES=1000
-
-make_paginated_api_call() {
-    local endpoint="$1"
-    local page=1 all_results="[]" response count separator
-    if [[ "$endpoint" == *\?* ]]; then separator="&"; else separator="?"; fi
-
-    while [ "$page" -le "$_MAX_PAGES" ]; do
-        if ! response=$(make_api_call "${endpoint}${separator}page=${page}"); then
-            break
-        fi
-        count=$(printf '%s' "$response" | jq 'length')
-        [ "$count" -eq 0 ] && break
-        all_results=$(jq -s '.[0] + .[1]' \
-            <(printf '%s' "$all_results") <(printf '%s' "$response"))
-        page=$((page + 1))
-    done
-    if [ "$page" -gt "$_MAX_PAGES" ]; then
-        printf 'GET %s (stopped at the %s-page cap)\n' "$endpoint" "$_MAX_PAGES" >> "$_FAILURE_LOG"
-    fi
-    printf '%s' "$all_results"
-}
+source "$(dirname "$0")/../_shared/reporting_api.sh"
 
 # Requested vs present, computed by jq from data. The names are never spliced into
 # a jq program, so quotes, backslashes and $ in a title are just text.
@@ -150,7 +107,7 @@ requested_campaigns=("${_SPLIT[@]}")
 [ "${#requested_campaigns[@]}" -eq 0 ] && \
     log_warn "KNOWBE4_DEVELOPER_CAMPAIGNS is empty — there is no campaign to measure"
 
-campaigns_response=$(make_paginated_api_call "training/campaigns")
+campaigns_response=$(make_paginated_api_call "training/campaigns?exclude_percentages=true")
 groups_response=$(make_paginated_api_call "groups")
 enrollments_response=$(make_paginated_api_call \
     "training/enrollments?exclude_archived_users=true&include_campaign_id=true")
@@ -167,14 +124,16 @@ matched_groups=$(jq -c --argjson res "$group_res" \
     <<< "$groups_response")
 
 # Members of the matched groups only — an unmatched name costs no API call.
-# `while read` over a process substitution, so the array survives (a pipeline
-# would run the loop in a subshell and silently discard it).
+# `while read` over a temp file, so the array survives (a pipeline would run the
+# loop in a subshell and silently discard it). Not process substitution: it needs
+# /dev/fd, and a runner such as AWS Lambda has none.
 members="[]"
+printf '%s' "$matched_groups" | jq -r '.[].id' > "$_TMP_GROUP_IDS"
 while read -r group_id; do
     [ -z "$group_id" ] && continue
     page=$(make_paginated_api_call "groups/${group_id}/members")
-    members=$(jq -s '.[0] + .[1]' <(printf '%s' "$members") <(printf '%s' "$page"))
-done < <(printf '%s' "$matched_groups" | jq -r '.[].id')
+    members=$(printf '%s\n%s' "$members" "$page" | jq -s '.[0] + .[1]')
+done < "$_TMP_GROUP_IDS"
 
 # One jq pass builds the whole document. The previous version re-ran jq over the
 # growing output file once per record, which was quadratic.
@@ -284,7 +243,7 @@ fi
 failure_count=$(wc -l < "$_FAILURE_LOG" 2>/dev/null | tr -d ' ')
 failure_count=${failure_count:-0}
 if [ "$failure_count" -gt 0 ]; then
-    report_failure "encountered $failure_count API failure(s) during collection" partial_failure
+    report_failure "$(knowbe4_api_failure_reason)" partial_failure
     exit 1
 fi
 

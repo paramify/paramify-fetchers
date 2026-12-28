@@ -1,5 +1,5 @@
 name: azure_managed_redis_configuration
-version: 0.4.0
+version: 0.4.1
 description: >-
   Shows each Azure Managed Redis cluster's transport and access posture: minimum TLS version, public network access, private endpoints, customer-managed-key encryption, and per database the client protocol and key authentication.
 category: azure
@@ -96,7 +96,7 @@ evidence_set:
   reference_id: EVD-AZURE-MANAGED-REDIS-CONFIG
   name: Azure Managed Redis Configuration
   instructions: |
-    Script: azure/managed_redis_configuration/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/managed_redis_configuration/fetcher.py
 
     Access: Reader on the subscription. Classic Azure Cache for Redis (Microsoft.Cache/redis) is not read. Access keys are never listed.
 

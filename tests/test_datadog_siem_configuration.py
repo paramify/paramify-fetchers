@@ -391,6 +391,29 @@ def test_rules_later_page_failure_nulls_the_notification_figures(run):
     assert ev["summary"]["missing_webhooks"] is None
 
 
+# A 200 response without its `data` list didn't have the shape the fetcher reads: each list read
+# fails on it, never reads as "none". An empty list still reads as none.
+@pytest.mark.parametrize("path, operation, figure", [
+    (SUPPRESSIONS, "Datadog list suppression rules", "suppression_rules_count"),
+    (NOTIFICATION_RULES, "Datadog list signal notification rules", "notification_rules_count"),
+    (RULES, "Datadog list security monitoring rules", "detection_rules_with_notifications"),
+])
+@pytest.mark.parametrize("body", [{"errors": ["sent with a 200"]}, {"data": None}])
+def test_a_read_without_its_data_list_fails_never_reads_as_none(path, operation, figure, body, run, tmp_path):
+    routes = default_routes()
+    routes[path] = lambda p: FakeResponse(200, body)
+
+    code, ev, _ = run(routes)
+
+    assert code == 1
+    assert ev["status"] == "error"
+    assert ev["summary"][figure] is None
+    [failure] = ev["metadata"]["api_failures"]
+    assert (failure["operation"], failure["type"]) == (operation, "ValueError")
+    assert failure["message"] == "no list at data: the key is missing or null"
+    assert status_file(tmp_path) is not None
+
+
 def test_missing_api_key_is_bad_config(monkeypatch):
     module = load_fetcher()
     monkeypatch.delenv("DATADOG_API_KEY", raising=False)

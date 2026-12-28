@@ -1,26 +1,36 @@
 name: Coverage chart
 
-# docs/coverage-over-time*.svg plot the fetcher and service counts derived from
-# this repo's own git history, so they go stale the moment a fetcher merges.
-# Regenerate and commit them here rather than trusting anyone to remember (the
-# same "generate the rot-prone parts" pattern as tools/gen_ksi_coverage.py).
+# The README's coverage charts (fetchers and validators over time) are drawn
+# from this repo's own git history, so they go stale the moment a fetcher or
+# validator merges. Regenerate them here rather than trusting anyone to
+# remember (the same "generate the rot-prone parts" pattern as
+# tools/gen_ksi_coverage.py).
+#
+# The SVGs go to the `charts` branch, not `main`: the protect-main ruleset
+# requires the ci-ok check, which a bot push straight to main never has. The
+# README loads them from raw.githubusercontent.com/.../charts/.
 
 on:
   push:
     branches: [main]
-    # Only a fetcher.yaml landing or leaving can move either count. No cron:
-    # the chart is a pure function of the history, so a nightly run would spend
-    # CI minutes to rewrite the identical file on every quiet day.
+    # Only a fetcher.yaml or a validator landing or leaving can move a count;
+    # the generator and this file change how the charts are drawn. No cron:
+    # the charts are a pure function of the history, so a nightly run would
+    # spend CI minutes to rewrite identical files on every quiet day.
     paths:
       - "fetchers/**/fetcher.yaml"
+      - "validators/**"
+      - "tools/generate_chart.py"
+      - ".github/workflows/coverage-chart.yml"
   workflow_dispatch:
 
+# One group for every run: they all write the same charts branch.
 concurrency:
-  group: coverage-chart-${{ github.ref }}
+  group: coverage-chart
   cancel-in-progress: true
 
 # Read-only by default. Only the chart job below gets write access, because it
-# commits and pushes the regenerated SVGs. OpenSSF Scorecard's Token-Permissions
+# pushes the regenerated SVGs to the charts branch. OpenSSF Scorecard's Token-Permissions
 # check fails a top-level write grant.
 permissions:
   contents: read
@@ -28,6 +38,9 @@ permissions:
 jobs:
   chart:
     name: regenerate (git history -> SVG)
+    # Charts show main only. A manual run from another branch would walk that
+    # branch's history and publish unmerged numbers to the README.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -41,20 +54,35 @@ jobs:
         with:
           python-version: "3.12"
       # No install step — the generator is stdlib-only by design, so this job
-      # stays a git walk plus some string formatting (about a second in total).
-      - name: regenerate the chart
-        run: python tools/generate_chart.py
-      - name: commit if it moved
+      # stays a git walk plus some string formatting (a few seconds in total).
+      - name: regenerate the charts
+        run: python tools/generate_chart.py --out-dir "$RUNNER_TEMP/charts"
+      - name: publish to the charts branch if they moved
+        env:
+          OUT: ${{ runner.temp }}/charts
+          SITE: ${{ runner.temp }}/charts-branch
         run: |
           set -euo pipefail
-          if git diff --quiet -- docs/coverage-over-time.svg docs/coverage-over-time-dark.svg; then
-            echo "chart unchanged — nothing to commit."
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --quiet origin charts; then
+            git worktree add --quiet "$SITE" FETCH_HEAD
+            git -C "$SITE" switch --quiet -C charts
+          else
+            # First run: start the branch with no history of its own.
+            git worktree add --quiet --detach "$SITE"
+            git -C "$SITE" switch --quiet --orphan charts
+            printf '%s\n' \
+              "# Coverage charts" "" \
+              "Written by .github/workflows/coverage-chart.yml from the history of main." \
+              "Do not edit by hand. The README on main loads these files." \
+              > "$SITE/README.md"
+          fi
+          cp "$OUT"/*.svg "$SITE/"
+          git -C "$SITE" add --all
+          if git -C "$SITE" diff --cached --quiet; then
+            echo "charts unchanged — nothing to publish."
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/coverage-over-time.svg docs/coverage-over-time-dark.svg
-          git commit -m "docs: regenerate the coverage-over-time chart"
-          # Pushed with the default GITHUB_TOKEN, which deliberately does not
-          # retrigger workflows — this job cannot loop on its own commit.
-          git push
+          git -C "$SITE" commit --quiet -m "Regenerate the coverage charts from ${GITHUB_SHA::7}"
+          git -C "$SITE" push --quiet origin charts

@@ -144,6 +144,58 @@ runner passes only declared secrets and config to a fetcher and strips
 everything else, so an exported `CROWDSTRIKE_API_BASE_URL` is silently dropped
 and the fetcher falls back to the commercial `us-1` cloud.
 
+### Limiting the hosts
+
+`crowdstrike_hosts` and `crowdstrike_host_inventory` collect every host in the
+tenant by default. Set `host_filter` to collect only some. It takes any
+[Falcon Query Language (FQL)](https://developer.crowdstrike.com/api-reference/falcon-query-language/#using-fql-in-a-filter)
+expression and is sent to Falcon unchanged, so it can use any property the host
+query supports, not only the ones below.
+
+```yaml
+config:
+  cloud_region: us-2
+  host_filter: "platform_name:'Windows'+product_type_desc:'Server'"
+```
+
+Write each condition as `property:[operator]value`. These forms were checked
+against a live tenant:
+
+| To collect | `host_filter` |
+|---|---|
+| One platform | `platform_name:'Linux'` |
+| Everything except a platform | `platform_name:!'Windows'` |
+| Any of several values | `product_type_desc:['Server','Domain Controller']` |
+| Hostnames with a prefix | `hostname:'web-*'` |
+| Hostnames that contain text | `hostname:*'*sql*'` |
+| One Active Directory domain | `machine_domain:['CORP.example.com','corp.example.com']` |
+| Hosts with a kind of tag | `tags:*'FalconGroupingTags/*'` |
+| One cloud provider | `service_provider:'AWS_EC2_V2'` |
+| Seen since a date (UTC) | `last_seen:>='2026-12-01T00:00:00Z'` |
+| Seen in the last 7 days | `last_seen:>'now-7d'` |
+| Both conditions (and) | `platform_name:'Windows'+product_type_desc:'Server'` |
+| Either condition (or) | `platform_name:'Linux',platform_name:'Mac'` |
+| Grouped conditions | `(platform_name:'Windows'+product_type_desc:'Server'),(platform_name:'Linux')` |
+
+- **Put the whole expression in double quotes in the manifest.** FQL uses single
+  quotes around strings and dates. Booleans and integers take no quotes.
+- **Match the case Falcon stores.** `platform_name:'windows'` matches nothing.
+  Some properties, such as `hostname`, ignore case in a wildcard match, and others,
+  such as `machine_domain`, do not. One domain can have several spellings, so list
+  each one.
+- **To find the values to use,** run `crowdstrike_hosts` once without a filter. Its
+  records use Falcon's own property names. `crowdstrike_host_inventory` renames
+  some, for example `platform_name` to `os_platform`.
+- A host with no value for a property does not match a condition on that value.
+- FQL allows 20 properties in one expression. Operators can act differently from
+  one property to another, so check the record count on the first run.
+- An invalid expression or an unknown property gets a `400` and the run fails. A
+  valid expression that matches nothing succeeds with no records.
+- The filter applies to these two fetchers only. The Spotlight fetchers still
+  collect findings for every host.
+
+Both write the expression to the evidence as `filter`.
+
 ## Smoke test
 
 ```bash

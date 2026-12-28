@@ -12,7 +12,6 @@ import json
 import os
 import subprocess
 import sys
-import threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -21,6 +20,8 @@ from urllib.parse import parse_qs, urlparse
 from xml.sax.saxutils import escape
 
 import pytest
+
+from tests.local_http import serving
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 QUALYS = REPO_ROOT / "fetchers" / "qualys"
@@ -337,14 +338,8 @@ ROUTES = {
 @pytest.fixture()
 def qualys() -> Iterator[str]:
     _reset()
-    server = HTTPServer(("127.0.0.1", 0), QualysDouble)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_port}"
-    finally:
-        server.shutdown()
-        server.server_close()
+    with serving(HTTPServer(("127.0.0.1", 0), QualysDouble)) as url:
+        yield url
 
 
 def run_fetcher(short: str, base: str, tmp_path: Path, **env: str) -> tuple[int, dict, dict]:

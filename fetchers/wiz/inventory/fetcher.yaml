@@ -100,6 +100,37 @@ config_schema:
       Copy every resource tag into each record's tags list. Off by default:
       tags are free text and can hold names, emails or values that should not
       leave the tenant. The environment and owner tags are read either way.
+  resource_inclusions:
+    type: patterns
+    prefixes: [tag]
+    bare: false
+    exclusion: false
+    required: false
+    env: WIZ_RESOURCE_INCLUSIONS
+    description: >
+      Resources in the authorization boundary, the only ones kept:
+      tag:<name>=<value> (the resource's own tags as Wiz reports them;
+      tag:<name> matches any value; names and values compare without case; a
+      value takes * and ? globs, a name doesn't; double-quote a name or value
+      holding a space, comma, = or :). resource_exclusions still win. A
+      resource no pattern matches is left out and counted in
+      not_included_resources; resource_inclusion_patterns_unmatched lists the
+      patterns that matched nothing. Matching runs on the tags Wiz returns, so
+      max_records counts resources before scoping. A pattern without the tag:
+      prefix fails the run. Empty: every resource not excluded is kept.
+  resource_exclusions:
+    type: patterns
+    prefixes: [tag]
+    bare: false
+    required: false
+    env: WIZ_RESOURCE_EXCLUSIONS
+    description: >
+      Resources outside the authorization boundary, to leave out, as
+      tag:<name>=<value> or tag:<name> patterns in the same grammar as
+      resource_inclusions. A matching resource is left out even when an
+      inclusion matches it, and counted in excluded_resources;
+      resource_exclusion_patterns_unmatched lists the patterns that matched
+      nothing. A pattern without the tag: prefix fails the run.
   environment_tag_keys:
     type: string
     required: false
@@ -121,13 +152,13 @@ evidence_set:
   reference_id: EVD-WIZ-INVENTORY
   name: Wiz Cloud Resource Inventory
   instructions: |
-    Script: wiz/inventory/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wiz/inventory/fetcher.py
 
     Access: A Wiz service account (Custom Integration, GraphQL API) with the read-only scope read:resources.
 
     Commands Executed:
     - POST <auth_url> (client_credentials) — gets a token for the service account
-    - query cloudResourcesV2 (every page, filtered by the configured resource types, cloud accounts and projects) — every cloud resource Wiz has discovered
+    - query cloudResourcesV2 (every page, filtered by the configured resource types, cloud accounts and projects) — every cloud resource Wiz has discovered; resource_inclusions and resource_exclusions then keep or leave out resources by their own tags
 
     Output: wiz_inventory.json — one record per resource, keyed by its Wiz resource id, with its cloud ID (the ARN on AWS), name, type, account, region, IP addresses, OS, image, the environment and owner tags, internet exposure and first and last seen (every tag only when include_tags is on); a run that could not collect every resource writes no records, and the uploader does not send it.
   description: >-

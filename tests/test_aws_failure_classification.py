@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.shell_only
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 AWS_FETCHERS = REPO_ROOT / "fetchers" / "aws"
 SHARED = AWS_FETCHERS / "_shared" / "aws.sh"

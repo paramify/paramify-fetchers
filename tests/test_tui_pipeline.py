@@ -386,6 +386,25 @@ def test_run_tab_shows_why_an_issue_report_fetcher_failed(tmp_path, run_tui):
     run_tui(body, _write_manifest(tmp_path))
 
 
+def test_run_tab_shows_an_unknown_code_stamp_once(tmp_path, run_tui):
+    from textual.widgets import RichLog
+
+    async def body(app, pilot):
+        page = app.screen.query_one(RunPage)
+        log = page.query_one("#run-log", RichLog)
+        written: list = []
+        write = log.write
+        log.write = lambda content, *a, **kw: (written.append(str(content)), write(content, *a, **kw))[1]
+        page._handle_event({"event": "run_start", "fetchers": ["f"], "run_id": "r", "run_dir": "d",
+                            "code_note": "code stamp unknown: no .git and no PARAMIFY_CODE_STAMP"})
+        page._handle_event({"event": "run_start", "fetchers": ["f"], "run_id": "r2", "run_dir": "d"})
+        await pilot.pause()
+        assert [w for w in written if "code stamp" in w] == [
+            "    ⓘ code stamp unknown: no .git and no PARAMIFY_CODE_STAMP"]
+
+    run_tui(body, _write_manifest(tmp_path))
+
+
 def test_a_successful_fetcher_has_no_reason_in_the_info_column(tmp_path, run_tui):
     async def body(app, pilot):
         page = app.screen.query_one(RunPage)

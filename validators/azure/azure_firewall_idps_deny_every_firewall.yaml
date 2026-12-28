@@ -1,0 +1,26 @@
+key: azure_firewall_idps_deny_every_firewall
+name: 'Azure Firewall: IDPS in Deny Mode on Every Firewall'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every in-scope Azure Firewall runs intrusion detection and prevention (IDPS) in Deny mode. This
+  reads the configured mode, not blocked traffic (firewalls_with_idps_deny equals
+  in_scope_firewalls). Fails when no firewall is in scope, or when either count is null or absent.
+  Does not check whether the collection run succeeded.
+
+# Reads only the top level of the evidence summary object: each field is found by a
+# lookahead that skips strings and one level of nested objects, so the same key under
+# results, or a different key order, cannot be read by mistake.
+regex: '"summary":\s*\{(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"in_scope_firewalls":\s*(?<in_scope_firewalls>[1-9]\d*)(?=\s*[,}]))(?=(?:[^{}"]|"(?:\\.|[^"\\])*"|\{(?:[^{}"]|"(?:\\.|[^"\\])*")*\})*?"firewalls_with_idps_deny":\s*(?<firewalls_with_idps_deny>\d+)(?=\s*[,}]))'
+rules_summary: MATCH_COUNT EQUALS 1; MATCH_GROUP[2] EQUALS MATCH_GROUP[1]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "1" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 2 }   # firewalls_with_idps_deny
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 1 }            # in_scope_firewalls
+
+evidence_sets:
+  - EVD-AZURE-FIREWALL-CONFIGURATION

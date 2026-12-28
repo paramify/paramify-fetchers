@@ -31,7 +31,6 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from typing import (
-    Any,
     Callable,
     Dict,
     FrozenSet,
@@ -69,10 +68,13 @@ from framework.secret_resolver import (
     SecretResolutionError,
     UnsetSecretError,
     env_var_name,
+    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
+    is_sensitive_env_name,
     resolve,
 )
+from framework.targets import resolved_target
 
 _INHERITED_ENV_VARS = ("PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "USER", "TZ")
 
@@ -88,12 +90,15 @@ _TIMEOUT_EXIT_CODE = 124
 # to a front-end. The runner is the only place that knows the exact values it
 # injected, so we redact those literals — not patterns/guesses. Values shorter
 # than _MIN_SECRET_LEN_TO_MASK are left alone so a trivial secret like "1"/"true"
-# can't blank out unrelated text and corrupt the evidence. This masks only what
-# the runner injected verbatim; a secret the fetcher DERIVES at runtime or
-# transforms (encodes/truncates) won't match, so fetchers must still never print
-# secrets.
+# can't blank out unrelated text and corrupt the evidence. This masks what the
+# runner injected, and the forms of it in _masked_forms; a secret the fetcher
+# DERIVES at runtime or transforms another way (encodes/truncates) won't match,
+# so fetchers must still never print secrets.
 _REDACTION_PLACEHOLDER = "***REDACTED***"
 _MIN_SECRET_LEN_TO_MASK = 5
+# One line of a multi-line secret is masked on its own only from this length: a
+# short line of a key file or a JSON credential can be ordinary text.
+_MIN_SECRET_LINE_LEN_TO_MASK = 16
 
 # Env var naming the path a fetcher writes its failure report to. Deliberately
 # OUTSIDE EVIDENCE_DIR: outputs are discovered by diffing that directory, so a
@@ -172,14 +177,28 @@ def _clobber_reason(overwritten: List[str], deleted: List[str]) -> Optional[str]
             "Give each entry its own target, or remove the duplicate entry.")
 
 
+def _masked_forms(value: str) -> Set[str]:
+    """`value` and the other ways output can quote it: without the whitespace
+    around it (a file-made secret often ends in a newline), on one line as
+    report_failure writes it, escaped as repr() or JSON writes it, and each long
+    line of a multi-line value. The minimum length applies to every form."""
+    forms = {value, value.strip(), " ".join(value.split())}
+    for form in list(forms):
+        forms.update(quoted[1:-1] for quoted in (
+            repr(form), ascii(form), json.dumps(form), json.dumps(form, ensure_ascii=False)))
+    lines = [line.strip() for line in value.splitlines()]
+    forms.update(line for line in lines if len(line) >= _MIN_SECRET_LINE_LEN_TO_MASK)
+    return {form for form in forms if len(form) >= _MIN_SECRET_LEN_TO_MASK}
+
+
 def _redact(text: str, secret_values) -> str:
-    """Replace each known secret value in `text` with a placeholder. Longest
-    first, so a value that contains another is fully masked before its substring
-    is processed. Safe on empty/None inputs."""
+    """Replace each known secret value in `text`, in any of its _masked_forms,
+    with a placeholder. Longest first, so a value that contains another is fully
+    masked before its substring is processed. Safe on empty/None inputs."""
     if not text or not secret_values:
         return text
     maskable = sorted(
-        (s for s in secret_values if isinstance(s, str) and len(s) >= _MIN_SECRET_LEN_TO_MASK),
+        {form for s in secret_values if isinstance(s, str) for form in _masked_forms(s)},
         key=len,
         reverse=True,
     )
@@ -219,39 +238,6 @@ def _read_status_file(path: Path, secret_values) -> Tuple[Optional[str], Optiona
     )
     code = code if isinstance(code, str) and code.strip() else None
     return error, code
-
-
-# passthrough_env mixes credential material (AWS_SECRET_ACCESS_KEY,
-# AWS_SESSION_TOKEN, …) with non-sensitive identity/region selectors (AWS_PROFILE,
-# AWS_DEFAULT_REGION, AWS_ROLE_ARN, …) and path/endpoint vars (…_FILE, …_URI). We
-# mask the credential ones out of captured output, but NOT the selectors/paths —
-# region/profile/ARN are legitimate evidence content and masking them would
-# corrupt the evidence.
-_SENSITIVE_NAME_PARTS = ("SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL", "PRIVATE_KEY")
-
-
-def _is_sensitive_env_name(name: str) -> bool:
-    """Heuristic: does this env var NAME denote credential material (vs. an
-    identity/region selector or a file/endpoint path)?"""
-    up = name.upper()
-    if up.endswith("_FILE") or up.endswith("_URI"):
-        return False
-    return any(part in up for part in _SENSITIVE_NAME_PARTS)
-
-
-# Config references only: broader than _is_sensitive_env_name, which drives output masking and must leave
-# selectors such as AWS_ACCESS_KEY_ID unmasked, while a config value never needs to read a key.
-_CREDENTIAL_NAME_WORDS = {"KEY", "KEYS", "APIKEY", "PAT", "PASS", "PWD", "SAS"}
-
-
-def is_credential_env_name(name: str) -> bool:
-    """Does this env var NAME look like it holds a credential, for a config ${env:} reference to be refused?"""
-    up = name.upper()
-    if _is_sensitive_env_name(up):
-        return True
-    if up.endswith("_FILE") or up.endswith("_URI"):
-        return False
-    return bool(_CREDENTIAL_NAME_WORDS & set(up.split("_"))) or "CONNECTION_STRING" in up
 
 
 def _coerce_env(value) -> str:
@@ -414,37 +400,6 @@ def config_patterns_unread(merged: MergedConfig) -> Optional[Dict[str, str]]:
     return out or None
 
 
-def resolved_target(fetcher: Fetcher, target: TargetInstance, secret_vars: FrozenSet[str] = frozenset(),
-                    environ: Optional[Mapping[str, str]] = None) -> Tuple[TargetInstance, List[str]]:
-    """The target with each field value that is a ${env:VAR} reference read from `environ` (default os.environ), and
-    what stops one being read: a reference that is only part of the value or malformed, one on a field that isn't a
-    string, one reading a secret's variable (see merged_config), and one whose variable is unset or empty. The read
-    value is used as a literal one would be: in the fetcher's env, its target label and the evidence metadata."""
-    env = os.environ if environ is None else environ
-    values: Dict[str, Any] = {}
-    problems: List[str] = []
-    for name, value in target.values.items():
-        values[name] = value
-        if not (is_env_ref_attempt(value) or is_partial_env_ref(value)):
-            continue
-        var = env_var_name(value)
-        fdef = fetcher.target_schema.get(name)
-        if is_partial_env_ref(value):
-            problems.append(f"{name}: a ${{env:}} reference must be the whole value, not part of it")
-        elif var is None:
-            problems.append(f"{name}: {value.strip()!r} is a malformed reference; write ${{env:VAR}}, VAR in "
-                            f"uppercase letters, digits and underscores")
-        elif var in secret_vars or is_credential_env_name(var):
-            problems.append(f"{name} reads ${{env:{var}}}, which holds a secret; target references can't read secrets")
-        elif fdef is not None and fdef.type != "string":
-            problems.append(f"{name} is {fdef.type}; ${{env:}} references work on string target fields only")
-        elif not (env.get(var) or "").strip():
-            problems.append(f"{name} reads ${{env:{var}}}, which is unset or empty")
-        else:
-            values[name] = env[var]
-    return TargetInstance(values=values, secrets=target.secrets), problems
-
-
 def _apply_config(
     env: Dict[str, str],
     fetcher: Fetcher,
@@ -499,7 +454,7 @@ def _apply_config(
             # Ambient creds (AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN, …) are
             # injected verbatim like declared secrets, so mask them out of
             # captured output too; identity/region/path selectors are not masked.
-            if secret_sink is not None and _is_sensitive_env_name(var):
+            if secret_sink is not None and is_sensitive_env_name(var):
                 secret_sink.add(value)
 
 
@@ -1020,6 +975,7 @@ def run_entry(
     secret_vars: FrozenSet[str] = frozenset(),
     entry_key: Optional[str] = None,
     running: Optional[_Running] = None,
+    refused: Optional[Mapping[int, str]] = None,
 ) -> List[InvocationResult]:
     """Run one manifest entry: single invocation, or one per target for fanout.
 
@@ -1048,6 +1004,8 @@ def run_entry(
 
     `running` registers every fetcher process this entry starts, so a caller
     running entries on other threads can stop them all on an interrupt.
+
+    `refused` is why a target must not run, by its index (see targets.target_collisions).
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     inv_dir = invocation_dir(fetcher, output_dir)
@@ -1090,8 +1048,11 @@ def run_entry(
     target_secret_vars = secret_env_vars([fetcher], [platform_spec] if platform_spec else [], [entry]) | secret_vars
     unread: Dict[int, str] = {}
     targets: List[TargetInstance] = []
-    for written in entry.targets:
+    for i, written in enumerate(entry.targets):
         target, problems = resolved_target(fetcher, written, target_secret_vars)
+        if refused and i in refused:
+            problems = [*problems, refused[i]]
+            written = target
         if problems:
             target = written
             unread[id(target)] = "; ".join(problems)

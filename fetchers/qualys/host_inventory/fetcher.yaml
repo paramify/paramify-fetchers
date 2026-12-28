@@ -31,7 +31,7 @@ evidence_set:
   reference_id: EVD-QUALYS-HOST-INVENTORY
   name: Qualys VMDR Host Inventory
   instructions: |
-    Script: qualys/host_inventory/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/qualys/host_inventory/fetcher.py
 
     Access: A local Qualys user with the Reader role and API access, assigned the All asset group. A Reader sees only the hosts in its asset groups, so the inventory holds only the hosts the user sees.
 
