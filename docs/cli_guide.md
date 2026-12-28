@@ -416,7 +416,7 @@ original CSV, XML, JSON or Nessus structure of the vendor, so any addition break
 the parse. This one constraint is why issue reports are a separate kind with a
 separate uploader, not a flag on the evidence uploader. Wiz ships the first
 three: STIG compliance, the Issues report and vulnerability findings (see
-[`fetchers/wiz/README.md`](../fetchers/wiz/README.md#issue-reports)). To write
+[`fetchers/wiz/README.md`](../fetchers/wiz/README.md#what-you-get)). To write
 another, start from [`issue_report_fetchers_guide.md`](issue_report_fetchers_guide.md).
 
 ## Inventory

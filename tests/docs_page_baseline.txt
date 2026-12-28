@@ -18,4 +18,3 @@ paramify
 qualys
 rippling
 servicenow
-wiz
