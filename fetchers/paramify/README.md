@@ -30,9 +30,9 @@ else is a `target` field or non-secret `config`.
 | `PARAMIFY_PROGRAM_NAME` | **target** `program_name` | no | Readable program name; used for the evidence filename and artifact title. Falls back to the UUID. |
 | `PARAMIFY_REPORT_FROM` | fetcher config `report_from` | yes | ISO start of the report period. |
 | `PARAMIFY_REPORT_TO` | fetcher config `report_to` | no | ISO end; defaults to run time. |
-| `PARAMIFY_CERT_PACKAGE_URI` | **category** config `cert_package_uri` | yes | Certification Package Overview URI written into every report. |
+| `PARAMIFY_CERT_PACKAGE_URI` | **category** config `cert_package_uri` | yes | Certification Package Overview URI written into every report. Use a link that opens without signing in, such as the public download link from your Trust Center. |
 | `PARAMIFY_API_BASE_URL` | **category** config `api_base_url` | no | Defaults to `https://app.paramify.com/api/v0`. Point at stage for testing. |
-| `PARAMIFY_HTTP_TIMEOUT` | **category** config `http_timeout` | no | Per-request timeout (seconds). Default 300 — the unfiltered `/issues` call is large. |
+| `PARAMIFY_HTTP_TIMEOUT` | **category** config `http_timeout` | no | Per-request timeout (seconds). Default 300 — a full `/issues` page is large. |
 
 Three layers, by what the value actually varies with:
 
@@ -101,9 +101,16 @@ surface. `tests/test_ver_timestamps.py` pins all of this.
 
 ## Notes
 
-- **Coverage:** the fetchers keep every OPEN issue regardless of when its status
-  last changed, plus anything whose status changed inside the report window.
-  This avoids silently dropping open issues with a missing/epoch `statusDate`.
+- **Coverage:** the fetchers ask `/issues` for every status (`status=ALL`; the
+  endpoint returns only OPEN issues otherwise) and read every page. They keep
+  every OPEN issue and every accepted vulnerability regardless of when its status
+  last changed, plus anything whose status changed inside the report window, such
+  as a closed issue. This avoids silently dropping open issues with a
+  missing/epoch `statusDate`.
+- **Package URI warning:** when `cert_package_uri` is a cloud storage address
+  (S3, Google Cloud Storage or Azure Blob), the fetchers log a warning, because
+  readers often can't open one. The report is still written. To change the
+  address, run `paramify programs target --cert-uri <link>`.
 - **Epoch sentinel:** issues with a missing or pre-2000 (`1970-…`)
   `evaluationDate` are treated as never-evaluated — they are not time-accepted
   (the VER-TFR-MAV 192-day clock never started) and are surfaced in a

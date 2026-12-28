@@ -289,6 +289,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Paramify VER fetchers report closed and accepted issues again.** `GET /issues` returns only `OPEN` issues unless a
+  status is sent, and the fetchers sent none, so issues closed in the report period were missing from the Vulnerability
+  Detail Report and Historical VER Activity, and issues Paramify marks `ACCEPTED` were missing from every report. They
+  now ask for every status and read every page, so a program with more than 500 issues is no longer cut short. An issue
+  accepted through an `ACCEPTED_VULNERABILITY` deviation counts as an accepted vulnerability, and a response that can't
+  be read fails the run instead of giving an empty report. **Run the three fetchers again** to replace reports with
+  missing issues; `remediated` and accepted counts can go up.
+- **Paramify VER fetchers warn when `cert_package_uri` is a cloud storage address.** Readers of the reports often can't
+  open one. Use a link that opens without signing in, such as the public download link from your Trust Center:
+  `paramify programs target --cert-uri <link>`.
 - **A Datadog key with a line break in it, or a space or tab at its start, is no longer written to the evidence.**
   `requests` refuses such a key and quotes it in the error, and all 13 Datadog fetchers copied that error into the
   evidence file. The run still fails, and the reason now says to check the credential for a line break. **If a Datadog

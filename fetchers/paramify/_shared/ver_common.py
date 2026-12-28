@@ -29,6 +29,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 import requests
 
@@ -42,11 +43,18 @@ ACCEPTED_DEVIATION_TYPES = (
     "OPERATIONAL_REQUIREMENT",
     "VENDOR_DEPENDENCY",
     "RISK_ADJUSTMENT",
+    "ACCEPTED_VULNERABILITY",
 )
 ACCEPTED_STATUS = "ACCEPTED"
 ACCEPTANCE_DAYS = 192  # VER-TFR-MAV
 OPEN_ISSUE_STATUSES = ("OPEN",)
 CLOSED_ISSUE_STATUSES = ("CLOSED",)
+ACCEPTED_ISSUE_STATUSES = ("ACCEPTED",)
+
+# GET /issues returns only OPEN issues unless a status is sent, so every call
+# asks for all of them. 1000 is the endpoint's largest page (its default is 500).
+ALL_ISSUE_STATUSES = "ALL"
+ISSUES_PAGE_SIZE = 1000
 
 # Potential Agency Impact N-rating. The issue's own PAIN rating (painRating,
 # "N0".."N5") is used when set. Otherwise the risk level is mapped by position,
@@ -91,7 +99,7 @@ KEV_FLAG = "_kevListed"
 MIN_PLAUSIBLE_EVALUATION = datetime(2000, 1, 1, tzinfo=timezone.utc)
 
 # HTTP timeout (seconds) for Paramify API calls; override with
-# PARAMIFY_HTTP_TIMEOUT. The unfiltered /issues call is large (~1.9 MB /
+# PARAMIFY_HTTP_TIMEOUT. A full /issues page is large (~1.9 MB /
 # ~75-120 s on a ~2k-issue project), so the shipped default failsafe is 300s.
 DEFAULT_HTTP_TIMEOUT = 300
 
@@ -134,6 +142,34 @@ def get_env(name: str) -> str:
     return value
 
 
+def is_storage_uri(uri: str) -> bool:
+    """True for an object-storage address (S3, Google Cloud Storage, Azure Blob)."""
+    try:
+        host = (urlparse(uri.strip()).hostname or "").lower()
+    except ValueError:
+        return False
+    if host.endswith((".amazonaws.com", ".amazonaws.com.cn")):
+        return any(label == "s3" or label.startswith("s3-") for label in host.split("."))
+    return (host == "storage.googleapis.com"
+            or host.endswith((".storage.googleapis.com", ".blob.core.windows.net",
+                              ".blob.core.usgovcloudapi.net")))
+
+
+def warn_storage_uri(uri: str) -> None:
+    """Warn, without failing, when the package URI is an object-storage address.
+
+    Readers open certificationPackageOverviewUri without signing in, and storage
+    buckets usually refuse that. A public bucket is valid, hence only a warning.
+    The URI is not logged: a presigned one carries a credential.
+    """
+    if is_storage_uri(uri):
+        logger.warning(
+            "cert_package_uri is a cloud storage address, which readers of the report often "
+            "can't open. Check it in a private browser window, or use the public download "
+            "link from your Trust Center (paramify programs target --cert-uri <link>)."
+        )
+
+
 def resolve_common_env() -> Dict[str, str]:
     """Resolve the env every VER fetcher needs. Token falls back to the upload
     token name. Raises RuntimeError naming the first missing required var."""
@@ -141,11 +177,13 @@ def resolve_common_env() -> Dict[str, str]:
     if not token:
         raise RuntimeError("Missing required env var: PARAMIFY_API_TOKEN (or PARAMIFY_UPLOAD_API_TOKEN)")
     now = current_timestamp()
+    cert_package_uri = get_env("PARAMIFY_CERT_PACKAGE_URI")
+    warn_storage_uri(cert_package_uri)
     return {
         "token": token,
         "base_url": os.environ.get("PARAMIFY_API_BASE_URL", "https://app.paramify.com/api/v0"),
         "project_id": get_env("PARAMIFY_PROJECT_ID"),
-        "cert_package_uri": get_env("PARAMIFY_CERT_PACKAGE_URI"),
+        "cert_package_uri": cert_package_uri,
         "report_from": get_env("PARAMIFY_REPORT_FROM"),
         "report_to": os.environ.get("PARAMIFY_REPORT_TO") or now,
         "generated_at": now,
@@ -206,6 +244,30 @@ def _window_bounds(status_start: str, status_end: str) -> Tuple[Optional[datetim
     return start, end
 
 
+def list_issues(base_url: str, token: str, params: Dict[str, Any]) -> List[Dict]:
+    """Every issue GET /issues has for `params`, in every status, page by page.
+
+    Raises RequestException when a call fails and ValueError when a response is
+    not a readable page, so a caller never mistakes part of a list for all of it.
+    """
+    query = {**params, "status": ALL_ISSUE_STATUSES, "limit": ISSUES_PAGE_SIZE}
+    issues: List[Dict] = []
+    seen_cursors = set()
+    while True:
+        payload = paramify_get(base_url, token, "/issues", query)
+        if not isinstance(payload, dict) or not isinstance(payload.get("issues"), list):
+            raise ValueError("GET /issues did not return an issues list")
+        issues.extend(payload["issues"])
+        pagination = payload.get("pagination") or {}
+        if not pagination.get("hasMore"):
+            return issues
+        cursor = pagination.get("nextCursor")
+        if not cursor or cursor in seen_cursors:
+            raise ValueError("GET /issues reported more pages without a new cursor")
+        seen_cursors.add(cursor)
+        query = {**query, "cursor": cursor}
+
+
 def fetch_all_issues(
     base_url: str,
     token: str,
@@ -214,22 +276,19 @@ def fetch_all_issues(
     status_end: str,
     api_failures: List[Dict[str, Any]],
 ) -> List[Dict]:
-    """Fetch every issue in the project, then keep those that are OPEN (an open,
-    unresolved vulnerability is ongoing activity regardless of when its status
-    last changed) OR whose statusDate falls in the report window (captures
+    """Fetch every issue in the project, then keep those that are OPEN or an
+    accepted vulnerability (both are ongoing, regardless of when their status last
+    changed) OR whose statusDate falls in the report window (captures
     closures/changes in the period).
 
-    The /issues API has no status filter, and filtering the query by statusDate
-    silently excluded open issues whose statusDate is missing or an epoch
-    sentinel. Fetching by projectId alone and filtering in code closes that gap.
-    Pagination is not documented on this endpoint; extend here if large projects
-    turn out to paginate."""
+    The window is applied here, not in the query: filtering the query by
+    statusDate silently excluded open issues whose statusDate is missing or an
+    epoch sentinel."""
     try:
-        payload = paramify_get(base_url, token, "/issues", {"projectId": project_id})
-    except requests.exceptions.RequestException as e:
+        issues = list_issues(base_url, token, {"projectId": project_id})
+    except (requests.exceptions.RequestException, ValueError) as e:
         api_failures.append({"query": "all_issues", "type": type(e).__name__, "message": error_text(e)})
         return []
-    issues = payload.get("issues", []) if isinstance(payload, dict) else []
 
     start, end = _window_bounds(status_start, status_end)
 
@@ -239,7 +298,13 @@ def fetch_all_issues(
             return False
         return start <= sd < end
 
-    kept = [i for i in issues if i.get("status") in OPEN_ISSUE_STATUSES or in_window(i)]
+    def is_ongoing(issue: Dict) -> bool:
+        # An ACCEPTED issue can also be a false positive, which is not ongoing.
+        status = issue.get("status")
+        return status in OPEN_ISSUE_STATUSES or (
+            status in ACCEPTED_ISSUE_STATUSES and accepted_deviation(issue) is not None)
+
+    kept = [i for i in issues if is_ongoing(i) or in_window(i)]
     # Only a Fully Mitigated issue's overdue status depends on KEV, so skip the
     # extra call when there is none.
     if any(_final_disposition(i) == DISPOSITION_FULLY for i in kept):
@@ -257,15 +322,11 @@ def fetch_kev_issue_ids(
     returns something other than an issues list, so no issue reads as not-KEV
     by mistake."""
     try:
-        payload = paramify_get(base_url, token, "/issues", {"projectId": project_id, "kev": "true"})
-    except requests.exceptions.RequestException as e:
+        issues = list_issues(base_url, token, {"projectId": project_id, "kev": "true"})
+    except (requests.exceptions.RequestException, ValueError) as e:
         api_failures.append({"query": "kev_issues", "type": type(e).__name__, "message": error_text(e)})
         return None
-    if not isinstance(payload, dict) or not isinstance(payload.get("issues"), list):
-        api_failures.append({"query": "kev_issues", "type": "UnexpectedResponse",
-                             "message": "GET /issues?kev=true did not return an issues list"})
-        return None
-    return {i.get("id") for i in payload["issues"] if isinstance(i, dict) and i.get("id")}
+    return {i.get("id") for i in issues if isinstance(i, dict) and i.get("id")}
 
 
 # --- Date handling ----------------------------------------------------------
@@ -334,7 +395,7 @@ def _accepted_deviations(issue: Dict, types: Tuple[str, ...]) -> List[Dict]:
     """Deviations of the given types that have actually been ACCEPTED. A pending
     or rejected deviation is a request, not a decision."""
     return [
-        d for d in issue.get("deviations", [])
+        d for d in issue.get("deviations") or []
         if d.get("type") in types
         and (d.get("deviationMetadata") or {}).get("status") == ACCEPTED_STATUS
     ]

@@ -434,7 +434,8 @@ def _fetch(vc, monkeypatch, fake):
 def test_fetch_marks_kev_issues_when_a_fully_mitigated_issue_exists(vc, monkeypatch):
     fake = _FakeParamify([_api_issue("a", "N0"), _api_issue("b", "N0"), _api_issue("c", "N2")], kev_ids={"b"})
     issues, failures = _fetch(vc, monkeypatch, fake)
-    assert fake.calls == [{"projectId": "project"}, {"projectId": "project", "kev": "true"}]
+    everything = {"projectId": "project", "status": "ALL", "limit": 1000}
+    assert fake.calls == [everything, {**everything, "kev": "true"}]
     assert {k: v["_kevListed"] for k, v in issues.items()} == {"a": False, "b": True, "c": False}
     assert failures == []
 
@@ -442,7 +443,7 @@ def test_fetch_marks_kev_issues_when_a_fully_mitigated_issue_exists(vc, monkeypa
 def test_fetch_skips_the_kev_call_without_a_fully_mitigated_issue(vc, monkeypatch):
     fake = _FakeParamify([_api_issue("c", "N2"), _api_issue("d", None)])
     issues, failures = _fetch(vc, monkeypatch, fake)
-    assert fake.calls == [{"projectId": "project"}]
+    assert len(fake.calls) == 1 and "kev" not in fake.calls[0]
     assert all("_kevListed" not in i for i in issues.values()) and failures == []
 
 
