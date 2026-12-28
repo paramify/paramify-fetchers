@@ -644,7 +644,7 @@ def test_main_reads_every_location_and_page_and_writes_sorted_evidence(gcp_fake,
     written = (tmp_path / "evidence" / "gcp_sensitive_data_protection_configuration_proj-a.json").read_text()
     for secret in FORBIDDEN + ["dlp_reader_login"]:
         assert secret not in written
-    gcp_fake.assert_clean()
+    gcp_fake.assert_clean(capped=("us-east4/dlpJobs",))  # the look-back stops this list early
 
 
 def test_every_documented_location_is_read_when_none_is_configured(gcp_fake, monkeypatch, tmp_path):

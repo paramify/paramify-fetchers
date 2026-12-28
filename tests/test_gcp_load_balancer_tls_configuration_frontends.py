@@ -301,7 +301,9 @@ def test_every_kind_of_external_forwarding_rule_is_an_external_entry_point(what,
     """An address that takes traffic from the internet must be in the external list whatever it targets, and also
     when its scheme is one this code does not know: then the address itself decides."""
     name = "rule"
-    assert unknown_fields("compute", "v1", "ForwardingRule", raw) == []
+    # The one made-up scheme stands for a value Google adds later, so only that case may hold an unknown enum value.
+    unknown = unknown_fields("compute", "v1", "ForwardingRule", raw)
+    assert unknown == [] or (what == "a scheme added after this code" and len(unknown) == 1 and "is not one of" in unknown[0])
     rule = fetcher.forwarding_rule_record({"name": name, **raw})
     assert rule["external"] is external, what
     scope = "us-east4" if raw.get("region") else "global"

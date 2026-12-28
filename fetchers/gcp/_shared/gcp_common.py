@@ -146,8 +146,24 @@ _FAILURE_SIGNATURES = (
     ("target_unreachable", (
         "serviceunavailable", "deadlineexceeded", "connectionerror", "timeout", "timed out",
         "name resolution", "getaddrinfo", "503", "504", "incompletelist",
+        # What httplib2 and the socket layer raise under the discovery client when the host cannot be reached.
+        "servernotfounderror", "gaierror", "name or service not known", "transporterror",
+        "connectionreseterror", "connectionrefusederror", "sslerror",
     )),
-    ("bad_config", ("invalidargument", "badrequest", "notfound", "no project id", "400")),
+    ("bad_config", ("invalidargument", "badrequest", "notfound", "not_found", "no project id", "400", "404")),
+)
+
+# What an HTTP status means when the error carries one. Read before the text, except for a credential failure.
+_STATUS_CATEGORY = {
+    400: "bad_config", 401: "auth_failed", 403: "not_authorized", 404: "bad_config",
+    429: "rate_limited", 503: "target_unreachable", 504: "target_unreachable",
+}
+# A 403 that IAM did not send: the token's scope, the calling (quota) project, billing, a quota or a service
+# perimeter refused the call. The operator fixes these, so they are never "a read we are not granted".
+_NOT_AN_IAM_DENIAL = (
+    "access_token_scope_insufficient", "insufficient authentication scopes", "user_project_denied",
+    "billing_disabled", "billing to be enabled", "security_policy_violated", "vpcservicecontrols",
+    "prohibited by organization's policy", "rate_limit_exceeded", "ratelimitexceeded", "quota",
 )
 
 # Keeps the one-line reason legible in a UI cell; api_failures has the full ledger.
@@ -174,12 +190,34 @@ def _http_status(exc: BaseException) -> Optional[int]:
     return None
 
 
-def _failure_code(failure: Dict[str, str]) -> str:
+def _has(blob: str, signature: str) -> bool:
+    """`signature` in the text. A status number must stand alone: the 403 inside project number 140312345678 or
+    project id acme-403 is not a status.
+    """
+    if signature.isdigit():
+        return re.search(rf"(?<![\w-]){signature}(?![\w-])", blob) is not None
+    return signature in blob
+
+
+def _credential_error(exc: BaseException) -> bool:
+    """google.auth's own exceptions: the token could not be had, whatever status the text quotes."""
+    return (type(exc).__module__ or "").startswith("google.auth")
+
+
+def _failure_code(failure: Dict[str, str], status: Optional[int] = None) -> str:
     blob = _error_text(failure.get("type", ""), failure.get("message", ""))
-    for code, signatures in _FAILURE_SIGNATURES:
-        if any(sig in blob for sig in signatures):
-            return code
-    return "internal_error"
+    by_text = next(
+        (code for code, signatures in _FAILURE_SIGNATURES if any(_has(blob, sig) for sig in signatures)),
+        "internal_error",
+    )
+    # The status the API sent beats the text, except that a credential failure stays one whatever it quotes.
+    if by_text == "auth_failed" and status != 403 or status not in _STATUS_CATEGORY:
+        return by_text
+    return _STATUS_CATEGORY[status]
+
+
+class IncompleteList(RuntimeError):
+    """A list call answered, but said it left locations out, or could not be followed to its end."""
 
 
 def service_disabled(exc: BaseException) -> bool:
@@ -205,24 +243,33 @@ def not_found(exc: BaseException) -> bool:
     """True for a 404: the resource does not exist, which for an optional singleton
     (a policy never set, a database never created) is the answer and not a failure.
     """
+    if _credential_error(exc) or isinstance(exc, IncompleteList):
+        return False
     status = _http_status(exc)
     if status is not None:
         return status == 404
     text = _error_text(type(exc).__name__, exc)
-    return any(marker in text for marker in ("notfound", "not_found", "404"))
+    return any(_has(text, marker) for marker in ("notfound", "not_found", "404"))
 
 
 def access_denied(exc: BaseException) -> bool:
-    """True for a 403 / permission error.
+    """True for a 403 / permission error that IAM sent.
 
     Tolerable only for reads *above* the project, which a project-scoped role is
     not granted; project-scoped it is a missing permission the operator must fix.
+    False for the 403s that are not a missing role: a token scope the API refuses (GCP_AUTH_SCOPES set too
+    narrow), the calling project, billing, quota, a service perimeter, and an API that is not enabled
+    (`service_disabled`, which a caller tolerates by name when it means to).
     """
+    if _credential_error(exc) or isinstance(exc, IncompleteList):
+        return False
+    text = _error_text(type(exc).__name__, exc)
+    if service_disabled(exc) or any(marker in text for marker in _NOT_AN_IAM_DENIAL):
+        return False
     status = _http_status(exc)
     if status is not None:
         return status == 403
-    text = _error_text(type(exc).__name__, exc)
-    return any(marker in text for marker in ("permissiondenied", "forbidden", "403"))
+    return any(_has(text, marker) for marker in ("permissiondenied", "permission_denied", "forbidden", "403"))
 
 
 class Collector:
@@ -236,11 +283,13 @@ class Collector:
         self.logger = logger
         self.failures: List[Dict[str, str]] = []
         self.skipped: List[Dict[str, str]] = []
+        self._statuses: List[Optional[int]] = []  # beside `failures`, kept out of the evidence
 
     def record(self, operation: str, exc: BaseException) -> None:
         self.failures.append(
             {"operation": operation, "type": type(exc).__name__, "message": str(exc)}
         )
+        self._statuses.append(None if _credential_error(exc) else _http_status(exc))
         self.logger.error("API call failed: %s (%s: %s)", operation, type(exc).__name__, exc)
 
     def skip(self, operation: str, exc: BaseException) -> None:
@@ -289,7 +338,8 @@ class Collector:
         and `auth_failed` says more than `partial_failure`. Mixed causes report
         `partial_failure` and leave the detail to the api_failures ledger.
         """
-        codes = {_failure_code(f) for f in self.failures}
+        statuses = self._statuses + [None] * (len(self.failures) - len(self._statuses))
+        codes = {_failure_code(f, status) for f, status in zip(self.failures, statuses)}
         code = codes.pop() if len(codes) == 1 else "partial_failure"
 
         detail = "; ".join(
@@ -329,7 +379,12 @@ def auth_scopes(default: Optional[List[str]] = None) -> List[str]:
     """
     override = os.environ.get("GCP_AUTH_SCOPES", "").replace(",", " ").split()
     if override:
-        return [s if s.startswith("https://") else _SCOPE_PREFIX + s for s in override]
+        scopes = [s if s.startswith("https://") else _SCOPE_PREFIX + s for s in override]
+        if sorted(scopes) != sorted(default or READ_ONLY_SCOPES):
+            logging.getLogger("gcp_common").warning(
+                "GCP_AUTH_SCOPES replaces this fetcher's scopes %s with %s for every GCP fetcher in the run",
+                list(default or READ_ONLY_SCOPES), scopes)
+        return scopes
     return list(default or READ_ONLY_SCOPES)
 
 
@@ -351,10 +406,6 @@ def rest_service(api: str, version: str, creds: Any) -> Any:
     return build(api, version, credentials=creds, cache_discovery=False)
 
 
-class IncompleteList(RuntimeError):
-    """A list call answered, but said it left locations out."""
-
-
 def execute(request: Any) -> Any:
     """Run one discovery request, with the retries list_all uses."""
     return request.execute(num_retries=API_RETRIES)
@@ -369,15 +420,23 @@ def list_all(request_for_page: Callable[[Optional[str]], Any], items_key: str) -
     """
     items: List[Dict[str, Any]] = []
     token: Optional[str] = None
+    seen: set = set()
     while True:
         response = execute(request_for_page(token)) or {}
         unreachable = response.get("unreachable") or response.get("unreachableLocations")
         if unreachable:
             raise IncompleteList(f"the list left out unreachable locations: {', '.join(sorted(map(str, unreachable)))}")
-        items.extend(response.get(items_key) or [])
+        page = response.get(items_key) or []
+        if not isinstance(page, list):
+            # e.g. a Compute aggregatedList, whose "items" is a map of scope to items: extend() would add its keys.
+            raise TypeError(f"{items_key!r} holds a {type(page).__name__}, not a list: this method needs its own pager")
+        items.extend(page)
         token = response.get("nextPageToken")
         if not token:
             return items
+        if token in seen:
+            raise IncompleteList(f"the list answered page token {token!r} twice, so its end cannot be reached")
+        seen.add(token)
 
 
 def location_ids(locations: Any, project: str) -> List[str]:
@@ -386,7 +445,10 @@ def location_ids(locations: Any, project: str) -> List[str]:
     `locations` is the API's `projects().locations()` resource.
     """
     found = list_all(lambda token: locations.list(name=f"projects/{project}", pageToken=token), "locations")
-    return sorted(loc["locationId"] for loc in found if loc.get("locationId"))
+    ids = [loc.get("locationId") or basename(loc.get("name")) for loc in found]
+    if not all(ids):
+        raise IncompleteList("the location list holds a location with no id or name")
+    return sorted(ids)
 
 
 def build_payload(
@@ -413,6 +475,9 @@ def build_payload(
     # Absent unless something was tolerated, keeping other payloads byte-for-byte.
     if collector.skipped:
         metadata["skipped_calls"] = collector.skipped
+    # Absent unless the operator replaced the fetchers' scopes, so evidence taken with a wider token says so.
+    if os.environ.get("GCP_AUTH_SCOPES", "").strip():
+        metadata["auth_scopes_override"] = auth_scopes()
     return {"metadata": metadata, "results": results, "summary": summary}
 
 

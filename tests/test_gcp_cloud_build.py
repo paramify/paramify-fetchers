@@ -590,7 +590,7 @@ def test_configured_regions_replace_the_location_list_and_the_cap_keeps_the_newe
     assert [b["id"] for b in evidence["results"]["builds"]] == ["b-3"]
     assert (summary["builds_read"], summary["builds_cap_reached"], summary["max_builds"]) == (1, True, 1)
     assert summary["builds_window_days"] == 7 and summary["cloud_build_locations_read"] == ["global", "us-east4"]
-    gcp_fake.assert_clean()
+    gcp_fake.assert_clean(capped=("locations/global/builds",))  # the cap stops this list early
 
 
 def test_apis_that_were_never_enabled_are_evidence_not_a_failure(gcp_fake, monkeypatch, tmp_path):

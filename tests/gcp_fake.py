@@ -15,6 +15,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -36,14 +37,17 @@ def load_fetcher(short_name: str):
 class ApiError:
     """An error response in the shape Google's APIs send."""
 
-    def __init__(self, status: int, message: str, *, reason: str | None = None, grpc_status: str | None = None):
+    def __init__(self, status: int, message: str, *, reason: str | None = None, grpc_status: str | None = None,
+                 domain: str = "googleapis.com", metadata: dict[str, str] | None = None):
         self.status = status
         error: dict[str, Any] = {"code": status, "message": message}
         if grpc_status:
             error["status"] = grpc_status
         if reason:
-            error["details"] = [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": reason,
-                                 "domain": "googleapis.com"}]
+            info: dict[str, Any] = {"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": reason, "domain": domain}
+            if metadata:
+                info["metadata"] = metadata
+            error["details"] = [info]
         self.body = {"error": error}
 
 
@@ -54,12 +58,28 @@ def service_disabled(api_host: str = "example.googleapis.com", project: str = "1
         f"Example API has not been used in project {project} before or it is disabled. Enable it by visiting "
         f"https://console.developers.google.com/apis/api/{api_host}/overview?project={project} then retry.",
         reason="SERVICE_DISABLED", grpc_status="PERMISSION_DENIED",
+        metadata={"service": api_host, "consumer": f"projects/{project}", "containerInfo": project},
     )
 
 
 def permission_denied(permission: str = "example.things.list", resource: str = "projects/proj-a") -> ApiError:
     return ApiError(403, f"Permission '{permission}' denied on resource '{resource}' (or it may not exist).",
-                    reason="IAM_PERMISSION_DENIED", grpc_status="PERMISSION_DENIED")
+                    reason="IAM_PERMISSION_DENIED", grpc_status="PERMISSION_DENIED", domain="iam.googleapis.com",
+                    metadata={"resource": resource, "permission": permission})
+
+
+def scope_insufficient(api_host: str = "example.googleapis.com") -> ApiError:
+    """What an API answers a token whose scopes it does not accept (GCP_AUTH_SCOPES set too narrow). Never tolerable."""
+    return ApiError(403, "Request had insufficient authentication scopes.", reason="ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+                    grpc_status="PERMISSION_DENIED", metadata={"service": api_host})
+
+
+def quota_project_denied(project: str = "tools-project") -> ApiError:
+    """What an API answers when the caller may not use the project the call is billed to. Never tolerable."""
+    return ApiError(403, f"Caller does not have required permission to use project {project}. Grant the caller the "
+                         "roles/serviceusage.serviceUsageConsumer role, or a custom role with the "
+                         "serviceusage.services.use permission.", reason="USER_PROJECT_DENIED",
+                    grpc_status="PERMISSION_DENIED", metadata={"consumer": f"projects/{project}"})
 
 
 def not_found(resource: str = "projects/proj-a/things/none") -> ApiError:
@@ -87,6 +107,10 @@ class FakeGcp:
         self.unrouted: list[str] = []
         self.scopes_asked: list[list[str] | None] = []
         self._apis: set[tuple[str, str]] = set()
+        self._method_scopes: list[tuple[str, tuple[str, ...]]] = []  # (method id, scopes of the client that built it)
+        self._pending_token: dict[int, str] = {}   # route index -> nextPageToken of the page it last served
+        self.paging_errors: list[str] = []
+        self.writes: list[str] = []                # "<METHOD> <method id>" for a verb other than GET
 
     def on(self, pattern: str, *responses: Any) -> "FakeGcp":
         assert responses, "give at least one response"
@@ -98,9 +122,23 @@ class FakeGcp:
         import httplib2
 
         self.calls.append(f"{method} {uri}")
-        for pattern, responses in self._routes:
+        sent = (parse_qs(urlsplit(uri).query).get("pageToken") or [None])[0]
+        if sent is None and body:
+            try:
+                sent = json.loads(body).get("pageToken")
+            except (ValueError, AttributeError):
+                sent = None
+        for index, (pattern, responses) in enumerate(self._routes):
             if pattern.search(uri):
+                # Google serves a page for the token it is sent. Serving "the next response" whatever is sent would
+                # let a fetcher that drops or mangles pageToken pass here and loop on page one for real.
+                expected = self._pending_token.pop(index, None)
+                if sent != expected and (sent is not None or expected is not None):
+                    self.paging_errors.append(
+                        f"{method} {uri}: sent pageToken {sent!r}, the page before gave {expected!r}")
                 response = responses.pop(0) if len(responses) > 1 else responses[0]
+                if isinstance(response, dict) and response.get("nextPageToken"):
+                    self._pending_token[index] = response["nextPageToken"]
                 break
         else:
             self.unrouted.append(f"{method} {uri}")
@@ -116,8 +154,13 @@ class FakeGcp:
         fake = self
         self._apis.add((api, version))
 
+        scopes = tuple(getattr(creds, "scopes", None) or ())
+
         def builder(http, postproc, uri, method="GET", body=None, headers=None, methodId=None, resumable=None):
             fake.method_ids.append(methodId)
+            fake._method_scopes.append((methodId, scopes))
+            if method != "GET" and not _READ_BY_POST.match((methodId or "").rsplit(".", 1)[-1]):
+                fake.writes.append(f"{method} {methodId}")
             return HttpRequest(http, postproc, uri, method=method, body=body, headers=headers, methodId=methodId,
                                resumable=resumable)
 
@@ -154,17 +197,32 @@ class FakeGcp:
         status = json.loads(status_file.read_text()) if status_file.exists() else None
         return code, evidence, status
 
-    def assert_clean(self) -> None:
-        """Every request had a route, and every method called accepts a scope the fetcher asked for."""
+    def assert_clean(self, *, capped: tuple[str, ...] = ()) -> None:
+        """Every request had a route, pages were followed by their tokens to the end, nothing but reads was sent,
+        and every method was called by a client whose credentials carry a scope the method accepts.
+
+        `capped`: text of the route patterns of lists the fetcher stops reading at a documented cap.
+        """
         assert not self.unrouted, f"requests with no route: {self.unrouted}"
+        assert not self.paging_errors, f"page tokens not passed on as given: {self.paging_errors}"
+        unread = [self._routes[i][0].pattern for i in self._pending_token
+                  if not any(text in self._routes[i][0].pattern for text in capped)]
+        assert not unread, f"a page named a next page that was never asked for, on routes: {unread}"
+        assert not self.writes, f"an evidence fetcher only reads, but sent: {self.writes}"
         asked = {s for scopes in self.scopes_asked for s in (scopes or [])}
         assert asked, "the fetcher never asked for credentials with explicit scopes"
         methods = {}
         for api, version in self._apis:
             methods.update(_methods(api, version))
-        refused = [f"{mid} accepts {sorted(methods[mid].get('scopes', []))}"
-                   for mid in dict.fromkeys(self.method_ids) if not asked & set(methods[mid].get("scopes", []))]
-        assert not refused, f"asked for {sorted(asked)}, which these methods don't accept: {refused}"
+        refused = [f"{mid} (client scopes {sorted(scopes)}) accepts {sorted(methods[mid].get('scopes', []))}"
+                   for mid, scopes in dict.fromkeys(self._method_scopes)
+                   if not set(scopes) & set(methods[mid].get("scopes", []))]
+        assert not refused, f"these methods don't accept the scopes of the credentials they were called with: {refused}"
+
+
+# The last part of a method id that reads although it is sent with POST (getIamPolicy, getAncestry, entries.list,
+# searchAll..., timeSeries.query, testIamPermissions, analyze..., batchGet).
+_READ_BY_POST = re.compile(r"^(get|list|search|query|test|analyze|batchGet|lookup|aggregated)", re.IGNORECASE)
 
 
 def _document(api: str, version: str) -> dict:
@@ -193,9 +251,29 @@ def unknown_fields(api: str, version: str, schema: str, value: Any) -> list[str]
     assert schema in schemas, f"{api} {version} has no schema {schema!r}"
     problems: list[str] = []
 
+    def kind(node: Any) -> str:
+        if isinstance(node, bool):
+            return "boolean"
+        if isinstance(node, dict):
+            return "object"
+        if isinstance(node, list):
+            return "array"
+        if isinstance(node, str):
+            return "string"
+        return "integer" if isinstance(node, int) else "number"
+
     def walk(spec: dict, node: Any, path: str) -> None:
         if "$ref" in spec:
             spec = schemas[spec["$ref"]]
+        expected = spec.get("type")
+        if node is None or expected in (None, "any"):
+            pass  # null is always allowed; an untyped schema cannot be checked
+        elif kind(node) != expected and not (expected == "number" and kind(node) == "integer"):
+            # e.g. an int64 the API sends as a string, or an object read as if it were a flag
+            problems.append(f"{path}: a {kind(node)} where the API sends a {expected}")
+            return
+        if isinstance(node, str) and "enum" in spec and node not in spec["enum"]:
+            problems.append(f"{path}: {node!r} is not one of {spec['enum']}")
         if isinstance(node, dict):
             properties = spec.get("properties")
             extra = spec.get("additionalProperties")
