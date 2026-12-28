@@ -1,0 +1,99 @@
+name: gcp_api_gateway_configuration
+version: 0.1.0
+status: beta
+description: >-
+  Shows, for each API config a gateway serves, whether every operation
+  requires an API key or JWT and whether each backend address uses HTTPS.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_api_gateway_configuration.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-IAM-ELP
+  - KSI-SVC-SIN
+
+evidence_set:
+  reference_id: EVD-GCP-API-GATEWAY-CONFIG
+  name: API Gateway Configuration
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/api_gateway_configuration/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, builds the API client, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The apigateway.gateways.list, apigateway.apis.list, apigateway.apiconfigs.list and apigateway.apiconfigs.get permissions on the project, which the ApiGateway Viewer role (roles/apigateway.viewer) holds.
+
+    Commands Executed:
+    - apigateway projects.locations.gateways.list — every gateway in every location, with the API config it serves
+    - apigateway projects.locations.apis.list — every API in the project
+    - apigateway projects.locations.apis.configs.list — the API configs of one API (per API)
+    - apigateway projects.locations.apis.configs.get with the FULL view — the OpenAPI documents of one API config that a gateway serves (per API config in use)
+
+    Output: gcp_api_gateway_configuration_<project>.json — each gateway, API and API config, and for each API config a gateway serves, its security definitions, each operation with the credential it requires, and each backend address with its scheme; an OpenAPI document is read to derive these and only its SHA-256 is kept.
+
+    Summary fields:
+
+    Could API Gateway be read?
+    - api_gateway_api_readable — True if the gateways, APIs and API configs were all listed; false if the API Gateway API is not enabled on the project (the call is then listed under metadata.skipped_calls) or a list call failed
+
+    What exists?
+    - total_gateways — Number of gateways in the project, in every location
+    - gateways_not_active — List of the gateways whose state is not ACTIVE
+    - gateway_locations — List of the locations that hold a gateway, each once
+    - total_apis — Number of APIs in the project
+    - total_api_configs — Number of API configs in the project, in use or not
+    - api_configs_in_use — Number of API configs that at least one gateway serves; only these are analyzed, and every field below counts only them
+
+    Was every API config in use analyzed?
+    - api_configs_analyzed — Number of API configs in use whose OpenAPI 2.0 or 3.x documents were all read and understood
+    - api_configs_not_analyzed — List of the API configs in use that were not analyzed: a gRPC service definition, a document that is not OpenAPI 2.0 or 3.x or could not be parsed, or a config that could not be read; each config's not_analyzed_reason says which
+
+    Does every call need a credential?
+    - total_operations — Number of operations (one path and one HTTP method) in the analyzed API configs
+    - operations_requiring_credential — Number of operations that require a credential: the operation's security requirement, or the document's when the operation sets none, has at least one alternative, and every alternative names an API key or a JWT security definition
+    - operations_without_credential — Number of operations that do not require a credential: no security requirement applies, it is empty, or one of its alternatives names no API key or JWT security definition
+    - operations_accepting_api_key_alone — Number of operations that require a credential and have an alternative that an API key satisfies without a JWT
+    - api_configs_with_operations_without_credential — Number of analyzed API configs with at least one operation that does not require a credential
+    - api_config_names_with_operations_without_credential — List of the analyzed API configs with at least one operation that does not require a credential
+    - api_configs_allowing_undeclared_paths — List of the analyzed API configs whose OpenAPI 2.0 document sets x-google-allow to all, so calls to paths the document does not list reach the backend with no credential check
+    - api_configs_with_cors_passthrough — List of the analyzed API configs that set allowCors, so CORS requests are passed to the backend
+    - api_configs_with_open_mcp_tool_list — List of the analyzed API configs that turn on the Model Context Protocol endpoint and set no API key or JWT for its tools/list method
+    - jwt_issuers — List of the token issuers named by the JWT security definitions of the analyzed API configs, each once
+    - every_call_requires_credential — True if every API config in use was analyzed, has an operation, requires a credential on every operation, does not allow undeclared paths and has no open MCP tool list; false if any analyzed API config breaks one of these; null if no API config is in use, or one was not analyzed or has no operation and none breaks a rule
+
+    Does the gateway reach its backends over HTTPS?
+    - total_backends — Number of backend addresses the analyzed API configs name, counting an address once for each API config
+    - backends_https — Number of backend addresses whose scheme is https
+    - backends_http — Number of backend addresses whose scheme is http
+    - backends_other_scheme — Number of backend addresses with another scheme or with none
+    - backend_addresses_not_https — List of the backend addresses whose scheme is not https, each once
+    - operations_without_backend — Number of operations for which neither the operation nor the document names a backend address
+    - every_backend_uses_https — True if every API config in use was analyzed, every operation has a backend and every backend address uses https; false if any backend address uses http; null if no API config is in use, one was not analyzed, an operation has no backend, or an address has another scheme or none
