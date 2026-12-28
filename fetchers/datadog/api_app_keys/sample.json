@@ -201,6 +201,7 @@
         "none": 1
       },
       "api_keys_orphaned": 2,
+      "api_keys_owner_not_given": 0,
       "api_keys_older_than_max_age": 2,
       "api_keys_unused": 2,
       "api_keys_use_unknown": 0,
@@ -214,6 +215,7 @@
         "none": 0
       },
       "application_keys_orphaned": 0,
+      "application_keys_owner_not_given": 0,
       "application_keys_older_than_max_age": 1,
       "application_keys_unused": 1,
       "application_keys_use_unknown": 0,
@@ -229,6 +231,7 @@
         "none": 0
       },
       "access_tokens_orphaned": 0,
+      "access_tokens_owner_not_given": 0,
       "access_tokens_older_than_max_age": 0,
       "access_tokens_unused": 0,
       "access_tokens_use_unknown": 0,

@@ -131,6 +131,9 @@ def figures(name: str, records: Optional[List[Dict[str, Any]]], known: bool, app
         f"{name}_total": None if rows is None else len(rows),
         f"{name}_by_owner_state": None if states is None else {s: states.count(s) for s in OWNER_STATES},
         f"{name}_orphaned": None if rows is None else count_true(r["orphaned"] for r in rows),
+        # Datadog's spec makes the owner optional. An owner with an id but no state is one the user list didn't settle.
+        f"{name}_owner_not_given": None if rows is None else sum(
+            1 for r in rows if r["owner"]["id"] is None and r["owner"]["state"] is None),
         f"{name}_older_than_max_age": None if rows is None else count_true(r["older_than_max_age"] for r in rows),
         f"{name}_unused": None if rows is None else sum(1 for r in rows if r["unused"] is True),
         f"{name}_use_unknown": None if rows is None else sum(1 for r in rows if r["unused"] is None),
@@ -165,10 +168,6 @@ def get_api_app_keys() -> Dict[str, Any]:
     user_items = reads.every(LIST_USERS, USERS_PATH, never_empty=True)
     # A partial user list can't show that an owner is gone, so it is not used at all.
     users = {u["id"]: u for u in user_items} if user_items is not None and complete(user_items) else None
-    for operation, items, field in ((LIST_API_KEYS, api_items, "created_by"), (LIST_APP_KEYS, app_items, "owned_by"),
-                                    (LIST_TOKENS, token_items, "owned_by")):
-        if any(related(i, field) is MISSING for i in items or []):
-            reads.add_failure(operation, f"a record came back without {field}, which says whose it is")
 
     api_keys = None if api_items is None else [{
         **key_record(i, owner(i, "created_by", users), "date_last_used", max_age, unused_days, now,

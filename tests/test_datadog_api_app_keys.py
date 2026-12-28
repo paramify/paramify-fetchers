@@ -183,13 +183,29 @@ def without(items, field=None):
 
 
 @pytest.mark.parametrize("route, prefix", [(API, "api_keys"), (APP, "application_keys"), (TOKENS, "access_tokens")])
-def test_a_key_that_doesnt_say_whose_it_is_is_a_failed_read(collect, route, prefix):
+def test_a_key_without_its_owner_passes_and_is_counted(collect, route, prefix):
     code, evidence, _ = collect({route: without(routes()[route])})
     summary = evidence["summary"]
-    assert (code, evidence["status"]) == (1, "partial_failure")
+    assert (code, evidence["status"]) == (0, "success")
+    assert summary[f"{prefix}_owner_not_given"] == len(evidence["data"][prefix])
     assert (summary[f"{prefix}_orphaned"], summary[f"{prefix}_by_owner_state"]) == (None, None)
     assert summary[f"{prefix}_total"] == len(evidence["data"][prefix])
     assert {(r["owner"]["state"], r["orphaned"]) for r in evidence["data"][prefix]} == {(None, None)}
+
+
+def test_one_key_without_its_owner_leaves_only_the_owner_figures_unknown(collect):
+    keys = routes()[API]
+    del keys[0]["relationships"]["created_by"]
+    code, evidence, _ = collect({API: keys})
+    summary = evidence["summary"]
+    assert (code, summary["api_keys_owner_not_given"], summary["api_keys_total"]) == (0, 1, 4)
+    assert (summary["api_keys_orphaned"], summary["api_keys_by_owner_state"]) == (None, None)
+    assert (summary["application_keys_owner_not_given"], summary["application_keys_orphaned"]) == (0, 0)
+
+
+@pytest.mark.parametrize("users", [403, {"data": None}])
+def test_an_unread_user_list_is_not_counted_as_owners_not_given(collect, users):
+    assert collect({USERS: users})[1]["summary"]["api_keys_owner_not_given"] == 0
 
 
 @pytest.mark.parametrize("route, field, prefix, unknown", [

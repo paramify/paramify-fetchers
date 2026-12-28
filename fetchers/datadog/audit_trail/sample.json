@@ -134,6 +134,7 @@
       "latest_event_at": "2026-12-28T18:39:41.000Z",
       "hours_since_latest_event": 0.2,
       "event_older_than_7_days_at": "2026-10-09T18:54:05.000Z",
+      "events_held_for_whole_window": true,
       "setting_changes": {
         "saml_configuration": 1,
         "sign_in_methods": 0,

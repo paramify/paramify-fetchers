@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from tests.datadog_access_fake import Datadog, ago, run
@@ -182,6 +184,31 @@ def test_an_unread_settings_search_is_not_read_as_no_change(collect, settings):
     assert evidence["summary"]["events_total"] == 11
 
 
+# Datadog's own queries: https://docs.datadoghq.com/account_management/audit_trail/events/
+@pytest.mark.parametrize("name, asset, setting", [
+    ("Organization Management", "saml_configuration", "saml_configuration"),
+    ("Access Management", "identity_provider", "sign_in_methods"),
+    ("Security Notification", "user", "sign_in_method_overrides"),
+    ("Authentication", "authn_mapping", "saml_role_mappings"),
+    ("Authentication", "user_mfa", "user_mfa"),
+    ("Access Management", "ip_allowlist", "ip_allowlist"),
+    ("Organization Management", "email_domain_allowlist", "domain_allowlist"),
+    ("Organization Management", "audit_logs_settings", "audit_trail"),
+    ("Sensitive Data Scanner", "sensitive_data_scanner_scanning_rule", "sensitive_data_scanner"),
+    ("Sensitive Data Scanner", "sensitive_data_scanner_scanning_group", "sensitive_data_scanner"),
+    ("Sensitive Data Scanner", "sensitive_data_scanner_scanning_group_list", "sensitive_data_scanner"),
+    ("Sensitive Data Scanner", "sensitive_data_scanner_targeted_obfuscation", "sensitive_data_scanner"),
+    ("Cloud Security Platform", "security_rule", "security_rules"),
+])
+def test_each_documented_setting_event_is_searched_for_and_counted(monkeypatch, tmp_path, name, asset, setting):
+    fake = Datadog(audit(settings=[event("s", name, "modified", asset)]))
+    code, evidence, _ = run(monkeypatch, tmp_path, SHORT, fake)
+    counts = evidence["summary"]["setting_changes"]
+    assert (code, counts[setting], sum(counts.values())) == (0, 1, 1)
+    [query] = [q for q in (c["body"]["filter"]["query"] for c in fake.calls) if q.startswith("(")]
+    [group] = [g for g in query.split("(@evt.name:")[1:] if g.startswith(f'"{name}"') and asset in re.findall(r"\w+", g)]
+
+
 def test_setting_changes_are_counted_whatever_event_names_are_chosen(monkeypatch, tmp_path):
     fake = Datadog(audit(changes=[CHANGES[8]]))
     _, evidence, _ = run(monkeypatch, tmp_path, SHORT, fake, DATADOG_AUDIT_EVENT_NAMES="Monitor",
@@ -242,6 +269,15 @@ def test_only_an_event_past_7_days_says_the_trail_was_enabled(collect, older):
     code, evidence, _ = collect(older=older)
     assert evidence["summary"]["event_older_than_7_days_at"] is None
     assert code == (0 if older == [] else 1)
+
+
+@pytest.mark.parametrize("oldest, lookback, held", [
+    (80, "30", True), (12, "30", None), (None, "30", None), (12, "7", True), (89.9, "90", True), (80, "90", None)])
+def test_a_window_datadog_may_not_hold_in_full_says_so(collect, oldest, lookback, held):
+    older = [event("o", "Request", "accessed", "api", at=oldest)] if oldest else []
+    code, evidence, _ = collect({"DATADOG_AUDIT_LOOKBACK_DAYS": lookback}, older=older, settings=[])
+    assert (code, evidence["summary"]["events_held_for_whole_window"]) == (0, held)
+    assert evidence["summary"]["setting_changes"]["audit_trail"] == 0
 
 
 @pytest.mark.parametrize("names, unsearched", [

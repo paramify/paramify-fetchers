@@ -100,23 +100,24 @@ evidence_set:
     - event_older_than_7_days_at — Time of the oldest event Datadog still holds from 8 to 90 days ago. Datadog keeps events that long only with Audit Trail enabled, so a time here shows that it was. Null when there is none, which an enabled trail with a short retention or a recent start also gives, or when the search failed
 
     Which events are covered?
-    - lookback_days — Days of events read (the audit_lookback_days setting, 30 unless set)
+    - events_held_for_whole_window — True if Datadog still holds an event from the start of the window, give or take a day, so every count covers all of it; null if not, because events older than the retention (3 to 90 days, or 7 with Audit Trail disabled) are gone, and a 0 then covers only the days it still holds; never false
+    - lookback_days — Days of events searched (the audit_lookback_days setting, 30 unless set)
     - window — The start and end time of the search
     - event_names_searched — List of the Datadog event names searched (the audit_event_names setting, or the default list)
     - event_names_with_no_events — List of those names with no event in the window; null when a search was not read to the end
 
     Which security settings were changed?
-    - setting_changes — Number of changes to each setting in the window; 0 means Datadog recorded none in it; null when that search was not read to the end. data.setting_changes lists the newest of each, up to the audit_events_listed setting:
+    - setting_changes — Number of changes to each setting in the window; 0 means Datadog holds none from it, which covers the whole window only when events_held_for_whole_window is true; null when that search was not read to the end. data.setting_changes lists the newest of each, up to the audit_events_listed setting:
       - saml_configuration (the organization's SAML setup)
       - sign_in_methods (the sign-in methods the organization allows)
       - sign_in_method_overrides (Datadog noticed a person whose allowed sign-in methods differ from the organization's)
-      - saml_role_mappings (which SAML attribute gives which role)
-      - user_mfa (a person turned Datadog's own MFA on or off or made recovery codes, or Datadog Support reset it)
+      - saml_role_mappings (which SAML attribute gives which role or team; the event doesn't say which of the two)
+      - user_mfa (a person turned Datadog's own MFA on or off or made recovery codes, or Datadog Support reset it; Datadog says these events can also appear in other organizations that share the login, so some may come from another organization)
       - ip_allowlist (the networks that can reach the Datadog UI and API)
       - domain_allowlist (the email domains that can get notifications)
       - audit_trail (the Audit Trail settings, such as turning it on or off)
       - sensitive_data_scanner (scanning rules, scanning groups and targeted obfuscation)
-      - security_rules (security rules; test runs of a rule are left out)
+      - security_rules (security rules; test runs of a rule are left out. Muting a rule with a suppression, or changing a security filter, is a separate event that is not counted here: it is in data.events and the configuration category, when Cloud Security Platform is one of the event names searched)
 
     What was recorded?
     - events_total — Number of events found in the window; null when a search was not read to the end

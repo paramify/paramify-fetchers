@@ -67,7 +67,8 @@ SETTINGS = {
 }
 # What each read that needs org_management would show, and which changes the audit trail evidence counts instead.
 ORG_MANAGEMENT_READS = {
-    LIST_ORGS: ("the SAML flags and widget sharing of each organization", "saml_configuration"),
+    LIST_ORGS: ("the SAML flags and widget sharing of each organization (changes to widget sharing are not counted)",
+                "saml_configuration"),
     GET_IP_ALLOWLIST: ("whether only listed networks can reach the Datadog UI and API, and which", "ip_allowlist"),
     GET_DOMAIN_ALLOWLIST: ("whether only listed email domains can get notifications, and which", "domain_allowlist"),
 }
@@ -174,8 +175,12 @@ def audit_trail(reads: Reads, latest: Optional[str], kept: Optional[str]) -> Dic
     failed = reads.reason(SEARCH_AUDIT) or reads.reason(SEARCH_KEPT)
     if failed:
         return recommend(*text, "not_readable", failed)
+    if kept and latest:
+        return recommend(*text, "meets", "Datadog keeps an event for more than 7 days only with Audit Trail enabled, and "
+                         "it recorded one in the last 24 hours", kept)
     if kept:
-        return recommend(*text, "meets", "Datadog keeps an event for more than 7 days only with Audit Trail enabled", kept)
+        return recommend(*text, "not_judged", "an event older than 7 days shows that it was enabled, but there is none "
+                         "from the last 24 hours, so this doesn't show that it still is", kept)
     return recommend(*text, "not_judged", "no event older than 7 days, and Datadog keeps newer ones with Audit Trail "
                      "disabled too, so this shows neither on nor off", latest)
 

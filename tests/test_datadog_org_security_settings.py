@@ -121,6 +121,13 @@ def test_audit_trail_meets_only_on_an_event_kept_past_7_days(collect):
     assert "neither on nor off" in record["reason"]
 
 
+def test_audit_trail_does_not_meet_without_a_recent_event(collect):
+    code, evidence, _ = collect({AUDIT: audit(newest=[])})
+    record = result_of(evidence, "enable_audit_trail")
+    assert (code, record["result"], record["value"]) == (0, "not_judged", KEPT)
+    assert "none from the last 24 hours" in record["reason"]
+
+
 def test_no_audit_event_is_not_read_as_off(collect):
     code, evidence, _ = collect({AUDIT: audit(newest=[], older=[])})
     record = result_of(evidence, "enable_audit_trail")

@@ -23,7 +23,7 @@ schemas and the `paramify` CLI — not the internal code.
 - **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for
   each API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active,
   disabled or gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back
-  without its owner fails the run, and one without its last use counts as unknown. It calls the list routes
+  without its owner or its last use counts as unknown. It calls the list routes
   only, never the one that returns a key's value, and copies named fields, so no value or last four characters reach
   the evidence. Age and unused limits come from `max_key_age_days` (90) and `key_unused_days` (30). A last use older
   than Datadog shows is counted as unknown, not unused. `approved_keys` lists the names or ids your policy allows, and

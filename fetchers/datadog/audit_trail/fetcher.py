@@ -236,8 +236,10 @@ def get_audit_trail() -> Dict[str, Any]:
     seen_names = {str(e["event"]).lower() for e in events}
     actors = {e["actor"] for e in events if e["actor"]}
 
-    latest_time = parse_time(latest)
+    latest_time, kept_time = parse_time(latest), parse_time(kept)
     hours = None if latest_time is None else round((now - latest_time).total_seconds() / 3600, 1)
+    # An event as old as the start of the window, give or take a day, shows that the retention covers all of it.
+    whole = kept_time is not None and kept_time <= now - timedelta(days=lookback_days - 1)
     by_setting = Counter(e["setting"] for e in settings or [])
     listed = newest(events, limit)
 
@@ -258,6 +260,7 @@ def get_audit_trail() -> Dict[str, Any]:
             "latest_event_at": latest,
             "hours_since_latest_event": hours,
             "event_older_than_7_days_at": kept,
+            "events_held_for_whole_window": True if whole else None,
             "setting_changes": {s: by_setting[s] if complete(setting_changes) else None for s in SETTING_EVENTS},
             "lookback_days": lookback_days,
             "window": {"from": start, "to": end},
