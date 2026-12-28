@@ -29,6 +29,7 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.content import Content
@@ -85,8 +86,9 @@ class FieldRow(Vertical):
             yield Switch(value=bool(spec.get("value")), id="field-input")
         elif kind == "select":
             # Blank is a choice: it means "unset", and the caller drops the key.
+            # Text, not Content: typing to jump to an option skips Content prompts.
             yield Select(
-                [(Content(text), val) for text, val in spec.get("options", [])],
+                [(Text(text), val) for text, val in spec.get("options", [])],
                 value=spec.get("value") or _NULL,
                 prompt=spec.get("placeholder") or "inherit",
                 allow_blank=True,

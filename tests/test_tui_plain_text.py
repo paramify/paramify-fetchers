@@ -17,7 +17,7 @@ pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
 from rich.text import Text  # noqa: E402
 from textual.app import App  # noqa: E402
-from textual.widgets import Button, Label, Static, Tree  # noqa: E402
+from textual.widgets import Button, Label, Select, Static, Tree  # noqa: E402
 
 from framework.tui import modals, render  # noqa: E402
 from framework.tui.app import FetcherApp  # noqa: E402
@@ -170,6 +170,23 @@ def test_a_required_field_keeps_its_mark():
 
     row = FieldRow({"key": "k", "required": True, "help": "what it is"})
     assert _in_app(body, row) == "k *  what it is"
+
+
+def test_typing_in_an_open_dropdown_picks_the_matching_option():
+    async def body(app, pilot):
+        select = app.query_one(Select)
+        select.focus()
+        await pilot.press("enter")
+        await _settle(pilot)
+        shown = _screen(app)
+        await pilot.press("m", "enter")
+        await _settle(pilot)
+        return shown, select.value
+
+    row = FieldRow({"key": "k", "kind": "select", "options": [("daily", "D"), (ACTION, "A"), ("monthly", "M")]})
+    shown, value = _in_app(body, row)
+    assert ACTION in shown
+    assert value == "M"
 
 
 # -- the app ---------------------------------------------------------------- #
