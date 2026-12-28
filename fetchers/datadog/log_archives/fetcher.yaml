@@ -1,6 +1,6 @@
 name: datadog_log_archives
-version: 0.2.1
-description: Retrieves Datadog log archive configurations to prove logs are durably stored in long-term storage.
+version: 0.3.0
+description: Shows where a Datadog organization archives its logs, how each archive is encrypted and accessed, and every other place its logs are forwarded to.
 category: datadog
 
 supports_targets: false
@@ -33,6 +33,7 @@ secrets:
 
 ksis:
   - KSI-MLA-OSM
+  - KSI-SVC-SIN
 
 evidence_set:
   reference_id: EVD-DD-LOG-ARCHIVES
@@ -43,8 +44,49 @@ evidence_set:
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors, retries and the record list; a failed read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_records.py — reads records one by one; one that can't be read fails the run and the others stay
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
 
-    Calls GET /api/v2/logs/config/archives. Extracts archive name, destination type and location, state, include_tags, and filter query. summary.enabled_archives counts archives in state WORKING or WORKING_AUTH_LEGACY. Writes JSON archive config list. A response without its `data` list fails the run; it is never read as "no archives". An empty list still is.
+    Access: The Datadog Read Only role (logs_read_archives, and logs_read_config or logs_read_data for the custom destinations). An archive that is restricted to other roles is left out of Datadog's answer without a sign, so give the account a role that can read every archive.
+
+    Commands Executed:
+    - GET /api/v2/logs/config/archives — every log archive with its storage, state, encryption, sign-in and rehydration limit
+    - GET /api/v2/logs/config/custom-destinations — every other place Datadog forwards logs to
+
+    Output: datadog_log_archives.json — each archive with where it is stored, whether Datadog is writing to it, and how it is protected; each custom destination with its type, filter and host; and the Datadog site that holds the organization's data. Access key ids and full endpoint addresses are left out. A 0 or an empty list means that Datadog answered and listed none; null means that it isn't known. With no archives, the status is partial_or_empty, which is not a failure: message says in words what Datadog answered. A response without its archive list fails the run. If the custom destinations can't be read, their figures are null, the archive figures stay, and the run fails as partial. The same goes for one destination or one archive's protection settings that can't be read: the others are kept, and the figures that need it are null.
+
+    Summary fields:
+
+    Are logs archived?
+    - total_archives — Number of log archives
+    - enabled_archives — Number of archives Datadog is writing to (state WORKING or WORKING_AUTH_LEGACY)
+    - archives_by_state — Number of archives in each state: WORKING, WORKING_AUTH_LEGACY (writing, with an older sign-in method), FAILING or UNKNOWN; a state with no archive is left out
+    - archives_by_destination_type — Number of archives of each storage type (s3, azure, gcs); a type with no archive is left out
+    - archives_summary — List of the archives with name, state, storage type, bucket or container, and path
+
+    How are the archives protected?
+    - archives_by_encryption — Number of archives for each encryption setting; null if an archive's settings could not be read:
+      - SSE_KMS (Datadog writes with the AWS KMS key named in encryption_key)
+      - SSE_S3 (Datadog writes with keys that Amazon S3 manages)
+      - NO_OVERRIDE (Datadog sets nothing, so the bucket's own default encryption applies)
+      - not_stated (Datadog didn't return the encryption setting of an S3 archive, or didn't say what kind of storage the archive uses)
+      - set_in_the_cloud_provider (an Azure or Google Cloud archive: Datadog has no setting, so check the storage itself)
+    - archives_by_access_type — Number of archives for each way Datadog signs in to the storage; null if an archive's settings could not be read:
+      - aws_role (an AWS IAM role)
+      - aws_access_key (a long-lived AWS access key)
+      - azure_app (an Azure app registration)
+      - gcp_service_account (a Google Cloud service account)
+      - unknown (Datadog didn't return the sign-in)
+    - archives_without_rehydration_limit — List of the archives with no maximum scan size, so one rehydration can pull back any amount of archived logs; null if Datadog didn't return the setting for every archive
+
+    Do logs leave for anywhere else?
+    - total_custom_destinations — Number of custom destinations set up to receive forwarded logs; null if they could not be read
+    - enabled_custom_destinations — Number of custom destinations that are on; null if they could not be read or one doesn't say whether it is on
+    - enabled_custom_destination_hosts — List of the hosts that the custom destinations that are on send logs to (unknown when Datadog gave none, or gave an address the host can't be read from); null if they could not be read or one doesn't say whether it is on
+
+    Where does Datadog hold the data?
+    - datadog_site — Name of the Datadog site this evidence was read from, which is the one that holds the organization's data, from the base URL
+    - datadog_site_location — Where Datadog's documentation says that site is; null for a host it doesn't list
+    - datadog_site_is_government — True if the site is Datadog for Government; false if it is a commercial site; null for a host Datadog's documentation doesn't list
