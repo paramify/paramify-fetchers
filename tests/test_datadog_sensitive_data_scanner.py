@@ -133,12 +133,13 @@ def test_a_rule_that_is_off_is_off_whatever_its_group_says(run_datadog):
     ({}, ["logs"], []),
     ({"product_list": None}, None, None),
     ({"samplings": None}, ["logs"], None),
-    ({"samplings": []}, ["logs"], None),
+    ({"samplings": []}, ["logs"], []),  # what Datadog sends for a group that sets no rate
+    ({"product_list": ["logs", "rum"], "samplings": [{"product": "logs", "rate": 100}]}, ["logs", "rum"], []),
     ({"samplings": [{"product": "logs", "rate": None}]}, ["logs"], None),
     ({"samplings": [{"product": "logs", "rate": 99.5}]}, ["logs"], ["group g1"]),
     ({"samplings": [{"product": "logs", "rate": 100}, {"product": "rum", "rate": 5}]}, ["logs"], []),
     ({"product_list": ["logs", "new"], "samplings": [{"product": "logs", "rate": 5}]}, ["logs", "new"], ["group g1"]),
-], ids=["all-given", "no-products", "no-rates", "empty-rates", "null-rate", "just-under", "another-product", "new-product"])
+], ids=["all-given", "no-products", "no-rates", "empty-rates", "one-product-without-a-rate", "null-rate", "just-under", "another-product", "new-product"])
 def test_products_and_rates_a_group_leaves_out_are_unknown(change, scanned, sampled, run_datadog):
     owner = group("g1", True, ["r1"])
     owner["attributes"].update(change)

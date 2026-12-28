@@ -75,10 +75,12 @@ def read_bucket(bucket: Dict[str, Any]) -> Dict[str, Any]:
     if not source or total is None or series is None:
         raise OddRecord("a source came back without its name, its count or its hourly counts")
     points = sorted((parse_time(point.get("time")), point.get("value") or 0) for point in series)
-    if sum(value for _, value in points) != total:
-        raise OddRecord("a source's hourly counts don't add up to its total")
+    hours = [moment for moment, value in points if value]
+    if total and not hours:
+        raise OddRecord("a source has a count and no hourly counts")
     times = [moment for moment, _ in points]
-    return {"source": source, "log_events": int(total), "hours": [moment for moment, value in points if value],
+    return {"source": source, "log_events": int(total), "hours": hours,
+            "adds_up": sum(value for _, value in points) == total,
             "steps": {later - earlier for earlier, later in zip(times, times[1:])}}
 
 
@@ -123,26 +125,28 @@ def fetch_sources(base_url: str, headers: Dict[str, str], start: datetime, end: 
         return in_shape(read_page, request_json("POST", f"{base_url}{AGGREGATE_PATH}", headers, body=body))
 
     sources = walk(COUNT_READ, fetch, "", lambda cursor: "a later page" if cursor else "the first page")
-    steps = set().union(*(s["steps"] for s in sources))
-    problem = None
-    if len(sources) >= MAX_SOURCES:
-        problem = f"Datadog lists at most {MAX_SOURCES} sources, so there may be more"
-    elif steps and (min(steps) != HOUR or any(step % HOUR for step in steps)):
-        problem = "the counts are not one hour apart, so the last hour a source sent a log can't be told"
-    if sources.error is None and problem:
-        sources.error = PagingError(COUNT_READ, "the whole list", 1, list(sources), RuntimeError(problem))
+    if sources.error is None and len(sources) >= MAX_SOURCES:
+        sources.error = PagingError(
+            COUNT_READ, "the whole list", 1, list(sources),
+            RuntimeError(f"Datadog lists at most {MAX_SOURCES} sources, so there may be more"))
     return sources
 
 
-def source_record(raw: Dict[str, Any], end: datetime, quiet_hours: int) -> Dict[str, Any]:
-    last = max(raw["hours"], default=None)
+def counted_by_hour(sources: List[Dict[str, Any]]) -> bool:
+    """Whether the counts are known to be an hour apart. Wider steps are a wider interval, or hours without a log left out."""
+    steps = set().union(*(s["steps"] for s in sources))
+    return not steps or (min(steps) == HOUR and not any(step % HOUR for step in steps))
+
+
+def source_record(raw: Dict[str, Any], end: datetime, quiet_hours: int, by_hour: bool) -> Dict[str, Any]:
+    last = max(raw["hours"], default=None) if by_hour and raw["adds_up"] else None
     idle = None if last is None else max(0, int((end - last - HOUR) / HOUR))
     return {
         "source": raw["source"],
         "log_events": raw["log_events"],
         "last_log_hour": iso(last) if last else None,
         "hours_since_last_log": idle,
-        "hours_with_logs": len(raw["hours"]),
+        "hours_with_logs": len(raw["hours"]) if last else None,
         "quiet": None if idle is None else idle >= quiet_hours,
     }
 
@@ -178,7 +182,7 @@ def index_record(index: Dict[str, Any], lookback_days: int) -> Dict[str, Any]:
     }
 
 
-def coverage_message(total_events: Optional[int], lookback_days: int) -> str:
+def coverage_message(total_events: Optional[int], lookback_days: int, last_logs_known: bool) -> str:
     window = f"in the last {lookback_days} day(s)"
     if total_events is None:
         return f"Unknown: the logs {window} could not be counted."
@@ -186,7 +190,9 @@ def coverage_message(total_events: Optional[int], lookback_days: int) -> str:
         return (f"This account read no indexed logs {window}. An organization that doesn't use Datadog Log Management "
                 "looks like this, and so does an account that isn't allowed to read its logs. "
                 "This evidence shows no log coverage.")
-    return f"Datadog indexed logs {window}. A source that sent none in that time is not listed."
+    unknown = "" if last_logs_known else (
+        " When a source last sent a log is unknown for at least one: its hourly counts don't add up or are not an hour apart.")
+    return f"Datadog indexed logs {window}. A source that sent none in that time is not listed.{unknown}"
 
 
 def get_log_sources() -> Dict[str, Any]:
@@ -231,11 +237,13 @@ def get_log_sources() -> Dict[str, Any]:
 
     installed = None if catalog is None else [
         {k: v for k, v in i.items() if k != "installed"} for i in catalog if i["installed"]]
-    sources = None if raw_sources is None else [source_record(r, end, quiet_hours) for r in raw_sources]
+    sources = None if raw_sources is None else [
+        source_record(r, end, quiet_hours, counted_by_hour(raw_sources)) for r in raw_sources]
     counted = raw_sources is not None and raw_sources.error is None and not odd_sources
     known = sources if counted else None
     total_events = None if known is None else sum(s["log_events"] for s in known)
     named = None if known is None else [s for s in known if s["source"] != NO_SOURCE]
+    last_logs_known = all(s["quiet"] is not None for s in known or [])
     all_installed = installed if catalog_whole else None
     all_indexes = indexes if indexes_whole else None
     abilities = [i["able_to_collect_logs"] for i in all_installed or []]
@@ -251,7 +259,7 @@ def get_log_sources() -> Dict[str, Any]:
         "log_events_without_source": (None if known is None
                                       else sum(s["log_events"] for s in known if s["source"] == NO_SOURCE)),
         "quiet_after_hours": quiet_hours,
-        "quiet_sources": [s["source"] for s in named if s["quiet"]] if named else None,
+        "quiet_sources": [s["source"] for s in named if s["quiet"]] if named and last_logs_known else None,
         "expected_sources": expected,
         "expected_sources_missing": (
             None if named is None or not expected
@@ -269,7 +277,7 @@ def get_log_sources() -> Dict[str, Any]:
     result = with_paging_status(
         {
             "status": "success" if sources or installed else "partial_or_empty",
-            "message": coverage_message(total_events, lookback_days),
+            "message": coverage_message(total_events, lookback_days, last_logs_known),
             "api_endpoint": f"{base_url}{AGGREGATE_PATH}",
             "api_endpoints_additional": [f"{base_url}{INTEGRATIONS_PATH}", f"{base_url}{INDEXES_PATH}"],
             "record_count": len(sources or []),

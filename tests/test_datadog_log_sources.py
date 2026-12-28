@@ -160,6 +160,33 @@ def test_a_source_is_quiet_from_exactly_the_hours_set(quiet_hours, quiet, run_da
     assert evidence["summary"]["quiet_sources"] == (["nginx"] if quiet else [])
 
 
+HOURLY = ("last_log_hour", "hours_since_last_log", "hours_with_logs", "quiet")
+
+
+@pytest.mark.parametrize("nginx, vault_quiet, quiet_with_vault", [
+    ({"by": {"source": "nginx"}, "computes": {"c0": 3, "c1": [{"time": hours_ago(h), "value": 1} for h in (50, 26, 2)]}}, True, ["vault"]),
+    (stepped("nginx", 24), True, ["nginx", "vault"]),
+    (stepped("nginx", 1.5), None, None),
+    ({"by": {"source": "nginx"}, "computes": {"c0": 103, "c1": [{"time": hours_ago(1), "value": 100}]}}, True, None),
+], ids=["empty-hours-left-out", "daily", "ninety-minutes", "short-of-the-total"])
+def test_hourly_counts_that_do_not_fit_cost_only_the_hourly_figures(nginx, vault_quiet, quiet_with_vault, run_datadog):
+    code, evidence, status, _ = run_datadog(
+        "log_sources", routes(logs=page([nginx])), {"DATADOG_EXPECTED_LOG_SOURCES": "nginx okta"})
+    summary, [source] = evidence["summary"], evidence["data"]["log_sources"]
+
+    assert (code, status, evidence["status"]) == (0, None, "success")
+    assert (summary["log_management_state"], summary["total_log_events"]) == ("logs_in_window", nginx["computes"]["c0"])
+    assert summary["expected_sources_missing"] == ["okta"]
+    assert summary["quiet_sources"] is None  # not an empty list, which would read as "none has gone quiet"
+    assert [source[f] for f in HOURLY] == [None] * 4
+    assert "unknown for at least one" in evidence["message"]
+
+    # Another source's hourly counts show that the interval was an hour, so the wider steps are empty hours.
+    _, evidence, _, _ = run_datadog("log_sources", routes(logs=page([nginx, bucket("vault", {60: 7})])))
+    assert evidence["data"]["log_sources"][1]["quiet"] is vault_quiet
+    assert evidence["summary"]["quiet_sources"] == quiet_with_vault
+
+
 def test_an_hour_that_cannot_be_read_is_named_not_quoted(run_datadog):
     bad = {"by": {"source": "nginx"}, "computes": {"c0": 5, "c1": [{"time": "PRIVATE-TEXT", "value": 5}]}}
     _, evidence, _, _ = run_datadog("log_sources", routes(logs=page([bad])))
@@ -181,10 +208,7 @@ def test_one_odd_source_keeps_the_others_but_no_counts(run_datadog):
     page([{"by": {"source": "nginx"}, "computes": {"c0": 5}}]),
     page([{"by": {"source": "nginx"}, "computes": {"c0": 5, "c1": []}}]),
     page([{"by": {}, "computes": {"c0": 5, "c1": [{"time": hours_ago(1), "value": 5}]}}]),
-    page([{"by": {"source": "nginx"}, "computes": {"c0": 100, "c1": [{"time": hours_ago(1), "value": 3}]}}]),
     page([{"by": {"source": "nginx"}, "computes": {"c0": 5, "c1": [{"time": "PRIVATE-TEXT", "value": 5}]}}]),
-    page([stepped("nginx", 24)]),
-    page([stepped("nginx", 1.5)]),
     page([bucket("nginx", {1: 1}), bucket("nginx", {1: 4})]),
     page([bucket("nginx", {1: 1}), None]),
     page([bucket(["PRIVATE-TEXT"], {1: 1})]),
@@ -195,8 +219,8 @@ def test_one_odd_source_keeps_the_others_but_no_counts(run_datadog):
     page([bucket(f"s{i}", {1: 1}) for i in range(1000)]),
     (403, {"errors": ["Forbidden"]}),
     (500, {}),
-], ids=["timeout", "warning", "no-buckets", "null-data", "error-body", "no-hours", "empty-hours", "no-name", "hours-short-of-the-total",
-        "unreadable-time", "daily", "ninety-minutes", "twice-on-a-page", "null-source", "odd-name", "empty-page-with-a-next-one",
+], ids=["timeout", "warning", "no-buckets", "null-data", "error-body", "no-hours", "empty-hours", "no-name",
+        "unreadable-time", "twice-on-a-page", "null-source", "odd-name", "empty-page-with-a-next-one",
         "null-status", "no-status", "odd-meta", "limit", "refused", "server-error"])
 def test_a_partial_or_failed_count_is_never_a_number(bad, run_datadog):
     code, evidence, status, _ = run_datadog("log_sources", routes(logs=bad), {"DATADOG_EXPECTED_LOG_SOURCES": "okta"})

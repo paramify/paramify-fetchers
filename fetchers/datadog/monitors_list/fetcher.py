@@ -293,6 +293,12 @@ def scope_tags(expression: str) -> Optional[List[str]]:
     return terms if terms and plain else None
 
 
+def rule_time(attrs: Dict[str, Any], name: str) -> Optional[str]:
+    """Datadog's spec says `created` and `modified`; its API sends `created_at` and `modified_at`, and 1970 for never modified."""
+    value = text(attrs.get(name) or attrs.get(f"{name}_at"))
+    return None if value and value.startswith("1970-01-01") else value
+
+
 def extract_notification_rule(item: Dict[str, Any]) -> Dict[str, Any]:
     attrs = item.get("attributes") or {}
     match = attrs.get("filter") or {}
@@ -311,8 +317,8 @@ def extract_notification_rule(item: Dict[str, Any]) -> Dict[str, Any]:
         "conditional_recipients": sometimes,
         "dynamic_recipients": dynamic.get("type"),
         "names_a_recipient": bool(always or sometimes or dynamic) if stated else None,
-        "created": attrs.get("created"),
-        "modified": attrs.get("modified"),
+        "created": rule_time(attrs, "created"),
+        "modified": rule_time(attrs, "modified"),
     }
 
 

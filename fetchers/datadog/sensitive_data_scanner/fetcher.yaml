@@ -69,7 +69,7 @@ evidence_set:
     - disabled_groups — List of the scanning groups that are off, so none of their rules run; null if one doesn't say
     - groups_with_unknown_state — Number of scanning groups that don't say whether they are on
     - enabled_groups_without_active_rules — List of the scanning groups that are on but have no rule that is on; null if a group or rule doesn't say whether it is on
-    - groups_scanning_a_sample — List of the scanning groups that are on and scan less than 100% of a product's data; Datadog can't redact in a group that samples; null if a group doesn't say whether it is on, or one that is on doesn't give the rate of each of its products
+    - groups_scanning_a_sample — List of the scanning groups that are on and scan less than 100% of a product's data; Datadog can't redact in a group that samples; null if a group doesn't say whether it is on, or one that is on came without its products or its sampling settings
 
     Which rules are on?
     - total_rules — Number of scanning rules

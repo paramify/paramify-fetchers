@@ -67,11 +67,11 @@ def value_count(settings: Optional[Dict[str, Any]], lists: Tuple[str, ...], reco
 
 
 def samples_only_part(products: Optional[List[str]], samplings: Optional[List[Dict[str, Any]]]) -> Optional[bool]:
-    """Whether a product is scanned at under 100%. None when Datadog didn't give each product's rate."""
-    if products is None:
+    """Whether a product is scanned at under 100%. A product without a rate is scanned in full: sampling is optional."""
+    if products is None or samplings is None:
         return None
-    given = {s.get("product"): s.get("rate") for s in samplings or []}
-    rates = [given.get(product) for product in products]
+    given = {s.get("product"): s.get("rate") for s in samplings}
+    rates = [given.get(product, 100) for product in products]
     if any(rate is not None and rate < 100 for rate in rates):
         return True
     return None if None in rates else False

@@ -85,7 +85,7 @@ evidence_set:
     - POST /api/v2/logs/analytics/aggregate — how many logs each source sent in the window, in total and by hour
     - GET /api/v1/logs/config/indexes — how long each index keeps logs, to tell whether the counts cover the whole window
 
-    Output: datadog_log_sources.json — each log source with its log count, the last hour it sent a log and whether it has gone quiet, each installed integration, and each index with how much of the window was counted. No log content is read or kept. The counts are of logs in the indexes' Standard Tier: logs an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted. A count fails the run, and its figures are null, if Datadog didn't finish it, if its pages overlap, or if its hourly counts don't add up or are not an hour apart. One source, integration or index that can't be read also fails the run: the others are kept, and the figures that need it are null.
+    Output: datadog_log_sources.json — each log source with its log count, the last hour it sent a log and whether it has gone quiet, each installed integration, and each index with how much of the window was counted. No log content is read or kept. The counts are of logs in the indexes' Standard Tier: logs an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted. A count fails the run, and its figures are null, if Datadog didn't finish it or if its pages overlap. If the hourly counts don't add up to the total, or are not an hour apart (which is also how hours without a log look if Datadog leaves them out), the totals stand and when a source last sent a log is null. One source, integration or index that can't be read also fails the run: the others are kept, and the figures that need it are null.
 
     Summary fields:
 
@@ -99,7 +99,7 @@ evidence_set:
 
     Has any source gone quiet or missing?
     - quiet_after_hours — Hours without a log after which a source counts as quiet (the quiet_hours setting)
-    - quiet_sources — List of sources that sent logs in the window but none in the last quiet_after_hours hours; null if no source was found or the logs could not be counted in full
+    - quiet_sources — List of sources that sent logs in the window but none in the last quiet_after_hours hours; null if no source was found, the logs could not be counted in full, or it isn't known when each source last sent one
     - expected_sources — List of the sources named in the expected_sources setting; empty when it is not set
     - expected_sources_missing — List of expected sources that sent no indexed log in the window; null if none are configured or the logs could not be counted in full
 

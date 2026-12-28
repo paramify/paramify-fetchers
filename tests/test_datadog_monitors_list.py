@@ -435,6 +435,17 @@ def test_a_policy_of_another_type_is_counted(run_datadog):
     assert evidence["summary"]["monitor_policies_by_type"] == {"tag": 0, "downtime": 0, "new_kind": 1, "unknown": 1}
 
 
+@pytest.mark.parametrize("sent, created, modified", [
+    ({"created_at": "2026-05-01T00:00:00+00:00", "modified_at": "2026-06-01T00:00:00+00:00"}, "2026-05-01T00:00:00+00:00", "2026-06-01T00:00:00+00:00"),
+    ({"created": "2026-05-01T00:00:00+00:00", "modified": "2026-06-01T00:00:00+00:00"}, "2026-05-01T00:00:00+00:00", "2026-06-01T00:00:00+00:00"),
+    ({"created_at": "2026-05-01T00:00:00+00:00", "modified_at": "1970-01-01T00:00:00+00:00"}, "2026-05-01T00:00:00+00:00", None),
+], ids=["as-the-api-sends-them", "as-the-spec-names-them", "never-modified"])
+def test_a_rule_says_when_it_was_created_and_modified(sent, created, modified, run_datadog):
+    rules = {"data": [rule("r", {"tags": ["a:b"]}, recipients=["x"], **sent)]}
+    _, evidence, _, _ = run_datadog("monitors_list", routes([monitor(1)], rules=rules))
+    assert (evidence["notification_rules"][0]["created"], evidence["notification_rules"][0]["modified"]) == (created, modified)
+
+
 def test_a_monitor_without_a_modified_date_makes_the_count_unknown(run_datadog):
     _, evidence, _, _ = run_datadog("monitors_list", routes([monitor(1), monitor(2, modified=None)]))
     assert evidence["summary"]["monitors_modified_last_90_days"] is None
