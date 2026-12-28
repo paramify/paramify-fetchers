@@ -97,12 +97,14 @@ page describes the paging and namespace rules.
   Aggregate with `stats` or `tstats`, and compare the row count with a second
   search and `client.expect` when the result can be large.
 
-Transient failures (429, 5xx, a connection that did not open) are retried up
-to four times with backoff. TLS failures are not. A connection gets 10 seconds
-to open and 120 seconds to answer. Once a connection has failed to open on
-every retry, the client stops trying that host: each later call fails at once
-as `target_unreachable`, so an unreachable deployment costs about a minute, not
-minutes per call.
+Transient failures (429, 5xx, a connection that failed or dropped) are retried
+up to four times with backoff. TLS failures are not. A connection gets 30
+seconds to open, TLS handshake included, and 120 seconds to answer. When every
+attempt of one call failed to open a connection (it timed out, was refused, or
+the host name did not resolve), the client stops trying that host: each later
+call fails at once as `target_unreachable`, so an unreachable deployment costs
+under three minutes, not minutes per call. A connection that opened and then
+dropped does not stop the client, because the host is up.
 
 ## Advanced fetchers
 
