@@ -409,3 +409,16 @@ def test_an_id_stays_one_segment_of_the_path(name):
         with pytest.raises(ApiError, match="not a valid Paramify id"):
             call(res, bad)
     assert len(session.paths) == 2
+
+
+def test_the_artifact_list_sends_the_id_as_one_path_segment(monkeypatch):
+    from framework import api
+
+    paths = []
+    monkeypatch.setattr(api, "_workspace_get", lambda path: paths.append(path) or {"artifacts": []})
+    assert api.list_artifacts("x/../../projects?") == []
+    assert paths == ["/evidence/x%2F..%2F..%2Fprojects%3F/artifacts"]
+    for bad in ("", ".", ".."):
+        with pytest.raises(RuntimeError, match="no request was sent"):
+            api.list_artifacts(bad)
+    assert len(paths) == 1

@@ -227,7 +227,8 @@ schemas and the `paramify` CLI — not the internal code.
   sufficient sign-in history, and unknown creation times stay unknown.
 - **Ids in Paramify API paths are always encoded.** Assessment, job, batch, evidence, script and validator ids, and
   the ids that tags are added to, are percent-encoded as a single path segment. An empty id, `.` or `..` is refused
-  before any request is sent. Valid ids are sent as before.
+  before any request is sent. Valid ids are sent as before. This covers the client, the artifact list and
+  `paramify_validator_results` 0.1.2.
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
   Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
   `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
