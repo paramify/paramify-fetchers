@@ -1,0 +1,123 @@
+name: gcp_iap_configuration
+version: 0.1.0
+status: beta
+description: >-
+  Shows which load balancer backend services, Cloud Run services and App Engine
+  services sit behind Identity-Aware Proxy, who may pass it to each, and who may
+  open tunnels to hosts.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_iap_configuration.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-IAM-ELP
+  - KSI-CNA-MAT
+
+evidence_set:
+  reference_id: EVD-GCP-IAP-CONFIG
+  name: Identity-Aware Proxy Configuration
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/iap_configuration/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the list calls, records failed and skipped calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: On the project: resourcemanager.projects.get, resourcemanager.projects.getIamPolicy, compute.backendServices.list, compute.regionBackendServices.list, compute.instances.list, run.locations.list, run.services.list, appengine.applications.get, appengine.services.list, iap.tunnelDestGroups.list, the IAP policy reads (iap.web.getIamPolicy, iap.webTypes.getIamPolicy, iap.webServices.getIamPolicy, iap.tunnel.getIamPolicy, iap.tunnelZones.getIamPolicy, iap.tunnelInstances.getIamPolicy, iap.tunnelDestGroups.getIamPolicy) and the IAP settings reads (iap.projects.getSettings, iap.web.getSettings, iap.webTypes.getSettings, iap.webServices.getSettings). Security Reviewer (roles/iam.securityReviewer) holds the IAP policy reads and IAP Settings Admin (roles/iap.settingsAdmin) or Viewer holds the settings reads. Grants of the accessor roles made on a folder or the organization are inherited by the project but are not read here.
+
+    Commands Executed:
+    - cloudresourcemanager projects.get — the project number, which IAP resource names are written with
+    - compute backendServices.aggregatedList — every global and regional backend service, with whether IAP is on
+    - compute instances.aggregatedList — the VM instances, so each one's tunnel policy can be read
+    - run projects.locations.list — the Cloud Run locations of the project
+    - run projects.locations.services.list — the Cloud Run services of a location, with whether IAP is on and the ingress setting (per location)
+    - appengine apps.get — the App Engine application, if one exists, and whether IAP is on
+    - appengine apps.services.list — the services of the App Engine application
+    - cloudresourcemanager projects.getIamPolicy — the project's bindings of the IAP accessor roles and Owner, which every IAP resource inherits
+    - iap getIamPolicy — the IAM policy on all web services, on each type and service that has IAP on, on all tunnels, and on each zone, VM instance and tunnel destination group (per resource)
+    - iap getIapSettings — the IAP settings on the project, on all web services, and on each type and service that has IAP on (per resource)
+    - iap projects.iap_tunnel.locations.destGroups.list — the tunnel destination groups of every region
+
+    Output: gcp_iap_configuration_<project>.json — each backend service, Cloud Run service and App Engine service with whether IAP is on and, when it is, the members who may pass (accessor_members, from the bindings on its policy chain: the project, all web services, its type and itself); every binding read (access_bindings) with its role, members, condition title and expression and the access levels the expression names; each IAP resource whose policy was read (iap_policies) and whose settings were read (iap_settings: re-authentication, allowed domains, unauthenticated OPTIONS, identity source, programmatic clients); and the tunnel destination groups. Policies and settings are read only for applications that have IAP on. Client secrets and their hashes are never written. A condition expression is recorded and searched for access level names, never evaluated. Access Context Manager access levels themselves are in gcp_access_context_manager_levels, firewall rules in gcp_firewall_rules, and Cloud Run invoker permissions in gcp_cloud_run_services.
+
+    Summary fields:
+
+    Could everything be read?
+    - compute_api_readable — True if the backend services and VM instances were listed; false if the Compute Engine API is not enabled on the project (the call is then listed under metadata.skipped_calls) or a list failed
+    - cloud_run_api_readable — True if the Cloud Run services of every location were listed; false if the Cloud Run API is not enabled on the project or a call failed
+    - app_engine_api_readable — True if App Engine answered, including the answer that the project has no application; false if the App Engine API is not enabled on the project or a call failed
+    - iap_api_readable — True if the IAM policy on all web services was read from IAP; false if the IAP API is not enabled on the project or the read failed, and then no other IAP policy or setting was read
+    - project_iam_policy_readable — True if the project IAM policy was read; false if the read failed
+    - iap_policies_read — Number of IAP resources whose IAM policy was read
+    - iap_policies_not_read — Number of IAP resources whose IAM policy read failed or was skipped; more than 0 means who may pass is incomplete
+    - iap_settings_read — Number of IAP resources whose settings were read
+
+    Which applications exist and which sit behind IAP?
+    - total_backend_services — Number of global and regional backend services in the project
+    - iap_supported_backend_services — Number of backend services IAP can protect: load balancing scheme EXTERNAL, EXTERNAL_MANAGED or INTERNAL_MANAGED with protocol HTTP, HTTPS, HTTP2 or H2C, which is an Application Load Balancer
+    - backend_services_with_iap — Number of backend services with IAP on (iap.enabled is true)
+    - iap_supported_backend_services_without_iap — Number of backend services IAP can protect that have IAP off
+    - external_backend_services_without_iap — Number of backend services IAP can protect that have IAP off and an external scheme (EXTERNAL or EXTERNAL_MANAGED)
+    - backend_services_without_iap — List of the backend services IAP can protect that have IAP off, each as scope/name where scope is global or the region
+    - total_cloud_run_services — Number of Cloud Run services in every location
+    - cloud_run_services_with_iap — Number of Cloud Run services with IAP turned on directly on the service; a service fronted by a load balancer is protected by its backend service instead
+    - cloud_run_services_open_ingress_without_iap — Number of Cloud Run services whose ingress setting is INGRESS_TRAFFIC_ALL while IAP is off on the service, so a request can reach them from the internet without passing IAP; the Cloud Run invoker check may still apply
+    - app_engine_application_exists — True if the project has an App Engine application; false if it has none or App Engine could not be read
+    - app_engine_iap_enabled — True if IAP is on for the App Engine application; false if it is off; null if there is no application
+    - total_app_engine_services — Number of App Engine services
+    - applications_with_iap — Number of backend services, Cloud Run services and App Engine services with IAP on
+
+    Who may pass IAP to the applications?
+    - web_accessor_bindings — Number of bindings that grant IAP-secured Web App User (roles/iap.httpsResourceAccessor) on the project, on all web services, or on a type or service that has IAP on
+    - web_accessor_members — Number of distinct members in those bindings
+    - public_web_accessor_bindings — Number of those bindings with allUsers or allAuthenticatedUsers as a member
+    - domain_wide_web_accessor_bindings — Number of those bindings with a whole domain (domain:) as a member
+    - web_accessor_bindings_without_condition — Number of those bindings with no condition
+    - web_accessor_bindings_naming_access_level — Number of those bindings whose condition expression names an Access Context Manager access level (accessPolicies/<policy>/accessLevels/<name>); read the expression to confirm the level is required
+    - applications_with_iap_and_public_access — Number of applications with IAP on that allUsers or allAuthenticatedUsers may pass to, through a binding on their policy chain
+    - applications_with_iap_and_no_accessor — Number of applications with IAP on whose policy chain was read and holds no accessor binding, so access can come only from a grant above the project
+    - applications_where_every_accessor_binding_names_access_level — Number of applications with IAP on where at least one accessor binding applies and every one of them names an access level
+
+    Who may open IAP tunnels to hosts?
+    - tunnel_accessor_bindings — Number of bindings that grant IAP-secured Tunnel User (roles/iap.tunnelResourceAccessor) on the project, on all tunnels, or on a zone, VM instance or destination group
+    - tunnel_accessor_members — Number of distinct members in those bindings
+    - public_tunnel_accessor_bindings — Number of those bindings with allUsers or allAuthenticatedUsers as a member
+    - tunnel_accessor_bindings_naming_access_level — Number of those bindings whose condition expression names an access level
+    - project_owner_members — Number of distinct members with Owner on the project, a role that also holds the tunnel permissions
+    - total_tunnel_dest_groups — Number of tunnel destination groups
+    - total_compute_instances — Number of VM instances in the project
+    - tunnel_instance_policies_read — Number of VM instances whose own tunnel policy was read, in zone and name order up to the cap of 200
+    - tunnel_instance_policy_cap_reached — True if the project has more than 200 VM instances, so some instance policies were not read; false if every instance was within the cap
+
+    How is IAP set up on the resources read?
+    - resources_requiring_reauthentication — Number of resources whose settings set a re-authentication method other than METHOD_UNSPECIFIED; settings are recorded for each level as the API returns them, and a lower level overrides a higher one
+    - resources_with_allowed_domains — Number of resources whose settings turn on the allowed domains list
+    - resources_allowing_unauthenticated_options — Number of resources whose settings let HTTP OPTIONS requests skip authentication
+    - resources_using_external_identities — Number of resources whose settings name Identity Platform tenants or a workforce pool as the identity source in place of Google accounts
