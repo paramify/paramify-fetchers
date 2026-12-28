@@ -83,7 +83,7 @@ def run(monkeypatch: Any, tmp_path: Path, short: str, fake: Datadog, **env: str)
     for name in ("DATADOG_READ_ORG_MANAGEMENT", "DATADOG_MAX_ADMIN_USERS", "DATADOG_CHANGES_DAYS",
                  "DATADOG_MAX_KEY_AGE_DAYS", "DATADOG_KEY_UNUSED_DAYS", "DATADOG_USER_INACTIVE_DAYS",
                  "DATADOG_APPROVED_PRIVILEGED_USERS", "DATADOG_PRIVILEGED_PERMISSIONS", "DATADOG_AUDIT_LOOKBACK_DAYS",
-                 "DATADOG_AUDIT_EVENTS_LISTED", "DATADOG_AUDIT_EVENT_NAMES"):
+                 "DATADOG_AUDIT_EVENTS_LISTED", "DATADOG_AUDIT_EVENT_NAMES", "DATADOG_APPROVED_KEYS"):
         monkeypatch.delenv(name, raising=False)
     settings = {"DATADOG_API_KEY": "test-api-key", "DATADOG_APP_KEY": "test-app-key", "DATADOG_BASE_URL": BASE_URL,
                 "EVIDENCE_DIR": str(tmp_path), "FETCHER_STATUS_FILE": str(tmp_path / "status.json"), **env}

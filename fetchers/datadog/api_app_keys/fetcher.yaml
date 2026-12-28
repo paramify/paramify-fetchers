@@ -24,6 +24,16 @@ config_schema:
       A key with no use in this many days counts as unused. Datadog shows a last
       use only from the past 30 days (90 when Audit Trail is on), so above 30 a
       key with no last use shown counts as unknown, not unused.
+  approved_keys:
+    type: string
+    required: false
+    env: DATADOG_APPROVED_KEYS
+    description: >-
+      The keys your policy allows, comma-separated: the names or ids of API
+      keys, application keys and access tokens, never a key's value. A name must
+      match exactly and covers every key that has it. Use the id to approve only
+      one of them, or a key whose name has a comma in it. Without this setting,
+      keys are listed and not judged.
 
 runtime:
   type: python
@@ -78,13 +88,18 @@ evidence_set:
     - GET /api/v2/personal_access_tokens — every personal and service access token, with its owner, scopes and expiry
     - GET /api/v2/users — every user and service account, deactivated ones included, to show whether each owner is still active
 
-    Output: datadog_api_app_keys.json — one record per API key, application key and access token. Only the list calls above are made, never the call that returns one key, because that call returns the key's secret value. The records are built from named fields, and leave out the last four characters and the public part of a token as well. Text shaped like a Datadog key in a name is replaced with <withheld>. API keys and application keys have no expiry date in Datadog. Disabling a user revokes that user's application keys but not the API keys that user created.
+    Output: datadog_api_app_keys.json — one record per API key, application key and access token. Only the list calls above are made, never the call that returns one key, because that call returns the key's secret value. The records are built from named fields, and leave out the last four characters and the public part of a token as well. Text shaped like a Datadog key in a name is replaced with <withheld>. API keys and application keys have no expiry date in Datadog. Disabling a user revokes that user's application keys but not the API keys that user created. With the approved_keys setting, data.keys_not_approved lists each key that is not on it by kind, name and id, and data.keys_each_approved_entry_covers says how many keys of each kind an entry covers.
 
     Summary fields:
 
     Which limits are used?
     - max_key_age_days — Days after which a key counts as older than the limit (the max_key_age_days setting, 90 unless set)
     - key_unused_days — Days without use after which a key counts as unused (the key_unused_days setting, 30 unless set)
+
+    Which keys does your policy allow?
+    - approved_keys — List of the names and ids the approved_keys setting allows; null when it is not set, and then no key is judged
+    - approved_keys_covering_several — List of the entries that cover more than one key, such as a name two keys share; null when it is not set, or when a key list was not read to its end
+    - approved_keys_not_found — List of the entries that match no key; null in the same cases
 
     Which API keys exist, and is each one owned, recent and in use?
     - api_keys_total — Number of API keys; null when the list was not read to its end
@@ -98,6 +113,7 @@ evidence_set:
     - api_keys_older_than_max_age — Number of API keys created more than max_key_age_days ago; null when not read, or when a key has no creation date
     - api_keys_unused — Number of API keys with no use in the last key_unused_days days; a key younger than that never counts; null when not read
     - api_keys_use_unknown — Number of API keys whose last use Datadog's data can't settle, because the last use is missing from the answer, or key_unused_days is above 30 and no last use is shown; null when not read
+    - api_keys_not_approved — Number of API keys that are not on the approved_keys list; null when approved_keys is not set, or when the list was not read to its end
 
     Which application keys exist, and what can they do?
     - application_keys_total — Number of application keys; null when the list was not read to its end
@@ -111,6 +127,7 @@ evidence_set:
     - application_keys_older_than_max_age — Number of application keys created more than max_key_age_days ago; null when not read, or when a key has no creation date
     - application_keys_unused — Number of application keys with no use in the last key_unused_days days; a key younger than that never counts; null when not read
     - application_keys_use_unknown — Number of application keys whose last use Datadog's data can't settle, because the last use is missing from the answer, or key_unused_days is above 30 and no last use is shown; null when not read
+    - application_keys_not_approved — Number of application keys that are not on the approved_keys list; null when approved_keys is not set, or when the list was not read to its end
     - application_keys_with_all_owner_rights — Number of application keys with no scopes, which Datadog gives every permission their owner has; null when not read, or when a key comes without its scopes
     - application_keys_owned_by_service_accounts — Number of application keys whose owner is a service account; null when either list was not read to its end, or when an owner's record doesn't say
 
@@ -126,6 +143,7 @@ evidence_set:
     - access_tokens_older_than_max_age — Number of access tokens created more than max_key_age_days ago; null when not read, or when a token has no creation date
     - access_tokens_unused — Number of access tokens with no use in the last key_unused_days days; a token younger than that never counts; null when not read
     - access_tokens_use_unknown — Number of access tokens whose last use Datadog's data can't settle, because the last use is missing from the answer, or key_unused_days is above 30 and no last use is shown; null when not read
+    - access_tokens_not_approved — Number of access tokens that are not on the approved_keys list; null when approved_keys is not set, or when access_tokens_total is null
     - access_tokens_by_type — Number of access tokens of each type; null when not read:
       - personal (belongs to a user; Datadog requires an expiry of one year or less)
       - service (belongs to a service account; an expiry is optional)

@@ -20,6 +20,7 @@
         "unused": 4,
         "owner": 4,
         "orphaned": 4,
+        "on_approved_list": 4,
         "category": 0,
         "modified_at": 4,
         "remote_config_read_enabled": 4
@@ -39,6 +40,7 @@
         "unused": 3,
         "owner": 3,
         "orphaned": 3,
+        "on_approved_list": 3,
         "scopes": 1,
         "has_all_owner_rights": 3
       }
@@ -57,11 +59,31 @@
         "unused": 2,
         "owner": 2,
         "orphaned": 2,
+        "on_approved_list": 2,
         "type": 2,
         "scopes": 2,
         "expires_at": 1,
         "never_expires": 2,
         "leaked": 2
+      }
+    },
+    {
+      "path": "data.keys_not_approved[]",
+      "records": 7,
+      "fields": {
+        "kind": 7,
+        "name": 7,
+        "id": 7
+      }
+    },
+    {
+      "path": "data.keys_each_approved_entry_covers[]",
+      "records": 3,
+      "fields": {
+        "entry": 3,
+        "api_keys": 3,
+        "application_keys": 3,
+        "access_tokens": 3
       }
     }
   ],
@@ -78,10 +100,10 @@
         {
           "id": "k1",
           "name": "key k1",
-          "created_at": "2025-11-23T18:53:18.000Z",
+          "created_at": "2025-11-23T18:59:11.000Z",
           "age_days": 400,
           "older_than_max_age": true,
-          "last_used_at": "2026-12-26T18:53:18.000Z",
+          "last_used_at": "2026-12-26T18:59:11.000Z",
           "days_since_last_use": 2,
           "unused": false,
           "owner": {
@@ -92,8 +114,9 @@
             "state": "active"
           },
           "orphaned": false,
+          "on_approved_list": true,
           "category": "",
-          "modified_at": "2025-11-23T18:53:18.000Z",
+          "modified_at": "2025-11-23T18:59:11.000Z",
           "remote_config_read_enabled": true
         }
       ],
@@ -101,10 +124,10 @@
         {
           "id": "a1",
           "name": "app a1",
-          "created_at": "2026-12-08T18:53:18.000Z",
+          "created_at": "2026-12-08T18:59:11.000Z",
           "age_days": 20,
           "older_than_max_age": false,
-          "last_used_at": "2026-12-27T18:53:18.000Z",
+          "last_used_at": "2026-12-27T18:59:11.000Z",
           "days_since_last_use": 1,
           "unused": false,
           "owner": {
@@ -115,6 +138,7 @@
             "state": "active"
           },
           "orphaned": false,
+          "on_approved_list": true,
           "scopes": [
             "monitors_read"
           ],
@@ -125,10 +149,10 @@
         {
           "id": "t1",
           "name": "token t1",
-          "created_at": "2026-12-18T18:53:18.000Z",
+          "created_at": "2026-12-18T18:59:11.000Z",
           "age_days": 10,
           "older_than_max_age": false,
-          "last_used_at": "2026-12-27T18:53:18.000Z",
+          "last_used_at": "2026-12-27T18:59:11.000Z",
           "days_since_last_use": 1,
           "unused": false,
           "owner": {
@@ -139,13 +163,29 @@
             "state": "active"
           },
           "orphaned": false,
+          "on_approved_list": false,
           "type": "personal",
           "scopes": [
             "dashboards_read"
           ],
-          "expires_at": "2027-03-28T18:53:18.000Z",
+          "expires_at": "2027-03-28T18:59:11.000Z",
           "never_expires": false,
           "leaked": false
+        }
+      ],
+      "keys_not_approved": [
+        {
+          "kind": "api_keys",
+          "name": "key k2",
+          "id": "k2"
+        }
+      ],
+      "keys_each_approved_entry_covers": [
+        {
+          "entry": "key k1",
+          "api_keys": 1,
+          "application_keys": 0,
+          "access_tokens": 0
         }
       ]
     },
@@ -164,6 +204,7 @@
       "api_keys_older_than_max_age": 2,
       "api_keys_unused": 2,
       "api_keys_use_unknown": 0,
+      "api_keys_not_approved": 3,
       "application_keys_total": 3,
       "application_keys_by_owner_state": {
         "active": 3,
@@ -176,6 +217,7 @@
       "application_keys_older_than_max_age": 1,
       "application_keys_unused": 1,
       "application_keys_use_unknown": 0,
+      "application_keys_not_approved": 2,
       "application_keys_with_all_owner_rights": 2,
       "application_keys_owned_by_service_accounts": 1,
       "access_tokens_total": 2,
@@ -190,15 +232,25 @@
       "access_tokens_older_than_max_age": 0,
       "access_tokens_unused": 0,
       "access_tokens_use_unknown": 0,
+      "access_tokens_not_approved": 2,
       "access_tokens_by_type": {
         "personal": 1,
         "service": 1,
         "other": 0
       },
       "access_tokens_that_never_expire": 1,
-      "access_tokens_leaked": 1
+      "access_tokens_leaked": 1,
+      "approved_keys": [
+        "key k1",
+        "a1",
+        "old-name"
+      ],
+      "approved_keys_covering_several": [],
+      "approved_keys_not_found": [
+        "old-name"
+      ]
     },
-    "retrieved_at": "2026-12-28T18:53:18Z",
+    "retrieved_at": "2026-12-28T18:59:11Z",
     "metadata": {
       "partial_failure": false,
       "api_failures": []

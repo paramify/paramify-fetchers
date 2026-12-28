@@ -88,7 +88,7 @@ def test_no_part_of_a_key_value_is_written(collect):
 def test_the_list_fields_of_each_record(collect):
     _, evidence, _ = collect()
     common = {"id", "name", "created_at", "age_days", "older_than_max_age", "last_used_at", "days_since_last_use",
-              "unused", "owner", "orphaned"}
+              "unused", "owner", "orphaned", "on_approved_list"}
     assert set(evidence["data"]["api_keys"][0]) == common | {"category", "modified_at", "remote_config_read_enabled"}
     assert set(evidence["data"]["application_keys"][0]) == common | {"scopes", "has_all_owner_rights"}
     assert set(evidence["data"]["access_tokens"][0]) == common | {"type", "scopes", "expires_at", "never_expires",
@@ -236,3 +236,77 @@ def test_a_list_that_is_never_empty_is_a_failed_read_when_it_is(collect, route):
 def test_a_new_kind_of_token_shows(collect):
     kinds = [token("t", "alice", "made_up_tokens", None)]
     assert collect({TOKENS: kinds})[1]["summary"]["access_tokens_by_type"] == {"personal": 0, "service": 0, "other": 1}
+
+
+KINDS = ("api_keys", "application_keys", "access_tokens")
+
+
+def not_approved(evidence):
+    return [evidence["summary"][f"{kind}_not_approved"] for kind in KINDS]
+
+
+@pytest.mark.parametrize("env", [{}, {"DATADOG_APPROVED_KEYS": " , "}])
+def test_without_an_approved_list_no_key_is_judged(collect, env):
+    code, evidence, _ = collect({TOKENS: []}, **env)  # no token at all is not "0 not approved" either
+    summary, data = evidence["summary"], evidence["data"]
+    assert (code, not_approved(evidence), data["keys_not_approved"]) == (0, [None] * 3, None)
+    assert {summary[k] for k in summary if k.startswith("approved_keys")} == {None}
+    assert data["keys_each_approved_entry_covers"] is None
+    assert {r["on_approved_list"] for r in data["api_keys"]} == {None}
+
+
+def test_an_approved_list_names_the_keys_that_are_not_on_it(collect):
+    code, evidence, _ = collect(DATADOG_APPROVED_KEYS="key k1, K2,app a1 ,app a2,a3, token t1, gone")
+    assert (code, not_approved(evidence)) == (0, [2, 0, 1])
+    assert evidence["data"]["keys_not_approved"] == [
+        {"kind": "api_keys", "name": "key k3", "id": "k3"}, {"kind": "api_keys", "name": "key k4", "id": "k4"},
+        {"kind": "access_tokens", "name": "token t2", "id": "t2"}]
+    assert evidence["summary"]["approved_keys_not_found"] == ["gone"]
+    assert evidence["summary"]["approved_keys_covering_several"] == []
+
+
+def test_a_name_covers_every_key_that_has_it_and_says_how_many(collect):
+    twins = [api_key("k1", "alice", ago(1), None), api_key("k2", "alice", ago(1), None)]
+    app = app_key("a1", "alice", ago(1), None)
+    for item in (*twins, app):
+        item["attributes"]["name"] = "ci"
+    over = {API: twins, APP: [app], TOKENS: []}
+    _, evidence, _ = collect(over, DATADOG_APPROVED_KEYS="ci")
+    assert not_approved(evidence) == [0, 0, 0]
+    assert evidence["data"]["keys_each_approved_entry_covers"] == [
+        {"entry": "ci", "api_keys": 2, "application_keys": 1, "access_tokens": 0}]
+    assert evidence["summary"]["approved_keys_covering_several"] == ["ci"]
+    _, evidence, _ = collect(over, DATADOG_APPROVED_KEYS="k1")
+    assert [k["id"] for k in evidence["data"]["keys_not_approved"]] == ["k2", "a1"]
+
+
+def test_a_name_must_match_exactly_and_an_id_covers_a_name_with_a_comma(collect):
+    odd = api_key("k9", "alice", ago(1), None)
+    odd["attributes"]["name"] = "ci, west"
+    over = {API: [odd, api_key("k1", "alice", ago(1), None)], APP: [], TOKENS: []}
+    assert not_approved(collect(over, DATADOG_APPROVED_KEYS="ci, west,KEY K1")[1])[0] == 2
+    assert not_approved(collect(over, DATADOG_APPROVED_KEYS="k9")[1])[0] == 1
+
+
+@pytest.mark.parametrize("value", ["0123456789abcdef" * 2, "0123456789" * 4, "old_" + "0123456789ABCDEF" * 2,
+                                   "ddapp_madeupvalue", "ddpat_madeup_value", "my ddsat_madeupvalue"])
+def test_a_key_value_in_the_approved_list_is_refused_and_not_repeated(monkeypatch, tmp_path, caplog, capfd, value):
+    fake = Datadog({})
+    code, evidence, status = run(monkeypatch, tmp_path, SHORT, fake, DATADOG_APPROVED_KEYS=f"key k1,{value}")
+    assert (code, status["code"], fake.calls) == (1, "bad_config", [])
+    assert status["error"] == "entry 2 of DATADOG_APPROVED_KEYS looks like a key's value; use the key's name or id"
+    written = str(evidence) + str(status) + caplog.text + "".join(capfd.readouterr())
+    assert value not in written and "madeup" not in written
+
+
+@pytest.mark.parametrize("route, nulls", [(API, [0]), (APP, [1, 2]), (TOKENS, [2])])
+def test_an_unread_key_list_is_not_judged(collect, route, nulls):
+    code, evidence, _ = collect({route: 403}, DATADOG_APPROVED_KEYS="key k1,gone")
+    assert code == 1
+    assert [i for i, v in enumerate(not_approved(evidence)) if v is None] == nulls
+    assert evidence["data"]["keys_not_approved"] is None
+    assert evidence["summary"]["approved_keys"] == ["key k1", "gone"]
+    assert (evidence["summary"]["approved_keys_not_found"], evidence["summary"]["approved_keys_covering_several"]) == (
+        None, None)
+    row = evidence["data"]["keys_each_approved_entry_covers"][0]
+    assert [i for i, kind in enumerate(KINDS) if row[kind] is None] == nulls

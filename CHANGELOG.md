@@ -26,7 +26,8 @@ schemas and the `paramify` CLI — not the internal code.
   without its owner fails the run, and one without its last use counts as unknown. It calls the list routes
   only, never the one that returns a key's value, and copies named fields, so no value or last four characters reach
   the evidence. Age and unused limits come from `max_key_age_days` (90) and `key_unused_days` (30). A last use older
-  than Datadog shows is counted as unknown, not unused. Maps to KSI-IAM-SNU and KSI-SVC-ASM.
+  than Datadog shows is counted as unknown, not unused. `approved_keys` lists the names or ids your policy allows, and
+  the evidence then names every key that is not on it; without it, keys are listed and not judged. Maps to KSI-IAM-SNU and KSI-SVC-ASM.
 - **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
   role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
   is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its

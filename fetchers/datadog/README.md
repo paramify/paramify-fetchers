@@ -17,6 +17,7 @@ Datadog fetchers pull security monitoring, logging, infrastructure, APM, and inc
 | `DATADOG_CHANGES_DAYS` | No | `datadog_org_security_settings` and `datadog_users_roles` config `changes_days`: how far back "changed recently" looks (default: `30`) |
 | `DATADOG_MAX_KEY_AGE_DAYS` | No | `datadog_api_app_keys` config `max_key_age_days`: the age past which a key counts as too old (default: `90`) |
 | `DATADOG_KEY_UNUSED_DAYS` | No | `datadog_api_app_keys` config `key_unused_days`: days without use before a key counts as unused (default: `30`, the longest Datadog can always answer for) |
+| `DATADOG_APPROVED_KEYS` | No | `datadog_api_app_keys` config `approved_keys`: the names or ids of the keys your policy allows, comma-separated, never a key's value (default: none, so keys are listed and not judged) |
 | `DATADOG_APPROVED_PRIVILEGED_USERS` | No | `datadog_users_roles` config `approved_privileged_users`: who may hold a privileged permission, comma-separated (default: none, so privileged accounts are listed and not judged) |
 | `DATADOG_PRIVILEGED_PERMISSIONS` | No | `datadog_users_roles` config `privileged_permissions`: the permission names that make a role privileged, in place of the default list |
 | `DATADOG_USER_INACTIVE_DAYS` | No | `datadog_users_roles` config `user_inactive_days`: days without a sign-in before a person counts as inactive (default: `90`) |
@@ -193,8 +194,9 @@ paramify manifest add datadog_api_app_keys
 paramify manifest set-secret datadog_api_app_keys api_key DATADOG_API_KEY
 paramify manifest set-secret datadog_api_app_keys app_key DATADOG_APP_KEY
 paramify manifest set-secret datadog_api_app_keys base_url DATADOG_BASE_URL
-# Optional: your own rotation period
+# Optional: your own rotation period, and the keys your policy allows (names or ids, never a value)
 paramify manifest set-config datadog_api_app_keys max_key_age_days=180
+paramify manifest set-config datadog_api_app_keys approved_keys="ci-deploy,agents-prod"
 
 paramify manifest add datadog_users_roles
 paramify manifest set-secret datadog_users_roles api_key DATADOG_API_KEY
@@ -210,6 +212,20 @@ paramify manifest set-secret datadog_audit_trail base_url DATADOG_BASE_URL
 ```
 
 Use `paramify catalog` to see all available Datadog fetchers.
+
+### Settings that hold your own policy
+
+Datadog can't say what your policy allows. These settings do. Put them in the manifest with `set-config`, so that every run is judged by the same policy. The runner doesn't pass on an exported variable that the manifest doesn't name.
+
+| Setting | Fetcher | What to put in it | When it's empty |
+|---|---|---|---|
+| `approved_keys` | `datadog_api_app_keys` | Names or ids of the keys you allow, comma-separated | Keys are listed, not judged: each `*_not_approved` figure is null |
+| `max_key_age_days` | `datadog_api_app_keys` | Your rotation period, in days | 90 days is used |
+| `approved_privileged_users` | `datadog_users_roles` | Who may hold a privileged permission, comma-separated | Privileged accounts are listed, not judged: `privileged_not_approved` is null |
+| `max_admin_users` | `datadog_org_security_settings` | The most Datadog Admin Role users you allow | The number is reported, and `limit_admin_role` reads `not_judged` |
+| `expected_sources` | `datadog_log_sources` | The log sources that should be sending, comma- or space-separated | No source is judged missing: `expected_sources_missing` is null |
+
+An approved key name covers every key that has it. `keys_each_approved_entry_covers` says how many. Use the id to approve only one of them, or a key whose name has a comma in it. An entry that looks like a key's value stops the run before any call, and the error gives only its place in the list.
 
 ## Smoke test
 

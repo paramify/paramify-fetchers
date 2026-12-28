@@ -2,7 +2,9 @@
 """Datadog API keys, application keys and access tokens: owner, scopes, age and last use, never a key's value."""
 
 import logging
+import os
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
@@ -13,6 +15,7 @@ sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
 from datadog_access import (  # noqa: E402
     MISSING,
+    SECRET_SHAPE,
     Reads,
     SettingError,
     account_state,
@@ -21,6 +24,7 @@ from datadog_access import (  # noqa: E402
     count_true,
     days_since,
     int_setting,
+    list_setting,
     related,
     related_id,
     without_keys,
@@ -62,6 +66,20 @@ def owner(item: Dict[str, Any], relationship: str, users: Optional[Dict[str, Dic
             "service_account": attrs.get("service_account"), "state": state}
 
 
+def approved_setting() -> List[str]:
+    """The names and ids in DATADOG_APPROVED_KEYS. An entry shaped like a key's value is refused, never repeated."""
+    for place, entry in enumerate((os.environ.get("DATADOG_APPROVED_KEYS") or "").split(","), 1):
+        if SECRET_SHAPE.search(entry):
+            raise SettingError(f"entry {place} of DATADOG_APPROVED_KEYS looks like a key's value; use the key's name or id")
+    return list_setting("DATADOG_APPROVED_KEYS")
+
+
+def entries_for(item: Dict[str, Any], approved: List[str]) -> List[str]:
+    """The approved entries that name this key: its exact name, or its id."""
+    name, ident = str(attributes(item).get("name") or "").strip(), str(item.get("id")).lower()
+    return [entry for entry in approved if entry == name or entry.lower() == ident]
+
+
 def is_unused(last_used: Any, age_days: Optional[int], limit: int, now: datetime) -> Optional[bool]:
     """True when the key had no use in the last `limit` days; None when Datadog's data can't say."""
     idle = days_since(last_used, now)
@@ -75,7 +93,7 @@ def is_unused(last_used: Any, age_days: Optional[int], limit: int, now: datetime
 
 
 def key_record(item: Dict[str, Any], owned_by: Dict[str, Any], used_field: str, max_age: int, unused_days: int,
-               now: datetime) -> Dict[str, Any]:
+               now: datetime, approved: List[str]) -> Dict[str, Any]:
     attrs = attributes(item)
     age, last_used = days_since(attrs.get("created_at"), now), attrs.get(used_field)
     return {
@@ -89,6 +107,7 @@ def key_record(item: Dict[str, Any], owned_by: Dict[str, Any], used_field: str, 
         "unused": is_unused(last_used, age, unused_days, now) if used_field in attrs else None,
         "owner": owned_by,
         "orphaned": None if owned_by["state"] is None else owned_by["state"] in ("disabled", "not_found"),
+        "on_approved_list": bool(entries_for(item, approved)) if approved else None,
     }
 
 
@@ -103,7 +122,7 @@ def leaked(item: Dict[str, Any]) -> Optional[bool]:
     return found["data"] is not None if isinstance(found, dict) and "data" in found else None
 
 
-def figures(name: str, records: Optional[List[Dict[str, Any]]], known: bool) -> Dict[str, Any]:
+def figures(name: str, records: Optional[List[Dict[str, Any]]], known: bool, approved: List[str]) -> Dict[str, Any]:
     """The counts every kind of key has; all None when its list was not read to the end."""
     rows = records if known and records is not None else None
     states = None if rows is None or any(r["owner"]["state"] is None for r in rows) else [
@@ -115,6 +134,8 @@ def figures(name: str, records: Optional[List[Dict[str, Any]]], known: bool) -> 
         f"{name}_older_than_max_age": None if rows is None else count_true(r["older_than_max_age"] for r in rows),
         f"{name}_unused": None if rows is None else sum(1 for r in rows if r["unused"] is True),
         f"{name}_use_unknown": None if rows is None else sum(1 for r in rows if r["unused"] is None),
+        f"{name}_not_approved": None if rows is None or not approved else sum(
+            1 for r in rows if not r["on_approved_list"]),
     }
 
 
@@ -132,6 +153,7 @@ def get_api_app_keys() -> Dict[str, Any]:
         base_url, headers = get_base_url(), get_dd_headers()
         max_age = int_setting("DATADOG_MAX_KEY_AGE_DAYS", 90, 1, 3650) or 0
         unused_days = int_setting("DATADOG_KEY_UNUSED_DAYS", LAST_USE_WINDOW_DAYS, 1, 3650) or 0
+        approved = approved_setting()
     except (RuntimeError, SettingError) as e:
         return error_result(str(e), current_timestamp(), "bad_config")
 
@@ -149,18 +171,21 @@ def get_api_app_keys() -> Dict[str, Any]:
             reads.add_failure(operation, f"a record came back without {field}, which says whose it is")
 
     api_keys = None if api_items is None else [{
-        **key_record(i, owner(i, "created_by", users), "date_last_used", max_age, unused_days, now),
+        **key_record(i, owner(i, "created_by", users), "date_last_used", max_age, unused_days, now,
+                     approved),
         "category": attributes(i).get("category"),
         "modified_at": attributes(i).get("modified_at"),
         "remote_config_read_enabled": attributes(i).get("remote_config_read_enabled"),
     } for i in api_items]
     app_keys = None if app_items is None else [{
-        **key_record(i, owner(i, "owned_by", users), "last_used_at", max_age, unused_days, now),
+        **key_record(i, owner(i, "owned_by", users), "last_used_at", max_age, unused_days, now,
+                     approved),
         "scopes": scopes(i),
         "has_all_owner_rights": None if scopes(i) is None else not scopes(i),
     } for i in app_items]
     tokens = None if token_items is None else [{
-        **key_record(i, owner(i, "owned_by", users), "last_used_at", max_age, unused_days, now),
+        **key_record(i, owner(i, "owned_by", users), "last_used_at", max_age, unused_days, now,
+                     approved),
         "type": TOKEN_TYPES.get(str(i.get("type")), i.get("type")),
         "scopes": scopes(i),
         "expires_at": attributes(i).get("expires_at"),
@@ -173,25 +198,46 @@ def get_api_app_keys() -> Dict[str, Any]:
     # application key list shows that the permission is there.
     tokens_known = complete(token_items) and app_known
 
+    kinds = {"api_keys": (api_items, api_keys, api_known), "application_keys": (app_items, app_keys, app_known),
+             "access_tokens": (token_items, tokens, tokens_known)}
+    covered = {kind: Counter(entry for i in items or [] for entry in entries_for(i, approved))
+               for kind, (items, _, _) in kinds.items()}
+    judged = bool(approved) and all(known for _, _, known in kinds.values())
+
     return reads.finish({
         "status": "success",
         "api_endpoint": f"{base_url}{API_KEYS_PATH}",
         "api_endpoints_additional": [f"{base_url}{p}" for p in (APP_KEYS_PATH, TOKENS_PATH, USERS_PATH)],
-        "data": {"api_keys": api_keys, "application_keys": app_keys, "access_tokens": tokens},
+        "data": {
+            "api_keys": api_keys,
+            "application_keys": app_keys,
+            "access_tokens": tokens,
+            "keys_not_approved": None if not judged else [
+                {"kind": kind, "name": r["name"], "id": r["id"]}
+                for kind, (_, records, _) in kinds.items() for r in records or [] if not r["on_approved_list"]],
+            "keys_each_approved_entry_covers": None if not approved else [
+                {"entry": entry, **{kind: covered[kind][entry] if known else None for kind, (_, _, known) in kinds.items()}}
+                for entry in approved],
+        },
         "summary": {
             "max_key_age_days": max_age,
             "key_unused_days": unused_days,
-            **figures("api_keys", api_keys, api_known),
-            **figures("application_keys", app_keys, app_known),
+            **figures("api_keys", api_keys, api_known, approved),
+            **figures("application_keys", app_keys, app_known, approved),
             "application_keys_with_all_owner_rights": count(app_keys, app_known, "has_all_owner_rights"),
             "application_keys_owned_by_service_accounts": None if users is None or app_keys is None or not app_known
             else owned_by_service_accounts(app_keys),
-            **figures("access_tokens", tokens, tokens_known),
+            **figures("access_tokens", tokens, tokens_known, approved),
             "access_tokens_by_type": None if tokens is None or not tokens_known else {
                 **{t: sum(1 for k in tokens if k["type"] == t) for t in TOKEN_TYPES.values()},
                 "other": sum(1 for k in tokens if k["type"] not in TOKEN_TYPES.values())},
             "access_tokens_that_never_expire": count(tokens, tokens_known, "never_expires"),
             "access_tokens_leaked": count(tokens, tokens_known, "leaked"),
+            "approved_keys": approved or None,
+            "approved_keys_covering_several": None if not judged else [
+                e for e in approved if sum(c[e] for c in covered.values()) > 1],
+            "approved_keys_not_found": None if not judged else [
+                e for e in approved if not any(c[e] for c in covered.values())],
         },
         "retrieved_at": current_timestamp(),
     })
