@@ -48,3 +48,8 @@ auth:
     # Default/quota project fallback for ADC when a target omits `project`.
     - GOOGLE_CLOUD_PROJECT
     - GCLOUD_PROJECT
+    # OAuth scopes to ask for in place of each fetcher's own (comma or space
+    # separated; a full URL or its last part, such as cloud-platform). For when an
+    # API answers ACCESS_TOKEN_SCOPE_INSUFFICIENT to a read-only scope. The IAM role
+    # still decides what the identity can do.
+    - GCP_AUTH_SCOPES

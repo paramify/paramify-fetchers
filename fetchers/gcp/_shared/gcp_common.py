@@ -33,6 +33,12 @@ from fetcher_status import STATUS_CODES, report_failure  # noqa: E402,F401
 
 # Least privilege at the token level, on top of the read-only IAM role.
 READ_ONLY_SCOPES = ["https://www.googleapis.com/auth/cloud-platform.read-only"]
+# For an API whose read methods accept no narrower scope; the IAM role still limits it to reads.
+CLOUD_PLATFORM_SCOPE = "https://www.googleapis.com/auth/cloud-platform"
+_SCOPE_PREFIX = "https://www.googleapis.com/auth/"
+
+# Retries of a 429 or 5xx inside one discovery call, with the client's own backoff.
+API_RETRIES = 2
 
 
 def current_timestamp() -> str:
@@ -176,6 +182,14 @@ def service_disabled(exc: BaseException) -> bool:
     )
 
 
+def not_found(exc: BaseException) -> bool:
+    """True for a 404: the resource does not exist, which for an optional singleton
+    (a policy never set, a database never created) is the answer and not a failure.
+    """
+    text = f"{type(exc).__name__} {exc}".lower()
+    return any(marker in text for marker in ("notfound", "not_found", "404"))
+
+
 def access_denied(exc: BaseException) -> bool:
     """True for a 403 / permission error.
 
@@ -281,12 +295,60 @@ def resolve_project(collector: Collector) -> Dict[str, Optional[str]]:
     return {"project": project, "project_source": "adc_default" if project else "unresolved"}
 
 
-def credentials():
-    """ADC credentials scoped read-only. Lazy import so tests don't need google."""
+def auth_scopes(default: Optional[List[str]] = None) -> List[str]:
+    """The OAuth scopes to ask for: GCP_AUTH_SCOPES when set, else `default`, else read-only.
+
+    GCP_AUTH_SCOPES is the operator's way out when an API refuses the token's scope
+    (ACCESS_TOKEN_SCOPE_INSUFFICIENT): a comma or space separated list of scope URLs or
+    of their last part, such as cloud-platform.
+    """
+    override = os.environ.get("GCP_AUTH_SCOPES", "").replace(",", " ").split()
+    if override:
+        return [s if s.startswith("https://") else _SCOPE_PREFIX + s for s in override]
+    return list(default or READ_ONLY_SCOPES)
+
+
+def credentials(scopes: Optional[List[str]] = None):
+    """ADC credentials, read-only unless `scopes` names what the API accepts. Lazy import so tests don't need google."""
     import google.auth  # lazy
 
-    creds, _project = google.auth.default(scopes=READ_ONLY_SCOPES)
+    creds, _project = google.auth.default(scopes=auth_scopes(scopes))
     return creds
+
+
+def rest_service(api: str, version: str, creds: Any) -> Any:
+    """A discovery client for one Google REST API, for the services this category has no GAPIC client for.
+
+    Built from the API description google-api-python-client ships, so no request leaves before the first call.
+    """
+    from googleapiclient.discovery import build  # lazy
+
+    return build(api, version, credentials=creds, cache_discovery=False)
+
+
+def list_all(request_for_page: Callable[[Optional[str]], Any], items_key: str) -> List[Dict[str, Any]]:
+    """Every item of a discovery list method, following nextPageToken to the end.
+
+    `request_for_page(token)` returns the request for one page, e.g.
+    `lambda token: service.projects().topics().list(project=parent, pageToken=token)`.
+    """
+    items: List[Dict[str, Any]] = []
+    token: Optional[str] = None
+    while True:
+        response = request_for_page(token).execute(num_retries=API_RETRIES) or {}
+        items.extend(response.get(items_key) or [])
+        token = response.get("nextPageToken")
+        if not token:
+            return items
+
+
+def location_ids(locations: Any, project: str) -> List[str]:
+    """The location ids an API reports for the project, sorted, for an API that has no all-locations wildcard.
+
+    `locations` is the API's `projects().locations()` resource.
+    """
+    found = list_all(lambda token: locations.list(name=f"projects/{project}", pageToken=token), "locations")
+    return sorted(loc["locationId"] for loc in found if loc.get("locationId"))
 
 
 def build_payload(
