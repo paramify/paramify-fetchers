@@ -11,6 +11,9 @@ schemas and the `paramify` CLI — not the internal code.
 ## [Unreleased]
 
 ### Added
+- **`kubernetes_falco_configuration` collects UDS Falco evidence.** Read the loaded rule configuration,
+  scheduled sensor health, and Loki and Alertmanager forwarding metrics through the cluster's
+  Kubernetes and Prometheus APIs.
 
 - **`gitlab_merge_request_sast_results` 0.1.0: was each merged change scanned, and what did the scan find?**
   One record per merged merge request (`EVD-GITLAB-MR-SAST`): the pipeline that ran at or before the merge, the SAST
