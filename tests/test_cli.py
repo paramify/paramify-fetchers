@@ -746,6 +746,16 @@ def test_human_run_printer_emits_contract(capsys):
     assert "SKIP  f3 (missing secret)" in err  # skips/errors go to stderr
 
 
+def test_run_shows_only_the_fetcher_lines_marked_notice(capsys):
+    from framework.cli import _human_run_printer, _print_notice
+    for cb in (_human_run_printer(), _print_notice):  # the second is what --json uses
+        for line in ("NOTICE: read the terms", "[region=a] NOTICE: hello", "working", "saw NOTICE: inline"):
+            cb({"event": "log_line", "fetcher": "f1", "line": line})
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert [ln.strip() for ln in captured.err.splitlines()] == ["NOTICE: read the terms", "[region=a] NOTICE: hello"]
+
+
 def test_human_run_printer_notes_an_unknown_code_stamp(capsys):
     from framework.cli import _human_run_printer
     cb = _human_run_printer()

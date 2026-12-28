@@ -3,6 +3,13 @@
 Most topics have a **guide** (`*_guide.md`) that walks through one task from
 start to finish.
 
+## Start here
+
+- [Get started](getting_started.md): from install to evidence in Paramify, for
+  someone who is new to the fetchers
+- [Install](install_guide.md): script options, manual install, platform
+  requirements and troubleshooting
+
 ## Run fetchers
 
 - [The `paramify` CLI](cli_guide.md): every command, from manifests to uploads
