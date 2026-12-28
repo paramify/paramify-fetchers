@@ -7,7 +7,7 @@ fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor), /
 incidents offset walk and each incident's timeline cells, the signals search (POST, cursor), and
 the single reads of the SIEM fetchers (notification rules, content pack states, webhooks) and the
 log configuration reads (archives, indexes, pipelines) and the log source reads (the integrations
-catalog and the count of logs by source); any other path raises AssertionError and
+catalog and the count of logs by source) and the Sensitive Data Scanner configuration; any other path raises AssertionError and
 is counted as UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
 fetcher's `except Exception` turns that AssertionError into an ordinary error. A 429 carries
 `X-RateLimit-Reset: 2`. time.sleep is replaced too, so a retry costs no time; the total wait
@@ -97,6 +97,17 @@ PIPELINES = [{"id": f"pl-{i}", "type": "pipeline", "name": f"pipeline {i}", "is_
 INTEGRATIONS = [{"type": "integration", "id": f"int-{i}", "attributes": {
     "title": f"Integration {i}", "description": "synthetic", "installed": i % 4 == 0,
     "categories": ["Category::Log Collection"] if i % 8 == 0 else ["Category::Metrics"]}} for i in range(40)]
+SCANNER_RULES = [{"id": f"sds-r{i}", "type": "sensitive_data_scanner_rule", "attributes": {
+    "name": f"rule {i}", "is_enabled": i != 3, "priority": 1, "namespaces": [], "excluded_namespaces": [],
+    "text_replacement": [{"type": "replacement_string", "replacement_string": "[redacted]", "should_save_match": i == 4},
+                         {"type": "hash"}][i % 2]},
+    "relationships": {"group": {"data": {"id": f"sds-g{i // 3}", "type": "sensitive_data_scanner_group"}}}}
+    for i in range(6)]
+SCANNER_GROUPS = [{"id": f"sds-g{g}", "type": "sensitive_data_scanner_group", "attributes": {
+    "name": f"group {g}", "is_enabled": True, "filter": {"query": "*"}, "product_list": [["logs", "apm"], ["rum"]][g],
+    "samplings": [{"product": "logs", "rate": 100}] if g == 0 else []},
+    "relationships": {"rules": {"data": [{"id": f"sds-r{i}", "type": "sensitive_data_scanner_rule"}
+                                         for i in range(g * 3, g * 3 + 3)]}}} for g in range(2)]
 
 
 def log_counts() -> list:
@@ -222,6 +233,10 @@ def fake_datadog(scenario: str, calls: dict):
             return failure(0) or records(0, {"data": INTEGRATIONS})
         if path == "/api/v2/logs/analytics/aggregate" and method == "POST":
             return failure(0) or records(0, {"data": {"buckets": [] if empty else log_counts()}, "meta": {"status": "done"}})
+        if path == "/api/v2/sensitive-data-scanner/config":
+            named = [] if empty else [{"id": g["id"], "type": g["type"]} for g in SCANNER_GROUPS]
+            return failure(0) or records(0, {"data": {"id": "sds", "relationships": {"groups": {"data": named}}},
+                                             "included": [] if empty else SCANNER_GROUPS + SCANNER_RULES})
         calls["unmodeled"] += 1
         raise AssertionError(f"the fake doesn't serve {method} {url}")
 
