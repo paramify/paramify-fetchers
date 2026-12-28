@@ -3,7 +3,6 @@
 alertmanager
 cornerstone
 datadog
-keycloak
 knowbe4
 loki
 paramify
