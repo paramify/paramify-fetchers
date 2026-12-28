@@ -4,7 +4,6 @@ alertmanager
 checkov
 cornerstone
 datadog
-fedramp_marketplace
 istio
 k8s
 keycloak
