@@ -1,0 +1,109 @@
+name: gcp_firestore_database_configuration
+version: 0.1.0
+status: beta
+description: >-
+  Lists each Firestore database with its Cloud KMS key, point-in-time recovery
+  setting, location, backup schedules and backups, and shows which databases
+  lack a key, a schedule or a recent backup.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_firestore_database_configuration.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-SVC-SIN
+  - KSI-RPL-ABO
+  - KSI-CNA-OFA
+
+evidence_set:
+  reference_id: EVD-GCP-FIRESTORE-DB-CONFIG
+  name: Firestore Database Configuration
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/firestore_database_configuration/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, builds the API client, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: Three permissions on the project: datastore.databases.list, which the roles/datastore.viewer role holds; datastore.backupSchedules.list, which the roles/datastore.backupSchedulesViewer role holds; and datastore.backups.list, which the roles/datastore.backupsViewer role holds. The roles/datastore.viewer role alone does not hold the last two.
+
+    Commands Executed:
+    - firestore projects.databases.list — every database in the project, with its type, location, encryption key, point-in-time recovery and delete protection settings
+    - firestore projects.databases.backupSchedules.list — the backup schedules of one database (per database)
+    - firestore projects.locations.backups.list — every backup in the project, in all locations at once
+
+    Output: gcp_firestore_database_configuration_<project>.json — each database with its type, location id and location type, Cloud KMS key name (none when Google-managed encryption applies) and the key versions in use, point-in-time recovery setting, version retention, delete protection, and its backup schedules and newest backup; each backup schedule with its recurrence and retention; and the 30 newest backups of each database with their state, snapshot time and expiry time. The key name is written in full, as projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>, the same form the KMS key evidence uses. Firestore reports no location type, so it is read from the location id: eur3, nam5 and nam7 are multi_region, an id shaped like us-east4 is region, and anything else is unknown. Google replicates a region location across zones of one region, and a multi_region location across regions. Firestore reports no key on a backup; Google encrypts a backup with the key of its database, so each backup carries the key of the database with the same uid, and none when that database is no longer listed.
+
+    Summary fields:
+
+    Could Firestore be read?
+    - firestore_api_readable — True if the database list was read; false if the Firestore API is not enabled on the project (the call is then listed under metadata.skipped_calls) or the call failed
+    - backup_schedules_readable — True if the backup schedules of every database were read; false if any of those calls failed or the database list was not read
+    - backups_readable — True if the backup list was read from every location; false if the call failed, a location could not be reached, or the database list was not read
+
+    What databases exist, and where?
+    - total_databases — Number of databases in the project
+    - firestore_native_databases — Number of databases of type FIRESTORE_NATIVE
+    - datastore_mode_databases — Number of databases of type DATASTORE_MODE
+    - multi_region_databases — Number of databases whose location id is one of Google's multi-region locations (eur3, nam5, nam7)
+    - single_region_databases — Number of databases whose location id is shaped like a single region, such as us-east4
+    - unknown_location_type_databases — Number of databases whose location id is neither a known multi-region id nor shaped like a region
+    - database_locations — List of the location ids the databases use, each once
+
+    Which databases does a customer-managed key encrypt?
+    - cmek_databases — Number of databases with a customer-managed encryption key configuration, so a Cloud KMS key encrypts their data
+    - google_managed_databases — Number of databases with no customer-managed key configuration, so Google-managed encryption applies
+    - all_databases_cmek — True if every database has a customer-managed key configuration; false if any has none; null if there is no database
+    - databases_without_cmek — List of the database ids that have no customer-managed key configuration
+    - kms_keys_in_use — List of the Cloud KMS key names the databases use, each once
+
+    Can each database be recovered to a point in time, and is it protected from deletion?
+    - pitr_enabled_databases — Number of databases whose point-in-time recovery setting is POINT_IN_TIME_RECOVERY_ENABLED
+    - pitr_disabled_databases — Number of databases with any other point-in-time recovery setting
+    - all_databases_pitr_enabled — True if point-in-time recovery is enabled on every database; false if any has it off; null if there is no database
+    - shortest_version_retention_days — Number of whole days in the shortest version retention period of any database (7 with point-in-time recovery on, 0 with it off, when Firestore keeps one hour); null if no database reports one
+    - delete_protected_databases — Number of databases whose delete protection state is DELETE_PROTECTION_ENABLED
+
+    Is every database backed up on a schedule?
+    - total_backup_schedules — Number of backup schedules across all databases; null if the schedules were not read
+    - databases_with_backup_schedule — Number of databases with at least one backup schedule; null if the schedules were not read
+    - databases_without_backup_schedule — List of the database ids that have no backup schedule; null if the schedules were not read
+    - all_databases_have_backup_schedule — True if every database has at least one backup schedule; false if any has none; null if there is no database or the schedules were not read
+
+    Do the backups exist, and what encrypts them?
+    - total_backups — Number of backups read, in all locations; null if the backups were not read
+    - ready_backups — Number of backups in state READY, which is a finished backup; null if the backups were not read
+    - backups_listed — Number of backups written to this file: at most the 30 newest of each database; null if the backups were not read
+    - backups_truncated — True if total_backups is larger than backups_listed, so older backups were read and counted but not written; false if every backup is written; null if the backups were not read
+    - backups_of_cmek_databases — Number of backups whose database is listed and has a customer-managed key configuration; null if the backups were not read
+    - backups_of_google_managed_databases — Number of backups whose database is listed and has no customer-managed key configuration; null if the backups were not read
+    - backups_of_unlisted_databases — Number of backups whose database is no longer listed, so its key is not known; null if the backups were not read
+    - databases_with_recent_backup — Number of databases with a recent backup. A backup is recent when the newest READY backup of the database was taken at most 1 whole day ago if the database has a daily schedule, and at most 7 whole days ago otherwise, counted when the fetcher ran; null if the schedules or the backups were not read
+    - databases_without_recent_backup — List of the database ids that have no recent backup; null if the schedules or the backups were not read
+    - all_databases_have_recent_backup — True if every database has a recent backup; false if any has none; null if there is no database or the schedules or the backups were not read
