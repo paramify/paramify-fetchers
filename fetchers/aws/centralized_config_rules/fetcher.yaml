@@ -56,16 +56,17 @@ evidence_set:
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: sts:GetCallerIdentity, config:DescribeConfigurationAggregators, config:DescribeAggregateComplianceByConfigRules, config:GetAggregateConfigRuleComplianceSummary and config:GetAggregateComplianceDetailsByConfigRule in the account and region that own the aggregator.
+    Access: sts:GetCallerIdentity, config:DescribeConfigurationAggregators, config:DescribeConfigurationAggregatorSourcesStatus, config:DescribeAggregateComplianceByConfigRules, config:GetAggregateConfigRuleComplianceSummary and config:GetAggregateComplianceDetailsByConfigRule in the account and region that own the aggregator.
 
     Commands Executed:
     - STS GetCallerIdentity — record the account collected from
     - Config DescribeConfigurationAggregators — confirm the named aggregator, or discover it when none is named, and record its account and region scope
+    - Config DescribeConfigurationAggregatorSourcesStatus — whether each source account or organization, in each region, last reached the aggregator
     - Config DescribeAggregateComplianceByConfigRules — every rule's compliance in each account and region, optionally for one account
     - Config GetAggregateConfigRuleComplianceSummary (grouped by account) — AWS's own count of compliant and non-compliant rules for each account
     - Config GetAggregateComplianceDetailsByConfigRule (per non-compliant rule, account and region) — every non-compliant resource with its reason
 
-    Output: aws_centralized_config_rules.json — the aggregator and account scope, every rule result by account and region, rule results with insufficient data listed apart, a per-account count of rule results beside AWS's own capped summary, and every non-compliant resource with its annotation and evaluation times; any failed call, an unknown or ambiguous aggregator, a target account outside the aggregator, or no rule results at all fails the run.
+    Output: aws_centralized_config_rules.json — the aggregator and account scope, each aggregator source with its last update status, the source accounts of an account aggregator with no rule results, every rule result by account and region, rule results with insufficient data listed apart, a per-account count of rule results beside AWS's own capped summary, and every non-compliant resource with its annotation and evaluation times; any failed call, an aggregator source that is not SUCCEEDED, a source account with no rule results, an unknown or ambiguous aggregator, a target account outside the aggregator, or no rule results at all fails the run.
 
     Summary fields:
 
@@ -79,11 +80,14 @@ evidence_set:
     - rule_results_by_compliance — Number of rule results for each compliance type:
       - COMPLIANT (every evaluated resource passes the rule)
       - NON_COMPLIANT (at least one resource fails the rule)
-      - INSUFFICIENT_DATA (the rule has not evaluated any resource, so compliance is unknown, not passing)
+      - INSUFFICIENT_DATA (the rule has not evaluated any resource, so compliance is unknown, not passing; AWS leaves out rule results with no compliance result at all, so 0 does not prove every rule has data)
       - NOT_APPLICABLE (no resource in scope of the rule)
     - rule_compliance_percentage — Percentage of decided rule results that are compliant: COMPLIANT / (COMPLIANT + NON_COMPLIANT) x 100 from rule_results_by_compliance; null when both are 0
     - accounts_with_non_compliant_rules — Number of accounts with at least one NON_COMPLIANT rule result
     - non_compliant_resources — Number of non-compliant resource evaluations collected across every NON_COMPLIANT rule result
 
     Is the evidence complete?
-    - collection_complete — True if every call succeeded; false if any call failed or collection stopped early
+    - aggregator_sources — Number of aggregator sources (account or organization, per region) that feed the reported scope; null if their status could not be read
+    - unhealthy_aggregator_sources — Number of those sources whose last update status is not SUCCEEDED (FAILED or OUTDATED), whose accounts may be missing from the rule results; null if the status could not be read
+    - source_accounts_without_rule_results — Number of an account aggregator's source accounts (or the target account) with no rule result; null for an organization aggregator, whose accounts are not listed
+    - collection_complete — True if every call succeeded, every source is SUCCEEDED and every listed source account has rule results; false otherwise

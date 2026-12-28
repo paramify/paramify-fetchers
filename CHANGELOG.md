@@ -54,8 +54,11 @@ schemas and the `paramify` CLI — not the internal code.
   own rule result with no cap. Each account's rule results are counted from the full list beside AWS's own summary,
   which stops at 25 rules. `aggregator_name` is optional: left blank, the only aggregator in the region, or the only
   organization aggregator among several, is used, and the evidence records which. `target_account_id` limits the run
-  to one account. An unknown or ambiguous aggregator, a target account outside an account aggregator's sources, or no
-  rule results at all fails the run, as does any failed call. Needs `config:DescribeConfigurationAggregators`,
+  to one account. Each aggregator source's last update status is recorded, and the source accounts of an account
+  aggregator with no rule results are listed. A source that is not `SUCCEEDED`, a source account with no rule results,
+  an unknown or ambiguous aggregator, a target account outside an account aggregator's sources, or no rule results at
+  all fails the run, as does any failed call. Needs `config:DescribeConfigurationAggregators`,
+  `config:DescribeConfigurationAggregatorSourcesStatus`,
   `config:DescribeAggregateComplianceByConfigRules`, `config:GetAggregateConfigRuleComplianceSummary` and
   `config:GetAggregateComplianceDetailsByConfigRule` in the aggregator's account. Maps to KSI-MLA-EVC and KSI-SVC-ACM.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each

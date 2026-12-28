@@ -53,12 +53,12 @@ class CollectionError(Exception):
         self.code = code
 
 
-def classify(errors):
+def classify(errors, default="partial_failure"):
     text = "\n".join(errors)
     for pattern, code in ERROR_CODES:
         if re.search(pattern, text, re.I):
             return code
-    return "partial_failure"
+    return default
 
 
 def describe(exc):
@@ -111,6 +111,11 @@ class Collector:
         params = {"ConfigurationAggregatorNames": [name]} if name else {}
         return self.pages("describe_configuration_aggregators", "DescribeConfigurationAggregators",
                           "ConfigurationAggregators", **params)
+
+    def source_statuses(self, aggregator):
+        return self.pages("describe_configuration_aggregator_sources_status",
+                          "DescribeConfigurationAggregatorSourcesStatus", "AggregatedSourceStatusList",
+                          ConfigurationAggregatorName=aggregator)
 
     def rule_compliance(self, aggregator, account_id):
         params = {"ConfigurationAggregatorName": aggregator, "Limit": RULE_COMPLIANCE_PAGE}
@@ -185,6 +190,25 @@ def rule_row(item):
     }
 
 
+def source_row(item):
+    return {
+        "source_id": item.get("SourceId"),
+        "source_type": item.get("SourceType"),
+        "region": item.get("AwsRegion"),
+        "last_update_status": item.get("LastUpdateStatus"),
+        "last_update_time": iso(item.get("LastUpdateTime")),
+        "last_error_code": item.get("LastErrorCode"),
+        "last_error_message": item.get("LastErrorMessage"),
+    }
+
+
+def relevant_sources(sources, target_account):
+    """The sources that feed the reported scope: all of them, or for one account its own and the organization's."""
+    if not target_account:
+        return sources
+    return [s for s in sources if s["source_type"] != "ACCOUNT" or s["source_id"] == target_account]
+
+
 def resource_row(item):
     qualifier = ((item.get("EvaluationResultIdentifier") or {}).get("EvaluationResultQualifier")) or {}
     return {
@@ -228,7 +252,7 @@ def account_rows(rules, counts):
     ]
 
 
-def summarize(rules, resources, accounts, complete):
+def summarize(rules, resources, accounts, complete, sources=None, missing_accounts=None):
     by_type = Counter(rule["compliance_type"] for rule in rules)
     breakdown = {t: by_type.get(t, 0) for t in COMPLIANCE_TYPES} | {
         t: n for t, n in by_type.items() if t not in COMPLIANCE_TYPES}
@@ -243,6 +267,10 @@ def summarize(rules, resources, accounts, complete):
         "accounts_with_non_compliant_rules": sum(
             1 for a in accounts if a["rule_results_by_compliance"]["NON_COMPLIANT"]),
         "non_compliant_resources": len(resources),
+        "aggregator_sources": len(sources) if sources is not None else None,
+        "unhealthy_aggregator_sources": (
+            sum(1 for s in sources if s["last_update_status"] != "SUCCEEDED") if sources is not None else None),
+        "source_accounts_without_rule_results": len(missing_accounts) if missing_accounts is not None else None,
         "collection_complete": complete,
     }
 
@@ -264,8 +292,8 @@ def session_and_clients(profile, region):
 
 
 def collect(collector, evidence, configured, target_account):
-    found, _ = collector.aggregators(configured)
-    if collector.failures:
+    found, ok = collector.aggregators(configured)
+    if not ok:
         return
     aggregator, selection = select_aggregator(found, configured)
     name = aggregator.get("ConfigurationAggregatorName")
@@ -278,6 +306,12 @@ def collect(collector, evidence, configured, target_account):
     if target_account and scope["aggregator_account_ids"] is not None \
             and target_account not in scope["aggregator_account_ids"]:
         raise CollectionError(f"target_account_id {target_account} is not a source of aggregator {name}", "bad_config")
+
+    statuses, statuses_ok = collector.source_statuses(name)
+    sources = relevant_sources(
+        sorted((source_row(i) for i in statuses),
+               key=lambda s: (s["source_type"] or "", s["source_id"] or "", s["region"] or "")),
+        target_account) if statuses_ok else None
 
     items, _ = collector.rule_compliance(name, target_account)
     rules = sorted((rule_row(i) for i in items),
@@ -292,16 +326,44 @@ def collect(collector, evidence, configured, target_account):
             collector.failures.extend(failures)
 
     accounts = account_rows(rules, counts)
+    # Only an account aggregator names its accounts; an organization aggregator's gaps show in its source status.
+    expected = scope["aggregator_account_ids"]
+    if expected is not None and target_account:
+        expected = [target_account]
+    missing = None if expected is None else sorted(set(expected) - {r["account_id"] for r in rules})
+
+    problems = []
+    if sources is not None:
+        unhealthy = [s for s in sources if s["last_update_status"] != "SUCCEEDED"]
+        if not sources:
+            problems.append(f"aggregator {name} reports no source status")
+        elif unhealthy:
+            first = unhealthy[0]
+            problems.append(f"{len(unhealthy)} of {len(sources)} aggregator source(s) not SUCCEEDED; first: "
+                            f"{first['source_type']} {first['source_id']} in {first['region']} is "
+                            f"{first['last_update_status']}"
+                            + (f" ({first['last_error_code']})" if first["last_error_code"] else ""))
+    if missing:
+        problems.append(f"{len(missing)} source account(s) of aggregator {name} have no rule results: "
+                        + ", ".join(missing))
+
     evidence.update({
+        "aggregator_sources": sources,
+        "source_accounts_without_rule_results": missing,
         "account_summaries": accounts,
         "rules": rules,
         "insufficient_data_rules": [r for r in rules if r["compliance_type"] == "INSUFFICIENT_DATA"],
         "non_compliant_resources": resources,
     })
-    evidence["summary"] = summarize(rules, resources, accounts, not collector.failures)
+    evidence["summary"] = summarize(rules, resources, accounts, not collector.failures and not problems,
+                                    sources, missing)
     if not rules and not collector.failures:
         raise CollectionError(f"Aggregator {name} returned no Config rule results"
                               + (f" for account {target_account}" if target_account else ""), "bad_config")
+    if problems:
+        raise CollectionError("Evidence does not cover every source: " + "; ".join(problems),
+                              classify([f["message"] or "" for f in collector.failures]) if collector.failures
+                              else "partial_failure")
 
 
 def main():
@@ -338,6 +400,8 @@ def main():
             "account_scope": "single_account" if target_account else "all_accounts",
         },
         "summary": summarize([], [], [], False),
+        "aggregator_sources": None,
+        "source_accounts_without_rule_results": None,
         "account_summaries": [],
         "rules": [],
         "insufficient_data_rules": [],
@@ -361,7 +425,8 @@ def main():
     except CollectionError as exc:
         error = (str(exc), exc.code)
     except Exception as exc:
-        error = (f"AWS Config collection: {describe(exc)}", classify([describe(exc)]))
+        # A code error, not an AWS failure, unless the text says otherwise.
+        error = (f"AWS Config collection: {describe(exc)}", classify([describe(exc)], default="internal_error"))
 
     meta = evidence["metadata"]
     meta["api_failures"] = collector.failures
