@@ -143,6 +143,7 @@ in the same change.
 | `tenable-asset-uuid` | The Tenable asset UUID (`asset.uuid`), a stable identifier assigned by Tenable VM to each asset. It is the `asset_uuid` column of `tenable_vuln_export` | `tenable_vuln_export` |
 | `qualys-webapp-id` | The Qualys WAS web application ID (`webApp.id` on each finding), a number unique in one Qualys subscription. No inventory fetcher reads web applications yet | `qualys_was_findings` (scan report, `ServiceResponse.data.Finding.webApp.id`) |
 | `hostname` | The host's name | no fetcher yet |
+| `gcp-full-resource-name` | The full resource name Cloud Asset Inventory returns for the resource, such as `//run.googleapis.com/projects/my-project/locations/us-east4/services/api`, exactly as returned (case is kept). No scan report carries it yet | `gcp_cloud_asset_inventory` |
 
 ---
 
