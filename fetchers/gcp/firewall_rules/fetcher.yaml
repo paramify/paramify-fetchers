@@ -1,5 +1,5 @@
 name: gcp_firewall_rules
-version: 0.1.0
+version: 0.2.0
 description: >
   Every VPC firewall rule in the project with the fields that decide network
   exposure: direction, the allowed and denied protocol/port ranges, source and
@@ -7,6 +7,14 @@ description: >
   priority, disabled state, and Firewall Rules Logging. Derives which rules let
   the internet (0.0.0.0/0 or ::/0) reach a remote-administration or datastore
   port, so the SSH/RDP-open-to-the-world question is answered from the summary.
+  Also the rules held outside the VPC firewall, in their own lists: the
+  project's network firewall policies (global and regional) with their
+  associations, and for each network the firewall policies that apply to it,
+  including hierarchical (organization or folder) policies, with every policy
+  rule normalized the same way (direction, action including goto_next, priority,
+  source and destination ranges, protocols and ports, target secure tags and
+  service accounts, disabled state, logging). States whether any firewall policy
+  applies at all.
 category: gcp
 
 supports_targets: true
@@ -46,5 +54,29 @@ evidence_set:
   reference_id: EVD-GCP-FW-RULES
   name: VPC Firewall Rules
   instructions: >
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/firewall_rules/fetcher.py. Google Cloud client library call: compute
-    firewalls.list(). One evidence file per project.
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/firewall_rules/fetcher.py. Google Cloud client library calls: compute
+    firewalls.list(), networkFirewallPolicies.aggregatedList(), networks.list(),
+    and networks.getEffectiveFirewalls() once per network. One evidence file
+    per project.
+    results.firewall_rules holds VPC firewall rules only, as before, and the
+    summary fields that existed in version 0.1.0 are computed from it alone.
+    results.firewall_policy_rules holds firewall policy rules: those that
+    getEffectiveFirewalls returned for each network (hierarchical, global
+    network and system policies), the rules of each regional network firewall
+    policy once per network it is associated with, and the rules of any policy
+    associated with no network (network null, which enforces nothing).
+    A policy rule is open to the internet when it applies to a network, is
+    enabled, is INGRESS, has the action allow, and its source IP ranges hold
+    0.0.0.0/0 or ::/0 without a source network type of NON_INTERNET, INTRA_VPC
+    or VPC_NETWORKS. A goto_next rule is never open; every policy ends with
+    goto_next rules from 0.0.0.0/0 and ::/0 that Google adds. A policy rule is
+    one record per network it reaches and is counted once per network.
+    summary.any_firewall_policy_applies is true when a hierarchical, global
+    network or regional network firewall policy reaches a network of the
+    project, false when none does, and null when a read failed so none cannot
+    be claimed. summary.open_to_internet_rules_including_policies is
+    rules_open_to_internet plus policy_rules_open_to_internet; like both it
+    ignores rule priority.
+    summary.network_firewall_policies_listed_without_rules should be empty; a
+    policy named there was listed without its rules, so they are missing.
+    Regional system firewall policies are not read.

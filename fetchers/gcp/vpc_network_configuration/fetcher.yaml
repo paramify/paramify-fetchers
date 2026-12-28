@@ -1,12 +1,17 @@
 name: gcp_vpc_network_configuration
-version: 0.1.0
+version: 0.2.0
 description: >
   Network-segmentation evidence for the project: every VPC network with its
   subnet mode (legacy / auto / custom), routing mode, peerings and subnet count,
   and whether the auto-created `default` network still exists; plus every subnet
   with its CIDR range, Private Google Access, and VPC flow logs — enabled or not,
   and when enabled the aggregation interval, flow sampling rate, metadata setting
-  and any capture filter.
+  and any capture filter. Also what connects the networks to anything else: each
+  peering's peer network and project, state and route exchange; routes with
+  their destination, next hop, priority and tags, the default route to the
+  internet marked; Cloud VPN tunnels and gateways (Classic and HA); Cloud
+  Routers with their BGP peers and Cloud NAT gateways; and Interconnect VLAN
+  attachments.
 category: gcp
 
 supports_targets: true
@@ -46,5 +51,25 @@ evidence_set:
   name: VPC Network Configuration
   instructions: >
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/vpc_network_configuration/fetcher.py. Google Cloud client library calls: compute
-    networks.list(), subnetworks.aggregatedList(). One evidence file per
-    project.
+    networks.list(), subnetworks.aggregatedList(), routes.list(),
+    vpnTunnels.aggregatedList(), vpnGateways.aggregatedList(),
+    targetVpnGateways.aggregatedList(), routers.aggregatedList(),
+    interconnectAttachments.aggregatedList(). One evidence file per project.
+    routes.list returns subnet routes and static routes, the default route to
+    the internet among them. It does not return routes learned over BGP, routes
+    imported from a peer, or policy-based routes; the Cloud Routers and BGP
+    peers listed beside the routes show whether any BGP session exists.
+    A route is the default internet route when its destination is 0.0.0.0/0 or
+    ::/0 and its next hop is the default internet gateway. The API does not say
+    whether Google or a user created that route.
+    A peering is counted as service networking when its name is
+    servicenetworking-googleapis-com and its peer network is named
+    servicenetworking; the peer project is reported beside it.
+    summary.network_paths_out names each kind of connection found:
+    default_internet_route, custom_static_route, nat_gateway, vpn_tunnel,
+    vpn_gateway, interconnect_attachment, bgp_peer, service_networking_peering,
+    other_peering. summary.network_paths_out_complete is false when one of the
+    lists behind it could not be read.
+    No VPN shared secret or its hash, BGP MD5 key or Interconnect pairing key is
+    written. Shared VPC, Private Service Connect endpoints and serverless VPC
+    connectors are not read.

@@ -1,5 +1,5 @@
 name: gcp_load_balancer_tls_configuration
-version: 0.1.0
+version: 0.2.0
 description: >
   Transport-encryption posture of every HTTPS/SSL load balancer front end in the
   project: each target HTTPS proxy and target SSL proxy, the SSL policy attached
@@ -7,7 +7,14 @@ description: >
   RESTRICTED / FIPS_202205 / CUSTOM) and resolved cipher list. Every proxy also
   carries its effective minimum TLS version and profile, because a proxy with no
   SSL policy runs Google's permissive default (TLS 1.0, COMPATIBLE) — the finding
-  this evidence exists to surface.
+  this evidence exists to surface. Also the rest of each front end: forwarding
+  rules (global and regional) with their scheme, address, ports and target, so
+  the internet-facing entry points are listed; target HTTP proxies and whether
+  their URL map does nothing but redirect to HTTPS; the certificates each proxy
+  presents (Google-managed or self-managed, managed status, domains, expiry);
+  each HTTPS proxy's client HTTP keep-alive timeout; and backend services with
+  their protocol, timeout, connection draining, Cloud Armor policy, IAP and the
+  kind of backend (instance group or network endpoint group type) behind them.
 category: gcp
 
 supports_targets: true
@@ -48,4 +55,32 @@ evidence_set:
   instructions: >
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/load_balancer_tls_configuration/fetcher.py. Google Cloud client library calls: compute
     targetHttpsProxies.aggregatedList(), targetSslProxies.list(),
-    sslPolicies.aggregatedList(). One evidence file per project.
+    sslPolicies.aggregatedList(), sslCertificates.aggregatedList(),
+    urlMaps.aggregatedList(), forwardingRules.aggregatedList(),
+    globalForwardingRules.list(), targetHttpProxies.aggregatedList(),
+    networkEndpointGroups.aggregatedList(), backendServices.aggregatedList().
+    One evidence file per project.
+    A forwarding rule is external when its loadBalancingScheme is EXTERNAL,
+    EXTERNAL_MANAGED or EXTERNAL_PASSTHROUGH, internal when it is INTERNAL,
+    INTERNAL_MANAGED or INTERNAL_SELF_MANAGED, and unspecified otherwise (a
+    Private Service Connect endpoint has no scheme).
+    A URL map redirects all to HTTPS only when every route in it (its default,
+    and each path matcher's default, path rules and route rules) is a URL
+    redirect with httpsRedirect true and names no backend.
+    summary.external_http_forwarding_rules_not_redirecting_to_https lists each
+    external forwarding rule whose target HTTP proxy is not known to do that.
+    A certificate is expired when its expireTime is at or before the collection
+    time, and expiring when it is within 30 days of it; days_until_expiry is
+    whole days, rounded down. Google renews a managed certificate when about a
+    third of its life is left, so read the managed status and the day count
+    beside the 30-day flag.
+    Certificate Manager certificates and certificate maps are named but not
+    read; a proxy that uses them has all_certificates_managed_and_active null.
+    http_keep_alive_timeout_sec is null when the proxy sets none; Google's API
+    reference gives 610 seconds as the default that then applies.
+    summary.backend_services_plain_http lists backend services whose protocol
+    is HTTP or H2C; backend_services_plain_http_not_all_serverless leaves out
+    those whose backends are all serverless network endpoint groups.
+    No certificate, private key, IAP OAuth client id or secret is written.
+    Each list added in version 0.2.0 has a summary field ending in _readable
+    that is false when that list could not be read.
