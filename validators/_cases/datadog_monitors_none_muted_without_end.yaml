@@ -57,3 +57,7 @@ cases:
   - name: field_renamed
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "Example monitor 0", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 1", "draft_status": "published", "alert_target": "message"}], "summary": {"total_monitors": 20, "monitors_by_draft_status": {"published": 20, "draft": 0, "unknown": 0}, "renamed_monitors_muted_without_end": 0, "monitors_without_alert_target": []}}}'
+
+  - name: no_monitors
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [], "summary": {"total_monitors": 0, "monitors_by_draft_status": {"published": 20, "draft": 0, "unknown": 0}, "monitors_muted_without_end": 0, "monitors_without_alert_target": []}}}'

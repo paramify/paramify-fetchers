@@ -4,13 +4,13 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  No monitor is silenced by an active downtime that has no end (monitors_muted_without_end is 0).
-  Does not cover a mute that has an end, however late, or a downtime that silences only some of a
-  monitor's groups. Fails when a monitor is muted with no end, or when the downtimes were not
-  read, which needs the monitors_downtime permission. Supports KSI-MLA-RVL. Does not check whether
-  the collection run succeeded.
+  There is at least one monitor, and none is silenced by an active downtime that has no end
+  (monitors_muted_without_end is 0). Does not cover a mute that has an end, however late, or a
+  downtime that silences only some of a monitor's groups. Fails when a monitor is muted with no
+  end, there is no monitor, or the downtimes were not read, which needs the monitors_downtime
+  permission. Supports KSI-MLA-RVL. Does not check whether the collection run succeeded.
 
-regex: '"monitors_muted_without_end":\s*(?<monitors_muted_without_end>\d+)'
+regex: '"total_monitors":\s*[1-9]\d*[\s\S]*?"monitors_muted_without_end":\s*(?<monitors_muted_without_end>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

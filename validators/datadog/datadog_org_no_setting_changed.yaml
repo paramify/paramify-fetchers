@@ -4,14 +4,14 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  No organization setting that Datadog lists changed in the last changes_days days, by Datadog's
-  own modified dates (org_configs_changed_recently is empty). Does not tell an approved change
-  from any other: every change fails until it is older than the window. Does not cover settings
-  Datadog leaves out of that list, such as the IP allowlist. Fails when a setting changed, or when
-  the settings or a modified date were not read. Supports KSI-SVC-ACM. Does not check whether the
-  collection run succeeded.
+  Datadog lists at least one organization setting, and none of those it lists changed in the last
+  changes_days days, by Datadog's own modified dates (org_configs_changed_recently is empty). Does
+  not tell an approved change from any other: every change fails until it is older than the window.
+  Does not cover settings Datadog leaves out of that list, such as the IP allowlist. Fails when a
+  setting changed, the list is empty, or the settings or a modified date were not read. Supports
+  KSI-SVC-ACM. Does not check whether the collection run succeeded.
 
-regex: '"org_configs_changed_recently":\s*(?<org_configs_changed_recently>\[\s*\])'
+regex: '"org_configs_total":\s*[1-9]\d*[\s\S]*?"org_configs_changed_recently":\s*(?<org_configs_changed_recently>\[\s*\])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

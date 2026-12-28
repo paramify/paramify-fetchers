@@ -1,5 +1,5 @@
 key: datadog_log_archives_site_in_us
-name: "Datadog: Data Is Held in the United States"
+name: "Datadog: The Datadog Site Is in the United States"
 type: AUTOMATED
 role: configuration
 source: community
