@@ -18,6 +18,10 @@ schemas and the `paramify` CLI — not the internal code.
   `setup_page` in `describe` and `env`, and `setup_help` in `doctor`.
 - **`paramify env` shows the whole note for each variable.** It cut notes at 100 characters, often before the part that
   says where to create the credential.
+- **Corrected credential help for six platforms.** Rippling, Sophos and CrowdStrike notes name the current menu or scope.
+  Tenable notes and its `403` message name the role that exporting a scan needs, not only Can View. Alertmanager's says
+  that the fetcher cannot use basic authentication. Azure DevOps audit streams now has a short first sentence.
+  Checkov's `soft_fail` says that findings never fail the run.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
