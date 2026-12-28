@@ -2,6 +2,5 @@
 # When a page has the standard sections, remove its line. Do not add one.
 cornerstone
 datadog
-knowbe4
 paramify
 servicenow
