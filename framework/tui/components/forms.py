@@ -29,8 +29,10 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Vertical
+from textual.content import Content
 from textual.widgets import Input, Label, Select, Switch, TextArea
 
 from framework import patterns
@@ -64,19 +66,19 @@ class FieldRow(Vertical):
         spec = self.spec
         kind = spec.get("kind", "text")
         head = spec.get("label") or spec["key"]
-        req = " [b red]*[/]" if spec.get("required") else ""
         help_text = spec.get("help") or ""
-
-        if kind == "secret" and not help_text:
-            # The group label already says this field holds an env var's name, not the secret.
-            yield Label(f"{head}{req}", classes="field-label")
-        else:
-            suffix = f"  [dim]{help_text}[/]" if help_text else ""
-            yield Label(f"{head}{req}{suffix}", classes="field-label")
+        # $head and $help go in as written: a "[" in a fetcher's description is not markup.
+        # A secret needs no help: its group label says the field holds an env var's name.
+        label = "$head"
+        if spec.get("required"):
+            label += " [b red]*[/]"
+        if help_text:
+            label += "  [dim]$help[/]"
+        yield Label(Content.from_markup(label, head=head, help=help_text), classes="field-label")
 
         if kind == "patterns":
             if spec.get("note"):
-                yield Label(spec["note"], classes="field-note")
+                yield Label(Content(spec["note"]), classes="field-note")
             yield TextArea(spec.get("value") or "", placeholder=spec.get("placeholder", ""), soft_wrap=False,
                            show_line_numbers=False, read_only=bool(spec.get("readonly")), id="field-input",
                            classes="patterns-input")
@@ -84,8 +86,9 @@ class FieldRow(Vertical):
             yield Switch(value=bool(spec.get("value")), id="field-input")
         elif kind == "select":
             # Blank is a choice: it means "unset", and the caller drops the key.
+            # Text, not Content: typing to jump to an option skips Content prompts.
             yield Select(
-                [(label, val) for label, val in spec.get("options", [])],
+                [(Text(text), val) for text, val in spec.get("options", [])],
                 value=spec.get("value") or _NULL,
                 prompt=spec.get("placeholder") or "inherit",
                 allow_blank=True,

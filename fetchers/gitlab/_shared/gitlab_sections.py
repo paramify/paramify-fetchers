@@ -9,13 +9,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
 
 # The Markdown helpers are the ones gitlab_significant_change_notifications parses its template with.
 from fedramp_scn import (  # noqa: E402
-    BOLD_BRACKET_TOKEN_RE,
     CHECKBOX_LINE_RE,
     CHECKBOX_RE,
     HEADING_RE,
     HR_RE,
     PARENTHETICAL_RE,
     clean_body,
+    drop_bold_brackets,
     is_placeholder,
     normalize,
     parse_section,
@@ -95,7 +95,7 @@ def without_code(text: str) -> str:
 
 def plain_title(title: str) -> str:
     """A heading's title without notes such as "*(`impactAnalysis`)*" or "**[REQUIRED]**", normalized."""
-    return normalize(PARENTHETICAL_RE.sub(" ", BOLD_BRACKET_TOKEN_RE.sub(" ", title)))
+    return normalize(PARENTHETICAL_RE.sub(" ", drop_bold_brackets(title)))
 
 
 def heading_owner(title: str, configured: List[str]) -> Optional[str]:
