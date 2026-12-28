@@ -124,14 +124,16 @@ INTEGRATIONS = [{"type": "integration", "id": f"int-{i}", "attributes": {
     "title": f"Integration {i}", "description": "synthetic", "installed": i % 4 == 0,
     "categories": ["Category::Log Collection"] if i % 8 == 0 else ["Category::Metrics"]}} for i in range(40)]
 SCANNER_RULES = [{"id": f"sds-r{i}", "type": "sensitive_data_scanner_rule", "attributes": {
-    "name": f"rule {i}", "is_enabled": i != 3, "priority": 1, "namespaces": [], "excluded_namespaces": [],
+    "name": f"rule {i}", "is_enabled": i != 3, "priority": 1, "pattern": "example-[0-9]+",
+    "suppressions": {"starts_with": [], "ends_with": [], "exact_match": ["example-0"], "use_recommended_suppressions": False},
+    "included_keyword_configuration": {"keywords": ["example"], "character_count": 30}, "namespaces": [], "excluded_namespaces": [],
     "text_replacement": [{"type": "replacement_string", "replacement_string": "[redacted]", "should_save_match": i == 4},
                          {"type": "hash"}][i % 2]},
     "relationships": {"group": {"data": {"id": f"sds-g{i // 3}", "type": "sensitive_data_scanner_group"}}}}
     for i in range(6)]
 SCANNER_GROUPS = [{"id": f"sds-g{g}", "type": "sensitive_data_scanner_group", "attributes": {
     "name": f"group {g}", "is_enabled": True, "filter": {"query": "*"}, "product_list": [["logs", "apm"], ["rum"]][g],
-    "samplings": [{"product": "logs", "rate": 100}] if g == 0 else []},
+    "samplings": [{"product": p, "rate": 100} for p in [["logs", "apm"], ["rum"]][g]]},
     "relationships": {"rules": {"data": [{"id": f"sds-r{i}", "type": "sensitive_data_scanner_rule"}
                                          for i in range(g * 3, g * 3 + 3)]}}} for g in range(2)]
 

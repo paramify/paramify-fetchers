@@ -13,7 +13,7 @@ GROUP, RULE = "sensitive_data_scanner_group", "sensitive_data_scanner_rule"
 
 def group(gid: str, enabled: Optional[bool], rules: List[str], products=("logs",), rates: Optional[Dict[str, int]] = None):
     attrs = {"name": f"group {gid}", "description": "d", "filter": {"query": "env:prod"}, "product_list": list(products),
-             "samplings": [{"product": p, "rate": r} for p, r in (rates or {}).items()]}
+             "samplings": [{"product": p, "rate": r} for p, r in (rates or dict.fromkeys(products, 100)).items()]}
     if enabled is not None:
         attrs["is_enabled"] = enabled
     return {"id": gid, "type": GROUP, "attributes": attrs,
@@ -31,6 +31,7 @@ def rule(rid: str, gid: str, enabled: Optional[bool], replacement: Optional[Dict
         attrs["text_replacement"] = replacement
     relations: Dict[str, Any] = {"group": {"data": {"id": gid, "type": GROUP}}}
     if library:
+        del attrs["pattern"]  # Datadog leaves the pattern out of a rule from its library
         relations["standard_pattern"] = {"data": {"id": "std-1", "type": "sensitive_data_scanner_standard_pattern"}}
     return {"id": rid, "type": RULE, "attributes": attrs, "relationships": relations}
 
@@ -46,7 +47,7 @@ REDACT = {"type": "replacement_string", "replacement_string": "REPLACEMENT-TEXT"
 FULL = config(
     group("g1", True, ["r1", "r2", "r3", "r4", "r5"], products=("logs", "apm")),
     group("g2", False, ["r6"], products=("rum",)),
-    group("g3", True, [], products=("events",), rates={"events": 10}),
+    group("g3", True, [], products=("events", "rum"), rates={"events": 10, "rum": 100}),
     rule("r1", "g1", True, REDACT),
     rule("r2", "g1", True, {**REDACT, "should_save_match": True}),
     rule("r3", "g1", True, {"type": "none"}, library=False),
@@ -95,21 +96,103 @@ def test_text_that_can_quote_real_data_is_counted_not_copied(run_datadog):
     assert (first["keyword_count"], first["suppressed_value_count"]) == (1, 2)
 
 
-def test_a_missing_switch_is_unknown_not_off(run_datadog):
-    body = config(group("g1", None, ["r1"]), group("g2", True, ["r2"]), rule("r1", "g1", True, REDACT),
-                  rule("r2", "g2", None, REDACT))
+GROUP_SWITCH_FIELDS = ("enabled_groups", "disabled_groups", "enabled_groups_without_active_rules", "groups_scanning_a_sample")
+RULE_SWITCH_FIELDS = ("active_rules", "inactive_rules", "enabled_groups_without_active_rules", "active_rules_by_match_action",
+                      "active_rules_leaving_matches_readable", "active_rules_saving_matches")
+
+
+def test_a_group_or_rule_without_its_switch_is_unknown_not_off(run_datadog):
+    body = config(group("g1", None, ["r1"]), rule("r1", "g1", True, REDACT))
+    code, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: body})
+    summary = evidence["summary"]
+    assert (code, summary["scanner_state"]) == (0, "unknown")
+    assert (summary["groups_with_unknown_state"], summary["rules_with_unknown_state"]) == (1, 1)
+    assert (summary["products_scanned"], summary["products_not_scanned"]) == (None, None)
+    assert [summary[f] for f in (*GROUP_SWITCH_FIELDS, *RULE_SWITCH_FIELDS)] == [None] * 10
+    assert (summary["total_groups"], summary["total_rules"]) == (1, 1)
+
+
+def test_an_unknown_rule_leaves_what_is_known_alone(run_datadog):
+    body = config(group("g1", True, ["r1", "r2"]), rule("r1", "g1", True, REDACT), rule("r2", "g1", None, REDACT))
     _, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: body})
     summary = evidence["summary"]
+    assert (summary["scanner_state"], summary["enabled_groups"], summary["disabled_groups"]) == ("scanning", 1, [])
+    assert summary["products_scanned"] == ["logs"]  # r2 scans only what r1 already does
+    assert summary["products_not_scanned"] == ["apm", "rum", "events"]
+    assert [summary[f] for f in RULE_SWITCH_FIELDS] == [None] * 6
 
-    assert (summary["groups_with_unknown_state"], summary["rules_with_unknown_state"]) == (1, 2)
-    assert (summary["disabled_groups"], summary["active_rules"], summary["inactive_rules"]) == ([], 0, 0)
-    assert summary["scanner_state"] == "nothing_active"
 
-
-def test_an_action_datadog_did_not_give_is_unknown(run_datadog):
-    body = config(group("g1", True, ["r1", "r2"]), rule("r1", "g1", True, None), rule("r2", "g1", True, {"type": "tokenize"}))
+def test_a_rule_that_is_off_is_off_whatever_its_group_says(run_datadog):
+    body = config(group("g1", None, ["r1"]), rule("r1", "g1", False, REDACT))
     _, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: body})
-    assert evidence["summary"]["active_rules_by_match_action"]["unknown"] == 2
+    assert evidence["summary"]["scanner_state"] == "nothing_active"
+    assert evidence["summary"]["products_scanned"] == []
+
+
+@pytest.mark.parametrize("change, scanned, sampled", [
+    ({}, ["logs"], []),
+    ({"product_list": None}, None, None),
+    ({"samplings": None}, ["logs"], None),
+    ({"samplings": []}, ["logs"], None),
+    ({"samplings": [{"product": "logs", "rate": None}]}, ["logs"], None),
+    ({"samplings": [{"product": "logs", "rate": 99.5}]}, ["logs"], ["group g1"]),
+    ({"samplings": [{"product": "logs", "rate": 100}, {"product": "rum", "rate": 5}]}, ["logs"], []),
+    ({"product_list": ["logs", "new"], "samplings": [{"product": "logs", "rate": 5}]}, ["logs", "new"], ["group g1"]),
+], ids=["all-given", "no-products", "no-rates", "empty-rates", "null-rate", "just-under", "another-product", "new-product"])
+def test_products_and_rates_a_group_leaves_out_are_unknown(change, scanned, sampled, run_datadog):
+    owner = group("g1", True, ["r1"])
+    owner["attributes"].update(change)
+    _, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: config(owner, rule("r1", "g1", True, REDACT))})
+    assert evidence["summary"]["products_scanned"] == scanned
+    assert evidence["summary"]["groups_scanning_a_sample"] == sampled
+
+
+@pytest.mark.parametrize("field, count, flag, lists", [
+    ("suppressions", "suppressed_value_count", "suppressions", {"exact_match": ["a", "b"]}),
+    ("included_keyword_configuration", "keyword_count", "keywords", {"keywords": ["a", "b"]}),
+])
+def test_a_recommended_list_is_named_and_not_counted_as_none(field, count, flag, lists, run_datadog):
+    def counted(settings: Any) -> Any:
+        only = rule("r1", "g1", True, REDACT)
+        only["attributes"][field] = settings
+        _, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: config(group("g1", True, ["r1"]), only)})
+        [record] = evidence["data"]["rules"]
+        return record[f"uses_recommended_{flag}"], record[count]
+
+    assert counted({f"use_recommended_{flag}": True, **dict.fromkeys(lists, [])}) == (True, None)
+    assert counted({f"use_recommended_{flag}": False, **lists}) == (False, 2)
+    assert counted(lists) == (None, 2)
+    assert counted(None) == (None, None)
+
+
+def test_a_rule_with_no_pattern_and_no_library_link_has_an_unknown_source(run_datadog):
+    only = rule("r1", "g1", True, REDACT, library=False)
+    del only["attributes"]["pattern"]
+    _, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: config(group("g1", True, ["r1"]), only)})
+    assert evidence["data"]["rules"][0]["pattern_source"] == "unknown"
+
+
+KEPT = {"type": "replacement_string", "replacement_string": "x"}
+
+
+@pytest.mark.parametrize("replacement, readable, saved", [
+    (None, None, None), ({"type": "tokenize"}, None, None), ({"type": None}, None, None),
+    ({**KEPT, "should_save_match": None}, [], None), ({**KEPT, "should_save_match": "yes"}, [], None),
+], ids=["no-replacement", "new-type", "null-type", "save-flag-null", "save-flag-odd"])
+def test_an_action_datadog_did_not_give_is_unknown(replacement, readable, saved, run_datadog):
+    body = config(group("g1", True, ["r1", "r2"]), rule("r1", "g1", True, replacement), rule("r2", "g1", True, REDACT))
+    _, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: body})
+    summary = evidence["summary"]
+    assert (summary["active_rules_by_match_action"]["unknown"], summary["active_rules_by_match_action"]["redact"]) == (1, 1)
+    assert summary["active_rules_leaving_matches_readable"] == readable
+    assert summary["active_rules_saving_matches"] == saved
+
+
+def test_a_replacement_without_the_save_flag_is_a_redaction(run_datadog):
+    _, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: config(group("g1", True, ["r1"]), rule("r1", "g1", True, KEPT))})
+    assert evidence["summary"]["active_rules_by_match_action"]["redact"] == 1
+    assert evidence["summary"]["active_rules_saving_matches"] == []
+    assert evidence["data"]["rules"][0]["should_save_match"] is None
 
 
 @pytest.mark.parametrize("named_by", ["rule", "group"])
@@ -137,10 +220,47 @@ def test_no_scanning_group_reads_as_not_set_up(run_datadog):
     ({"errors": ["sent with a 200"]}, None),
     ({"data": None}, None),
     ({**FULL, "included": None}, None),
-    (config(rule("r1", "g1", True, REDACT), named=["g1"]), None),
-    (config(group("g1", True, ["r1", "r2"]), rule("r1", "g1", True, REDACT)), None),
-], ids=["refused", "error-body", "null-data", "no-included", "group-left-out", "rule-left-out"])
+    (["PRIVATE-TEXT"], None),
+    ({"data": ["PRIVATE-TEXT"]}, None),
+], ids=["refused", "error-body", "null-data", "no-included", "list", "list-in-data"])
 def test_a_failed_or_partial_read_is_never_not_set_up(bad, status_code, run_datadog):
     code, evidence, status, _ = run_datadog("sensitive_data_scanner", {CONFIG: bad})
     assert (code, evidence["status"], status.get("code")) == (1, "error", status_code)
     assert "summary" not in evidence and "data" not in evidence
+    assert "PRIVATE-TEXT" not in str(evidence) + str(status)
+
+
+@pytest.mark.parametrize("body, groups, rules", [
+    (config(rule("r1", "g1", True, REDACT), named=["g1"]), [], ["r1"]),
+    (config(group("g1", True, ["r1", "r2"]), rule("r1", "g1", True, REDACT)), ["g1"], ["r1"]),
+    ({**FULL, "included": [*FULL["included"], None]}, ["g1", "g2", "g3"], ["r1", "r2", "r3", "r4", "r5", "r6"]),
+    (config(group("g1", True, ["r1"]), rule("r1", "g1", True, REDACT), {"type": RULE, "attributes": {}}), ["g1"], ["r1"]),
+    (config(group("g1", True, ["r1"]), rule("r1", "g1", True, REDACT), {"type": RULE, "id": "r2", "attributes": ["PRIVATE-TEXT"]}),
+     ["g1"], ["r1"]),
+    (config(group("g1", True, ["r1", "r2"]), rule("r1", "g1", True, REDACT), {**rule("r2", "g1", True, REDACT), "type": "x"}),
+     ["g1"], ["r1"]),
+    (config(group("g1", True, ["r1"]), {**group("g2", True, []), "type": "x"}, rule("r1", "g1", True, REDACT), named=["g1", "g2"]),
+     ["g1"], ["r1"]),
+    (config(group("g1", True, ["r1"]), {**group("g2", True, []), "type": ["x"]}, rule("r1", "g1", True, REDACT)),
+     ["g1"], ["r1"]),
+    (config(group("g1", True, ["r1"]), {"type": GROUP, "id": "g2", "attributes": ["x"]}, rule("r1", "g1", True, REDACT)),
+     ["g1"], ["r1"]),
+    (config(group("g1", True, ["r1"]), {"type": GROUP, "id": "g2", "attributes": {"product_list": "logs"}},
+            rule("r1", "g1", True, REDACT)), ["g1"], ["r1"]),
+], ids=["group-left-out", "rule-left-out", "null-item", "no-id", "odd-rule", "rule-of-another-type", "group-of-another-type",
+        "odd-type", "odd-group", "products-as-text"])
+def test_a_missing_or_odd_group_or_rule_keeps_the_others_but_no_figures(body, groups, rules, run_datadog):
+    code, evidence, status, _ = run_datadog("sensitive_data_scanner", {CONFIG: body})
+    assert (code, evidence["status"], status["code"]) == (1, "partial_failure", "partial_failure")
+    assert [g["id"] for g in evidence["data"]["groups"]] == groups
+    assert [r["id"] for r in evidence["data"]["rules"]] == rules
+    assert set(evidence["summary"].values()) == {None}
+    assert "PRIVATE-TEXT" not in str(evidence)
+
+
+def test_a_null_group_link_keeps_the_groups_but_no_figures(run_datadog):
+    body = config(group("g1", True, ["r1"]), rule("r1", "g1", True, REDACT))
+    body["data"]["relationships"]["groups"]["data"].append(None)
+    code, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: body})
+    assert (code, [g["id"] for g in evidence["data"]["groups"]]) == (1, ["g1"])
+    assert set(evidence["summary"].values()) == {None}

@@ -15,7 +15,7 @@
         "is_enabled": 2,
         "filter_query": 2,
         "products": 2,
-        "sampling_rates": 1,
+        "sampling_rates": 2,
         "samples_only_part": 2,
         "rule_ids": 2
       }
@@ -40,7 +40,9 @@
         "partial_replacement_chars": 0,
         "scans_only": 0,
         "excluded_attributes": 0,
+        "uses_recommended_keywords": 0,
         "keyword_count": 6,
+        "uses_recommended_suppressions": 6,
         "suppressed_value_count": 6
       }
     }
@@ -61,7 +63,8 @@
             "apm"
           ],
           "sampling_rates": {
-            "logs": 100
+            "logs": 100,
+            "apm": 100
           },
           "samples_only_part": false,
           "rule_ids": [
@@ -92,8 +95,10 @@
           "partial_replacement_chars": null,
           "scans_only": [],
           "excluded_attributes": [],
-          "keyword_count": 0,
-          "suppressed_value_count": 0
+          "uses_recommended_keywords": null,
+          "keyword_count": 1,
+          "uses_recommended_suppressions": false,
+          "suppressed_value_count": 1
         }
       ]
     },
@@ -130,7 +135,7 @@
         "rule 4"
       ]
     },
-    "retrieved_at": "2026-12-28T18:12:32Z",
+    "retrieved_at": "2026-12-28T18:56:09Z",
     "metadata": {
       "partial_failure": false,
       "api_failures": []
