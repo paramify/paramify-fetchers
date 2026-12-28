@@ -74,7 +74,7 @@ from fedramp_scn import (  # noqa: E402
     strip_comments,
     validate_scn,
 )
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("gitlab_significant_change_notifications")
 
@@ -92,7 +92,7 @@ class GitLabClient:
         try:
             resp = requests.get(url, headers=self.headers, params=params, timeout=30)
         except requests.exceptions.RequestException as e:
-            self.failures.append({"path": path, "type": type(e).__name__, "message": str(e)})
+            self.failures.append({"path": path, "type": type(e).__name__, "message": error_text(e)})
             return None
         if resp.status_code != 200:
             self.failures.append(
@@ -301,7 +301,7 @@ def main() -> int:
     config_warnings: List[str] = []
     try:
         gitlab_url = get_env("GITLAB_URL")
-        api_token = get_env("GITLAB_API_TOKEN")
+        api_token = get_env("GITLAB_API_TOKEN").strip()
         project_id = get_env("GITLAB_PROJECT_ID")
         # One workspace publishes one Certification Package Overview, and the
         # paramify VER fetchers already read it from PARAMIFY_CERT_PACKAGE_URI

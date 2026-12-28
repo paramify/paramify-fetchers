@@ -635,3 +635,61 @@ def test_the_mapping_command_names_a_manifest_under_the_current_folder_relativel
     monkeypatch.setattr(api, "find_repo_root", lambda start=None: ROOT)
     out = CliRunner().invoke(cli.app, ["env", "--manifest", str(m), "--path", str(tmp_path / ".env")])
     assert "paramify manifest set-secret -f manifests/m.yaml okta_least_privilege api_token OKTA_API_TOKEN" in out.stdout
+
+
+# --------------------------------------------------------------------------- #
+# Manifest text stays on the line it is written on
+# --------------------------------------------------------------------------- #
+
+BREAKS = ["\n", "\r", "\r\n"]
+
+
+@pytest.mark.parametrize("name", [*(f"EXTRA_X{b}INJECTED=1{b}#" for b in BREAKS), "EXTRA_X\n", "HAS SPACE", "A=B",
+                                  "1ST", "", 7])
+def test_a_passthrough_name_that_is_not_a_variable_name_is_an_error(tmp_path, name):
+    platforms = {"okta": {"auth": {"passthrough_env": ["HTTPS_PROXY", name]}}}
+    env = tmp_path / ".env"
+    env.write_text("MINE=1\n")
+    with pytest.raises(envgen.EnvNameError, match=r"platforms\.okta\.auth\.passthrough_env") as err:
+        api.generate_env(ROOT, manifest("okta_least_privilege", platforms=platforms), write=True, path=env)
+    assert repr(name) in str(err.value) and "\n" not in str(err.value)
+    assert env.read_text() == "MINE=1\n"
+
+
+@pytest.mark.parametrize("json_out", [False, True])
+def test_cli_reports_an_invalid_variable_name_and_writes_nothing(tmp_path, json_out):
+    m = tmp_path / "m.yaml"
+    platforms = {"okta": {"auth": {"passthrough_env": ["EXTRA_X\nINJECTED=1"]}}}
+    m.write_text(yaml.safe_dump(manifest("okta_least_privilege", platforms=platforms)))
+    env = tmp_path / ".env"
+    out = CliRunner().invoke(cli.app, ["env", "-m", str(m), "--path", str(env), "--write",
+                                       *(["--json"] if json_out else [])])
+    assert out.exit_code == 1 and isinstance(out.exception, SystemExit)
+    assert "platforms.okta.auth.passthrough_env" in out.output and not env.exists()
+    if json_out:
+        assert json.loads(out.stdout)["ok"] is False
+
+
+@pytest.mark.parametrize("brk", [*BREAKS, "\x00", "\x1b", "\x85", "\u2028"])
+def test_a_target_fields_name_stays_inside_its_note(tmp_path, brk):
+    entry = {"use": "web_page_text", "targets": [{f"x{brk}INJECTED=1 #": "${env:CLUSTER}"}]}
+    env = tmp_path / ".env"
+    api.generate_env(ROOT, manifest(entry), write=True, path=env)
+    assert set(envgen.assigned(env.read_text())) == {"PARAMIFY_UPLOAD_API_TOKEN", "CLUSTER"}
+    assert "# x INJECTED=1 # for web_page_text target 0 - required\nCLUSTER=\n" in env.read_text()
+
+
+@pytest.mark.parametrize("brk", BREAKS)
+@pytest.mark.parametrize("existing", ["", "# --- Tool X=1 ---\nOLD=1\n\n# --- Other ---\nB=1\n"])
+def test_every_comment_and_default_is_written_on_one_line(brk, existing):
+    """Whatever builds the group, the writer flattens its text."""
+    group = envgen.EnvGroup(f"Tool{brk}X=1", f"About{brk}X=1", [
+        envgen.EnvVar("A", f"note{brk}X=1", True), envgen.EnvVar("D", "note", False, f"d{brk}X=1")])
+    text = envgen.plan(existing, [group]).text
+    assert envgen.assigned(text) == {"A": ""}
+    assert ("(continued)" in text) is bool(existing)
+
+
+def test_the_writer_refuses_an_invalid_name():
+    with pytest.raises(envgen.EnvNameError):
+        envgen.plan("", [envgen.EnvGroup("T", "", [envgen.EnvVar("A\nX", "n", False)])])

@@ -31,7 +31,7 @@ from dotenv import load_dotenv
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("gitlab_project_summary")
 
@@ -79,7 +79,7 @@ def current_timestamp() -> str:
 
 
 def get_env(name: str) -> str:
-    value = os.environ.get(name, "")
+    value = os.environ.get(name, "").strip()
     if not value:
         raise RuntimeError(f"Missing required env var: {name}")
     return value
@@ -147,7 +147,7 @@ class ContentReader:
                 logger.warning("GitLab rate limit reached; retrying in %.0fs", wait)
                 time.sleep(wait)
         except requests.exceptions.RequestException as e:
-            return self.fail(type(e).__name__, f"{path}: {e}")
+            return self.fail(type(e).__name__, f"{path}: {error_text(e)}")
         return self.fail("HTTPError", f"{path}: not read")
 
 
@@ -699,7 +699,7 @@ def get_project_file_summary(
     except Exception as e:
         return {
             "status": "error",
-            "message": str(e),
+            "message": error_text(e),
             "project_id": project_id,
             "retrieved_at": current_timestamp(),
         }

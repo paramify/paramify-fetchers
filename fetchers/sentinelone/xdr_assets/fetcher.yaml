@@ -1,5 +1,5 @@
 name: sentinelone_xdr_assets
-version: 0.1.0
+version: 0.1.1
 description: Pulls SentinelOne XDR asset inventory with health and region breakdowns.
 category: sentinelone
 

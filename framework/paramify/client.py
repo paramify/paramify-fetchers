@@ -9,7 +9,7 @@ import json
 import time
 from enum import Enum
 from typing import Any, Callable, Dict, Optional
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import requests
 from urllib3.exceptions import ClosedPoolError, ConnectTimeoutError, MaxRetryError
@@ -97,6 +97,22 @@ def classify(method: str, path: str, status: int, body: str, is_upload: bool) ->
     if method != "GET" and 400 <= status < 500:
         return ErrorKind.REJECTED
     return ErrorKind.FATAL
+
+
+def path_id(value: Any) -> str:
+    """`value` as exactly one segment of a request path.
+
+    Ids come from manifests, run directories and API responses, so each is
+    percent-encoded: it cannot change which route a call reaches. Encoding leaves
+    an empty id, `.` and `..` as they are, so those are refused before any request.
+    """
+    text = "" if value is None else str(value)
+    if text in ("", ".", ".."):
+        raise ApiError(
+            f"{text!r} is not a valid Paramify id; no request was sent",
+            status=None, kind=ErrorKind.REJECTED, method="", path="",
+        )
+    return quote(text, safe="")
 
 
 def base_url_error(base_url: str, setting: str = "base_url") -> Optional[str]:
@@ -199,6 +215,10 @@ class Client:
             except requests.ConnectionError as exc:
                 reason = f"{type(exc).__name__}: {exc}"
                 retryable = safe_to_retry or _never_connected(exc)
+            except requests.exceptions.InvalidHeader as exc:
+                # Its text quotes the header, which holds the token.
+                reason = f"{type(exc).__name__}: the API token is not a valid header value; check it for a line break"
+                retryable = False
             except requests.RequestException as exc:
                 reason = f"{type(exc).__name__}: {exc}"
                 retryable = safe_to_retry and isinstance(exc, requests.Timeout)
