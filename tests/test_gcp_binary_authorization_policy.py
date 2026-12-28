@@ -91,7 +91,11 @@ def test_googles_default_policy_is_read_as_not_enforcing():
 def test_a_rule_enforces_only_when_it_can_deny_and_denial_blocks():
     rule = fetcher.rule_record
     block, dry = "ENFORCED_BLOCK_AND_AUDIT_LOG", "DRYRUN_AUDIT_LOG_ONLY"
-    assert rule("default", "default", {"evaluationMode": "REQUIRE_ATTESTATION", "enforcementMode": block})["enforcing"] is True
+    attested = {"evaluationMode": "REQUIRE_ATTESTATION", "enforcementMode": block, "requireAttestationsBy": [QA]}
+    assert rule("default", "default", attested)["enforcing"] is True
+    # "every listed attestor attested" is true of any image when no attestor is listed
+    unlisted = rule("default", "default", {"evaluationMode": "REQUIRE_ATTESTATION", "enforcementMode": block})
+    assert unlisted["enforcing"] is False and unlisted["requires_attestation"] is True
     assert rule("default", "default", {"evaluationMode": "ALWAYS_DENY", "enforcementMode": block})["enforcing"] is True
     dry_run = rule("default", "default", {"evaluationMode": "REQUIRE_ATTESTATION", "enforcementMode": dry})
     assert dry_run["enforcing"] is False and dry_run["dry_run"] is True and dry_run["requires_attestation"] is True
@@ -262,3 +266,32 @@ def test_an_attestor_list_that_fails_part_way_keeps_no_partial_data(gcp_fake, mo
     assert evidence["summary"]["binary_authorization_api_readable"] is False
     assert evidence["summary"]["policy_enforcing"] is None
     assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["binaryauthorization.projects.attestors.list"]
+
+
+# --- review r1 ---
+
+def test_requiring_attestation_by_no_attestor_is_not_enforcing():
+    policy = {"defaultAdmissionRule": {"evaluationMode": "REQUIRE_ATTESTATION",
+                                       "enforcementMode": "ENFORCED_BLOCK_AND_AUDIT_LOG", "requireAttestationsBy": []}}
+    summary = fetcher.summarize(*_collected(policy), project="proj-a")
+    assert summary["policy_enforcing"] is False and summary["default_rule_attestors"] == 0
+    assert summary["default_rule_requires_attestation"] is True
+
+
+def test_a_policy_the_code_cannot_normalize_fails_the_run_and_still_writes_evidence(gcp_fake, monkeypatch, tmp_path):
+    gcp_fake.on(r"/policy", {**HARDENED_POLICY, "admissionWhitelistPatterns": ["gcr.io/*"]})
+    gcp_fake.on(r"/attestors", {"attestors": [QA_ATTESTOR]})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None and evidence is not None
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["normalize policy and attestors"]
+    assert evidence["results"] == {"policy": None, "admission_rules": [], "attestors": []}
+    assert evidence["summary"]["binary_authorization_api_readable"] is False
+    assert evidence["summary"]["policy_enforcing"] is None
+
+
+def test_the_instructions_say_which_cloud_run_services_the_policy_covers():
+    import yaml
+    from tests.gcp_fake import GCP
+
+    text = yaml.safe_load((GCP / "binary_authorization_policy" / "fetcher.yaml").read_text())["evidence_set"]["instructions"]
+    assert "names a policy of its own" in text

@@ -287,7 +287,8 @@ def test_a_revision_that_could_not_be_read_is_marked_and_dated_as_unknown():
     service = fetcher.service_record(DEFAULT, PUBLIC_POLICY, {"web-00001-old": None, "web-00002-new": NEW_REVISION}, NOW)
     summary = fetcher.summarize([service])
     assert summary["unreadable_revisions"] == 1 and summary["serving_revisions"] == 2
-    assert summary["oldest_serving_revision_age_days"] == 8
+    # the unread revision may be the oldest, so the age of the oldest is not known
+    assert summary["oldest_serving_revision_age_days"] is None
     assert summary["serving_revisions_without_image_digest"] == 1
 
 
@@ -365,6 +366,8 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "services_serving_older_revisions": 1,
         "oldest_serving_revision_create_time": "2026-06-01T00:00:00Z",
         "oldest_serving_revision_age_days": 210,
+        "services_without_serving_revision": 0,
+        "revisions_reachable_only_by_tag": 1,
     }
     empty = fetcher.summarize([], api_readable=False)
     assert empty["digest_pinned_percentage"] == 0 and empty["oldest_serving_revision_age_days"] is None
@@ -390,8 +393,9 @@ def two_regions(fake):
 def test_fixtures_use_fields_the_api_defines(gcp_fake):
     for service in (HARDENED, DEFAULT):
         assert unknown_fields("run", "v2", "GoogleCloudRunV2Service", service) == []
-    for revision in (HARDENED_REVISION, OLD_REVISION, NEW_REVISION):
+    for revision in (HARDENED_REVISION, OLD_REVISION, NEW_REVISION, ROLLED_BACK_OLD, ROLLED_BACK_NEW):
         assert unknown_fields("run", "v2", "GoogleCloudRunV2Revision", revision) == []
+    assert unknown_fields("run", "v2", "GoogleCloudRunV2Service", ROLLED_BACK) == []
     for policy in (HARDENED_POLICY, PUBLIC_POLICY):
         assert unknown_fields("run", "v2", "GoogleIamV1Policy", policy) == []
     extras = {
@@ -523,3 +527,124 @@ def test_an_unreadable_policy_or_revision_fails_the_run_and_leaves_the_verdict_u
     summary = evidence["summary"]
     assert summary["cloud_run_api_readable"] is True and summary["services_allowing_unauthenticated"] == 0
     assert summary["services_with_unreadable_iam_policy"] == 1 and summary["unreadable_revisions"] == 1
+
+
+# --- what serves traffic is not always what the template says (review r1) ---
+
+ROLLED_BACK = {
+    "name": API,
+    "ingress": "INGRESS_TRAFFIC_INTERNAL_ONLY",
+    "latestReadyRevision": f"{API}/revisions/api-00009-new",
+    "latestCreatedRevision": f"{API}/revisions/api-00009-new",
+    # traffic was rolled back to an older revision; the template describes the newer one
+    "trafficStatuses": [{"type": "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", "revision": "api-00003-old", "percent": 100}],
+    "template": {
+        "serviceAccount": "api-runtime@proj-a.iam.gserviceaccount.com",
+        "vpcAccess": {"connector": "projects/proj-a/locations/us-east4/connectors/c1", "egress": "ALL_TRAFFIC"},
+        "containers": [{"image": f"us-east4-docker.pkg.dev/proj-a/app/api@{DIGEST}"}],
+    },
+}
+ROLLED_BACK_OLD = {
+    "createTime": "2025-11-01T00:00:00Z",
+    "serviceAccount": "123456789012-compute@developer.gserviceaccount.com",
+    "containers": [{"name": "api", "image": "us-east4-docker.pkg.dev/proj-a/app/api:v3"}],
+    "containerStatuses": [{"name": "api", "imageDigest": f"us-east4-docker.pkg.dev/proj-a/app/api@{OLD_DIGEST}"}],
+}
+ROLLED_BACK_NEW = {
+    "createTime": "2026-12-20T00:00:00Z",
+    "serviceAccount": "api-runtime@proj-a.iam.gserviceaccount.com",
+    "vpcAccess": {"connector": "projects/proj-a/locations/us-east4/connectors/c1", "egress": "ALL_TRAFFIC"},
+    "containers": [{"name": "api", "image": f"us-east4-docker.pkg.dev/proj-a/app/api@{DIGEST}"}],
+}
+
+
+def test_a_service_rolled_back_to_an_older_revision_is_judged_by_the_revision_that_serves():
+    record = fetcher.service_record(
+        ROLLED_BACK, {}, {"api-00003-old": ROLLED_BACK_OLD, "api-00009-new": ROLLED_BACK_NEW}, NOW)
+    # the template alone looks hardened
+    assert record["all_images_pinned_by_digest"] is True and record["routes_all_egress_through_vpc"] is True
+    assert record["uses_default_compute_service_account"] is False
+    # the revision that receives the traffic is not
+    old = record["revisions"][0]
+    assert (old["name"], old["all_images_pinned_by_digest"], old["routes_all_egress_through_vpc"],
+            old["uses_default_compute_service_account"]) == ("api-00003-old", False, False, True)
+    assert record["serving_images_pinned_by_digest"] is False
+    assert record["serving_routes_all_egress_through_vpc"] is False
+    assert record["serving_uses_default_compute_service_account"] is True
+    summary = fetcher.summarize([record])
+    assert summary["services_with_all_images_pinned_by_digest"] == 0
+    assert summary["services_with_image_not_pinned_by_digest"] == 1
+    assert summary["unpinned_image_services"] == ["us-east4/api"] and summary["digest_pinned_percentage"] == 0
+    assert summary["services_routing_all_egress_through_vpc"] == 0
+    assert summary["services_not_routing_all_egress_through_vpc"] == 1
+    assert summary["egress_not_through_vpc_services"] == ["us-east4/api"]
+    assert summary["services_using_default_compute_service_account"] == 1
+    assert summary["service_accounts_in_use"] == [
+        "123456789012-compute@developer.gserviceaccount.com", "api-runtime@proj-a.iam.gserviceaccount.com"]
+
+
+def test_a_serving_revision_that_could_not_be_read_is_not_counted_as_pinned_or_routed():
+    record = fetcher.service_record(ROLLED_BACK, {}, {"api-00003-old": None, "api-00009-new": ROLLED_BACK_NEW}, NOW)
+    assert record["serving_images_pinned_by_digest"] is None
+    assert record["serving_routes_all_egress_through_vpc"] is None
+    assert record["serving_uses_default_compute_service_account"] is None
+    summary = fetcher.summarize([record])
+    assert summary["services_with_all_images_pinned_by_digest"] == 0 and summary["unpinned_image_services"] == ["us-east4/api"]
+    assert summary["services_routing_all_egress_through_vpc"] == 0
+    # a service where nothing serves yet is judged by its template alone
+    idle = fetcher.service_record({**ROLLED_BACK, "trafficStatuses": []}, {}, {"api-00009-new": ROLLED_BACK_NEW}, NOW)
+    assert idle["serving_images_pinned_by_digest"] is None
+    idle_summary = fetcher.summarize([idle])
+    assert idle_summary["services_with_all_images_pinned_by_digest"] == 1
+    assert idle_summary["services_routing_all_egress_through_vpc"] == 1
+    assert idle_summary["services_without_serving_revision"] == 1 and summary["services_without_serving_revision"] == 0
+
+
+def test_the_oldest_serving_age_is_unknown_when_a_serving_revision_has_no_readable_creation_time():
+    split = {**DEFAULT, "trafficStatuses": DEFAULT["trafficStatuses"][:2]}
+    unread = fetcher.service_record(split, PUBLIC_POLICY, {"web-00001-old": None, "web-00002-new": NEW_REVISION}, NOW)
+    assert unread["oldest_serving_revision_age_days"] is None
+    summary = fetcher.summarize([hardened_record(), unread])
+    assert summary["oldest_serving_revision_age_days"] is None and summary["oldest_serving_revision_create_time"] is None
+    undated = {**OLD_REVISION, "createTime": "not a time"}
+    odd = fetcher.service_record(split, PUBLIC_POLICY, {"web-00001-old": undated, "web-00002-new": NEW_REVISION}, NOW)
+    assert odd["oldest_serving_revision_age_days"] is None
+    assert fetcher.summarize([odd])["oldest_serving_revision_age_days"] is None
+    # nanosecond timestamps, which Google also sends, are read
+    assert fetcher.age_days("2026-12-01T09:30:00.123456789Z", NOW) == 27
+
+
+def test_a_revision_reachable_only_through_its_tag_is_counted():
+    summary = fetcher.summarize([hardened_record(), default_record()])
+    assert summary["revisions_reachable_only_by_tag"] == 1
+    assert default_record()["tag_only_revision_names"] == ["web-00000-tag"]
+    assert hardened_record()["tag_only_revision_names"] == []
+
+
+def test_no_regions_listed_is_a_failure_not_an_empty_project(gcp_fake, monkeypatch, tmp_path):
+    gcp_fake.on(LOCATIONS, {})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and "no Cloud Run region" in status["error"]
+    assert evidence["summary"]["cloud_run_api_readable"] is False and evidence["summary"]["locations_checked"] == 0
+    assert evidence["metadata"]["partial_failure"] is True
+
+
+def test_a_service_the_code_cannot_normalize_fails_the_run_and_still_writes_evidence(gcp_fake, monkeypatch, tmp_path):
+    two_regions(gcp_fake)
+    gcp_fake.on(CENTRAL, {"services": [{**DEFAULT, "trafficStatuses": [], "latestReadyRevision": "", "urls": [None, "https://x"]}]})
+    gcp_fake.on(EAST, {})
+    gcp_fake.on(r":getIamPolicy", {})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None and evidence is not None
+    assert evidence["metadata"]["api_failures"][0]["operation"] == f"normalize service ({WEB})"
+    # a list with a service missing would look complete
+    assert evidence["results"]["services"] == [] and evidence["summary"]["cloud_run_api_readable"] is False
+
+
+def test_the_instructions_say_what_is_not_read():
+    import yaml
+    from tests.gcp_fake import GCP
+
+    text = yaml.safe_load((GCP / "cloud_run_services" / "fetcher.yaml").read_text())["evidence_set"]["instructions"]
+    assert "jobs and worker pools are not read" in text
+    assert "whose IAM policy could not be read is not counted" in text

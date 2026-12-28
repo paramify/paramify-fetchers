@@ -47,7 +47,7 @@ evidence_set:
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/binary_authorization_policy/fetcher.py
 
     Shared code:
-    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the attestor list, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the attestor list, runs each call with retries, records failed calls and writes the evidence file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
     Access: The binaryauthorization.policy.get and binaryauthorization.attestors.list permissions on the project, which the Binary Authorization Policy Viewer role (roles/binaryauthorization.policyViewer) and the Binary Authorization Attestor Viewer role (roles/binaryauthorization.attestorsViewer) hold between them.
@@ -56,15 +56,15 @@ evidence_set:
     - binaryauthorization projects.getPolicy — the project's policy; a project that never set one answers with Google's default policy, which allows every image
     - binaryauthorization projects.attestors.list — every attestor in the project, with its note and public keys
 
-    Output: gcp_binary_authorization_policy_<project>.json — the policy with its exempt image patterns, each admission rule (the default rule and any rule for one cluster, namespace or service account) with its evaluation mode, enforcement mode and required attestors, and each attestor with its note, key ids and key algorithms; key text is not copied. Cloud Run reads only the default rule and the exempt image patterns, and whether each Cloud Run service turns the policy on is in the Cloud Run services evidence, so read the two together.
+    Output: gcp_binary_authorization_policy_<project>.json — the policy with its exempt image patterns, each admission rule (the default rule and any rule for one cluster, namespace or service account) with its evaluation mode, enforcement mode and required attestors, and each attestor with its note, key ids and key algorithms; key text is not copied. Cloud Run reads only the default rule and the exempt image patterns, and whether each Cloud Run service turns the policy on is in the Cloud Run services evidence, so read the two together. A Cloud Run service that names a policy of its own is not judged by this policy, and that policy is not read here.
 
     Summary fields:
 
     Could the policy be read?
-    - binary_authorization_api_readable — True if the policy and the attestor list were read; false if the Binary Authorization API is not enabled on the project, so the policy is not in use there (the call is then listed under metadata.skipped_calls), or a call failed
+    - binary_authorization_api_readable — True if the policy and the attestor list were read; false if the Binary Authorization API is not enabled on the project, so the policy is not in use there (the call is then listed under metadata.skipped_calls), a call failed, or the policy or an attestor could not be normalized
 
     Does the policy block images that are not attested?
-    - policy_enforcing — True if the default rule can deny an image (evaluation mode REQUIRE_ATTESTATION or ALWAYS_DENY) and denial blocks the deployment (enforcement mode ENFORCED_BLOCK_AND_AUDIT_LOG); false if the default rule allows every image or only logs; null if the policy was not read
+    - policy_enforcing — True if the default rule can deny an image (evaluation mode ALWAYS_DENY, or REQUIRE_ATTESTATION with at least one attestor listed) and denial blocks the deployment (enforcement mode ENFORCED_BLOCK_AND_AUDIT_LOG); false if the default rule allows every image or only logs; null if the policy was not read; an image that matches an exempt image pattern is allowed whatever this says
     - default_rule_evaluation_mode — Whether the default rule checks images: ALWAYS_ALLOW (every image is allowed, which is Google's default policy), REQUIRE_ATTESTATION (every listed attestor must have attested the image) or ALWAYS_DENY; null if the policy was not read
     - default_rule_enforcement_mode — Whether a denied image is blocked: ENFORCED_BLOCK_AND_AUDIT_LOG (blocked and logged) or DRYRUN_AUDIT_LOG_ONLY (allowed and logged); null if the policy was not read
     - default_rule_requires_attestation — True if the default rule's evaluation mode is REQUIRE_ATTESTATION; false if it is another mode; null if the policy was not read
@@ -74,7 +74,7 @@ evidence_set:
 
     Which rules and exemptions weaken or narrow the policy?
     - specific_rules — Number of admission rules for one cluster, Kubernetes namespace, Kubernetes service account or Istio service identity; Cloud Run does not read them
-    - specific_rules_not_enforcing — List of specific rules, as type:scope, that allow every image or only log
+    - specific_rules_not_enforcing — List of specific rules, as type:scope, that allow every image, only log or require attestation by no attestor
     - exempt_image_pattern_count — Number of image name patterns the policy exempts from every rule
     - exempt_image_patterns — List of the exempt image name patterns; an image that matches one is always allowed
 

@@ -203,6 +203,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "least_recent_update_time": "2026-03-01T00:00:00Z",
         "days_since_least_recent_update": 302,
         "max_days_since_update_without_automatic_updates": 302,
+        "functions_without_update_time": 0,
         "functions_allowing_unauthenticated": 1,
         "unauthenticated_functions": ["us-central1/legacy-hook"],
         "functions_with_unknown_invoker_access": 0,
@@ -339,3 +340,49 @@ def test_an_unreadable_cloud_run_policy_fails_the_run_and_leaves_the_verdict_unk
     summary = evidence["summary"]
     assert summary["cloud_functions_api_readable"] is True and summary["functions_with_unknown_invoker_access"] == 1
     assert summary["functions_allowing_unauthenticated"] == 0
+
+
+# --- review r1 ---
+
+def test_a_public_grant_counts_when_the_generation_is_not_reported():
+    # with no generation the function's own policy may be the one that decides, as it is for 1st gen
+    unknown = {k: v for k, v in LEGACY.items() if k != "environment"}
+    record = fetcher.function_record(unknown, PUBLIC_POLICY, None, None, NOW)
+    assert record["environment"] == "ENVIRONMENT_UNSPECIFIED" and record["allows_unauthenticated"] is True
+    assert record["public_grants"] == [{"member": "allUsers", "role": "roles/cloudfunctions.invoker", "conditional": False}]
+    # with no public grant it stays unknown, not private
+    assert fetcher.function_record(unknown, HARDENED_POLICY, None, None, NOW)["allows_unauthenticated"] is None
+
+
+def test_a_2nd_gen_function_is_open_when_its_cloud_run_service_says_so():
+    # the Cloud Run service of a function can be changed directly, and it is what takes the traffic
+    drifted = fetcher.function_record(HARDENED, HARDENED_POLICY, {**RUN_SERVICE, "ingress": "INGRESS_TRAFFIC_ALL"}, RUN_POLICY, NOW)
+    assert drifted["ingress_settings"] == "ALLOW_INTERNAL_ONLY" and drifted["cloud_run_ingress"] == "INGRESS_TRAFFIC_ALL"
+    assert drifted["ingress_open_to_all"] is True
+    summary = fetcher.summarize([drifted])
+    assert summary["functions_with_ingress_all"] == 1 and summary["ingress_all_functions"] == ["us-east4/ingest"]
+    assert hardened_record()["cloud_run_ingress"] == "INGRESS_TRAFFIC_INTERNAL_ONLY"
+    assert hardened_record()["ingress_open_to_all"] is False
+    assert legacy_record()["cloud_run_ingress"] is None
+
+
+def test_the_least_recent_update_is_unknown_when_a_function_has_no_readable_update_time():
+    undated = fetcher.function_record({**LEGACY, "name": GEN1 + "-2", "updateTime": "not a time"}, {}, None, None, NOW)
+    summary = fetcher.summarize([hardened_record(), legacy_record(), undated])
+    assert summary["functions_without_update_time"] == 1
+    assert summary["least_recent_update_time"] is None and summary["days_since_least_recent_update"] is None
+    assert summary["max_days_since_update_without_automatic_updates"] is None
+    # an undated function that Google patches itself leaves the on-deploy age known
+    automatic = fetcher.function_record({**HARDENED, "updateTime": None}, HARDENED_POLICY, RUN_SERVICE, RUN_POLICY, NOW)
+    summary = fetcher.summarize([automatic, legacy_record()])
+    assert summary["days_since_least_recent_update"] is None
+    assert summary["max_days_since_update_without_automatic_updates"] == 302
+
+
+def test_a_function_the_code_cannot_normalize_fails_the_run_and_still_writes_evidence(gcp_fake, monkeypatch, tmp_path):
+    gcp_fake.on(LIST, {"functions": [{**LEGACY, "serviceConfig": {"directVpcNetworkInterface": [{"network": ["prod"]}]}}]})
+    gcp_fake.on(r":getIamPolicy", {})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None and evidence is not None
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == [f"normalize function ({GEN1})"]
+    assert evidence["results"]["functions"] == [] and evidence["summary"]["cloud_functions_api_readable"] is False

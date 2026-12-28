@@ -10,13 +10,13 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
-import gcp_common  # noqa: E402
 from gcp_common import (  # noqa: E402
     CLOUD_PLATFORM_SCOPE,
     Collector,
     basename,
     build_payload,
     credentials,
+    execute,
     first,
     list_all,
     resolve_project,
@@ -34,7 +34,7 @@ SCOPES = [CLOUD_PLATFORM_SCOPE]
 
 BLOCKING = "ENFORCED_BLOCK_AND_AUDIT_LOG"
 DRY_RUN = "DRYRUN_AUDIT_LOG_ONLY"
-DENYING_EVALUATIONS = ("REQUIRE_ATTESTATION", "ALWAYS_DENY")
+REQUIRE_ATTESTATION = "REQUIRE_ATTESTATION"
 
 # Policy fields that hold rules for one cluster, namespace or service account. Cloud Run reads only the default rule.
 SPECIFIC_RULE_MAPS = (
@@ -51,15 +51,18 @@ def rule_record(scope_type: str, scope: str, rule: dict) -> dict:
     """Normalize one AdmissionRule. It is enforcing when it can deny an image and denial blocks the deployment."""
     evaluation = first(rule, "evaluationMode")
     enforcement = first(rule, "enforcementMode")
+    attestors = sorted(first(rule, "requireAttestationsBy") or [])
+    # Requiring attestation by no attestor denies nothing: the API refuses such a rule, so it is not read as a pass.
+    can_deny = evaluation == "ALWAYS_DENY" or (evaluation == REQUIRE_ATTESTATION and bool(attestors))
     return {
         "scope_type": scope_type,
         "scope": scope,
         "evaluation_mode": evaluation,
         "enforcement_mode": enforcement,
-        "requires_attestation": evaluation == "REQUIRE_ATTESTATION",
+        "requires_attestation": evaluation == REQUIRE_ATTESTATION,
         "dry_run": enforcement == DRY_RUN,
-        "enforcing": evaluation in DENYING_EVALUATIONS and enforcement == BLOCKING,
-        "require_attestations_by": sorted(first(rule, "requireAttestationsBy") or []),
+        "enforcing": can_deny and enforcement == BLOCKING,
+        "require_attestations_by": attestors,
     }
 
 
@@ -150,7 +153,7 @@ def collect_policy(project, creds, collector: Collector) -> tuple[dict, list[dic
     def _policy():
         projects = rest_service("binaryauthorization", "v1", creds).projects()
         request = projects.getPolicy(name=f"projects/{project}/policy")
-        return projects, request.execute(num_retries=gcp_common.API_RETRIES) or {}
+        return projects, execute(request) or {}
 
     read = collector.guard("binaryauthorization.projects.getPolicy", _policy, tolerate=service_disabled)
     if read is None:
@@ -164,8 +167,13 @@ def collect_policy(project, creds, collector: Collector) -> tuple[dict, list[dic
     )
     if attestors is None:
         return None
-    records = sorted((attestor_record(a) for a in attestors), key=lambda r: r.get("resource_name") or "")
-    return policy_record(policy), admission_rules(policy), records
+
+    def _normalize():
+        records = sorted((attestor_record(a) for a in attestors), key=lambda r: r.get("resource_name") or "")
+        return policy_record(policy), admission_rules(policy), records
+
+    # A policy or attestor this code cannot normalize is a failure, never a crash.
+    return collector.guard("normalize policy and attestors", _normalize)
 
 
 def main() -> int:

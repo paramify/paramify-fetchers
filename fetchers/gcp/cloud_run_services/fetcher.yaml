@@ -48,7 +48,7 @@ evidence_set:
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_run_services/fetcher.py
 
     Shared code:
-    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, lists the regions, pages the list calls, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, lists the regions, pages the list calls, runs each call with retries, records failed calls and writes the evidence file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
     Access: The run.locations.list, run.services.list, run.services.getIamPolicy and run.revisions.get permissions on the project, which the Cloud Run Viewer role (roles/run.viewer) holds.
@@ -59,12 +59,12 @@ evidence_set:
     - run projects.locations.services.getIamPolicy — who holds a role on the service itself (per service)
     - run projects.locations.services.revisions.get — the creation time, images and resolved image digests of a revision that receives traffic or is the latest ready one (per revision)
 
-    Output: gcp_cloud_run_services_<project>.json — each service with its region, URLs, ingress setting, whether its IAM invoker check is disabled, the bindings of its own IAM policy, VPC egress setting, service account, each container's image, port and environment variable names (never their values), Binary Authorization setting, Cloud KMS key and traffic split, and each revision that receives traffic with its creation time, age in days and resolved image digest.
+    Output: gcp_cloud_run_services_<project>.json — each service with its region, URLs, ingress setting, whether its IAM invoker check is disabled, the bindings of its own IAM policy, VPC egress setting, service account, each container's image, port and environment variable names (never their values), Binary Authorization setting, Cloud KMS key and traffic split, and each revision that receives traffic with its creation time, age in days, resolved image digest, service account and VPC egress setting. Only services are read: Cloud Run jobs and worker pools are not read, so this evidence says nothing about them.
 
     Summary fields:
 
     Could the services be read?
-    - cloud_run_api_readable — True if the regions and every region's services were listed; false if the Cloud Run Admin API is not enabled on the project (the call is then listed under metadata.skipped_calls) or a list call failed, and then no service is written
+    - cloud_run_api_readable — True if the regions and every region's services were listed; false if the Cloud Run Admin API is not enabled on the project (the call is then listed under metadata.skipped_calls), the API listed no region, a list call failed or a service could not be normalized, and then no service is written
     - locations_checked — Number of Cloud Run regions whose services were listed
 
     Which services exist?
@@ -72,12 +72,12 @@ evidence_set:
     - regions_in_use — List of the regions that hold at least one service
 
     Can anyone call a service without signing in?
-    - services_allowing_unauthenticated — Number of services callable without authentication: the service's IAM invoker check is disabled, or the service's own IAM policy grants any role to allUsers or allAuthenticatedUsers; grants inherited from the project, folder or organization are not read here
+    - services_allowing_unauthenticated — Number of services callable without authentication: the service's IAM invoker check is disabled, or the service's own IAM policy grants any role to allUsers or allAuthenticatedUsers; grants inherited from the project, folder or organization are not read here; a service whose IAM policy could not be read is not counted, so read this with services_with_unreadable_iam_policy
     - unauthenticated_services — List of the services callable without authentication, each as region/name
     - services_with_invoker_iam_check_disabled — Number of services whose IAM invoker check is disabled, so Cloud Run does not check that the caller may invoke the service
-    - services_with_public_iam_grant — Number of services whose own IAM policy grants a role to allUsers or allAuthenticatedUsers
-    - services_with_non_service_account_invokers — Number of services whose own IAM policy gives the Cloud Run Invoker or Cloud Run Service Invoker role (roles/run.invoker, roles/run.servicesInvoker) to a member that is not a service account, such as a user, a group, a domain or allUsers
-    - services_with_unreadable_iam_policy — Number of services whose IAM policy could not be read, so allows_unauthenticated is null for the service unless its invoker check is disabled; the run then fails
+    - services_with_public_iam_grant — Number of services whose own IAM policy was read and grants a role to allUsers or allAuthenticatedUsers
+    - services_with_non_service_account_invokers — Number of services whose own IAM policy gives the Cloud Run Invoker or Cloud Run Service Invoker role (roles/run.invoker, roles/run.servicesInvoker) to a member that is not a service account, such as a user, a group, a domain or allUsers; only policies that were read are counted
+    - services_with_unreadable_iam_policy — Number of services whose IAM policy could not be read, so allows_unauthenticated is null for the service unless its invoker check is disabled, and its invokers and public grants are not known; the run then fails
 
     Which network paths can reach a service?
     - services_by_ingress — Number of services for each ingress setting:
@@ -91,19 +91,19 @@ evidence_set:
     - services_with_default_url_enabled — Number of services whose default run.app URL is not disabled
 
     Does all outbound traffic go through the VPC?
-    - services_routing_all_egress_through_vpc — Number of services whose revision template has a VPC connector or a direct VPC network, with the egress setting ALL_TRAFFIC
-    - services_not_routing_all_egress_through_vpc — Number of services whose revision template has no VPC connector and no direct VPC network, or has the egress setting PRIVATE_RANGES_ONLY, so traffic to public addresses does not pass through the VPC
-    - egress_not_through_vpc_services — List of the services that do not route all outbound traffic through the VPC, each as region/name
+    - services_routing_all_egress_through_vpc — Number of services whose revision template, and every revision that receives traffic, has a VPC connector or a direct VPC network with the egress setting ALL_TRAFFIC
+    - services_not_routing_all_egress_through_vpc — Number of services whose revision template, or a revision that receives traffic, has no VPC connector and no direct VPC network, or has the egress setting PRIVATE_RANGES_ONLY, so traffic to public addresses does not pass through the VPC; a service with a revision that receives traffic and could not be read is counted here too
+    - egress_not_through_vpc_services — List of the services counted in services_not_routing_all_egress_through_vpc, each as region/name
     - services_without_vpc_access — Number of services whose revision template has no VPC connector and no direct VPC network
 
     Which identity does a service run as?
-    - services_using_default_compute_service_account — Number of services whose revision template names no service account or names the Compute Engine default service account
-    - service_accounts_in_use — List of the service account emails the revision templates name, each once
+    - services_using_default_compute_service_account — Number of services whose revision template, or a revision that receives traffic and was read, names no service account or names the Compute Engine default service account
+    - service_accounts_in_use — List of the service account emails that the revision templates and the revisions that receive traffic name, each once
 
     Are the images pinned and verified?
-    - services_with_all_images_pinned_by_digest — Number of services where every container image in the revision template is referenced by a sha256 digest
-    - services_with_image_not_pinned_by_digest — Number of services where a container image in the revision template is referenced by a tag or by name only
-    - unpinned_image_services — List of the services where a container image is not referenced by a sha256 digest, each as region/name
+    - services_with_all_images_pinned_by_digest — Number of services where every container image in the revision template, and in every revision that receives traffic, is referenced by a sha256 digest
+    - services_with_image_not_pinned_by_digest — Number of services where a container image in the revision template, or in a revision that receives traffic, is referenced by a tag or by name only; a service with a revision that receives traffic and could not be read is counted here too
+    - unpinned_image_services — List of the services counted in services_with_image_not_pinned_by_digest, each as region/name
     - digest_pinned_percentage — Percentage of services with every image referenced by digest: services_with_all_images_pinned_by_digest divided by total_services, rounded down; 0 when total_services is 0
     - services_with_binary_authorization — Number of services with Binary Authorization on, using the project's policy or a named policy
     - services_with_binary_authorization_breakglass — Number of services whose Binary Authorization setting holds a breakglass justification, which lets a deployment pass without meeting the policy
@@ -111,9 +111,11 @@ evidence_set:
 
     How current is what serves traffic?
     - serving_revisions — Number of revisions that receive more than 0 percent of their service's traffic
+    - services_without_serving_revision — Number of services where the API reports no revision that receives traffic, so the fields about serving revisions say nothing of them
+    - revisions_reachable_only_by_tag — Number of revisions that receive 0 percent of the traffic but have a tag, so the URL of the tag still reaches them; they are named in the traffic list of the service, and their image and age are not read
     - unreadable_revisions — Number of revisions that receive traffic, or are the latest ready one, and could not be read; the run then fails
     - serving_revisions_without_image_digest — Number of revisions that receive traffic and have a container with no known sha256 digest: Cloud Run reported no resolved digest for it and its image reference holds none, or the revision could not be read
     - services_serving_older_revisions — Number of services where a revision other than the latest created one receives traffic, so the revision template may differ from what is serving
-    - oldest_serving_revision_create_time — Creation time of the oldest revision that receives traffic; null if no such revision was read
-    - oldest_serving_revision_age_days — Days since the oldest revision that receives traffic was created, in whole days at collection time; null if no such revision was read
+    - oldest_serving_revision_create_time — Creation time of the oldest revision that receives traffic; null if no revision receives traffic, or one that does could not be read or has no readable creation time
+    - oldest_serving_revision_age_days — Days since the oldest revision that receives traffic was created, in whole days at collection time; null if no revision receives traffic, or one that does could not be read or has no readable creation time
     - services_with_automatic_base_image_updates — Number of services enrolled in automatic base image updates, where Google patches the base image without a new revision

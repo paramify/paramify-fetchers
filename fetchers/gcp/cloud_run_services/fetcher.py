@@ -12,13 +12,13 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
-import gcp_common  # noqa: E402
 from gcp_common import (  # noqa: E402
     Collector,
     basename,
     build_payload,
     coverage_percentage,
     credentials,
+    execute,
     first,
     list_all,
     location_ids,
@@ -167,19 +167,47 @@ def revision_record(name: str, revision: dict | None, traffic_percent: int, is_l
             "base_image_uri": record["base_image_uri"],
         })
     create_time = first(revision, "createTime")
+    readable = bool(revision)
+    account = first(revision, "serviceAccount") or None
+    vpc = vpc_fields(first(revision, "vpcAccess"))
     return {
         "name": name,
-        "readable": bool(revision),
+        "readable": readable,
         "create_time": create_time,
         "age_days": age_days(create_time, now),
         "creator": first(revision, "creator"),
         "traffic_percent": traffic_percent,
         "serves_traffic": traffic_percent > 0,
         "is_latest_ready": is_latest_ready,
-        "service_account": first(revision, "serviceAccount"),
-        "vpc_egress": vpc_fields(first(revision, "vpcAccess"))["vpc_egress"],
+        "service_account": account,
+        # None, not false, for a revision that could not be read.
+        "uses_default_compute_service_account": is_default_compute_account(account) if readable else None,
+        "vpc_egress": vpc["vpc_egress"],
+        "routes_all_egress_through_vpc": vpc["routes_all_egress_through_vpc"] if readable else None,
+        "all_images_pinned_by_digest": (
+            bool(containers) and all(c["image_pinned_by_digest"] for c in containers) if readable else None
+        ),
         "containers": containers,
     }
+
+
+def is_default_compute_account(account) -> bool:
+    """True when no service account is named or the Compute Engine default one is."""
+    return account is None or bool(_DEFAULT_COMPUTE_ACCOUNT.match(account))
+
+
+def every_serving(values: list) -> bool | None:
+    """True if every value is true, false if one is false, None if one is unknown or nothing serves."""
+    if any(v is False for v in values):
+        return False
+    return True if values and all(v is True for v in values) else None
+
+
+def any_serving(values: list) -> bool | None:
+    """True if one value is true, false if every one is false, None if one is unknown or nothing serves."""
+    if any(v is True for v in values):
+        return True
+    return False if values and all(v is False for v in values) else None
 
 
 def traffic_records(service: dict) -> list[dict]:
@@ -239,9 +267,12 @@ def service_record(service: dict, policy: dict | None, revisions: dict, now: dat
         revision_record(name, revisions.get(name), percent_by_revision.get(name, 0), name == latest_ready, now)
         for name in sorted(revisions)
     ]
-    serving = [r for r in revision_records if r["serves_traffic"]]
-    serving_ages = [r["age_days"] for r in serving if r["age_days"] is not None]
     serving_names = sorted(name for name, percent in percent_by_revision.items() if percent > 0)
+    read = {r["name"]: r for r in revision_records}
+    # One entry per revision that receives traffic; empty where that revision is not among those read.
+    serving = [read.get(name) or {} for name in serving_names]
+    serving_ages = [r.get("age_days") for r in serving]
+    tag_only = sorted({t["revision"] for t in traffic if t["tag"] and t["revision"]} - set(serving_names))
 
     return {
         "name": basename(resource_name),
@@ -264,7 +295,7 @@ def service_record(service: dict, policy: dict | None, revisions: dict, now: dat
         # Unknown, not false, when the policy could not be read and the check is on.
         "allows_unauthenticated": True if invoker_check_disabled or public else (False if policy is not None else None),
         "service_account": account,
-        "uses_default_compute_service_account": account is None or bool(_DEFAULT_COMPUTE_ACCOUNT.match(account)),
+        "uses_default_compute_service_account": is_default_compute_account(account),
         **vpc_fields(first(template, "vpcAccess")),
         "containers": containers,
         "images": sorted({c["image"] for c in containers if c["image"]}),
@@ -285,9 +316,19 @@ def service_record(service: dict, policy: dict | None, revisions: dict, now: dat
         "latest_created_revision": latest_created,
         "traffic": traffic,
         "serving_revision_names": serving_names,
+        "tag_only_revision_names": tag_only,
         "serves_only_latest_created_revision": bool(serving_names) and serving_names == [latest_created],
         "revisions": revision_records,
-        "oldest_serving_revision_age_days": max(serving_ages) if serving_ages else None,
+        # The template describes the next revision. These three say the same things of the revisions that receive
+        # traffic now, which differ from the template after a rollback or a deployment without traffic.
+        "serving_images_pinned_by_digest": every_serving([r.get("all_images_pinned_by_digest") for r in serving]),
+        "serving_routes_all_egress_through_vpc": every_serving([r.get("routes_all_egress_through_vpc") for r in serving]),
+        "serving_uses_default_compute_service_account": any_serving(
+            [r.get("uses_default_compute_service_account") for r in serving]
+        ),
+        "serving_service_accounts": sorted({r["service_account"] for r in serving if r.get("service_account")}),
+        # Unknown when one serving revision has no readable creation time: it may be the oldest.
+        "oldest_serving_revision_age_days": max(serving_ages) if serving_ages and None not in serving_ages else None,
         "create_time": first(service, "createTime"),
         "update_time": first(service, "updateTime"),
         "creator": first(service, "creator"),
@@ -300,17 +341,33 @@ def _label(service: dict) -> str:
     return f"{service['region']}/{service['name']}"
 
 
+def _holds_for_what_serves(service: dict, template_field: str, serving_field: str) -> bool:
+    """True when the template has the property and so does every revision that receives traffic. A serving revision
+    that could not be read is not a pass; a service where nothing serves is judged by its template."""
+    serving_ok = service[serving_field] is True or not service["serving_revision_names"]
+    return bool(service[template_field]) and serving_ok
+
+
 def summarize(services: list[dict], *, api_readable: bool = True, locations_checked: int = 0) -> dict:
     unauthenticated = [s for s in services if s["allows_unauthenticated"]]
     ingress_all = [s for s in services if s["ingress_open_to_all"]]
-    not_all_egress = [s for s in services if not s["routes_all_egress_through_vpc"]]
-    pinned = [s for s in services if s["all_images_pinned_by_digest"]]
-    unpinned = [s for s in services if not s["all_images_pinned_by_digest"]]
+    not_all_egress = [
+        s for s in services
+        if not _holds_for_what_serves(s, "routes_all_egress_through_vpc", "serving_routes_all_egress_through_vpc")
+    ]
+    is_pinned = [
+        _holds_for_what_serves(s, "all_images_pinned_by_digest", "serving_images_pinned_by_digest") for s in services
+    ]
+    pinned = [s for s, ok in zip(services, is_pinned) if ok]
+    unpinned = [s for s, ok in zip(services, is_pinned) if not ok]
     serving = [r for s in services for r in s["revisions"] if r["serves_traffic"]]
     dated = sorted(
         ((r["create_time"], r["age_days"]) for r in serving if r["age_days"] is not None),
         key=lambda pair: parse_timestamp(pair[0]),
     )
+    # One serving revision without an age makes the oldest unknown for the project too.
+    if any(s["serving_revision_names"] and s["oldest_serving_revision_age_days"] is None for s in services):
+        dated = []
     by_ingress = {value: 0 for value in INGRESS_VALUES}
     for s in services:
         by_ingress[s["ingress"]] = by_ingress.get(s["ingress"], 0) + 1
@@ -333,8 +390,14 @@ def summarize(services: list[dict], *, api_readable: bool = True, locations_chec
         "services_not_routing_all_egress_through_vpc": len(not_all_egress),
         "egress_not_through_vpc_services": sorted(_label(s) for s in not_all_egress),
         "services_without_vpc_access": sum(1 for s in services if not s["vpc_access_configured"]),
-        "services_using_default_compute_service_account": sum(1 for s in services if s["uses_default_compute_service_account"]),
-        "service_accounts_in_use": sorted({s["service_account"] for s in services if s["service_account"]}),
+        "services_using_default_compute_service_account": sum(
+            1 for s in services
+            if s["uses_default_compute_service_account"] or s["serving_uses_default_compute_service_account"]
+        ),
+        "service_accounts_in_use": sorted(
+            {s["service_account"] for s in services if s["service_account"]}
+            | {account for s in services for account in s["serving_service_accounts"]}
+        ),
         "services_with_all_images_pinned_by_digest": len(pinned),
         "services_with_image_not_pinned_by_digest": len(unpinned),
         "unpinned_image_services": sorted(_label(s) for s in unpinned),
@@ -353,29 +416,12 @@ def summarize(services: list[dict], *, api_readable: bool = True, locations_chec
         ),
         "oldest_serving_revision_create_time": dated[0][0] if dated else None,
         "oldest_serving_revision_age_days": dated[0][1] if dated else None,
+        "services_without_serving_revision": sum(1 for s in services if not s["serving_revision_names"]),
+        "revisions_reachable_only_by_tag": sum(len(s["tag_only_revision_names"]) for s in services),
     }
 
 
 # --- collection ---
-
-def list_complete(request_for_page, items_key: str) -> list[dict]:
-    """list_all, but a response that names locations it could not reach is an error, not a shorter list."""
-    unreached: list[str] = []
-
-    class _Tapped:
-        def __init__(self, request):
-            self._request = request
-
-        def execute(self, **kwargs):
-            response = self._request.execute(**kwargs) or {}
-            unreached.extend(response.get("unreachable") or [])
-            return response
-
-    items = list_all(lambda token: _Tapped(request_for_page(token)), items_key)
-    if unreached:
-        raise RuntimeError(f"the list is incomplete, the API timed out reaching: {', '.join(sorted(set(unreached)))}")
-    return items
-
 
 def collect_services(project, creds, collector: Collector, now: datetime) -> tuple[list[dict] | None, int]:
     """Every service in every Cloud Run location, or None when the services could not all be listed."""
@@ -383,6 +429,9 @@ def collect_services(project, creds, collector: Collector, now: datetime) -> tup
     def _open():
         # The v2 API has no method that lists locations, and its services.list takes one region at a time.
         locations = location_ids(rest_service("run", "v1", creds).projects().locations(), project)
+        if not locations:
+            # An enabled API lists its regions. With none to ask, "no services" would be a guess.
+            raise RuntimeError("the API listed no Cloud Run region for the project, so no service could be read")
         return locations, rest_service("run", "v2", creds).projects().locations().services()
 
     opened = collector.guard("run.projects.locations.list", _open, tolerate=service_disabled)
@@ -395,7 +444,8 @@ def collect_services(project, creds, collector: Collector, now: datetime) -> tup
         parent = f"projects/{project}/locations/{location}"
         found = collector.guard(
             f"run.projects.locations.services.list ({location})",
-            lambda parent=parent: list_complete(lambda token: services.list(parent=parent, pageToken=token), "services"),
+            # list_all fails on a page that names regions it could not reach.
+            lambda parent=parent: list_all(lambda token: services.list(parent=parent, pageToken=token), "services"),
             tolerate=service_disabled,
         )
         if found is None:
@@ -407,20 +457,23 @@ def collect_services(project, creds, collector: Collector, now: datetime) -> tup
         name = service["name"]
         policy = collector.guard(
             f"run.projects.locations.services.getIamPolicy ({name})",
-            lambda name=name: services.getIamPolicy(resource=name, options_requestedPolicyVersion=3).execute(
-                num_retries=gcp_common.API_RETRIES
-            ),
+            lambda name=name: execute(services.getIamPolicy(resource=name, options_requestedPolicyVersion=3)),
         )
         revisions = {
             short: collector.guard(
                 f"run.projects.locations.services.revisions.get ({name}/revisions/{short})",
-                lambda short=short, name=name: services.revisions().get(name=f"{name}/revisions/{short}").execute(
-                    num_retries=gcp_common.API_RETRIES
-                ),
+                lambda short=short, name=name: execute(services.revisions().get(name=f"{name}/revisions/{short}")),
             )
             for short in revisions_to_read(service)
         }
-        records.append(service_record(service, policy, revisions, now))
+        # A service this code cannot normalize is a failure, never a crash or a shorter list.
+        record = collector.guard(
+            f"normalize service ({name})",
+            lambda service=service, policy=policy, revisions=revisions: service_record(service, policy, revisions, now),
+        )
+        if record is None:
+            return None, 0
+        records.append(record)
     return sorted(records, key=lambda r: r.get("resource_name") or ""), len(locations)
 
 

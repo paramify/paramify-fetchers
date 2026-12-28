@@ -12,13 +12,13 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
-import gcp_common  # noqa: E402
 from gcp_common import (  # noqa: E402
     CLOUD_PLATFORM_SCOPE,
     Collector,
     basename,
     build_payload,
     credentials,
+    execute,
     first,
     list_all,
     resolve_project,
@@ -155,6 +155,10 @@ def function_record(
         invoker_roles = CLOUD_RUN_INVOKER_ROLES
         invoker_check_disabled = bool(first(run_service, "invokerIamDisabled")) if run_service is not None else None
     public = public_grants(invoker_bindings)
+    if environment not in ("GEN_1", "GEN_2"):
+        # The generation was not reported, so the function's own policy may be the one that decides.
+        public += public_grants(bindings)
+    run_ingress = first(run_service, "ingress")
     invokers = sorted({m for b in invoker_bindings if b["role"] in invoker_roles for m in b["members"]})
     if invoker_check_disabled or public:
         allows_unauthenticated = True
@@ -183,7 +187,10 @@ def function_record(
         "update_time": update_time,
         "days_since_update": age_days(update_time, now),
         "ingress_settings": ingress,
-        "ingress_open_to_all": ingress in ("ALLOW_ALL", "INGRESS_SETTINGS_UNSPECIFIED"),
+        # What the Cloud Run service of a 2nd gen function reports; it takes the traffic and can be changed directly.
+        "cloud_run_ingress": run_ingress,
+        "ingress_open_to_all": ingress in ("ALLOW_ALL", "INGRESS_SETTINGS_UNSPECIFIED")
+        or run_ingress == "INGRESS_TRAFFIC_ALL",
         **egress_fields(config),
         "service_account": account,
         "uses_default_service_account": account is None or bool(_DEFAULT_ACCOUNT.match(account)),
@@ -233,14 +240,14 @@ def summarize(functions: list[dict], *, api_readable: bool = True) -> dict:
     unauthenticated = [f for f in functions if f["allows_unauthenticated"]]
     ingress_all = [f for f in functions if f["ingress_open_to_all"]]
     not_all_egress = [f for f in functions if not f["routes_all_egress_through_vpc"]]
-    dated = sorted(
-        ((f["update_time"], f["days_since_update"]) for f in functions if f["days_since_update"] is not None),
-        key=lambda pair: parse_timestamp(pair[0]),
+    undated = [f for f in functions if f["days_since_update"] is None]
+    # A function with no readable update time may be the one updated longest ago, so then the oldest is unknown.
+    dated = [] if undated else sorted(
+        ((f["update_time"], f["days_since_update"]) for f in functions), key=lambda pair: parse_timestamp(pair[0])
     )
-    unpatched_ages = [
-        f["days_since_update"] for f in functions
-        if f["update_policy"] != "automatic" and f["days_since_update"] is not None
-    ]
+    unpatched_ages = [f["days_since_update"] for f in functions if f["update_policy"] != "automatic"]
+    if None in unpatched_ages:
+        unpatched_ages = []
     return {
         "cloud_functions_api_readable": api_readable,
         "total_functions": len(functions),
@@ -254,6 +261,7 @@ def summarize(functions: list[dict], *, api_readable: bool = True) -> dict:
         "least_recent_update_time": dated[0][0] if dated else None,
         "days_since_least_recent_update": dated[0][1] if dated else None,
         "max_days_since_update_without_automatic_updates": max(unpatched_ages) if unpatched_ages else None,
+        "functions_without_update_time": len(undated),
         "functions_allowing_unauthenticated": len(unauthenticated),
         "unauthenticated_functions": sorted(_label(f) for f in unauthenticated),
         "functions_with_unknown_invoker_access": sum(1 for f in functions if f["allows_unauthenticated"] is None),
@@ -273,25 +281,6 @@ def summarize(functions: list[dict], *, api_readable: bool = True) -> dict:
 
 # --- collection ---
 
-def list_complete(request_for_page, items_key: str) -> list[dict]:
-    """list_all, but a response that names locations it could not reach is an error, not a shorter list."""
-    unreached: list[str] = []
-
-    class _Tapped:
-        def __init__(self, request):
-            self._request = request
-
-        def execute(self, **kwargs):
-            response = self._request.execute(**kwargs) or {}
-            unreached.extend(response.get("unreachable") or [])
-            return response
-
-    items = list_all(lambda token: _Tapped(request_for_page(token)), items_key)
-    if unreached:
-        raise RuntimeError(f"the list is incomplete, the API timed out reaching: {', '.join(sorted(set(unreached)))}")
-    return items
-
-
 def collect_functions(project, creds, collector: Collector, now: datetime) -> list[dict] | None:
     """Every function in every location, or None when Cloud Functions could not be listed."""
 
@@ -300,7 +289,8 @@ def collect_functions(project, creds, collector: Collector, now: datetime) -> li
         run_api = rest_service("run", "v2", creds).projects().locations().services()
         # "-" is the documented all-locations wildcard for this method; it lists 1st and 2nd gen functions.
         parent = f"projects/{project}/locations/-"
-        return api, run_api, list_complete(lambda token: api.list(parent=parent, pageToken=token), "functions")
+        # list_all fails on a page that names locations it could not reach.
+        return api, run_api, list_all(lambda token: api.list(parent=parent, pageToken=token), "functions")
 
     listed = collector.guard("cloudfunctions.projects.locations.functions.list", _list, tolerate=service_disabled)
     if listed is None:
@@ -312,26 +302,31 @@ def collect_functions(project, creds, collector: Collector, now: datetime) -> li
         name = function["name"]
         policy = collector.guard(
             f"cloudfunctions.projects.locations.functions.getIamPolicy ({name})",
-            lambda name=name: functions_api.getIamPolicy(resource=name, options_requestedPolicyVersion=3).execute(
-                num_retries=gcp_common.API_RETRIES
-            ),
+            lambda name=name: execute(functions_api.getIamPolicy(resource=name, options_requestedPolicyVersion=3)),
         )
         run_service = run_policy = None
         service_name = first(first(function, "serviceConfig"), "service")
         if service_name and first(function, "environment") != "GEN_1":
             run_service = collector.guard(
                 f"run.projects.locations.services.get ({service_name})",
-                lambda service_name=service_name: run_services.get(name=service_name).execute(
-                    num_retries=gcp_common.API_RETRIES
-                ),
+                lambda service_name=service_name: execute(run_services.get(name=service_name)),
             )
             run_policy = collector.guard(
                 f"run.projects.locations.services.getIamPolicy ({service_name})",
-                lambda service_name=service_name: run_services.getIamPolicy(
-                    resource=service_name, options_requestedPolicyVersion=3
-                ).execute(num_retries=gcp_common.API_RETRIES),
+                lambda service_name=service_name: execute(
+                    run_services.getIamPolicy(resource=service_name, options_requestedPolicyVersion=3)
+                ),
             )
-        records.append(function_record(function, policy, run_service, run_policy, now))
+        # A function this code cannot normalize is a failure, never a crash or a shorter list.
+        record = collector.guard(
+            f"normalize function ({name})",
+            lambda function=function, policy=policy, run_service=run_service, run_policy=run_policy: function_record(
+                function, policy, run_service, run_policy, now
+            ),
+        )
+        if record is None:
+            return None
+        records.append(record)
     return sorted(records, key=lambda r: r.get("resource_name") or "")
 
 
