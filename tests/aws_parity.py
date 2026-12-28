@@ -43,6 +43,8 @@ GOLDENS = REPO_ROOT / "tests" / "goldens" / "aws"
 SHARED = REPO_ROOT / "fetchers" / "aws" / "_shared"
 #: The last commit of main with every fetcher still in bash.
 BASH_BASE = "ef5bf03e"
+#: Fetchers that joined main in bash after it: the last commit with their bash.
+LATER_BASES = {"ses_email_identities": "7edfe2e8"}
 NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 _AWS = '#!/bin/sh\nexec "{python}" "{fake}" "$@"\n'
@@ -193,10 +195,11 @@ def differences(expected: dict, actual: dict, same_requests: bool) -> str:
     return "\n".join(list(difflib.unified_diff(old, new, "bash", "python", lineterm="", n=4))[:120])
 
 
-def record(fetchers: list[str], base: str = BASH_BASE) -> None:
+def record(fetchers: list[str]) -> None:
     with tempfile.TemporaryDirectory() as directory, concurrent.futures.ThreadPoolExecutor(6) as pool:
-        tree = bash_tree(base, Path(directory) / "tree")
-        jobs = {(f, c): pool.submit(run_bash, tree, f, spec, Path(directory) / f / c)
+        bases = {f: LATER_BASES.get(f, BASH_BASE) for f in fetchers}
+        trees = {base: bash_tree(base, Path(directory) / base) for base in set(bases.values())}
+        jobs = {(f, c): pool.submit(run_bash, trees[bases[f]], f, spec, Path(directory) / f / c)
                 for f in fetchers for c, spec in cases(f).items()}
         GOLDENS.mkdir(parents=True, exist_ok=True)
         for fetcher in fetchers:

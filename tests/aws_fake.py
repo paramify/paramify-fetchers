@@ -235,13 +235,15 @@ def cli(argv: list[str]) -> int:
     region = options.pop("region", [os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or ""])[0] or None
     query = options.pop("query", [""])[0]
     output = options.pop("output", ["json"])[0]
-    max_items, page_size, start = (options.pop(k, [None])[0] for k in ("max-items", "page-size", "starting-token"))
     no_paginate = options.pop("no-paginate", None) is not None
 
     status = 0
     try:
         client = boto3.client(service, region_name=region)
         operation = command.replace("-", "_")
+        # On a call the CLI does not page, --page-size is the call's own parameter.
+        flags = ("max-items", "page-size", "starting-token") if client.can_paginate(operation) else ()
+        paging_flags = {k: options.pop(k, [None])[0] for k in flags}
         model = client.meta.service_model.operation_model(client.meta.method_to_api_mapping[operation])
         params: dict[str, Any] = {}
         if service == "emr" and options.pop("active", None) is not None:
@@ -265,6 +267,7 @@ def cli(argv: list[str]) -> int:
             paging = client.get_paginator(operation)._pagination_cfg
             # Paging by hand turns the CLI's own paging off.
             if not {*_as_list(paging["input_token"]), paging.get("limit_key")} & set(params):
+                max_items, page_size, start = (paging_flags[k] for k in flags)
                 config = {"MaxItems": max_items and int(max_items), "PageSize": page_size and int(page_size),
                           "StartingToken": start}
                 pages = client.get_paginator(operation).paginate(
