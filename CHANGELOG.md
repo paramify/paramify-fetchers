@@ -25,6 +25,11 @@ schemas and the `paramify` CLI — not the internal code.
   only, never the one that returns a key's value, and copies named fields, so no value or last four characters reach
   the evidence. Age and unused limits come from `max_key_age_days` (90) and `key_unused_days` (30). A last use older
   than Datadog shows is counted as unknown, not unused. Maps to KSI-IAM-SNU and KSI-SVC-ASM.
+- **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
+  role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
+  is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
+  name. `approved_privileged_users` lists who may be privileged; without it, privileged accounts are listed and not
+  judged. A permission with no name leaves its role unknown. Maps to KSI-IAM-ELP.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

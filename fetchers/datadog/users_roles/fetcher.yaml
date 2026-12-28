@@ -1,0 +1,134 @@
+name: datadog_users_roles
+version: 0.1.0
+status: beta
+description: Lists Datadog users, service accounts, roles and SAML role mappings, and shows which accounts hold a privileged permission.
+category: datadog
+
+supports_targets: false
+
+config_schema:
+  approved_privileged_users:
+    type: string
+    required: false
+    env: DATADOG_APPROVED_PRIVILEGED_USERS
+    description: >-
+      The accounts your policy allows to hold a privileged permission,
+      comma-separated: a person's email, or the user id or handle of a person
+      or service account. Without it, privileged accounts are listed and not
+      judged.
+  privileged_permissions:
+    type: string
+    required: false
+    env: DATADOG_PRIVILEGED_PERMISSIONS
+    description: >-
+      The Datadog permission names that make a role privileged,
+      comma-separated, in place of the default: user_access_manage,
+      service_account_write, org_management, org_connections_write,
+      org_app_keys_write, api_keys_write, api_keys_delete, audit_logs_write,
+      data_scanner_write, data_scanner_unmask, logs_delete_data and
+      billing_edit.
+  user_inactive_days:
+    type: integer
+    required: false
+    default: 90
+    env: DATADOG_USER_INACTIVE_DAYS
+    description: A person with no sign-in in this many days counts as inactive.
+  changes_days:
+    type: integer
+    required: false
+    default: 30
+    env: DATADOG_CHANGES_DAYS
+    description: >-
+      Days to look back for recent changes, read from the created and modified
+      dates Datadog keeps.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: datadog_users_roles.json
+
+secrets:
+- name: api_key
+  env: DATADOG_API_KEY
+  description: >-
+    Datadog API key, which identifies the organization (Organization Settings → API
+    Keys).
+- name: app_key
+  env: DATADOG_APP_KEY
+  description: >-
+    Datadog application key of a service account with a role that has
+    user_access_read (Organization Settings → Service Accounts → the account →
+    New Key).
+- name: base_url
+  env: DATADOG_BASE_URL
+  required: false
+  description: >-
+    Datadog API base URL. Defaults to https://api.ddog-gov.com (Datadog for Government);
+    set https://api.datadoghq.com for commercial US1, or your site's API host.
+
+ksis:
+  - KSI-IAM-ELP   # who holds which permissions, and which of them are privileged
+
+evidence_set:
+  reference_id: EVD-DD-USERS-ROLES
+  name: Datadog Users and Roles
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/users_roles/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_access.py — runs each read, keeps the list of failed reads and sets the status from it
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors, retries and the record list; a failed read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: user_access_read. A refused read fails the run.
+
+    Commands Executed:
+    - GET /api/v2/users — every person and service account, deactivated ones included, with their roles, MFA and last sign-in
+    - GET /api/v2/roles — every role with its permissions
+    - GET /api/v2/permissions — the name of each permission
+    - GET /api/v2/authn_mappings — which SAML attribute gives which role
+
+    Output: datadog_users_roles.json — one record per account, per role (with its permissions and members) and per SAML role mapping. An account is privileged when one of its roles holds a permission on the list in privileged_permission_rule; a role's name alone never decides it. mfa_enabled is Datadog's own MFA, which covers only people who sign in with an email and password. It reads false for people who sign in only through SSO, whose MFA the identity provider holds, so false is not a finding by itself. The API can't show whether MFA is required, how SSO is set up or which sign-in method a person uses.
+
+    Summary fields:
+
+    Which accounts exist?
+    - users_by_state — Number of people (accounts that are not service accounts) in each state; null when the list was not read to its end:
+      - active (can sign in)
+      - pending (invited, has not signed in yet)
+      - disabled (deactivated)
+    - service_accounts_enabled — Number of service accounts that are not disabled; null when not read
+    - inactive_days — Days without a sign-in after which a person counts as inactive (the user_inactive_days setting, 90 unless set)
+    - active_users_inactive — Number of active people with no sign-in in that many days, counted from the day the account was created when they never signed in; null when not read, or when a date is missing
+    - active_users_never_signed_in — Number of active people for whom Datadog shows no sign-in; null when not read
+    - active_users_with_mfa — Number of active people with Datadog's own MFA on; null when not read
+    - active_users_without_mfa — Number of active people with Datadog's own MFA off, which includes everyone who signs in only through SSO; null when not read
+
+    Which roles exist?
+    - roles_total — Number of roles; null when the list was not read to its end
+    - custom_roles — Number of roles other than Datadog's three managed ones (Datadog Admin Role, Datadog Standard Role, Datadog Read Only Role); null when not read
+    - roles_without_members — List of the roles that no enabled account has; null when the roles or users were not read
+    - roles_changed_recently — Number of roles created or changed in the last changes_days days, from Datadog's own dates; null when not read
+    - changes_days — Days the recent-change figures look back (the changes_days setting, 30 unless set)
+
+    Who has privileged access?
+    - privileged_permission_rule — List of the permission names that make a role privileged (the privileged_permissions setting, or the default list)
+    - privileged_permissions_not_in_datadog — List of the names in that rule that Datadog has no permission for, such as a typing mistake; null when the permissions were not read
+    - privileged_roles — List of the roles that hold at least one of those permissions; null when a role's permissions are not all known
+    - privileged_users — Number of enabled people (active or pending) with a privileged role; null when any enabled account's roles or permissions are not all known
+    - privileged_service_accounts — Number of enabled service accounts with a privileged role; null in the same cases
+    - admin_role_members — Number of enabled accounts with the Datadog Admin Role; null when the roles or users were not read
+    - approved_privileged_users — List of the accounts the approved_privileged_users setting allows; null when it is not set, and then nobody is judged
+    - privileged_not_approved — List of the enabled privileged accounts that are not on that list; null when it is not set, or when privileged access is not known
+    - approved_users_not_found — List of the entries on that list that match no enabled account; null when it is not set or the users were not read
+
+    Which SAML attributes give a role?
+    - saml_role_mappings — Number of SAML role mappings; null when not read
+    - saml_mappings_to_privileged_roles — Number of mappings that give a privileged role; null when not read, or when a mapped role's permissions are not known
+    - saml_mappings_changed_recently — Number of mappings created or changed in the last changes_days days, from Datadog's own dates; null when not read

@@ -228,7 +228,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ac-2.5`, `ac-2.6`, `ac-3`, `ac-4`, `ac-6`, `ac-12`, `ac-14`, `ac-17`, `ac-17.1`, `ac-17.2`, `ac-17.3`, `ac-20`, `ac-20.1`, `cm-2.7`, `cm-9`, `ia-2`, `ia-3`, `ia-4`, `ia-4.4`, `ia-5.2`, `ia-5.6`, `ia-11`, `ps-2`, `ps-3`, `ps-4`, `ps-5`, `ps-6`, `sc-4`, `sc-20`, `sc-21`, `sc-22`, `sc-23`, `sc-39`, `si-3`
 
-*39 fetchers:* [`aws_access_analyzer_findings`](../fetchers/aws/access_analyzer_findings), [`aws_iam_policies`](../fetchers/aws/iam_policies), [`aws_iam_role_detail`](../fetchers/aws/iam_role_detail), [`aws_iam_roles`](../fetchers/aws/iam_roles), [`aws_iam_users_groups`](../fetchers/aws/iam_users_groups), [`aws_organizations_scp`](../fetchers/aws/organizations_scp), [`aws_workspaces`](../fetchers/aws/workspaces), [`azure_aks_cluster_configuration`](../fetchers/azure/aks_cluster_configuration), [`azure_container_registry_configuration`](../fetchers/azure/container_registry_configuration), [`azure_data_services_configuration`](../fetchers/azure/data_services_configuration), [`azure_devops_permissions`](../fetchers/azure/devops_permissions), [`azure_entra_access_reviews`](../fetchers/azure/entra_access_reviews), [`azure_entra_conditional_access_policies`](../fetchers/azure/entra_conditional_access_policies), [`azure_entra_dormant_identities`](../fetchers/azure/entra_dormant_identities), [`azure_entra_pim_assignments`](../fetchers/azure/entra_pim_assignments), [`azure_entra_privileged_roles`](../fetchers/azure/entra_privileged_roles), [`azure_entra_service_principals`](../fetchers/azure/entra_service_principals), [`azure_key_vault_configuration`](../fetchers/azure/key_vault_configuration), [`azure_managed_identity_configuration`](../fetchers/azure/managed_identity_configuration), [`azure_rbac_custom_roles`](../fetchers/azure/rbac_custom_roles), [`azure_rbac_role_assignments`](../fetchers/azure/rbac_role_assignments), [`gcp_api_keys_inventory`](../fetchers/gcp/api_keys_inventory), [`gcp_bigquery_dataset_configuration`](../fetchers/gcp/bigquery_dataset_configuration), [`gcp_gke_cluster_configuration`](../fetchers/gcp/gke_cluster_configuration), [`gcp_iam_custom_roles`](../fetchers/gcp/iam_custom_roles), [`gcp_iam_policy_bindings`](../fetchers/gcp/iam_policy_bindings), [`gcp_iam_service_accounts`](../fetchers/gcp/iam_service_accounts), [`github_access_review`](../fetchers/github/access_review), [`github_org_security_settings`](../fetchers/github/org_security_settings), [`gitlab_access_tickets`](../fetchers/gitlab/access_tickets), [`istio_mesh_security`](../fetchers/istio/mesh_security), [`jira_access_roles`](../fetchers/jira/access_roles), [`keycloak_realm_security`](../fetchers/keycloak/realm_security), [`oci_bastion_sessions`](../fetchers/oci/bastion_sessions), [`oci_iam_policies`](../fetchers/oci/iam_policies), [`oci_iam_users_credentials`](../fetchers/oci/iam_users_credentials), [`oci_object_storage_buckets`](../fetchers/oci/object_storage_buckets), [`okta_least_privilege`](../fetchers/okta/least_privilege), [`sentinelone_user_config`](../fetchers/sentinelone/user_config)
+*40 fetchers:* [`aws_access_analyzer_findings`](../fetchers/aws/access_analyzer_findings), [`aws_iam_policies`](../fetchers/aws/iam_policies), [`aws_iam_role_detail`](../fetchers/aws/iam_role_detail), [`aws_iam_roles`](../fetchers/aws/iam_roles), [`aws_iam_users_groups`](../fetchers/aws/iam_users_groups), [`aws_organizations_scp`](../fetchers/aws/organizations_scp), [`aws_workspaces`](../fetchers/aws/workspaces), [`azure_aks_cluster_configuration`](../fetchers/azure/aks_cluster_configuration), [`azure_container_registry_configuration`](../fetchers/azure/container_registry_configuration), [`azure_data_services_configuration`](../fetchers/azure/data_services_configuration), [`azure_devops_permissions`](../fetchers/azure/devops_permissions), [`azure_entra_access_reviews`](../fetchers/azure/entra_access_reviews), [`azure_entra_conditional_access_policies`](../fetchers/azure/entra_conditional_access_policies), [`azure_entra_dormant_identities`](../fetchers/azure/entra_dormant_identities), [`azure_entra_pim_assignments`](../fetchers/azure/entra_pim_assignments), [`azure_entra_privileged_roles`](../fetchers/azure/entra_privileged_roles), [`azure_entra_service_principals`](../fetchers/azure/entra_service_principals), [`azure_key_vault_configuration`](../fetchers/azure/key_vault_configuration), [`azure_managed_identity_configuration`](../fetchers/azure/managed_identity_configuration), [`azure_rbac_custom_roles`](../fetchers/azure/rbac_custom_roles), [`azure_rbac_role_assignments`](../fetchers/azure/rbac_role_assignments), [`datadog_users_roles`](../fetchers/datadog/users_roles), [`gcp_api_keys_inventory`](../fetchers/gcp/api_keys_inventory), [`gcp_bigquery_dataset_configuration`](../fetchers/gcp/bigquery_dataset_configuration), [`gcp_gke_cluster_configuration`](../fetchers/gcp/gke_cluster_configuration), [`gcp_iam_custom_roles`](../fetchers/gcp/iam_custom_roles), [`gcp_iam_policy_bindings`](../fetchers/gcp/iam_policy_bindings), [`gcp_iam_service_accounts`](../fetchers/gcp/iam_service_accounts), [`github_access_review`](../fetchers/github/access_review), [`github_org_security_settings`](../fetchers/github/org_security_settings), [`gitlab_access_tickets`](../fetchers/gitlab/access_tickets), [`istio_mesh_security`](../fetchers/istio/mesh_security), [`jira_access_roles`](../fetchers/jira/access_roles), [`keycloak_realm_security`](../fetchers/keycloak/realm_security), [`oci_bastion_sessions`](../fetchers/oci/bastion_sessions), [`oci_iam_policies`](../fetchers/oci/iam_policies), [`oci_iam_users_credentials`](../fetchers/oci/iam_users_credentials), [`oci_object_storage_buckets`](../fetchers/oci/object_storage_buckets), [`okta_least_privilege`](../fetchers/okta/least_privilege), [`sentinelone_user_config`](../fetchers/sentinelone/user_config)
 
 #### `KSI-IAM-JIT` — Authorizing Just-in-Time
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-391 of 430 fetchers carry a mapping.
+392 of 431 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -694,7 +694,7 @@ python tools/gen_ksi_mapping.py
 | [`crowdstrike_spotlight_vulnerabilities`](../fetchers/crowdstrike/spotlight_vulnerabilities) | `KSI-SVC-EIS` |
 | [`crowdstrike_zero_trust_assessment`](../fetchers/crowdstrike/zero_trust_assessment) | `KSI-CNA-IBP` |
 
-### datadog  (15)
+### datadog  (16)
 
 | Fetcher | Indicators |
 |---|---|
@@ -713,6 +713,7 @@ python tools/gen_ksi_mapping.py
 | [`datadog_siem_configuration`](../fetchers/datadog/siem_configuration) | `KSI-MLA-OSM` |
 | [`datadog_siem_detection_rules`](../fetchers/datadog/siem_detection_rules) | `KSI-MLA-OSM`, `KSI-MLA-RVL` |
 | [`datadog_siem_signals`](../fetchers/datadog/siem_signals) | `KSI-MLA-RVL` |
+| [`datadog_users_roles`](../fetchers/datadog/users_roles) | `KSI-IAM-ELP` |
 
 ### fedramp  (3)
 
