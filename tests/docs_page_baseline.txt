@@ -7,7 +7,6 @@ crowdstrike
 datadog
 fedramp_marketplace
 istio
-jira
 k8s
 keycloak
 knowbe4
