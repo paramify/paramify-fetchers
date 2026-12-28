@@ -33,8 +33,8 @@ LIMITATIONS = [
     "The Paramify API returns the activity log, not the settings themselves, so this evidence does not show the "
     "current session timeout, allowed sign-in methods, IP restrictions, or Okta, SAML and SCIM configuration.",
     "The log records completed sign-ins. It does not give the sign-in method, and failed sign-ins are not in it.",
-    "Changes recorded under the general WORKSPACE type can be authentication changes or other workspace settings; "
-    "the log does not say which, so they are listed and counted apart.",
+    "Changes recorded under the general WORKSPACE type can be authentication changes or other workspace changes, "
+    "such as creating an API key; the log does not say which, so they are listed and counted apart.",
     "Trust Center visitors are not workspace users, and their sign-ins are not in this log.",
 ]
 

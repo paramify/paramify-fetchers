@@ -163,8 +163,8 @@ for the last `lookback_days` (`PARAMIFY_AUTH_LOOKBACK_DAYS`, 30 by default). It 
 
 - **Activity, not settings.** The API has no endpoint for the settings themselves, so the evidence can't show the
   current session timeout, allowed sign-in methods or IP restrictions.
-- **Changes under `WORKSPACE`** can be authentication changes or other workspace settings, and the log doesn't say
-  which. They are listed and counted apart from the four authentication areas.
+- **Changes under `WORKSPACE`** can be authentication changes or other workspace changes, such as creating an
+  API key, and the log doesn't say which. They are listed and counted apart from the four authentication areas.
 - **Old and new values** are kept only for `AUTHENTICATION_SETTINGS`. Okta, SAML, SCIM and workspace settings can hold
   credentials, so only the number of values is recorded.
 - **No sign-in in the window** makes `unattributed_entries` null, so the validator fails rather than passing on an
