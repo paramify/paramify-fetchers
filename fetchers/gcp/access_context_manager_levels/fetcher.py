@@ -42,6 +42,14 @@ DEVICE_REQUIREMENTS = (
 )
 _UNMANAGED_LEVELS = ("NONE", "MANAGEMENT_UNSPECIFIED")
 _DEVICE_ATTRIBUTE = re.compile(r"\bdevice\.")
+_URL = re.compile(r"https?://\S+")
+# A 403 that is not an IAM denial on the organization: the token's scope, the calling project, billing, a quota or a
+# service perimeter refused the call. Those are the operator's to fix, so they fail the run.
+_NOT_AN_IAM_DENIAL = (
+    "access_token_scope_insufficient", "insufficient authentication scopes", "user_project_denied",
+    "billing_disabled", "billing to be enabled", "security_policy_violated", "vpcservicecontrols",
+    "prohibited by organization's policy", "rate_limit_exceeded", "ratelimitexceeded", "quota",
+)
 
 
 # --- pure transforms ---
@@ -98,7 +106,8 @@ def device_requirements_of(device_policy: dict | None) -> list[str]:
     constraints = device_policy["os_constraints"]
     asked = {
         "screen_lock": device_policy["require_screen_lock"],
-        "encrypted_storage": bool(statuses) and "UNENCRYPTED" not in statuses,
+        # ENCRYPTION_UNSUPPORTED and ENCRYPTION_UNSPECIFIED admit a device whose storage is not encrypted.
+        "encrypted_storage": bool(statuses) and set(statuses) <= {"ENCRYPTED"},
         "os_type": bool(constraints),
         "minimum_os_version": any(c["minimum_version"] for c in constraints),
         "verified_chrome_os": any(c["require_verified_chrome_os"] for c in constraints),
@@ -253,6 +262,7 @@ def user_access_binding_record(binding: dict) -> dict:
         "dry_run_only": not enforced and bool(dry_run or any(s["dry_run_access_levels"] for s in scoped)),
         "enforces_session_length": session["session_length_enforced"] or any(s["session_length_enforced"] for s in scoped),
         "device_posture_access_levels": [],
+        "access_levels_not_read": [],
         "requires_device_posture_level": False,
     }
 
@@ -280,16 +290,23 @@ def perimeter_record(perimeter: dict) -> dict:
 
 
 def link(levels: list[dict], bindings: list[dict], perimeters: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Levels with where this API shows them required, and bindings with the device posture levels they enforce."""
+    """Levels with where this API shows them required, and bindings with the device posture levels they enforce.
+
+    A binding that enforces a level which is not among `levels` (its policy could not be read) has no verdict:
+    None, not False, unless another level it enforces is known to constrain device posture.
+    """
+    known = {level["resource_name"] for level in levels}
     device = {level["resource_name"] for level in levels if level["constrains_device_posture"]}
-    linked_bindings = [
-        {
+    linked_bindings = []
+    for binding in bindings:
+        enforced = set(binding["enforced_access_levels"])
+        not_read = sorted(enforced - known)
+        linked_bindings.append({
             **binding,
-            "device_posture_access_levels": sorted(set(binding["enforced_access_levels"]) & device),
-            "requires_device_posture_level": bool(set(binding["enforced_access_levels"]) & device),
-        }
-        for binding in bindings
-    ]
+            "device_posture_access_levels": sorted(enforced & device),
+            "access_levels_not_read": not_read,
+            "requires_device_posture_level": True if enforced & device else None if not_read else False,
+        })
     linked_levels = [
         {
             **level,
@@ -327,6 +344,8 @@ def summarize(
         "basic_access_levels": sum(1 for level in levels if level["level_type"] == "basic"),
         "custom_access_levels": sum(1 for level in levels if level["level_type"] == "custom"),
         "access_levels_constraining_device_posture": len(device),
+        "organization_wide_access_levels_constraining_device_posture": sum(
+            1 for level in device if level["organization_wide_policy"]),
         "device_posture_access_levels": sorted(level["resource_name"] or "" for level in device),
         "access_levels_by_device_requirement": {
             name: sum(1 for level in levels if name in level["device_requirements"]) for name in DEVICE_REQUIREMENTS
@@ -335,6 +354,7 @@ def summarize(
         "user_access_bindings_requiring_access_level": sum(1 for b in bindings if b["requires_access_level"]),
         "user_access_bindings_requiring_device_posture_level": sum(
             1 for b in bindings if b["requires_device_posture_level"]),
+        "user_access_bindings_with_access_level_not_read": sum(1 for b in bindings if b["access_levels_not_read"]),
         "user_access_bindings_dry_run_only": sum(1 for b in bindings if b["dry_run_only"]),
         "user_access_bindings_enforcing_session_length": sum(1 for b in bindings if b["enforces_session_length"]),
         "access_levels_required_by_user_access_bindings": sorted(
@@ -347,15 +367,22 @@ def summarize(
 # --- collection ---
 
 def above_project(exc: BaseException) -> bool:
-    """`guard(tolerate=...)` for the organization's reads: a project-scoped role is not granted them, and the API may be off."""
+    """`guard(tolerate=...)` for the organization's reads: a project-scoped role is not granted them, and the API may be off.
+
+    Only an IAM denial counts. A 403 for the token's scope, the calling project, billing, quota or a perimeter is not
+    the organization declining to be read, and stays a failure.
+    """
     if service_disabled(exc):
         return True
+    text = _URL.sub(" ", str(exc)).lower()
+    if any(marker in text for marker in _NOT_AN_IAM_DENIAL):
+        return False
     status = getattr(exc, "status_code", None) or getattr(getattr(exc, "resp", None), "status", None)
     return int(status) == 403 if status else access_denied(exc)
 
 
 def execute(request) -> dict:
-    return request.execute(num_retries=gcp_common.API_RETRIES) or {}
+    return gcp_common.execute(request) or {}
 
 
 def collect_organization(project, creds, collector: Collector) -> str | None:
@@ -365,7 +392,8 @@ def collect_organization(project, creds, collector: Collector) -> str | None:
         crm = rest_service("cloudresourcemanager", "v1", creds)
         return execute(crm.projects().getAncestry(projectId=project, body={}))
 
-    ancestry = collector.guard("cloudresourcemanager.projects.getAncestry", _get, tolerate=service_disabled)
+    # Not tolerated when the API is off: every project has an ancestry, so that answer is a setup error, not "no organization".
+    ancestry = collector.guard("cloudresourcemanager.projects.getAncestry", _get)
     return organization_of(ancestry) if ancestry is not None else None
 
 

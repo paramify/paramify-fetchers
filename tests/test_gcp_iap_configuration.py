@@ -315,6 +315,8 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "project_iam_policy_readable": True,
         "iap_policies_read": 7,
         "iap_policies_not_read": 1,
+        "iap_settings_not_read": 0,
+        "custom_role_bindings": 0,
         "total_backend_services": 3,
         "iap_supported_backend_services": 2,
         "backend_services_with_iap": 1,
@@ -331,14 +333,17 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "applications_with_iap_and_public_access": 1,
         "applications_with_iap_and_no_accessor": 0,
         "applications_where_every_accessor_binding_names_access_level": 0,
+        "applications_where_every_accessor_binding_requires_access_level": 0,
         "web_accessor_bindings": 3,
         "web_accessor_bindings_naming_access_level": 1,
+        "web_accessor_bindings_requiring_access_level": 1,
         "web_accessor_bindings_without_condition": 2,
         "public_web_accessor_bindings": 1,
         "domain_wide_web_accessor_bindings": 1,
         "web_accessor_members": 4,
         "tunnel_accessor_bindings": 1,
         "tunnel_accessor_bindings_naming_access_level": 1,
+        "tunnel_accessor_bindings_requiring_access_level": 1,
         "public_tunnel_accessor_bindings": 0,
         "tunnel_accessor_members": 1,
         "project_owner_members": 1,
@@ -403,6 +408,7 @@ def test_main_reads_every_application_policy_and_setting(gcp_fake, monkeypatch, 
 
     assert [(p["resource"], p["level"], p["binding_count"]) for p in results["iap_policies"]] == [
         (TUNNEL, "tunnel", 1),
+        (f"{TUNNEL}/locations/us-east4", "tunnel_location", 0),
         (f"{TUNNEL}/locations/us-east4/destGroups/onprem", "tunnel_dest_group", 0),
         (f"{TUNNEL}/zones/us-east4-a", "tunnel_zone", 0),
         (f"{TUNNEL}/zones/us-east4-a/instances/bastion", "tunnel_instance", 0),
@@ -424,7 +430,7 @@ def test_main_reads_every_application_policy_and_setting(gcp_fake, monkeypatch, 
 
     assert summary["total_backend_services"] == 3 and summary["backend_services_without_iap"] == ["us-east4/api"]
     assert summary["applications_with_iap"] == 2 and summary["applications_with_iap_and_public_access"] == 1
-    assert (summary["iap_policies_read"], summary["iap_policies_not_read"], summary["iap_settings_read"]) == (9, 0, 4)
+    assert (summary["iap_policies_read"], summary["iap_policies_not_read"], summary["iap_settings_read"]) == (10, 0, 4)
     assert summary["cloud_run_services_open_ingress_without_iap"] == 1
     assert (summary["tunnel_accessor_bindings"], summary["tunnel_accessor_bindings_naming_access_level"]) == (1, 1)
     assert (summary["total_compute_instances"], summary["tunnel_instance_policies_read"]) == (1, 1)
@@ -464,10 +470,10 @@ def test_an_app_engine_application_with_iap_on_has_its_policies_read(gcp_fake, m
 def test_apis_that_were_never_enabled_are_evidence_not_a_failure(gcp_fake, monkeypatch, tmp_path):
     routed(
         gcp_fake,
-        backend_services=service_disabled("compute.googleapis.com"),
-        run_locations=service_disabled("run.googleapis.com"),
-        app=service_disabled("appengine.googleapis.com"),
-        other_policies=service_disabled("iap.googleapis.com"),
+        backend_services=service_disabled("compute.googleapis.com", NUMBER),
+        run_locations=service_disabled("run.googleapis.com", NUMBER),
+        app=service_disabled("appengine.googleapis.com", NUMBER),
+        other_policies=service_disabled("iap.googleapis.com", NUMBER),
     )
     code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
     assert (code, status) == (0, None)
@@ -540,7 +546,8 @@ def test_denied_settings_fail_the_run_once_and_leave_the_policies(gcp_fake, monk
     assert code == 1 and status["code"] == "not_authorized"
     assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == [f"iap.getIapSettings (projects/{NUMBER})"]
     assert evidence["results"]["iap_settings"] == [] and evidence["summary"]["iap_settings_read"] == 0
-    assert evidence["summary"]["iap_policies_read"] == 9
+    assert evidence["summary"]["iap_settings_not_read"] == 6
+    assert evidence["summary"]["iap_policies_read"] == 10
 
 
 def test_an_instance_deleted_since_the_list_is_skipped(gcp_fake, monkeypatch, tmp_path):
@@ -574,3 +581,160 @@ def test_a_denied_read_whose_text_holds_404_is_not_taken_for_missing(gcp_fake):
     assert fetcher.missing(error(404, "Requested entity was not found.")) is True
     assert fetcher.missing(error(403, "Permission denied on resource projects/140412345678/iap_web")) is False
     assert fetcher.missing(RuntimeError("404 not found")) is True
+
+
+# --- review r5: states that made the evidence read better than the project is ---
+
+def test_iap_on_an_application_while_the_iap_api_answers_disabled_is_a_failure(gcp_fake, monkeypatch, tmp_path):
+    # The backend service and the Cloud Run service have IAP on, so "IAP is not enabled" cannot be the whole answer:
+    # who may pass was not read, and 0 public applications must not be written as if it had been.
+    routed(gcp_fake, other_policies=service_disabled("iap.googleapis.com", NUMBER))
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == [f"iap.getIamPolicy ({WEB})"]
+    assert evidence["summary"]["iap_api_readable"] is False and evidence["summary"]["applications_with_iap"] == 2
+    assert by_name(evidence["results"]["backend_services"])["web"]["policies_read"] is False
+
+
+def test_an_api_that_is_off_in_another_project_is_a_failure(gcp_fake, monkeypatch, tmp_path):
+    # Google names the project whose API is off. When that is the project the credentials belong to, and not the
+    # project being read, the answer says nothing about this project and must not be written as "not enabled here".
+    elsewhere = "998877665544"
+    routed(
+        gcp_fake,
+        backend_services=service_disabled("compute.googleapis.com", elsewhere),
+        run_locations=service_disabled("run.googleapis.com", elsewhere),
+        app=service_disabled("appengine.googleapis.com", elsewhere),
+        other_policies=service_disabled("iap.googleapis.com", elsewhere),
+    )
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == [
+        "compute.backendServices.aggregatedList", "run.projects.locations.list", "appengine.apps.get",
+        f"iap.getIamPolicy ({WEB})"]
+    assert "skipped_calls" not in evidence["metadata"]
+
+
+def test_a_disabled_answer_is_read_for_the_project_it_names():
+    def disabled(project):
+        return RuntimeError(
+            f'<HttpError 403 when requesting https://run.googleapis.com/v1/projects/proj-a/locations?alt=json returned '
+            f'"Cloud Run Admin API has not been used in project {project} before or it is disabled. Enable it by visiting '
+            f'https://console.developers.google.com/apis/api/run.googleapis.com/overview?project={project} then retry.". '
+            f"Details: \"[{{'reason': 'SERVICE_DISABLED', 'metadata': {{'consumer': 'projects/{project}'}}}}]\">")
+
+    here = fetcher.disabled_here("proj-a", NUMBER)
+    assert here(disabled(NUMBER)) is True and here(disabled("proj-a")) is True
+    # The request URL holds this project's id; only the project the message names counts.
+    assert here(disabled("998877665544")) is False
+    assert here(RuntimeError("SERVICE_DISABLED")) is True
+    assert here(RuntimeError("403 permission denied on project 123456")) is False
+
+
+def test_a_policy_on_all_destination_groups_of_a_region_is_read(gcp_fake, monkeypatch, tmp_path):
+    location = f"{TUNNEL}/locations/us-east4"
+    gcp_fake.on(r"/iap_tunnel/locations/us-east4:getIamPolicy", {"bindings": [{"role": TUNNEL_USER, "members": ["allAuthenticatedUsers"]}]})
+    routed(gcp_fake)
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    assert (location, "tunnel_location", True) in [(p["resource"], p["level"], p["policy_read"]) for p in evidence["results"]["iap_policies"]]
+    row = next(b for b in evidence["results"]["access_bindings"] if b["resource"] == location)
+    assert (row["grants_tunnel_access"], row["public_members"]) == (True, ["allAuthenticatedUsers"])
+    assert evidence["summary"]["public_tunnel_accessor_bindings"] == 1 and evidence["summary"]["tunnel_accessor_bindings"] == 2
+    gcp_fake.assert_clean()
+
+
+def test_settings_that_were_not_read_are_counted(gcp_fake, monkeypatch, tmp_path):
+    routed(gcp_fake)
+    _code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    # Six resources were asked (project, all web services, two types, two services); the two services answered 404.
+    assert (evidence["summary"]["iap_settings_read"], evidence["summary"]["iap_settings_not_read"]) == (4, 2)
+
+
+def test_settings_denied_part_way_count_every_resource_left_unread(gcp_fake, monkeypatch, tmp_path):
+    routed(gcp_fake, web_settings=permission_denied("iap.web.getSettings"))
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1
+    assert (evidence["summary"]["iap_settings_read"], evidence["summary"]["iap_settings_not_read"]) == (1, 5)
+    assert evidence["summary"]["resources_allowing_unauthenticated_options"] == 0
+
+
+def test_a_condition_requires_a_level_only_when_nothing_else_can_satisfy_it():
+    test = f'"{LEVEL}" in request.auth.access_levels'
+    required = fetcher.access_levels_required
+    assert required(test) == [LEVEL]
+    assert required(f"{test} && request.path.startsWith('/admin')") == [LEVEL]
+    assert required(f"({test}) && destination.port == 22") == [LEVEL]
+    assert required(f"'{LEVEL}' in request.auth.access_levels") == [LEVEL]
+    # Named, but another branch grants access without it, or the test is turned round.
+    assert required(f"{test} || request.path.startsWith('/public')") == []
+    assert required(f"!({test})") == []
+    assert required(f"{test} == false") == []
+    assert required(f"request.time < timestamp('2030-01-01T00:00:00Z') ? {test} : true") == []
+    assert required("true") == [] and required(None) == []
+    row = fetcher.binding_records(
+        {"bindings": [{"role": ACCESSOR, "members": ["group:a@example.com"],
+                       "condition": {"expression": f"{test} || true"}}]}, WEB, "web")[0]
+    assert (row["names_access_level"], row["requires_access_level"], row["has_condition"]) == (True, False, True)
+
+
+def test_an_application_is_levelled_only_when_every_binding_requires_a_level(gcp_fake, monkeypatch, tmp_path):
+    optional = {"title": "Either", "expression": f'"{LEVEL}" in request.auth.access_levels || true'}
+    routed(gcp_fake,
+           project_policy={"bindings": [{"role": ACCESSOR, "members": ["group:staff@example.com"], "condition": LEVEL_CONDITION}]},
+           web_service_policy={"bindings": [{"role": ACCESSOR, "members": ["group:ops@example.com"], "condition": optional}]},
+           run_service_policy={"bindings": []})
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    web = by_name(evidence["results"]["backend_services"])["web"]
+    assert (web["every_accessor_binding_names_access_level"], web["every_accessor_binding_requires_access_level"]) == (True, False)
+    portal = by_name(evidence["results"]["cloud_run_services"])["portal"]
+    assert portal["every_accessor_binding_requires_access_level"] is True
+    summary = evidence["summary"]
+    assert summary["applications_where_every_accessor_binding_names_access_level"] == 2
+    assert summary["applications_where_every_accessor_binding_requires_access_level"] == 1
+    assert (summary["web_accessor_bindings_naming_access_level"], summary["web_accessor_bindings_requiring_access_level"]) == (2, 1)
+    assert summary["tunnel_accessor_bindings_requiring_access_level"] == 1
+
+
+def test_project_bindings_of_custom_roles_are_counted_because_their_permissions_are_not_read():
+    policy = {"bindings": [
+        {"role": "projects/proj-a/roles/portalUser", "members": ["group:contractors@example.com"]},
+        {"role": "organizations/777/roles/iapAnything", "members": ["allAuthenticatedUsers", "user:a@example.com"]},
+        {"role": "roles/viewer", "members": ["user:v@example.com"]},
+        {"role": ACCESSOR, "members": ["user:a@example.com"]},
+    ]}
+    rows = fetcher.binding_records(policy, f"projects/{NUMBER}", "project_iam", fetcher.PROJECT_ROLES)
+    assert [(r["role"], r["custom_role"], r["grants_web_access"]) for r in rows] == [
+        ("projects/proj-a/roles/portalUser", True, False),
+        ("organizations/777/roles/iapAnything", True, False),
+        (ACCESSOR, False, True),
+    ]
+    summary = fetcher.summarize(
+        backend_services=[], cloud_run_services=[], app_engine_application=None, app_engine_services=[],
+        policies=[], bindings=rows, settings=[], dest_groups=[])
+    assert summary["custom_role_bindings"] == 2 and summary["web_accessor_bindings"] == 1
+
+
+def test_only_the_first_200_instance_policies_are_read_and_the_summary_says_so(gcp_fake, monkeypatch, tmp_path):
+    instances = [{"name": f"vm-{i:03d}", "zone": f"{COMPUTE}/zones/us-east4-a"} for i in range(fetcher.MAX_TUNNEL_INSTANCE_POLICIES + 3)]
+    routed(gcp_fake, instances={"items": {"zones/us-east4-a": {"instances": instances}}})
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    asked = [c for c in gcp_fake.calls if "/instances/vm-" in c and c.split("?")[0].endswith(":getIamPolicy")]
+    assert len(asked) == 200 and asked[0].split("?")[0].endswith("vm-000:getIamPolicy") and "vm-200" not in "".join(asked)
+    summary = evidence["summary"]
+    assert (summary["total_compute_instances"], summary["tunnel_instance_policies_read"]) == (203, 200)
+    assert summary["tunnel_instance_policy_cap_reached"] is True
+
+
+def test_a_backend_service_with_no_scheme_or_protocol_in_the_answer_is_not_dropped_from_the_verdict():
+    # "Not an Application Load Balancer" must be read from a value, never from a field the API left out.
+    bare = fetcher.backend_service_record({"name": "bare"}, NUMBER)
+    assert (bare["iap_supported"], bare["iap_enabled"], bare["external"]) == (True, False, False)
+    no_protocol = fetcher.backend_service_record({"name": "x", "loadBalancingScheme": "EXTERNAL_MANAGED"}, NUMBER)
+    assert no_protocol["iap_supported"] is True
+    summary = fetcher.summarize(
+        backend_services=[bare], cloud_run_services=[], app_engine_application=None, app_engine_services=[],
+        policies=[], bindings=[], settings=[], dest_groups=[])
+    assert summary["backend_services_without_iap"] == ["global/bare"]

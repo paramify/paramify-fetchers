@@ -194,7 +194,7 @@ def test_lists_that_allow_everything_ask_nothing_of_the_device():
     assert asked({}) == [] and fetcher.condition_record({"devicePolicy": {}})["device_policy"] is not None
     assert fetcher.condition_record({"regions": ["US"]})["device_policy"] is None
     assert asked({"allowedEncryptionStatuses": ["ENCRYPTED", "UNENCRYPTED"]}) == []
-    assert asked({"allowedEncryptionStatuses": ["ENCRYPTED", "ENCRYPTION_UNSUPPORTED"]}) == ["encrypted_storage"]
+    assert asked({"allowedEncryptionStatuses": ["ENCRYPTED"]}) == ["encrypted_storage"]
     assert asked({"allowedDeviceManagementLevels": ["NONE", "BASIC", "COMPLETE"]}) == []
     assert asked({"allowedDeviceManagementLevels": ["BASIC", "COMPLETE"]}) == ["managed_device"]
     assert asked({"osConstraints": [{"osType": "IOS"}]}) == ["os_type"]
@@ -336,6 +336,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "basic_access_levels": 6,
         "custom_access_levels": 2,
         "access_levels_constraining_device_posture": 4,
+        "organization_wide_access_levels_constraining_device_posture": 0,
         "device_posture_access_levels": [
             level_name("admins_on_corp_device"), level_name("corp_device"), level_name("custom_device"), level_name("either_device")],
         "access_levels_by_device_requirement": {
@@ -344,6 +345,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "total_user_access_bindings": 3,
         "user_access_bindings_requiring_access_level": 2,
         "user_access_bindings_requiring_device_posture_level": 1,
+        "user_access_bindings_with_access_level_not_read": 0,
         "user_access_bindings_dry_run_only": 1,
         "user_access_bindings_enforcing_session_length": 1,
         "access_levels_required_by_user_access_bindings": [level_name("corp_device"), level_name("office_ip")],
@@ -395,6 +397,7 @@ def test_main_reads_every_policy_level_and_binding(gcp_fake, monkeypatch, tmp_pa
     assert [b["name"] for b in results["user_access_bindings"]] == ["aaa", "bbb", "ccc"]
     assert [p["name"] for p in results["service_perimeters"]] == ["prod"]
     assert (summary["total_access_levels"], summary["access_levels_constraining_device_posture"]) == (9, 4)
+    assert summary["organization_wide_access_levels_constraining_device_posture"] == 4
     assert summary["user_access_bindings_requiring_device_posture_level"] == 1
     assert all(summary[k] for k in ("organization_resolved", "access_policies_readable", "access_levels_readable",
                                     "service_perimeters_readable", "user_access_bindings_readable"))
@@ -443,13 +446,6 @@ def test_a_project_under_no_organization_reads_nothing(gcp_fake, monkeypatch, tm
     assert len(gcp_fake.calls) == 1
 
 
-def test_a_resource_manager_api_that_is_off_leaves_the_organization_unresolved(gcp_fake, monkeypatch, tmp_path):
-    routed(gcp_fake, ancestry=service_disabled("cloudresourcemanager.googleapis.com"))
-    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
-    assert code == 0 and evidence["summary"]["organization_resolved"] is False
-    assert [s["operation"] for s in evidence["metadata"]["skipped_calls"]] == ["cloudresourcemanager.projects.getAncestry"]
-
-
 def test_a_denied_ancestry_fails_the_run_and_says_why(gcp_fake, monkeypatch, tmp_path):
     routed(gcp_fake, ancestry=permission_denied("resourcemanager.projects.get"))
     code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
@@ -493,3 +489,91 @@ def test_only_a_403_or_a_disabled_api_is_tolerated_above_the_project(gcp_fake):
     assert fetcher.above_project(error(500, "backend error for organizations/403403")) is False
     assert fetcher.above_project(error(404, "not found")) is False
     assert fetcher.above_project(RuntimeError("403 Forbidden")) is True
+
+
+# --- review r5: states that made the evidence read better, or the run look healthier, than it is ---
+
+def scope_refused():
+    return ApiError(403, "Request had insufficient authentication scopes.",
+                    reason="ACCESS_TOKEN_SCOPE_INSUFFICIENT", grpc_status="PERMISSION_DENIED")
+
+
+def test_a_token_whose_scope_is_refused_is_a_failure_not_a_denied_organization(gcp_fake, monkeypatch, tmp_path):
+    # GCP_AUTH_SCOPES=cloud-platform.read-only gives a token Access Context Manager refuses with a 403. That is the
+    # operator's setting to fix, not the organization declining to be read.
+    routed(gcp_fake, policies=scope_refused(), bindings=scope_refused())
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status["code"] == "not_authorized"
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == [
+        "accesscontextmanager.accessPolicies.list", "accesscontextmanager.organizations.gcpUserAccessBindings.list"]
+    assert "skipped_calls" not in evidence["metadata"]
+
+
+def test_only_an_iam_denial_is_tolerated_above_the_project(gcp_fake):
+    import httplib2
+    from googleapiclient.errors import HttpError
+
+    def error(text, reason):
+        body = {"error": {"code": 403, "message": text, "status": "PERMISSION_DENIED", "details": [
+            {"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": reason, "domain": "googleapis.com"}]}}
+        return HttpError(httplib2.Response({"status": "403"}), json.dumps(body).encode())
+
+    assert fetcher.above_project(error("Permission 'accesscontextmanager.policies.list' denied", "IAM_PERMISSION_DENIED")) is True
+    assert fetcher.above_project(error("Request had insufficient authentication scopes.", "ACCESS_TOKEN_SCOPE_INSUFFICIENT")) is False
+    assert fetcher.above_project(error("Caller does not have required permission to use project tools-1.", "USER_PROJECT_DENIED")) is False
+    assert fetcher.above_project(error("This API method requires billing to be enabled.", "BILLING_DISABLED")) is False
+    assert fetcher.above_project(error("Request is prohibited by organization's policy.", "SECURITY_POLICY_VIOLATED")) is False
+    assert fetcher.above_project(error("Quota exceeded for quota metric 'Read requests'", "RATE_LIMIT_EXCEEDED")) is False
+
+
+def test_a_resource_manager_api_that_is_off_is_a_failure(gcp_fake, monkeypatch, tmp_path):
+    # Every project has an ancestry. An API that is off cannot say "no organization", and nothing else is read.
+    routed(gcp_fake, ancestry=service_disabled("cloudresourcemanager.googleapis.com"))
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["cloudresourcemanager.projects.getAncestry"]
+    assert evidence["summary"]["organization_resolved"] is False and "skipped_calls" not in evidence["metadata"]
+
+
+def test_a_list_that_admits_devices_without_encryption_does_not_require_encrypted_storage():
+    def asked(statuses):
+        return fetcher.condition_record({"devicePolicy": {"allowedEncryptionStatuses": statuses}})["device_requirements"]
+
+    assert asked(["ENCRYPTED"]) == ["encrypted_storage"]
+    # A device that cannot encrypt, or whose state is unknown, is admitted: its storage is not encrypted.
+    assert asked(["ENCRYPTED", "ENCRYPTION_UNSUPPORTED"]) == []
+    assert asked(["ENCRYPTED", "ENCRYPTION_UNSPECIFIED"]) == []
+    assert asked(["ENCRYPTION_UNSUPPORTED"]) == []
+
+
+def test_a_binding_whose_level_was_not_read_has_no_device_verdict():
+    levels, bindings, _perimeters = build(levels=[OFFICE_IP])
+    by_binding = {b["name"]: b for b in bindings}
+    # aaa enforces corp_device, which is not among the levels read: unknown, not "no device posture".
+    assert by_binding["aaa"]["requires_device_posture_level"] is None
+    assert by_binding["aaa"]["access_levels_not_read"] == [level_name("corp_device")]
+    assert by_binding["ccc"]["requires_device_posture_level"] is False and by_binding["ccc"]["access_levels_not_read"] == []
+    assert by_binding["bbb"]["requires_device_posture_level"] is False
+    summary = fetcher.summarize(policies=[], levels=levels, bindings=bindings, perimeters=[])
+    assert summary["user_access_bindings_requiring_device_posture_level"] == 0
+    assert summary["user_access_bindings_with_access_level_not_read"] == 1
+
+
+def test_unread_levels_leave_the_bindings_verdict_unknown_in_main(gcp_fake, monkeypatch, tmp_path):
+    routed(gcp_fake, policies=permission_denied("accesscontextmanager.policies.list", ORG))
+    _code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    verdicts = {b["name"]: b["requires_device_posture_level"] for b in evidence["results"]["user_access_bindings"]}
+    assert verdicts == {"aaa": None, "bbb": False, "ccc": None}
+    assert evidence["summary"]["user_access_bindings_with_access_level_not_read"] == 2
+
+
+def test_device_levels_of_scoped_policies_are_told_from_the_organization_wide_ones(gcp_fake, monkeypatch, tmp_path):
+    scoped_device = {"name": level_name("sandbox_device", SCOPED), "title": "Sandbox device",
+                     "basic": {"conditions": [{"devicePolicy": {"requireScreenlock": True}}]}}
+    routed(gcp_fake, scoped_levels={"accessLevels": [SCOPED_LEVEL, scoped_device]},
+           levels={"accessLevels": [OFFICE_IP]})
+    _code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    summary = evidence["summary"]
+    # The only device level sits in a policy scoped to folders/55; IAP conditions cannot name it.
+    assert summary["access_levels_constraining_device_posture"] == 1
+    assert summary["organization_wide_access_levels_constraining_device_posture"] == 0

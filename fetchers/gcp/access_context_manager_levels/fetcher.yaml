@@ -51,7 +51,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the list calls, records failed and skipped calls and writes the evidence file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: On the project: resourcemanager.projects.get, to find the organization above it. On that organization: accesscontextmanager.policies.list, accesscontextmanager.accessLevels.list and accesscontextmanager.servicePerimeters.list, which Access Context Manager Reader (roles/accesscontextmanager.policyReader) holds, and accesscontextmanager.gcpUserAccessBindings.list, which Cloud Access Binding Reader (roles/accesscontextmanager.gcpAccessReader) holds; Security Reviewer (roles/iam.securityReviewer) on the organization holds all four. Without the organization roles the run still succeeds: each denied read is listed under metadata.skipped_calls and its readable field below is false, so nothing read is not the same as nothing defined.
+    Access: On the project: resourcemanager.projects.get, to find the organization above it. On that organization: accesscontextmanager.policies.list, accesscontextmanager.accessLevels.list and accesscontextmanager.servicePerimeters.list, which Access Context Manager Reader (roles/accesscontextmanager.policyReader) holds, and accesscontextmanager.gcpUserAccessBindings.list, which Cloud Access Binding Reader (roles/accesscontextmanager.gcpAccessReader) holds; Security Reviewer (roles/iam.securityReviewer) on the organization holds all four. Without the organization roles the run still succeeds: each read the organization denies is listed under metadata.skipped_calls and its readable field below is false, so nothing read is not the same as nothing defined. A read refused for another reason fails the run: a token scope the API does not accept, the calling project, billing, quota or a service perimeter.
 
     Commands Executed:
     - cloudresourcemanager projects.getAncestry — the organization above the project
@@ -65,8 +65,8 @@ evidence_set:
     Summary fields:
 
     Could the organization's policies be read?
-    - organization_resolved — True if the project's ancestry names an organization; false if the project is under no organization or the ancestry could not be read, and then nothing else was read
-    - access_policies_readable — True if the access policy list was read; false if the organization was not resolved, the read was denied or the Access Context Manager API is not enabled (the call is then listed under metadata.skipped_calls), or the call failed
+    - organization_resolved — True if the project's ancestry names an organization; false if the project is under no organization, or the ancestry could not be read, which fails the run; nothing else is read then
+    - access_policies_readable — True if the access policy list was read; false if the organization was not resolved, the organization denied the read or the Access Context Manager API is not enabled in the project the credentials call from (the call is then listed under metadata.skipped_calls), or the call failed
     - access_levels_readable — True if the access levels of every access policy were read; false if access_policies_readable is false or any policy's levels could not be read
     - service_perimeters_readable — True if the service perimeters of every access policy were read; false if access_policies_readable is false or any policy's perimeters could not be read
     - user_access_bindings_readable — True if the user access binding list was read; false if the organization was not resolved, the read was denied or the API is not enabled, or the call failed
@@ -81,10 +81,11 @@ evidence_set:
 
     Which access levels constrain device posture?
     - access_levels_constraining_device_posture — Number of access levels that ask something of the device: a basic level with at least one device requirement that a request must meet to be granted it, or a custom level whose expression reads a device attribute (device.), which is searched for and not evaluated. With conditions combined by AND a requirement of any condition counts, with OR only a requirement every condition has, a negated condition counts for nothing, and a condition that requires another level takes that level's requirements
+    - organization_wide_access_levels_constraining_device_posture — Number of those access levels that belong to the organization-wide policy. Levels of a scoped policy count in the field above even when the policy's scope does not hold this project, and an Identity-Aware Proxy condition cannot name them
     - device_posture_access_levels — List of the resource names of the access levels that constrain device posture
     - access_levels_by_device_requirement — Number of access levels for each device requirement:
       - screen_lock (the device policy requires a screen lock)
-      - encrypted_storage (the allowed encryption statuses are listed and leave out UNENCRYPTED)
+      - encrypted_storage (the allowed encryption statuses are listed and hold only ENCRYPTED)
       - os_type (the device policy lists the allowed operating systems)
       - minimum_os_version (an allowed operating system has a minimum version)
       - verified_chrome_os (an allowed operating system requires verified ChromeOS)
@@ -96,7 +97,8 @@ evidence_set:
     Where are access levels required?
     - total_user_access_bindings — Number of user access bindings on groups in the organization
     - user_access_bindings_requiring_access_level — Number of user access bindings that enforce an access level, for every application or for at least one named application
-    - user_access_bindings_requiring_device_posture_level — Number of user access bindings that enforce an access level which constrains device posture
+    - user_access_bindings_requiring_device_posture_level — Number of user access bindings that enforce an access level which constrains device posture, among the access levels read
+    - user_access_bindings_with_access_level_not_read — Number of user access bindings that enforce an access level which is not among the access levels read, so whether it constrains device posture is unknown (requires_device_posture_level is null on the binding unless another of its levels does)
     - user_access_bindings_dry_run_only — Number of user access bindings that name an access level only in dry-run mode, which is logged and not enforced
     - user_access_bindings_enforcing_session_length — Number of user access bindings whose session settings turn on a session length above zero
     - access_levels_required_by_user_access_bindings — List of the access levels the user access bindings enforce, each once

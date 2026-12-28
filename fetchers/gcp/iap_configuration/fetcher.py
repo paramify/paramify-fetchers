@@ -53,9 +53,13 @@ OPEN_INGRESS = "INGRESS_TRAFFIC_ALL"
 MAX_TUNNEL_INSTANCE_POLICIES = 200
 
 WEB_LEVELS = ("project_iam", "web", "web_type", "web_service")
-TUNNEL_LEVELS = ("project_iam", "tunnel", "tunnel_zone", "tunnel_instance", "tunnel_dest_group")
+TUNNEL_LEVELS = ("project_iam", "tunnel", "tunnel_zone", "tunnel_instance", "tunnel_location", "tunnel_dest_group")
 
 _ACCESS_LEVEL = re.compile(r"accessPolicies/[^/\s\"']+/accessLevels/[A-Za-z0-9_]+")
+_LEVEL_TEST = re.compile(
+    r"""^["'](accessPolicies/[^/\s"']+/accessLevels/[A-Za-z0-9_]+)["']\s+in\s+request\.auth\.access_levels$""")
+_URL = re.compile(r"https?://\S+")
+_PROJECT_NAMED = re.compile(r"\bprojects?[\s/:=]+['\"]?([a-z0-9][a-z0-9.:-]*)", re.IGNORECASE)
 
 
 # --- pure transforms ---
@@ -65,12 +69,86 @@ def access_levels_named(expression) -> list[str]:
     return sorted(set(_ACCESS_LEVEL.findall(expression or "")))
 
 
+def _top_level(text: str) -> tuple[list[str], bool]:
+    """(the && terms outside any bracket or quoted text, whether an || or a ?: stands outside them)."""
+    terms, alternation, depth, quote, start, i = [], False, 0, None, 0, 0
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0 and text.startswith("&&", i):
+            terms.append(text[start:i])
+            i += 1
+            start = i + 1
+        elif depth == 0 and (ch == "?" or text.startswith("||", i)):
+            alternation = True
+        i += 1
+    terms.append(text[start:])
+    return [term.strip() for term in terms], alternation
+
+
+def _wrapped(term: str) -> bool:
+    """True when one pair of parentheses encloses the whole term."""
+    if not (term.startswith("(") and term.endswith(")")):
+        return False
+    depth, quote, i = 0, None, 0
+    while i < len(term):
+        ch = term[i]
+        if quote:
+            if ch == "\\":
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0 and i < len(term) - 1:
+                return False
+        i += 1
+    return depth == 0
+
+
+def access_levels_required(expression) -> list[str]:
+    """Access levels a request must hold for the condition to be true, by a narrow reading that evaluates nothing.
+
+    Only a condition that is a plain AND of terms counts, and of those only the terms written exactly as
+    "<level>" in request.auth.access_levels. An OR or a ?: beside the test, a negated or compared test, or a test
+    inside a function call gives no level: a level that is named but optional must not read as required.
+    """
+    terms, alternation = _top_level(expression or "")
+    if alternation:
+        return []
+    found: set = set()
+    for term in terms:
+        if _wrapped(term):
+            found.update(access_levels_required(term[1:-1]))
+        else:
+            match = _LEVEL_TEST.match(term)
+            if match:
+                found.add(match.group(1))
+    return sorted(found)
+
+
 def binding_records(policy: dict, resource: str, level: str, roles: tuple = ()) -> list[dict]:
-    """One record per binding of an IAM policy read at `resource`. `roles` keeps only those roles."""
+    """One record per binding of an IAM policy read at `resource`. `roles` keeps only those roles and custom roles."""
     records = []
     for binding in first(policy, "bindings") or []:
         role = first(binding, "role")
-        if roles and role not in roles:
+        # A custom role's permissions are not read, so it may hold the permission to pass IAP: kept, and flagged.
+        custom = bool(role) and not str(role).startswith("roles/")
+        if roles and role not in roles and not custom:
             continue
         members = sorted(first(binding, "members") or [])
         condition = first(binding, "condition") or {}
@@ -80,6 +158,7 @@ def binding_records(policy: dict, resource: str, level: str, roles: tuple = ()) 
             "resource": resource,
             "level": level,
             "role": role,
+            "custom_role": custom,
             "grants_web_access": role == WEB_ACCESSOR_ROLE and level in WEB_LEVELS,
             "grants_tunnel_access": level in TUNNEL_LEVELS and (
                 role == TUNNEL_ACCESSOR_ROLE or (role == OWNER_ROLE and level == "project_iam")),
@@ -92,6 +171,7 @@ def binding_records(policy: dict, resource: str, level: str, roles: tuple = ()) 
             "condition_expression": expression,
             "access_levels": levels,
             "names_access_level": bool(levels),
+            "requires_access_level": bool(access_levels_required(expression)),
         })
     return records
 
@@ -110,6 +190,7 @@ def _no_access(iap_resource) -> dict:
         "domain_wide_access": False,
         "accessor_bindings_naming_access_level": 0,
         "every_accessor_binding_names_access_level": None,
+        "every_accessor_binding_requires_access_level": None,
     }
 
 
@@ -128,7 +209,8 @@ def backend_service_record(service: dict, project_number=None) -> dict:
         "region": region,
         "load_balancing_scheme": scheme,
         "protocol": protocol,
-        "iap_supported": scheme in IAP_SCHEMES and protocol in HTTP_PROTOCOLS,
+        # A scheme or protocol the answer left out is not a reason to drop the service from the verdict.
+        "iap_supported": (scheme is None or scheme in IAP_SCHEMES) and (protocol is None or protocol in HTTP_PROTOCOLS),
         "external": scheme in EXTERNAL_SCHEMES,
         "iap_enabled": bool(first(iap, "enabled")),
         "custom_oauth_client": bool(first(iap, "oauth2ClientId")),
@@ -260,6 +342,7 @@ def with_access(application: dict, bindings: list[dict], read_resources: set) ->
         "domain_wide_access": any(b["domain_members"] for b in rows),
         "accessor_bindings_naming_access_level": naming,
         "every_accessor_binding_names_access_level": naming == len(rows) if rows else None,
+        "every_accessor_binding_requires_access_level": all(b["requires_access_level"] for b in rows) if rows else None,
     }
 
 
@@ -285,6 +368,7 @@ def summarize(
     settings: list[dict],
     dest_groups: list[dict],
     total_instances: int = 0,
+    settings_not_read: int = 0,
     compute_api_readable: bool = True,
     cloud_run_api_readable: bool = True,
     app_engine_api_readable: bool = True,
@@ -306,6 +390,8 @@ def summarize(
         "project_iam_policy_readable": project_iam_policy_readable,
         "iap_policies_read": sum(1 for p in policies if p["policy_read"]),
         "iap_policies_not_read": sum(1 for p in policies if not p["policy_read"]),
+        "iap_settings_not_read": settings_not_read,
+        "custom_role_bindings": sum(1 for b in bindings if b["custom_role"]),
         "total_backend_services": len(backend_services),
         "iap_supported_backend_services": len(supported),
         "backend_services_with_iap": sum(1 for s in backend_services if s["iap_enabled"]),
@@ -325,14 +411,18 @@ def summarize(
             1 for a in behind_iap if a["policies_read"] and not a["accessor_bindings"]),
         "applications_where_every_accessor_binding_names_access_level": sum(
             1 for a in behind_iap if a["every_accessor_binding_names_access_level"]),
+        "applications_where_every_accessor_binding_requires_access_level": sum(
+            1 for a in behind_iap if a["every_accessor_binding_requires_access_level"]),
         "web_accessor_bindings": len(web),
         "web_accessor_bindings_naming_access_level": sum(1 for b in web if b["names_access_level"]),
+        "web_accessor_bindings_requiring_access_level": sum(1 for b in web if b["requires_access_level"]),
         "web_accessor_bindings_without_condition": sum(1 for b in web if not b["has_condition"]),
         "public_web_accessor_bindings": sum(1 for b in web if b["public_members"]),
         "domain_wide_web_accessor_bindings": sum(1 for b in web if b["domain_members"]),
         "web_accessor_members": len({m for b in web for m in b["members"]}),
         "tunnel_accessor_bindings": len(tunnel),
         "tunnel_accessor_bindings_naming_access_level": sum(1 for b in tunnel if b["names_access_level"]),
+        "tunnel_accessor_bindings_requiring_access_level": sum(1 for b in tunnel if b["requires_access_level"]),
         "public_tunnel_accessor_bindings": sum(1 for b in tunnel if b["public_members"]),
         "tunnel_accessor_members": len({m for b in tunnel for m in b["members"]}),
         "project_owner_members": len({
@@ -357,8 +447,26 @@ def missing(exc: BaseException) -> bool:
     return int(status) == 404 if status else not_found(exc)
 
 
+def disabled_here(project, number):
+    """`guard(tolerate=...)` for an API that was never enabled, true only when the answer is about this project.
+
+    Google names the project whose API is off. For some APIs that is the project the credentials belong to. The
+    answer then says nothing about the project being read, so it is a failure and not "not enabled here".
+    """
+    ours = {str(p).lower() for p in (project, number) if p}
+
+    def tolerate(exc: BaseException) -> bool:
+        if not service_disabled(exc):
+            return False
+        named = {n.rstrip(".:-").lower() for n in _PROJECT_NAMED.findall(_URL.sub(" ", str(exc)))}
+        named = {n for n in named if n.isdigit() or len(n) >= 6}
+        return not named or bool(named & ours)
+
+    return tolerate
+
+
 def execute(request) -> dict:
-    return request.execute(num_retries=gcp_common.API_RETRIES) or {}
+    return gcp_common.execute(request) or {}
 
 
 def aggregated_items(request_for_page, items_key: str) -> list[dict]:
@@ -408,13 +516,14 @@ def collect_backend_services(project, number, clients: Clients, collector: Colle
         found = aggregated_items(lambda token: services.aggregatedList(project=project, pageToken=token), "backendServices")
         return [backend_service_record(s, number) for s in found]
 
-    records = collector.guard("compute.backendServices.aggregatedList", _list, tolerate=service_disabled)
+    records = collector.guard(
+        "compute.backendServices.aggregatedList", _list, tolerate=disabled_here(project, number))
     if records is None:
         return None
     return sorted(records, key=lambda r: (r["scope"], r["name"] or ""))
 
 
-def collect_instances(project, clients: Clients, collector: Collector) -> list[tuple[str, str]] | None:
+def collect_instances(project, number, clients: Clients, collector: Collector) -> list[tuple[str, str]] | None:
     """(zone, name) of every VM instance, sorted, or None when they could not be listed."""
 
     def _list():
@@ -422,7 +531,7 @@ def collect_instances(project, clients: Clients, collector: Collector) -> list[t
         found = aggregated_items(lambda token: instances.aggregatedList(project=project, pageToken=token), "instances")
         return sorted({(basename(first(i, "zone")), first(i, "name")) for i in found if first(i, "zone") and first(i, "name")})
 
-    return collector.guard("compute.instances.aggregatedList", _list, tolerate=service_disabled)
+    return collector.guard("compute.instances.aggregatedList", _list, tolerate=disabled_here(project, number))
 
 
 def collect_cloud_run_services(project, number, clients: Clients, collector: Collector) -> list[dict] | None:
@@ -430,7 +539,7 @@ def collect_cloud_run_services(project, number, clients: Clients, collector: Col
     locations = collector.guard(
         "run.projects.locations.list",
         lambda: location_ids(clients.get("run", "v1").projects().locations(), project),
-        tolerate=service_disabled,
+        tolerate=disabled_here(project, number),
     )
     if locations is None:
         return None
@@ -444,7 +553,7 @@ def collect_cloud_run_services(project, number, clients: Clients, collector: Col
             found += list_all(lambda token, parent=parent: services.list(parent=parent, pageToken=token), "services")
         return [cloud_run_service_record(s, number) for s in found]
 
-    records = collector.guard("run.projects.locations.services.list", _list, tolerate=service_disabled)
+    records = collector.guard("run.projects.locations.services.list", _list, tolerate=disabled_here(project, number))
     if records is None:
         return None
     return sorted(records, key=lambda r: (r["region"] or "", r["name"] or ""))
@@ -453,10 +562,13 @@ def collect_cloud_run_services(project, number, clients: Clients, collector: Col
 def collect_app_engine(project, number, clients: Clients, collector: Collector) -> tuple[dict | None, list[dict], bool]:
     """(application, its services, readable). A project with no App Engine application answers 404, which is readable."""
     state = {"no_application": False}
+    disabled = disabled_here(project, number)
 
     def _absent(exc: BaseException) -> bool:
-        if service_disabled(exc):
+        if disabled(exc):
             return True
+        if service_disabled(exc):
+            return False
         state["no_application"] = missing(exc)
         return state["no_application"]
 
@@ -477,7 +589,7 @@ def collect_app_engine(project, number, clients: Clients, collector: Collector) 
 
 
 def collect_project_bindings(project, number, clients: Clients, collector: Collector) -> list[dict] | None:
-    """The project IAM policy's bindings of the IAP accessor roles and Owner, which every IAP resource inherits."""
+    """The project IAM policy's bindings of the IAP accessor roles, Owner and custom roles, which every IAP resource inherits."""
 
     def _get():
         policy = execute(clients.get("cloudresourcemanager", "v3").projects().getIamPolicy(
@@ -487,9 +599,12 @@ def collect_project_bindings(project, number, clients: Clients, collector: Colle
     return collector.guard("cloudresourcemanager.projects.getIamPolicy", _get)
 
 
-def collect_iap(number, resources: dict[str, str], instances, clients: Clients, collector: Collector) -> dict:
+def collect_iap(project, number, resources: dict[str, str], instances, clients: Clients, collector: Collector) -> dict:
     """IAM policies and settings of the IAP resources, tunnel destination groups, and whether IAP answered at all."""
-    out: dict = {"readable": False, "policies": [], "bindings": [], "settings": [], "dest_groups": []}
+    root = web_root(number)
+    settings_targets = [(f"projects/{number}", "project"), (root, "web"), *resources.items()]
+    out: dict = {"readable": False, "policies": [], "bindings": [], "settings": [], "dest_groups": [],
+                 "settings_not_read": len(settings_targets)}
     iap = lambda: clients.get("iap", "v1")  # noqa: E731
 
     def policy(resource: str, level: str, tolerate=None) -> bool:
@@ -504,15 +619,15 @@ def collect_iap(number, resources: dict[str, str], instances, clients: Clients, 
         out["bindings"] += rows
         return got is not None
 
-    root = web_root(number)
-    if not policy(root, "web", tolerate=service_disabled):
+    # With IAP on for an application, "the IAP API is not enabled" is not an answer: who may pass would go unread.
+    if not policy(root, "web", tolerate=None if resources else disabled_here(project, number)):
         return out
     out["readable"] = True
     for resource, level in resources.items():
         policy(resource, level)
 
     # A resource whose settings were never set may answer 404; a denied read stops the settings reads at one failure.
-    for resource, level in [(f"projects/{number}", "project"), (root, "web"), *resources.items()]:
+    for resource, level in settings_targets:
         before = len(collector.failures)
         got = collector.guard(
             f"iap.getIapSettings ({resource})",
@@ -523,6 +638,7 @@ def collect_iap(number, resources: dict[str, str], instances, clients: Clients, 
             out["settings"].append(settings_record(got, resource, level))
         elif len(collector.failures) > before:
             break
+    out["settings_not_read"] = len(settings_targets) - len(out["settings"])
 
     tunnel = f"projects/{number}/iap_tunnel"
     if policy(tunnel, "tunnel"):
@@ -541,6 +657,9 @@ def collect_iap(number, resources: dict[str, str], instances, clients: Clients, 
 
     groups = collector.guard("iap.projects.iap_tunnel.locations.destGroups.list", _groups)
     out["dest_groups"] = sorted(groups or [], key=lambda g: (g["region"] or "", g["name"] or ""))
+    # A grant on a region reaches every destination group in it.
+    for region in sorted({g["region"] for g in out["dest_groups"] if g["region"]}):
+        policy(f"{tunnel}/locations/{region}", "tunnel_location")
     for group in out["dest_groups"]:
         if group["region"]:
             policy(f"{tunnel}/locations/{group['region']}/destGroups/{group['name']}", "tunnel_dest_group")
@@ -557,15 +676,15 @@ def collect(project, creds, collector: Collector) -> tuple[dict, dict]:
     clients = Clients(creds)
     number = collect_project_number(project, clients, collector)
     backend_services = collect_backend_services(project, number, clients, collector)
-    instances = collect_instances(project, clients, collector) if backend_services is not None else None
+    instances = collect_instances(project, number, clients, collector) if backend_services is not None else None
     cloud_run = collect_cloud_run_services(project, number, clients, collector)
     application, app_services, app_engine_readable = collect_app_engine(project, number, clients, collector)
     project_bindings = collect_project_bindings(project, number, clients, collector)
 
     applications = (backend_services or []) + (cloud_run or []) + app_services
-    iap = {"readable": False, "policies": [], "bindings": [], "settings": [], "dest_groups": []}
+    iap = {"readable": False, "policies": [], "bindings": [], "settings": [], "dest_groups": [], "settings_not_read": 0}
     if number:
-        iap = collect_iap(number, web_resources(applications), instances, clients, collector)
+        iap = collect_iap(project, number, web_resources(applications), instances, clients, collector)
 
     bindings = sorted(
         (project_bindings or []) + iap["bindings"],
@@ -594,6 +713,7 @@ def collect(project, creds, collector: Collector) -> tuple[dict, dict]:
         settings=results["iap_settings"],
         dest_groups=results["tunnel_dest_groups"],
         total_instances=len(instances or []),
+        settings_not_read=iap["settings_not_read"],
         compute_api_readable=backend_services is not None and instances is not None,
         cloud_run_api_readable=cloud_run is not None,
         app_engine_api_readable=app_engine_readable,
