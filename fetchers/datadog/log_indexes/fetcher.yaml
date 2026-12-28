@@ -55,6 +55,7 @@ evidence_set:
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors, retries and the record list; a failed read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_records.py — reads records one by one; one that can't be read fails the run and the others stay
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
@@ -64,7 +65,7 @@ evidence_set:
     Commands Executed:
     - GET /api/v1/logs/config/indexes — every log index with its retention, filter, daily limit and exclusion filters
 
-    Output: datadog_log_indexes.json — each index with how long it keeps logs, which logs it takes, and each exclusion filter in order with its query, whether it is on, and the share of matching logs it drops (sample_rate: 1 is all of them, 0.9 is 90%). A log that an exclusion filter drops is not searchable in Datadog, but can still reach an archive. A response without its index list fails the run.
+    Output: datadog_log_indexes.json — each index with how long it keeps logs, which logs it takes, and each exclusion filter in order with its query, whether it is on, and the share of matching logs it drops (sample_rate: 1 is all of them, 0.9 is 90%). A log that an exclusion filter drops is not searchable in Datadog, but can still reach an archive. A response without its index list fails the run. An exclusion filter that can't be read fails it too: the indexes are kept, and the figures about exclusion filters are null.
 
     Summary fields:
 
@@ -84,9 +85,9 @@ evidence_set:
 
     Which logs are dropped before they are indexed?
     - total_exclusion_filters — Number of exclusion filters on all indexes; null if an index came back without its filters
-    - active_exclusion_filters — Number of exclusion filters that are on; null if an index came back without its filters
-    - inactive_exclusion_filters — Number of exclusion filters that are off; null if an index came back without its filters
-    - active_filters_dropping_every_match — Number of exclusion filters that are on with a sample_rate of 1, so they drop every log they match; null if an index came back without its filters
-    - indexes_with_active_exclusion_filters — List of the indexes with at least one exclusion filter that is on; null if an index came back without its filters
-    - indexes_with_catch_all_exclusion — List of the indexes with an exclusion filter that is on, matches every log (query *) and has a sample_rate of 1, so the index keeps only logs that an earlier filter matched; null if an index came back without its filters
+    - active_exclusion_filters — Number of exclusion filters that are on; null if an index came back without its filters or a filter doesn't say whether it is on
+    - inactive_exclusion_filters — Number of exclusion filters that are off; null if an index came back without its filters or a filter doesn't say whether it is on
+    - active_filters_dropping_every_match — Number of exclusion filters that are on with a sample_rate of 1, so they drop every log they match; null if an index came back without its filters, a filter doesn't say whether it is on, or one that is on doesn't give its sample_rate
+    - indexes_with_active_exclusion_filters — List of the indexes with at least one exclusion filter that is on; null if an index came back without its filters or a filter doesn't say whether it is on
+    - indexes_with_catch_all_exclusion — List of the indexes with an exclusion filter that is on, matches every log (query *) and has a sample_rate of 1, so the index keeps only logs that an earlier filter matched; null if an index came back without its filters, a filter doesn't say whether it is on, or one that is on doesn't give its sample_rate
     - exclusion_filters_summary — List of every exclusion filter with its index, name, query, sample_rate, sample_attribute and whether it is on; null if an index came back without its filters
