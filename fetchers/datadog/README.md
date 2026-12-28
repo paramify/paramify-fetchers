@@ -230,7 +230,7 @@ If `valid` is `false` or you receive a 403, the credentials are invalid or the s
 | `datadog_log_sources` | Installed integrations, and each log source's log count and last log in a window | `EVD-DD-LOG-SOURCES` |
 | `datadog_sensitive_data_scanner` | Sensitive Data Scanner groups and rules — on or off, products scanned, and whether a match is redacted, hashed, masked or left readable | `EVD-DD-SENSITIVE-DATA-SCANNER` |
 | `datadog_log_pipelines` | Log processing pipelines, their filter queries, and each processor (nested ones too), with the ones that remove or overwrite values | `EVD-DD-LOG-PIPELINES` |
-| `datadog_log_indexes` | Log index retention settings and per-index filter queries, with audit-index retention | `EVD-DD-LOG-INDEXES` |
+| `datadog_log_indexes` | Log index retention settings, per-index filter queries and exclusion filters, with audit-index retention | `EVD-DD-LOG-INDEXES` |
 | `datadog_log_archives` | Long-term log archive destinations (S3, Azure, GCS) and state | `EVD-DD-LOG-ARCHIVES` |
 | `datadog_monitors_list` | Monitor configurations — type, query, status, thresholds, notification targets | `EVD-DD-MONITORS` |
 | `datadog_agent_hosts` | Real-time host inventory — platform, cloud provider, agent version, mute state | `EVD-DD-AGENT-HOSTS` |

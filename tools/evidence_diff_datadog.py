@@ -87,7 +87,9 @@ ARCHIVES = [{"type": "archives", "id": f"arch-{i}", "attributes": {
     "state": ["WORKING", "WORKING_AUTH_LEGACY", "FAILING", "UNKNOWN"][i % 4],
     "destination": ARCHIVE_DESTINATIONS[i % 3]}} for i in range(5)]
 LOG_INDEXES = [{"name": name, "filter": {"query": query}, "num_retention_days": days, "daily_limit": 300000000,
-                "is_rate_limited": False, "exclusion_filters": []}
+                "is_rate_limited": False, "exclusion_filters": [
+                    {"name": "health checks", "is_enabled": name == "main",
+                     "filter": {"query": "@http.url:health", "sample_rate": 0.9}}] if name != "audit" else []}
                for name, query, days in [("main", "*", 15), ("audit", "source:cloudtrail", 365), ("debug", "env:dev", 3)]]
 # The API's own keys (is_enabled, is_read_only), as Datadog's reference names them.
 PIPELINES = [{"id": f"pl-{i}", "type": "pipeline", "name": f"pipeline {i}", "is_enabled": i % 4 > 0,

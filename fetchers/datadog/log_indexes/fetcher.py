@@ -43,6 +43,45 @@ from fetcher_run import run_fetcher  # noqa: E402
 logger = logging.getLogger("datadog_log_indexes")
 
 
+def extract_exclusion_filters(index: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
+    """The index's exclusion filters in order, or None when the response leaves them out."""
+    filters = index.get("exclusion_filters")
+    if not isinstance(filters, list):
+        return None
+    records = []
+    for item in filters:
+        rule = item.get("filter") or {}
+        records.append({
+            "name": item.get("name"),
+            "is_enabled": item.get("is_enabled"),
+            "query": rule.get("query"),
+            "sample_rate": rule.get("sample_rate"),
+            "sample_attribute": rule.get("sample_attribute"),
+        })
+    return records
+
+
+def summarize_exclusion_filters(extracted: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The exclusion filter figures. All null when any index left its filters out: a count would be too low."""
+    keys = ("total_exclusion_filters", "active_exclusion_filters", "inactive_exclusion_filters",
+            "active_filters_dropping_every_match", "indexes_with_active_exclusion_filters",
+            "indexes_with_catch_all_exclusion", "exclusion_filters_summary")
+    if any(idx["exclusion_filters"] is None for idx in extracted):
+        return dict.fromkeys(keys)
+    pairs = [(idx["name"], f) for idx in extracted for f in idx["exclusion_filters"]]
+    active = [(name, f) for name, f in pairs if f["is_enabled"]]
+    full = [(name, f) for name, f in active if f["sample_rate"] == 1]
+    return dict(zip(keys, (
+        len(pairs),
+        len(active),
+        sum(1 for _, f in pairs if f["is_enabled"] is False),
+        len(full),
+        list(dict.fromkeys(name for name, _ in active)),
+        list(dict.fromkeys(name for name, f in full if (f["query"] or "*").strip() == "*")),
+        [{"index": name, **f} for name, f in pairs],
+    ), strict=True))
+
+
 def extract_index_fields(index: Dict[str, Any]) -> Dict[str, Any]:
     # Real API returns snake_case; mocks use camelCase — handle both
     retention = index.get("num_retention_days") or index.get("numRetentionDays")
@@ -57,6 +96,7 @@ def extract_index_fields(index: Dict[str, Any]) -> Dict[str, Any]:
         "dailyLimit": daily_limit,
         "isRateLimited": is_rate_limited,
         "tags": index.get("tags") or [],
+        "exclusion_filters": extract_exclusion_filters(index),
     }
 
 
@@ -162,6 +202,7 @@ def get_log_indexes() -> Dict[str, Any]:
                 "audit_indexes": audit["audit_indexes"],
                 "audit_indexes_not_found": audit["audit_indexes_not_found"],
                 "indexes_summary": indexes_summary,
+                **summarize_exclusion_filters(extracted),
             },
             "retrieved_at": current_timestamp(),
         })

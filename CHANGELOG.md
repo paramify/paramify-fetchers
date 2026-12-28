@@ -196,6 +196,10 @@ schemas and the `paramify` CLI — not the internal code.
   their type, whether they run (the processor and every pipeline around it are on), and whether they remove an attribute
   or overwrite one with fixed text. The summary counts both, on and off. Parsing rules, sample logs and lookup tables are
   not copied. Every field from 0.3.0 is unchanged.
+- **`datadog_log_indexes` 0.4.0: exclusion filters.** Each index lists its exclusion filters with their query, sample rate
+  and whether they are on. The summary counts them and names the indexes with a filter that matches and drops every log. If an index
+  comes back without its filters, these figures are null. Every field from 0.3.0 is unchanged; the evidence set's text now
+  says that `daily_limit_gb` holds log events divided by one billion, not gigabytes.
 - **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
   targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
   `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file
