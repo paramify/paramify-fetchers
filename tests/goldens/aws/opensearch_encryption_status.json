@@ -1,0 +1,785 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "logs",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/logs",
+      "engine_version": "OpenSearch_2.11",
+      "encryption_at_rest": true,
+      "node_to_node_encryption": true,
+      "enforce_https": true
+     },
+     {
+      "name": "search",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/search",
+      "engine_version": "OpenSearch_2.11",
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "bare",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/bare",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "logs",
+      "search",
+      "bare"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "seven_domains": {
+  "exit": 0,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "golf",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/golf",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "fox",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/fox",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "echo",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/echo",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "delta",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/delta",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "cat",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/cat",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "bravo",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/bravo",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "alpha",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/alpha",
+      "engine_version": "OpenSearch_2.11",
+      "encryption_at_rest": true,
+      "node_to_node_encryption": true,
+      "enforce_https": true
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "bravo",
+      "alpha"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "golf",
+      "fox",
+      "echo",
+      "delta",
+      "cat"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "five_domains": {
+  "exit": 0,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "golf",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/golf",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "fox",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/fox",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "echo",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/echo",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "delta",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/delta",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "cat",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/cat",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "golf",
+      "fox",
+      "echo",
+      "delta",
+      "cat"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "first_batch_denied": {
+  "exit": 1,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "bravo",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/bravo",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "alpha",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/alpha",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws opensearch describe-domains (golf fox echo delta cat) failed"
+  },
+  "requests": [
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "bravo",
+      "alpha"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "golf",
+      "fox",
+      "echo",
+      "delta",
+      "cat"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_batch_throttled": {
+  "exit": 1,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "golf",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/golf",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "fox",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/fox",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "echo",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/echo",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "delta",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/delta",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "cat",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/cat",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws opensearch describe-domains (bravo alpha) failed"
+  },
+  "requests": [
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "bravo",
+      "alpha"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "golf",
+      "fox",
+      "echo",
+      "delta",
+      "cat"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "both_batches_denied": {
+  "exit": 1,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws opensearch describe-domains (golf fox echo delta cat) failed; aws opensearch describe-domains (bravo alpha) failed"
+  },
+  "requests": [
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "bravo",
+      "alpha"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "golf",
+      "fox",
+      "echo",
+      "delta",
+      "cat"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "domain_not_answered": {
+  "exit": 0,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "here",
+      "arn": "arn:aws-us-gov:es:us-gov-west-1:111122223333:domain/here",
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "here",
+      "gone"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "bare",
+      "arn": null,
+      "engine_version": null,
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     },
+     {
+      "name": "blank",
+      "arn": "",
+      "engine_version": "",
+      "encryption_at_rest": false,
+      "node_to_node_encryption": false,
+      "enforce_https": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "bare",
+      "blank"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_status_list": {
+  "exit": 0,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "opensearch",
+    "describe_domains",
+    "us-gov-west-1",
+    {
+     "DomainNames": [
+      "logs"
+     ]
+    }
+   ],
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws opensearch list-domain-names (list) failed"
+  },
+  "requests": [
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_subscribed": {
+  "exit": 1,
+  "files": {
+   "aws_opensearch_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws opensearch list-domain-names (list) failed"
+  },
+  "requests": [
+   [
+    "opensearch",
+    "list_domain_names",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

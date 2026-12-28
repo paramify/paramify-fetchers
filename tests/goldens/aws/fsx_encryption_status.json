@@ -1,0 +1,361 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_fsx_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "file_systems": [],
+     "summary": {
+      "status": "enabled",
+      "total_file_systems": 0,
+      "encrypted_file_systems": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "fsx",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_fsx_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "file_systems": [],
+     "summary": {
+      "status": "enabled",
+      "total_file_systems": 0,
+      "encrypted_file_systems": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "fsx",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_fsx_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "file_systems": [
+      {
+       "id": "fs-2",
+       "type": "WINDOWS",
+       "encrypted": true,
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "id": "fs-1",
+       "type": "LUSTRE",
+       "encrypted": false,
+       "kms_key_id": "None"
+      },
+      {
+       "id": "fs-3",
+       "type": "ONTAP",
+       "encrypted": true,
+       "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      }
+     ],
+     "summary": {
+      "status": "enabled",
+      "total_file_systems": 3,
+      "encrypted_file_systems": 2,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "fsx",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_fsx_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "file_systems": [
+      {
+       "id": null,
+       "type": "unknown",
+       "encrypted": false,
+       "kms_key_id": "None"
+      },
+      {
+       "id": "",
+       "type": "",
+       "encrypted": true,
+       "kms_key_id": ""
+      },
+      {
+       "id": "literal",
+       "type": "LUSTRE",
+       "encrypted": false,
+       "kms_key_id": "None"
+      }
+     ],
+     "summary": {
+      "status": "enabled",
+      "total_file_systems": 3,
+      "encrypted_file_systems": 1,
+      "encryption_percentage": 33
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "fsx",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_fsx_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "file_systems": [],
+     "summary": {
+      "status": "enabled",
+      "total_file_systems": 0,
+      "encrypted_file_systems": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws fsx describe-file-systems (list) failed: An error occurred (AccessDenied) when calling the DescribeFileSystems operation: User is not authorized to perform this action"
+  },
+  "requests": [
+   [
+    "fsx",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_fsx_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "file_systems": [],
+     "summary": {
+      "status": "enabled",
+      "total_file_systems": 0,
+      "encrypted_file_systems": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws fsx describe-file-systems (list) failed: An error occurred (ThrottlingException) when calling the DescribeFileSystems operation: example message"
+  },
+  "requests": [
+   [
+    "fsx",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_fsx_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "file_systems": [],
+     "summary": {
+      "status": "not-enabled",
+      "total_file_systems": 0,
+      "encrypted_file_systems": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "fsx",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_fsx_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "file_systems": [],
+     "summary": {
+      "status": "not-enabled",
+      "total_file_systems": 0,
+      "encrypted_file_systems": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "fsx",
+    "describe_file_systems",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

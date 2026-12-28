@@ -1,0 +1,692 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "app",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/app",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "ENABLED",
+      "kms_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+     },
+     {
+      "name": "raw",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/raw",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "DISABLED",
+      "kms_key_arn": "None"
+     },
+     {
+      "name": "owned",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/owned",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "ENABLED",
+      "kms_key_arn": "None"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "app"
+    }
+   ],
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "owned"
+    }
+   ],
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "raw"
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "three_pages": {
+  "exit": 0,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "app",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/app",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "ENABLED",
+      "kms_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+     },
+     {
+      "name": "a",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/a",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "DISABLED",
+      "kms_key_arn": "None"
+     },
+     {
+      "name": "b",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/b",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "DISABLED",
+      "kms_key_arn": "None"
+     },
+     {
+      "name": "raw",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/raw",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "DISABLED",
+      "kms_key_arn": "None"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "a"
+    }
+   ],
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "app"
+    }
+   ],
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "b"
+    }
+   ],
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "raw"
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "ExclusiveStartDeliveryStreamName": "app",
+     "Limit": 10000
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "ExclusiveStartDeliveryStreamName": "b",
+     "Limit": 10000
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "more_without_names": {
+  "exit": 0,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "more_without_names_later": {
+  "exit": 0,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "app",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/app",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "ENABLED",
+      "kms_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "app"
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "ExclusiveStartDeliveryStreamName": "app",
+     "Limit": 10000
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": null,
+      "arn": null,
+      "delivery_stream_type": null,
+      "encryption_status": "DISABLED",
+      "kms_key_arn": "None"
+     },
+     {
+      "name": "blank",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/blank",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "",
+      "kms_key_arn": ""
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "bare"
+    }
+   ],
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "blank"
+    }
+   ],
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "nothing"
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stream_denied": {
+  "exit": 1,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "app",
+      "arn": "arn:aws-us-gov:firehose:us-gov-west-1:111122223333:deliverystream/app",
+      "delivery_stream_type": "DirectPut",
+      "encryption_status": "ENABLED",
+      "kms_key_arn": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws firehose describe-delivery-stream (locked) failed"
+  },
+  "requests": [
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "app"
+    }
+   ],
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "locked"
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stream_deleted": {
+  "exit": 1,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws firehose describe-delivery-stream (gone) failed"
+  },
+  "requests": [
+   [
+    "firehose",
+    "describe_delivery_stream",
+    "us-gov-west-1",
+    {
+     "DeliveryStreamName": "gone"
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws firehose list-delivery-streams (list) failed"
+  },
+  "requests": [
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws firehose list-delivery-streams (list) failed"
+  },
+  "requests": [
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "ExclusiveStartDeliveryStreamName": "app",
+     "Limit": 10000
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "status": "NOT_ENABLED",
+      "detail": "Firehose is not in use for this account/region (not subscribed/enabled)"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_second_page": {
+  "exit": 0,
+  "files": {
+   "aws_firehose_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "status": "NOT_ENABLED",
+      "detail": "Firehose is not in use for this account/region (not subscribed/enabled)"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "ExclusiveStartDeliveryStreamName": "app",
+     "Limit": 10000
+    }
+   ],
+   [
+    "firehose",
+    "list_delivery_streams",
+    "us-gov-west-1",
+    {
+     "Limit": 10000
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

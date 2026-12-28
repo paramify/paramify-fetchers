@@ -1,0 +1,333 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_neptune_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "neptune",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "neptune"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_neptune_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "neptune",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "neptune"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_neptune_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "zeta",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:zeta",
+      "type": "neptune_cluster",
+      "encrypted": true,
+      "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "engine": "neptune"
+     },
+     {
+      "name": "alpha",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:alpha",
+      "type": "neptune_cluster",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "engine": "neptune"
+     },
+     {
+      "name": "graph-é",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:graph-é",
+      "type": "neptune_cluster",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "engine": "neptune"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "neptune",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "neptune"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_neptune_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": null,
+      "arn": "None",
+      "type": "neptune_cluster",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "engine": "None"
+     },
+     {
+      "name": "",
+      "arn": "",
+      "type": "neptune_cluster",
+      "encrypted": false,
+      "kms_key_id": "",
+      "engine": ""
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "neptune",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "neptune"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_neptune_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws neptune describe-db-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "neptune",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "neptune"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_subscribed": {
+  "exit": 1,
+  "files": {
+   "aws_neptune_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws neptune describe-db-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "neptune",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "neptune"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_neptune_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws neptune describe-db-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "neptune",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "neptune"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

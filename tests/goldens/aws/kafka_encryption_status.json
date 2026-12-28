@@ -1,0 +1,566 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [
+      {
+       "name": "tls",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/tls",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "TLS",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "name": "serverless",
+       "arn": "arn:s",
+       "cluster_type": "SERVERLESS",
+       "state": "ACTIVE",
+       "kafka_version": "SERVERLESS",
+       "encryption_in_transit_client_broker": "TLS",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": "AWS_MANAGED"
+      },
+      {
+       "name": "mixed",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/mixed",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "TLS_PLAINTEXT",
+       "encryption_in_transit_in_cluster": false,
+       "encryption_at_rest_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "name": "plain é",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/plain é",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "PLAINTEXT",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      }
+     ],
+     "summary": {
+      "total_clusters": 4,
+      "encrypted_clusters": 2,
+      "encryption_percentage": 50
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "two_of_three": {
+  "exit": 0,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [
+      {
+       "name": "a",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/a",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "TLS",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "name": "serverless",
+       "arn": "arn:s",
+       "cluster_type": "SERVERLESS",
+       "state": "ACTIVE",
+       "kafka_version": "SERVERLESS",
+       "encryption_in_transit_client_broker": "TLS",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": "AWS_MANAGED"
+      },
+      {
+       "name": "bare",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/bare",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "PLAINTEXT",
+       "encryption_in_transit_in_cluster": false,
+       "encryption_at_rest_kms_key_id": "None"
+      }
+     ],
+     "summary": {
+      "total_clusters": 3,
+      "encrypted_clusters": 2,
+      "encryption_percentage": 66
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [
+      {
+       "name": "",
+       "arn": "",
+       "cluster_type": "UNKNOWN",
+       "state": "",
+       "kafka_version": "",
+       "encryption_in_transit_client_broker": "PLAINTEXT",
+       "encryption_in_transit_in_cluster": false,
+       "encryption_at_rest_kms_key_id": "None"
+      },
+      {
+       "name": "",
+       "arn": "",
+       "cluster_type": "SERVERLESS",
+       "state": "",
+       "kafka_version": "SERVERLESS",
+       "encryption_in_transit_client_broker": "TLS",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": "AWS_MANAGED"
+      },
+      {
+       "name": "",
+       "arn": "",
+       "cluster_type": "PROVISIONED",
+       "state": "",
+       "kafka_version": "",
+       "encryption_in_transit_client_broker": "PLAINTEXT",
+       "encryption_in_transit_in_cluster": false,
+       "encryption_at_rest_kms_key_id": "None"
+      },
+      {
+       "name": "",
+       "arn": "",
+       "cluster_type": "",
+       "state": "",
+       "kafka_version": "",
+       "encryption_in_transit_client_broker": "PLAINTEXT",
+       "encryption_in_transit_in_cluster": false,
+       "encryption_at_rest_kms_key_id": "None"
+      },
+      {
+       "name": "no-type",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/no-type",
+       "cluster_type": "OTHER",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "TLS",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "name": "no-key",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/no-key",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "TLS",
+       "encryption_in_transit_in_cluster": false,
+       "encryption_at_rest_kms_key_id": "None"
+      },
+      {
+       "name": "blank-key",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/blank-key",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "TLS",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": ""
+      },
+      {
+       "name": "literal-key",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/literal-key",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "TLS",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": "None"
+      },
+      {
+       "name": "at-rest-only",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/at-rest-only",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "PLAINTEXT",
+       "encryption_in_transit_in_cluster": false,
+       "encryption_at_rest_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      },
+      {
+       "name": "blank-broker",
+       "arn": "arn:aws-us-gov:kafka:us-gov-west-1:111122223333:cluster/blank-broker",
+       "cluster_type": "PROVISIONED",
+       "state": "ACTIVE",
+       "kafka_version": "3.6.0",
+       "encryption_in_transit_client_broker": "",
+       "encryption_in_transit_in_cluster": true,
+       "encryption_at_rest_kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
+      }
+     ],
+     "summary": {
+      "total_clusters": 10,
+      "encrypted_clusters": 2,
+      "encryption_percentage": 20
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws kafka list-clusters-v2 (list) failed"
+  },
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws kafka list-clusters-v2 (list) failed"
+  },
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0,
+      "status": "not_enabled"
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_no_identity": {
+  "exit": 0,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0,
+      "status": "not_enabled"
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_kafka_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "clusters": [],
+     "summary": {
+      "total_clusters": 0,
+      "encrypted_clusters": 0,
+      "encryption_percentage": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws kafka list-clusters-v2 (list) failed"
+  },
+  "requests": [
+   [
+    "kafka",
+    "list_clusters_v2",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

@@ -1,0 +1,1062 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_list": {
+  "exit": 0,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "j-2",
+      "name": "name é j-2",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-2",
+      "state": "RUNNING",
+      "security_configuration": "both",
+      "at_rest_encryption": true,
+      "in_transit_encryption": true
+     },
+     {
+      "id": "j-1",
+      "name": "name é j-1",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-1",
+      "state": "RUNNING",
+      "security_configuration": "neither",
+      "at_rest_encryption": false,
+      "in_transit_encryption": false
+     },
+     {
+      "id": "j-3",
+      "name": "name é j-3",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-3",
+      "state": "RUNNING",
+      "security_configuration": "",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     },
+     {
+      "id": "j-4",
+      "name": "name é j-4",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-4",
+      "state": "RUNNING",
+      "security_configuration": "both",
+      "at_rest_encryption": true,
+      "in_transit_encryption": true
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-1"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-2"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-3"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-4"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "both"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "neither"
+    }
+   ],
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "configuration_forms": {
+  "exit": 0,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "j-0",
+      "name": "name é j-0",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-0",
+      "state": "RUNNING",
+      "security_configuration": "c0",
+      "at_rest_encryption": true,
+      "in_transit_encryption": false
+     },
+     {
+      "id": "j-1",
+      "name": "name é j-1",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-1",
+      "state": "RUNNING",
+      "security_configuration": "c1",
+      "at_rest_encryption": false,
+      "in_transit_encryption": false
+     },
+     {
+      "id": "j-2",
+      "name": "name é j-2",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-2",
+      "state": "RUNNING",
+      "security_configuration": "c2",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     },
+     {
+      "id": "j-3",
+      "name": "name é j-3",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-3",
+      "state": "RUNNING",
+      "security_configuration": "c3",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     },
+     {
+      "id": "j-4",
+      "name": "name é j-4",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-4",
+      "state": "RUNNING",
+      "security_configuration": "c4",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     },
+     {
+      "id": "j-5",
+      "name": "name é j-5",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-5",
+      "state": "RUNNING",
+      "security_configuration": "c5",
+      "at_rest_encryption": false,
+      "in_transit_encryption": false
+     },
+     {
+      "id": "j-6",
+      "name": "name é j-6",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-6",
+      "state": "RUNNING",
+      "security_configuration": "c6",
+      "at_rest_encryption": false,
+      "in_transit_encryption": "yes"
+     },
+     {
+      "id": "j-7",
+      "name": "name é j-7",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-7",
+      "state": "RUNNING",
+      "security_configuration": "c7",
+      "at_rest_encryption": false,
+      "in_transit_encryption": false
+     },
+     {
+      "id": "j-8",
+      "name": "name é j-8",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-8",
+      "state": "RUNNING",
+      "security_configuration": "c8",
+      "at_rest_encryption": false,
+      "in_transit_encryption": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-0"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-1"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-2"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-3"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-4"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-5"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-6"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-7"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-8"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "c0"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "c1"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "c2"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "c3"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "c4"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "c5"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "c6"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "c7"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "c8"
+    }
+   ],
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_answers": {
+  "exit": 0,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "j-1",
+      "name": "unknown",
+      "arn": "unknown",
+      "state": "unknown",
+      "security_configuration": "",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     },
+     {
+      "id": "j-2",
+      "name": "name é j-2",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-2",
+      "state": "RUNNING",
+      "security_configuration": "blank",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-1"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-2"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "blank"
+    }
+   ],
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "j-1",
+      "name": "unknown",
+      "arn": "unknown",
+      "state": "unknown",
+      "security_configuration": "",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     },
+     {
+      "id": "j-2",
+      "name": "",
+      "arn": "",
+      "state": "unknown",
+      "security_configuration": "",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-1"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-2"
+    }
+   ],
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "cluster_denied": {
+  "exit": 1,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "j-2",
+      "name": "name é j-2",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-2",
+      "state": "RUNNING",
+      "security_configuration": "",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws emr describe-cluster (j-1) failed"
+  },
+  "requests": [
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-1"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-2"
+    }
+   ],
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "configuration_denied": {
+  "exit": 1,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "j-1",
+      "name": "name é j-1",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-1",
+      "state": "RUNNING",
+      "security_configuration": "locked",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     },
+     {
+      "id": "j-2",
+      "name": "name é j-2",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-2",
+      "state": "RUNNING",
+      "security_configuration": "locked",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     },
+     {
+      "id": "j-3",
+      "name": "name é j-3",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-3",
+      "state": "RUNNING",
+      "security_configuration": "open",
+      "at_rest_encryption": false,
+      "in_transit_encryption": true
+     },
+     {
+      "id": "j-4",
+      "name": "name é j-4",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-4",
+      "state": "RUNNING",
+      "security_configuration": "locked",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     },
+     {
+      "id": "j-5",
+      "name": "name é j-5",
+      "arn": "arn:aws-us-gov:elasticmapreduce:us-gov-west-1:111122223333:cluster/j-5",
+      "state": "RUNNING",
+      "security_configuration": "locked",
+      "at_rest_encryption": null,
+      "in_transit_encryption": null
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws emr describe-security-configuration (locked) failed; aws emr describe-security-configuration (locked) failed; aws emr describe-security-configuration (locked) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-1"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-2"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-3"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-4"
+    }
+   ],
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-5"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "locked"
+    }
+   ],
+   [
+    "emr",
+    "describe_security_configuration",
+    "us-gov-west-1",
+    {
+     "Name": "open"
+    }
+   ],
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws emr list-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws emr list-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use": {
+  "exit": 0,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "service": "emr",
+      "status": "not_enabled"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "cluster_not_found": {
+  "exit": 1,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws emr describe-cluster (j-1) failed"
+  },
+  "requests": [
+   [
+    "emr",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "ClusterId": "j-1"
+    }
+   ],
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_emr_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "service": "emr",
+      "status": "not_enabled"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "emr",
+    "list_clusters",
+    "us-gov-west-1",
+    {
+     "ClusterStates": [
+      "STARTING",
+      "BOOTSTRAPPING",
+      "RUNNING",
+      "WAITING",
+      "TERMINATING"
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
