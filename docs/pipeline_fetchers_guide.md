@@ -142,6 +142,7 @@ in the same change.
 | `qualys-host-id` | The Qualys host ID (`HOST/ID` in the host list), a number unique in one Qualys subscription. A Qualys VMDR finding carries the same ID in the `Host ID` column of `qualys_vmdr_vulnerability_findings` | `qualys_host_inventory` |
 | `tenable-asset-uuid` | The Tenable asset UUID (`asset.uuid`), a stable identifier assigned by Tenable VM to each asset. It is the `asset_uuid` column of `tenable_vuln_export` | `tenable_vuln_export` |
 | `qualys-webapp-id` | The Qualys WAS web application ID (`webApp.id` on each finding), a number unique in one Qualys subscription. No inventory fetcher reads web applications yet | `qualys_was_findings` (scan report, `ServiceResponse.data.Finding.webApp.id`) |
+| `splunk-asset-id` | The `unique_asset_id` that the Splunk search returns. A finding carries the same value in the `asset_id` column of `splunk_vulnerability_report` | `splunk_inventory`, `splunk_vulnerability_report` |
 | `hostname` | The host's name | no fetcher yet |
 
 ---

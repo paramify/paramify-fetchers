@@ -18,10 +18,12 @@ from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
 from textual.widgets import Button, Input, Static
 
 from framework import api, patterns
 from framework.contract import ManifestEntry
+from framework.envgen import EnvNameError
 from framework.issue_reports import CLOSE_AFTER_RUN, CLOSE_NEVER
 from framework.runner.manifest_loader import entry_keys
 from framework.tui import kinds, palette, render
@@ -70,7 +72,11 @@ class _ValueButton(Button):
     Textual's Button repaints when its label changes but does not lay itself out
     again, so a `width: auto` button kept the width of the label it was first
     laid out with: "—" became "t" for tate.mccauley until the window was resized.
+    The value comes from the manifest, so it shows as written, not as markup.
     """
+
+    def validate_label(self, label: Any) -> Content:
+        return Content(label) if isinstance(label, str) else super().validate_label(label)
 
     def watch_label(self) -> None:
         self.refresh(layout=True)
@@ -258,6 +264,9 @@ class ManifestPanel(ButtonRowNav, Vertical):
             self._config_view = {}
         try:
             self._env_vars = api.generate_env(self.app.root_path, self._manifest, found=discovered)["variables"]
+        except EnvNameError as exc:  # the manifest's own mistake: shown under the table with its others
+            self._env_vars = []
+            self._errors = [*self._errors, str(exc)]
         except Exception:  # an unreadable .env must not kill the UI either
             self._env_vars = []
         self._paint_env_button()
@@ -284,7 +293,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
                 f"{cset}/{ctot}" if ctot else "—",
                 str(ntargets) if fanout else "—",
                 status,
-                render.destination_cell(d, self._config_view.get(ekey)) if d else "—",
+                render.destination_cell(d, self._config_view.get(ekey), e.get("targets")) if d else "—",
                 key=ekey,
             )
             row_keys.append(ekey)
