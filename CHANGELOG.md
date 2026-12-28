@@ -71,7 +71,9 @@ schemas and the `paramify` CLI — not the internal code.
   fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
 - **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
   organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
-  monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent.
+  monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
+  and the ones on changed settings, pipelines, exclusion filters, archives being written to and monitors also fail when
+  there are none to check.
   Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
   [Datadog README](fetchers/datadog/README.md#validators) lists them by fetcher.
 - **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
