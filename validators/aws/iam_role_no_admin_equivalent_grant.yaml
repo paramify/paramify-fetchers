@@ -13,9 +13,10 @@ statement: >-
 
 # Counts violations; iam_role_policy_actions_present is its integrity partner.
 # The second alternative reads one statement object, in any key order: the repeated group steps
-# over nested braces (a Condition, a ${variable}). Its last lookahead leaves out the permissions
-# boundary, which the fetcher writes before AttachedPolicies and which grants nothing.
-regex: '"Action":\s*(?:"[*?:]+"|\[[^\]]*"[*?:]+")|\{(?=(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*"Effect":\s*"Allow")(?=(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*"NotAction":)(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*"(?:NotResource":|Resource":\s*(?:\[[^\]]*)?"\*+")(?!(?:(?!"RoleName").)*"AttachedPolicies":)'
+# over three levels of nested braces (a Condition, its operator, a ${variable} in its value).
+# Its last lookahead leaves out the permissions boundary, which the fetcher writes before
+# AttachedPolicies and which grants nothing.
+regex: '"Action":\s*(?:"[*?:]+"|\[[^\]]*"[*?:]+")|\{(?=(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*"Effect":\s*"Allow")(?=(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*"NotAction":)(?:[^{}]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*"(?:NotResource":|Resource":\s*(?:\[[^\]]*)?"\*+")(?!(?:(?!"RoleName").)*"AttachedPolicies":)'
 rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
