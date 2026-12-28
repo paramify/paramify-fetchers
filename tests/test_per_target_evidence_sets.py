@@ -114,12 +114,17 @@ def test_loader_accepts_a_per_target_set(tmp_path):
     assert f.evidence_set.per_target
 
 
+def test_loader_accepts_a_per_target_set_on_an_inventory(tmp_path):
+    f = discover_fetchers(_write(tmp_path, kind="inventory", pipeline={
+        "type": "inventory", "id_scheme": "qualys-host-id"}))["sn_x"]
+    assert f.evidence_set.per_target and f.is_pipeline
+
+
 @pytest.mark.parametrize("over, message", [
     ({"supports_targets": False}, "supports_targets"),
     ({"evidence_set": {"reference_id": "EVD-X-{region}", "name": "X"}}, "region"),
     ({"evidence_set": {"reference_id": "EVD-X-{name}", "name": "X {label}"}}, "label"),
     ({"evidence_set": {"reference_id": "EVD-X-{title}", "name": "X"}}, "required target field"),
-    ({"kind": "inventory", "pipeline": {"type": "inventory", "id_scheme": "qualys-host-id"}}, "a pipeline reads one set"),
 ])
 def test_loader_refuses_a_per_target_set_it_cannot_always_fill(tmp_path, over, message):
     with pytest.raises(ValueError, match=message):

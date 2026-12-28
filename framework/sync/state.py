@@ -7,6 +7,7 @@ one run from running at once.
 
 from __future__ import annotations
 
+import errno
 import json
 import logging
 import os
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class RunLocked(RuntimeError):
-    """Another upload of this run holds the lock."""
+    """The run's lock is held by another upload, or cannot be opened safely."""
 
 
 class RunState:
@@ -73,7 +74,13 @@ class RunState:
             import fcntl
         except ImportError:
             raise RuntimeError("run locking needs a POSIX system (use WSL)") from None
-        fd = os.open(self.run_dir / UPLOAD_LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o644)
+        path = self.run_dir / UPLOAD_LOCK_FILE
+        try:
+            fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o644)
+        except OSError as exc:
+            if exc.errno != errno.ELOOP:
+                raise
+            raise RunLocked(f"{path} is a symlink; delete it and upload again") from None
         try:
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

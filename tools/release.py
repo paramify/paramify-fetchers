@@ -231,10 +231,15 @@ class GitHub:
         return proc.stdout
 
     def open_release_pr(self) -> Optional[dict]:
-        out = self._gh("pr", "list", "--head", BRANCH, "--state", "open",
-                       "--json", "number,url,title,body,isCrossRepository")
-        prs = [pr for pr in json.loads(out or "[]") if not pr.get("isCrossRepository")]  # a fork's release/next
-        return prs[0] if prs else None
+        # `gh pr list` cannot name the owner of the head branch, so forks' release/next
+        # branches would fill its page. gh fills in {owner} and {repo}.
+        out = self._gh("api", f"repos/{{owner}}/{{repo}}/pulls?state=open&base=main&head={{owner}}:{BRANCH}")
+        prs = [pr for pr in json.loads(out or "[]")
+               if (pr["head"]["repo"] or {}).get("full_name") == pr["base"]["repo"]["full_name"]]
+        if not prs:
+            return None
+        pr = prs[0]
+        return {"number": pr["number"], "url": pr["html_url"], "title": pr["title"], "body": pr["body"] or ""}
 
     def create_pr(self, title: str, body: str, reviewer: str) -> str:
         out = self._gh("pr", "create", "--base", "main", "--head", BRANCH, "--title", title, "--body", body,
