@@ -15,13 +15,39 @@ schemas and the `paramify` CLI — not the internal code.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
-  includes a `sort` that keeps 10,000 rows, a truncated subsearch and an index the token cannot search. They need only
-  the `search` capability. See [Pulling data from Splunk](docs/splunk_data_guide.md).
+  includes a `sort` that keeps 10,000 rows, a subsearch cut by its row or time limit and an index the token cannot
+  search. A query that writes, such as `outputlookup`, is refused. They need only the `search` capability. See [Pulling data from Splunk](docs/splunk_data_guide.md).
 - **Per-target destinations for pipeline fetchers.** An inventory fetcher can give each target its own evidence set. A
   target of an issue-report fetcher can set its own `assessment_id`, `assessment_name` and `close_cycle`, over the
   entry's. `paramify assessments select --target <name>` writes them. A target that fails keeps only its own assessment
-  open. An `assessment_id` or `close_cycle` override in the uploader config does not replace a value that a target set.
+  open. **Check your manifests:** `assessment_id`, `assessment_name` and `close_cycle` on a target had no effect before.
+  They now decide where the report goes and whether its cycle closes, also over an override in the uploader config.
 - **`paramify preset`** lists the evidence set of each target for an inventory with one set per target.
+- **`gitlab_merge_request_sast_results` 0.1.0: was each merged change scanned, and what did the scan find?**
+  One record per merged merge request (`EVD-GITLAB-MR-SAST`): the pipeline that ran at or before the merge, the SAST
+  and secret-detection jobs on it matched by a configurable job-name pattern, whether each finished before
+  `merged_at`, and how many findings it reported. GitLab expires job artifacts after 30 days, so the count comes from
+  `gl-sast-report.json` when it can be read and is otherwise parsed out of the analyzer's own summary line in the job
+  log; `findings_source` says which, or `unavailable` when neither could be read. The report is not always readable
+  even when it is there: the GitLab SAST template publishes it with `artifacts: access: developer`, so a Reporter
+  token that reads the project's pipelines, jobs and traces is refused that one file. Both that 403 and the 404 on an
+  expired artifact are ordinary rather than failed reads, so the log fallback runs and the run still succeeds;
+  `artifact_status` on each job records which it was and `summary.sast_reports_forbidden` counts the access gap, whose
+  only cost is `findings_by_severity`. GitLab's SAST template jobs run with
+  `allow_failure: true` and report `success` whatever they find, so `sast_passed` counts a successful job that allows
+  failure and reported findings as not passed, and reads null when that job's findings could not be read at all. An
+  unreadable merge request list writes `results: null`, not the empty list a project with no merged merge requests
+  writes, and a merge request whose pipelines could not be read leaves its own verdicts null. An instance that does
+  not answer at all is reported as `target_unreachable` rather than `partial_failure`, so an unreachable self-hosted
+  GitLab is triaged as the network problem it is. Only parsed counts are
+  written — no log text, token or finding detail. Supports project targets. Maps to KSI-CMT-VTD and KSI-CMT-LMC.
+  A report GitLab has already cleaned up reads `expired`, like a 404. `max_results` keeps the most recently merged, and
+  `summary.truncated` and `summary.merged_mrs_in_window` say when it left some out.
+- **`aws_ses_email_identities` 0.1.0: SES identity authentication and account sending posture.** Lists every SES
+  identity in a region and records verification, DKIM status and key length, and custom MAIL FROM, plus account sending,
+  production access, enforcement, and bounce and complaint suppression. If the identity list cannot be read, the
+  identity counts are null, not zero. `aws_discovery_beta` now lists SES email
+  identities (`ses_email_identity`) per region.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub
@@ -154,6 +180,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
+  targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
+  `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file
+  check works for each fetcher that names a target field in `output.path`, as `splunk_search_<name>.json`.
+- **An overwritten issue report is not uploaded.** When a later target writes over a report, the run drops the first
+  target's record, because the file holds other rows, and no cycle closes on that run.
 - **Splunk README: a step-by-step access guide.** `fetchers/splunk/README.md` now shows how to create the role, user and
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
@@ -179,6 +211,21 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`knowbe4_security_awareness_training`, `knowbe4_developer_specific_training`, `knowbe4_high_risk_training` and
+  `knowbe4_module_based_summary` 0.1.2 pace and retry their API calls.** The four run back to back and had no pacing or
+  retry, so one failed call ended paging early, kept a partial enrollment list and failed the run. They now request 500
+  rows per page, wait 250 ms before each call, retry 408, 429, 5xx and connection failures, and name the failed endpoint
+  and status. Campaign lists are read with `exclude_percentages=true`, because KnowBe4 otherwise returns at most 10
+  campaigns per call. This removes `completion_percentage` from the campaigns listed in `developer_campaigns` and
+  `role_specific_campaigns`; a validator that reads it needs updating.
+- **`okta_least_privilege` 0.3.1 writes the same evidence on every run.** The admins found in the System Log (admin
+  actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
+  differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
+  `detection_method` for a user seen for two. They are now added sorted by user id, then event type.
+- **`paramify env` checks variable names and keeps every note on one line.** A name under a platform's
+  `auth.passthrough_env` that isn't a valid environment variable name (letters, digits and `_`, not starting with a
+  digit) is now an error that says where it is, in the CLI and the TUI, and `.env` is not written. Titles, notes and
+  defaults are written on a single line without control characters. Output for valid manifests is unchanged.
 - **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
   created within the configured window cannot have been inactive for the full window. A successful read
   of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require
@@ -203,6 +250,12 @@ schemas and the `paramify` CLI — not the internal code.
   `k8s_eks_microservice_segmentation` 0.1.2, `k8s_eks_pod_inventory` 0.1.2, `k8s_kubectl_security` 0.2.1,
   `knowbe4_developer_specific_training` 0.1.1, `knowbe4_high_risk_training` 0.1.1, `knowbe4_module_based_summary` 0.1.1
   and `knowbe4_security_awareness_training` 0.1.1.
+- **A credential with stray whitespace or a line break stays out of logs, run metadata and evidence.** The runner now
+  masks a secret without the whitespace around it, on one line, in its escaped forms, and line by line when it has
+  long lines; values under 5 characters are still left alone. The GitLab, SentinelOne, Rippling, Splunk, Loki,
+  Alertmanager, Okta and Paramify fetchers and KnowBe4 discovery strip the token when they read it, so a token saved
+  with a final newline now works. When a request header is refused, they and the Paramify API client name the error
+  type and say to check the credential for a line break. Other error messages are unchanged.
 - **`gitlab_merge_request_summary`: a heading or a rule in a code block no longer ends a description section.** The
   section parser did not know code blocks. A shell comment such as `# restart the worker` between ```` ``` ```` or
   `~~~` fences read as a heading, so the section ended there and the text after the code block was lost, with
