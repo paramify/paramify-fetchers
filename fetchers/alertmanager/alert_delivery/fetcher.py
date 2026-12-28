@@ -27,7 +27,7 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 NAME = "alertmanager_alert_delivery"
 OUTPUT = "alertmanager_alert_delivery.json"
@@ -240,7 +240,7 @@ class AlertmanagerClient:
                 response = self.session.get(url, timeout=TIMEOUT, allow_redirects=False, headers=self.headers)
             except requests.RequestException as exc:
                 if attempt == MAX_RETRIES:
-                    return self._fail(operation, type(exc).__name__, str(exc), "target_unreachable")
+                    return self._fail(operation, type(exc).__name__, error_text(exc), "target_unreachable")
                 time.sleep(min(2 ** attempt, 30))
                 continue
             if response.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
@@ -326,7 +326,7 @@ def main() -> int:
         code = "bad_config"
     else:
         metadata["base_url"] = base_url.rstrip("/")
-        client = AlertmanagerClient(base_url, os.environ.get("ALERTMANAGER_TOKEN") or None)
+        client = AlertmanagerClient(base_url, os.environ.get("ALERTMANAGER_TOKEN", "").strip() or None)
         evidence = collect(client)
         metadata["api_failures"] = client.api_failures
         code = client.failure_codes[0] if client.failure_codes else None

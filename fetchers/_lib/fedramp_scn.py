@@ -16,38 +16,45 @@ SCHEMA_ID = "https://fedramp.gov/schemas/fedramp-significant-change-notification
 # --- marker + section detection -------------------------------------------------
 # A ticked task-list checkbox whose label mentions a significant change / SCN.
 # Tolerates -, *, +; [x] or [X]; hyphen, en dash or em dash; trailing instructions.
+#
+# These patterns read text of any length that any author can write, so each one must
+# take linear time: no two neighbouring parts may match the same characters, and a
+# failed match must not start again at each character of a run. Here, the indent stays
+# on its line and `(?=\S)` gives every space after the box to one `\s*`.
 MARKER_RE = re.compile(
-    r"^\s*[-*+]\s*\[[xX]\]\s*.*significant\s+change.*$", re.MULTILINE | re.IGNORECASE
+    r"^[^\S\n]*[-*+]\s*\[[xX]\]\s*(?=\S).*significant\s+change.*$", re.MULTILINE | re.IGNORECASE
 )
 # Same line UNticked — used only to tell "author saw the box and left it off"
 # apart from "the template isn't installed", which is a different conversation.
 UNTICKED_MARKER_RE = re.compile(
-    r"^\s*[-*+]\s*\[\s*\]\s*.*significant\s+change.*$", re.MULTILINE | re.IGNORECASE
+    r"^[^\S\n]*[-*+]\s*\[\s*\]\s*(?=\S).*significant\s+change.*$", re.MULTILINE | re.IGNORECASE
 )
 # The sibling checkbox: an explicit SCN-RTR "routine recurring, no notification"
 # declaration. Ticking it is a decision and belongs in the audit trail.
 ROUTINE_RECURRING_RE = re.compile(
-    r"^\s*[-*+]\s*\[[xX]\]\s*.*routine\s+recurring.*$", re.MULTILINE | re.IGNORECASE
+    r"^[^\S\n]*[-*+]\s*\[[xX]\]\s*(?=\S).*routine\s+recurring.*$", re.MULTILINE | re.IGNORECASE
 )
 EMERGENCY_RE = re.compile(
-    r"^\s*[-*+]\s*\[[xX]\]\s*.*emergency\s+change.*$", re.MULTILINE | re.IGNORECASE
+    r"^[^\S\n]*[-*+]\s*\[[xX]\]\s*(?=\S).*emergency\s+change.*$", re.MULTILINE | re.IGNORECASE
 )
 
-HEADING_RE = re.compile(r"^(?P<hashes>#{1,6})\s+(?P<title>.+?)\s*$")
+HEADING_RE = re.compile(r"^(?P<hashes>#{1,6})\s+(?P<title>\S(?:.*\S)?)\s*$")
 HR_RE = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,})\s*$")
-KV_RE = re.compile(r"^\s*\*\*(?P<key>[^*:]+?)\s*:?\s*\*\*\s*:?\s*(?P<value>.*)$")
-BULLET_RE = re.compile(r"^\s*[-*+]\s+(?P<item>.+?)\s*$")
-CHECKBOX_RE = re.compile(r"^\s*[-*+]\s*\[(?P<mark>[ xX])\]\s*(?P<label>.*?)\s*$")
-HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+KV_RE = re.compile(r"^\s*\*\*(?P<key>[^*:]+)(?::\s*)?\*\*\s*:?(?P<value>.*)$")
+BULLET_RE = re.compile(r"^\s*[-*+]\s+(?P<item>.+)$")
+CHECKBOX_RE = re.compile(r"^\s*[-*+]\s*\[(?P<mark>[ xX])\]\s*(?P<label>(?:.*\S)?)\s*$")
 CHECKBOX_LINE_RE = re.compile(r"^\s*[-*+]\s*\[[ xX]\]\s*")
 ISO_DATE_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 # Greedy on the URL so a link target containing parens — the CPO URI ends in
 # "(1).json" — survives extraction.
 MD_LINK_RE = re.compile(r"^\[[^\]]*\]\((?P<url>.+)\)$")
-MD_LINK_ANY_RE = re.compile(r"\[(?P<text>[^\]]*)\]\([^)]*(?:\([^)]*\)[^)]*)*\)")
+# A link, or the start of one. A start that is not a link matches too, up to where it
+# stops being one, so the search does not read the same text again (see link_text).
+MD_LINK_ANY_RE = re.compile(r"\[(?P<text>[^\]]*)(?:\](?P<target>\([^)]*\)?)?)?")
 BACKTICK_SPAN_RE = re.compile(r"`([^`]+)`")
 # `**[REQUIRED]**`, `**\[REQUIRED within planAndTimeline\]**` — annotation, not value.
-BOLD_BRACKET_TOKEN_RE = re.compile(r"\*\*\s*\\?\[[^\]]*\\?\]\s*\*\*")
+# Matches an unfinished one too, for the same reason (see drop_bold_brackets).
+BOLD_BRACKET_TOKEN_RE = re.compile(r"\*\*\s*\\?\[[^\]]*(?:\](?P<close>\s*\*\*)?)?")
 PARENTHETICAL_RE = re.compile(r"\((?:[^()]|\([^()]*\))*\)")
 BOLD_LABEL_RE = re.compile(r"\*\*[^*]*\*\*")
 # A line that is nothing but bold label(s) — `**Impact Analysis**`, `** SCN Details**`.
@@ -176,7 +183,7 @@ TEXT_FIELDS_WITH_LABEL_PREFIX = re.compile(r"^\s*(?:date|value|text)\s*:\s*", re
 # "N/A" in an optional field is noise a reviewer has to read past.
 PLACEHOLDER_RE = re.compile(
     r"""^(?:
-        n\s*/?\s*a | tbd | tba | none | todo | tbc | \?+ | -+ |
+        n\s*(?:/\s*)?a | tbd | tba | none | todo | tbc | \?+ | -+ |
         y{4}\s*-\s*m{2}\s*-\s*d{2} | mm/dd/yyyy | dd/mm/yyyy | hh:mm |
         [a-z]{2,5}-x+(?:-x+)? |
         [a-z]{2,5}-\?+ |
@@ -207,6 +214,18 @@ def normalize(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).split())
 
 
+def link_text(text: str) -> str:
+    """The text with each Markdown link reduced to its label."""
+    return MD_LINK_ANY_RE.sub(
+        lambda m: m.group("text") if (m.group("target") or "").endswith(")") else m.group(0), text
+    )
+
+
+def drop_bold_brackets(text: str) -> str:
+    """The text without its `**[REQUIRED]**` markers."""
+    return BOLD_BRACKET_TOKEN_RE.sub(lambda m: " " if m.group("close") else m.group(0), text)
+
+
 def normalize_heading(title: str) -> str:
     """Heading text -> HEADING_FIELD_MAP key.
 
@@ -214,12 +233,12 @@ def normalize_heading(title: str) -> str:
     **\\[REQUIRED\\]**`. That marker is presentation; the field name is what is
     left once it comes off.
     """
-    return normalize(BOLD_BRACKET_TOKEN_RE.sub(" ", title or ""))
+    return normalize(drop_bold_brackets(title or ""))
 
 
 def is_placeholder(value: str) -> bool:
     v = (value or "").strip().strip("`").strip("*").strip()
-    v = MD_LINK_ANY_RE.sub(r"\1", v).strip()
+    v = link_text(v).strip()
     if not v:
         return True
     return bool(PLACEHOLDER_RE.match(v))
@@ -230,7 +249,16 @@ def is_placeholder(value: str) -> bool:
 
 def strip_comments(text: str) -> str:
     """Drop HTML comments — in a template most of the instructions live in them."""
-    return HTML_COMMENT_RE.sub("", text or "")
+    text = text or ""
+    kept: List[str] = []
+    pos = 0
+    while (start := text.find("<!--", pos)) != -1:
+        end = text.find("-->", start + 4)
+        if end == -1:
+            break  # never closed: it and the text after it are kept
+        kept.append(text[pos:start])
+        pos = end + 3
+    return "".join(kept) + text[pos:]
 
 
 def extract_section(
@@ -285,7 +313,10 @@ def clean_uri_value(value: str) -> str:
     return v.strip()
 
 
-URL_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9+.\-]*://[^\s`<>\"]+")
+# The lookbehind starts the search once per word, not at each of its letters.
+URL_RE = re.compile(
+    r"(?<![a-zA-Z0-9+.\-])[0-9+.\-]*(?P<url>[a-zA-Z][a-zA-Z0-9+.\-]*://[^\s`<>\"]+)"
+)
 
 
 def extract_uri(body: str) -> Optional[str]:
@@ -305,7 +336,7 @@ def extract_uri(body: str) -> Optional[str]:
             return unwrapped
     m = URL_RE.search(text)
     if m:
-        return m.group(0).rstrip("`)>\"',.")
+        return m.group("url").rstrip("`)>\"',.")
     return None
 
 
@@ -384,7 +415,7 @@ def parse_milestones(body: str) -> Tuple[List[Dict[str, Any]], List[str]]:
         text = text.replace("`", " ").strip()
         text = text.strip("()[]").strip()
         text = re.sub(r"^[\s\-–—:•|]+", "", text)
-        text = re.sub(r"[\s\-–—:|]+$", "", text).strip()
+        text = re.sub(r"(?<![\s\-–—:|])[\s\-–—:|]+$", "", text).strip()
         text = " ".join(text.split())
 
         if not text and not target_date:
@@ -412,9 +443,9 @@ def ticked_labels(body: str) -> List[str]:
     for line in (body or "").splitlines():
         m = CHECKBOX_RE.match(line)
         if m and m.group("mark").lower() == "x":
-            label = MD_LINK_ANY_RE.sub(r"\1", m.group("label"))
+            label = link_text(m.group("label"))
             label = label.replace("*", "").strip()
-            label = re.sub(r"^[\s\-–—]+|[\s\-–—]+$", "", label)
+            label = re.sub(r"^[\s\-–—]+|(?<![\s\-–—])[\s\-–—]+$", "", label)
             if label:
                 out.append(label)
     return out
@@ -434,7 +465,7 @@ def strip_annotations(text: str) -> str:
     spans = BACKTICK_SPAN_RE.findall(t)
     if spans:
         return " ".join(s.strip() for s in spans).strip()
-    t = BOLD_BRACKET_TOKEN_RE.sub(" ", t)
+    t = drop_bold_brackets(t)
     t = PARENTHETICAL_RE.sub(" ", t)
     t = BOLD_LABEL_RE.sub(" ", t)
     t = t.replace("*", " ")
@@ -718,10 +749,10 @@ def _borrow_by_marker(description: str, field: str) -> Tuple[Optional[str], Opti
             continue
         level = len(h.group("hashes"))
         body: List[str] = []
-        for nxt in lines[i + 1:]:
-            if HEADING_RE.match(nxt.strip()) or HR_RE.match(nxt.strip()):
+        for j in range(i + 1, len(lines)):
+            if HEADING_RE.match(lines[j].strip()) or HR_RE.match(lines[j].strip()):
                 break
-            body.append(nxt)
+            body.append(lines[j])
         text = clean_body("\n".join(body))
         if text and not is_placeholder(text):
             title = SCHEMA_MARKER_RE.sub("", h.group("title")).strip()
@@ -809,7 +840,11 @@ def validate_scn(validator: Draft202012Validator, scn: Dict[str, Any]) -> List[s
     # is not here. Check it ourselves rather than let a bare string through.
     uri = scn.get("certificationPackageOverviewUri")
     if isinstance(uri, str):
-        parsed = urlparse(uri)
-        if not parsed.scheme or not parsed.netloc:
+        try:
+            parsed = urlparse(uri)
+            absolute = bool(parsed.scheme and parsed.netloc)
+        except ValueError:  # such as an unbalanced bracket in the host
+            absolute = False
+        if not absolute:
             errors.append("certificationPackageOverviewUri: not an absolute URI")
     return errors
