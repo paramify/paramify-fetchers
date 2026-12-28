@@ -10,7 +10,6 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
-import gcp_common  # noqa: E402
 from gcp_common import (  # noqa: E402
     CLOUD_PLATFORM_SCOPE,
     Collector,
@@ -18,6 +17,7 @@ from gcp_common import (  # noqa: E402
     build_payload,
     credentials,
     dig,
+    execute,
     first,
     list_all,
     not_found,
@@ -35,6 +35,8 @@ logger = logging.getLogger("gcp_identity_platform_configuration")
 SCOPES = [CLOUD_PLATFORM_SCOPE]
 
 MFA_ON = ("ENABLED", "MANDATORY")
+# What the API answers for a project where the API is enabled and Identity Platform was never set up.
+NO_CONFIGURATION = "CONFIGURATION_NOT_FOUND"
 TENANT_PAGE_SIZE = 1000  # the documented cap; the default is 20
 
 
@@ -54,7 +56,8 @@ def mfa_facts(mfa: dict | None) -> dict:
     totp_states = [first(p, "state") for p in first(mfa, "providerConfigs") or []]
     states = [state, *totp_states]
     enforcement = "enforced" if "MANDATORY" in states else "optional" if "ENABLED" in states else "off"
-    totp_on = any(s in MFA_ON or (s is None and state in MFA_ON) for s in totp_states)
+    unset = (None, "MFA_STATE_UNSPECIFIED")
+    totp_on = any(s in MFA_ON or (s in unset and state in MFA_ON) for s in totp_states)
     return {
         "mfa_state": state,
         "mfa_enforcement": enforcement,
@@ -292,19 +295,25 @@ def _bad_request(exc: BaseException) -> bool:
 
 
 def collect_providers(resources, parent: str, label: str, collector: Collector) -> list[dict] | None:
-    """The built-in, SAML and OIDC provider configs under a project or tenant, or None when any of the three lists failed."""
+    """The built-in, SAML and OIDC provider configs under a project or tenant, or None when any of the three lists failed.
+
+    A provider belongs to the tenant whose list returned it, whatever form its own name takes.
+    """
     found: list[dict] = []
+    tenant = tenant_id_of(parent)
+    owner = {"scope": "tenant" if tenant else "project", "tenant_id": tenant}
     for collection, items_key, to_record in (
         ("defaultSupportedIdpConfigs", "defaultSupportedIdpConfigs", default_idp_record),
         ("inboundSamlConfigs", "inboundSamlConfigs", saml_record),
         ("oauthIdpConfigs", "oauthIdpConfigs", oidc_record),
     ):
         api = getattr(resources, collection)()
-        scope = "tenants." if "/tenants/" in parent else ""
+        scope = "tenants." if tenant else ""
         records = collector.guard(
             f"identitytoolkit.projects.{scope}{collection}.list{label}",
             lambda api=api, items_key=items_key, to_record=to_record: [
-                to_record(c) for c in list_all(lambda token: api.list(parent=parent, pageToken=token), items_key)],
+                {**to_record(c), **owner}
+                for c in list_all(lambda token: api.list(parent=parent, pageToken=token), items_key)],
         )
         if records is None:
             return None
@@ -325,12 +334,13 @@ def collect(project, creds, collector: Collector) -> dict:
 
     def no_configuration(exc: BaseException) -> bool:
         answers["disabled"] = service_disabled(exc)
-        answers["absent"] = not answers["disabled"] and not_found(exc)
+        # Only this answer: another 404 (a project that does not exist) says nothing about Identity Platform being unused.
+        answers["absent"] = not answers["disabled"] and not_found(exc) and NO_CONFIGURATION in str(exc)
         return answers["disabled"] or answers["absent"]
 
     raw = collector.guard(
         "identitytoolkit.projects.getConfig",
-        lambda: projects.getConfig(name=f"projects/{project}/config").execute(num_retries=gcp_common.API_RETRIES),
+        lambda: execute(projects.getConfig(name=f"projects/{project}/config")),
         tolerate=no_configuration,
     )
     if raw is None:
@@ -360,7 +370,11 @@ def collect(project, creds, collector: Collector) -> dict:
 
     tenants = []
     for tenant in sorted(raw_tenants, key=lambda t: t.get("name") or ""):
-        own = collect_providers(projects.tenants(), tenant.get("name"), f" ({basename(tenant.get('name'))})", collector)
+        if tenant.get("name"):
+            own = collect_providers(projects.tenants(), tenant["name"], f" ({basename(tenant['name'])})", collector)
+        else:
+            collector.record("identitytoolkit.projects.tenants.list", RuntimeError("a tenant came back with no name"))
+            own = None
         out["tenant_providers"] += own or []
         tenants.append(tenant_record(tenant, own))
     out["tenants"] = tenants
@@ -384,7 +398,8 @@ def main() -> int:
     found = {"api_readable": False, "configured": None, "config": None, "providers": None, "tenants": None,
              "tenant_providers": []}
     if project and creds is not None:
-        found = collect(project, creds, collector)
+        # Guarded as a whole too: an answer of a shape the record functions do not expect fails the run instead of ending it.
+        found = collector.guard("identitytoolkit (read the answers)", lambda: collect(project, creds, collector), default=found)
     elif not project:
         collector.record(
             "resolve_project",

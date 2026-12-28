@@ -570,3 +570,64 @@ def test_a_single_tenant_project_lists_no_tenants_and_makes_no_tenant_calls(gcp_
     assert not [m for m in gcp_fake.method_ids if ".tenants." in m and m != "identitytoolkit.projects.tenants.list"]
     assert evidence["summary"]["tenants_readable"] is True and "skipped_calls" not in evidence["metadata"]
     gcp_fake.assert_clean()
+
+
+# --- review r4 ---
+
+def test_a_tenant_provider_belongs_to_the_tenant_that_was_asked_whatever_its_name_says(gcp_fake, monkeypatch, tmp_path):
+    # If a tenant's list names its configs without the tenant part (or with the project number), the provider must
+    # still count for that tenant: here it is a built-in provider, which is not federated sign-in.
+    short_name = {"name": "projects/123456789012/defaultSupportedIdpConfigs/google.com", "enabled": True}
+    gcp_fake.on(r"/tenants/acme-1a2b/defaultSupportedIdpConfigs\?", {"defaultSupportedIdpConfigs": [short_name]})
+    _routes(gcp_fake, config=HARDENED_CONFIG, project_default={},
+            tenants=({"tenants": [{"name": "projects/123456789012/tenants/acme-1a2b"}]},))
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    google = next(p for p in evidence["results"]["identity_providers"] if p["provider_id"] == "google.com")
+    assert (google["scope"], google["tenant_id"]) == ("tenant", "acme-1a2b")
+    tenant = evidence["results"]["tenants"][0]
+    assert tenant["enabled_default_identity_providers"] == ["google.com"]
+    assert tenant["enabled_saml_providers"] == ["saml.acme-piv"] and tenant["enabled_oidc_providers"] == ["oidc.acme"]
+    summary = evidence["summary"]
+    assert summary["non_federated_sign_in_methods"] == ["google.com"]
+    assert summary["tenants_with_default_identity_providers"] == ["acme-1a2b"]
+    assert summary["enabled_default_identity_providers"] == [], "it is the tenant's provider, not the project's"
+    assert summary["only_federated_sign_in"] is False
+    assert summary["enabled_saml_providers"] == ["saml.workforce"] and summary["saml_providers_enabled"] == 2
+
+
+def test_only_the_no_configuration_answer_reads_as_not_configured(gcp_fake, monkeypatch, tmp_path):
+    # Another 404 (a project id that does not exist, a wrong path) says nothing about Identity Platform being unused.
+    gcp_fake.on(r"/config", ApiError(404, "Requested entity was not found.", grpc_status="NOT_FOUND"))
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and "identitytoolkit.projects.getConfig" in status["error"]
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["identitytoolkit.projects.getConfig"]
+    assert "skipped_calls" not in evidence["metadata"] and len(gcp_fake.calls) == 1
+    summary = evidence["summary"]
+    assert (summary["identity_platform_api_readable"], summary["identity_platform_configured"]) == (False, None)
+
+
+def test_a_tenant_without_a_name_fails_its_own_calls_and_not_the_run(gcp_fake, monkeypatch, tmp_path):
+    _routes(gcp_fake, config=HARDENED_CONFIG, project_default={}, tenants=({"tenants": [{"displayName": "nameless"}]},))
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None
+    assert evidence["results"]["tenants"][0]["providers_readable"] is False
+    assert evidence["summary"]["only_federated_sign_in"] is None
+
+
+def test_an_unspecified_factor_state_follows_the_top_level_state():
+    spelled_out = fetcher.mfa_facts({"state": "ENABLED", "providerConfigs": [{"state": "MFA_STATE_UNSPECIFIED", "totpProviderConfig": {}}]})
+    left_out = fetcher.mfa_facts({"state": "ENABLED", "providerConfigs": [{"totpProviderConfig": {}}]})
+    assert spelled_out["mfa_totp_enabled"] is True and left_out["mfa_totp_enabled"] is True
+    assert fetcher.mfa_facts({"state": "DISABLED", "providerConfigs": [{"state": "MFA_STATE_UNSPECIFIED"}]})["mfa_totp_enabled"] is False
+    unspecified = fetcher.mfa_facts({"state": "STATE_UNSPECIFIED", "enabledProviders": ["PHONE_SMS"]})
+    assert (unspecified["mfa_enforcement"], unspecified["mfa_sms_enabled"]) == ("off", False)
+
+
+def test_an_answer_of_the_wrong_shape_fails_the_run_and_still_writes_evidence(gcp_fake, monkeypatch, tmp_path):
+    gcp_fake.on(r"/projects/proj-a/config\?", {**HARDENED_CONFIG, "blockingFunctions": {"triggers": ["not", "a", "map"]}})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None and evidence is not None
+    assert evidence["metadata"]["partial_failure"] is True and evidence["results"]["project_config"] is None
+    summary = evidence["summary"]
+    assert summary["identity_platform_configured"] is None and summary["only_federated_sign_in"] is None

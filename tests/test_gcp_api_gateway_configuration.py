@@ -725,3 +725,243 @@ def test_a_gateway_serving_a_config_the_lists_did_not_return_is_still_analyzed(g
     assert [c["resource_name"] for c in evidence["results"]["api_configs"]] == [CONFIG_V2]
     assert evidence["results"]["api_configs"][0]["analyzed"] is True and evidence["summary"]["total_apis"] == 0
     gcp_fake.assert_clean()
+
+
+# --- review r4: documents that must never read as protected, and documents that must never crash the run ---
+
+JWT_AND_KEY = ("securityDefinitions: {jwt: {type: oauth2, flow: implicit, authorizationUrl: '', x-google-issuer: iss, "
+               "x-google-jwks_uri: 'https://k'}, key: {type: apiKey, name: key, in: query}}\n")
+
+
+def _one(document: str):
+    return analyzed(config(CONFIG_V2, document))
+
+
+def test_an_api_key_definition_the_gateway_ignores_is_not_a_credential():
+    # Google reads an API key only as query key, query api_key or header x-api-key; another definition is ignored.
+    document = """
+swagger: "2.0"
+securityDefinitions:
+  query_key: {type: apiKey, name: key, in: query}
+  query_api_key: {type: apiKey, name: api_key, in: query}
+  header_key: {type: apiKey, name: X-API-Key, in: header}
+  bearer_as_key: {type: apiKey, name: Authorization, in: header}
+  cookie_key: {type: apiKey, name: session, in: cookie}
+  key_in_header: {type: apiKey, name: key, in: header}
+  issuer_on_key: {type: apiKey, name: Authorization, in: header, x-google-issuer: iss}
+paths:
+  /a: {get: {security: [{query_key: []}]}}
+  /b: {get: {security: [{query_api_key: []}]}}
+  /c: {get: {security: [{header_key: []}]}}
+  /d: {get: {security: [{bearer_as_key: []}]}}
+  /e: {get: {security: [{cookie_key: []}]}}
+  /f: {get: {security: [{key_in_header: []}]}}
+  /g: {get: {security: [{issuer_on_key: []}]}}
+"""
+    record, operations, _backends = _one(document)
+    kinds = {d["name"]: d["kind"] for d in record["security_definitions"]}
+    assert kinds == {
+        "query_key": "api_key", "query_api_key": "api_key", "header_key": "api_key",
+        "bearer_as_key": "api_key_unsupported_location", "cookie_key": "api_key_unsupported_location",
+        "key_in_header": "api_key_unsupported_location", "issuer_on_key": "api_key_unsupported_location",
+    }
+    ignored = next(d for d in record["security_definitions"] if d["name"] == "bearer_as_key")
+    assert (ignored["api_key_location"], ignored["api_key_parameter"]) == ("header", "Authorization")
+    assert {o["path"]: o["requires_credential"] for o in operations} == {
+        "/a": True, "/b": True, "/c": True, "/d": False, "/e": False, "/f": False, "/g": False}
+    assert record["operations_without_credential"] == 4 and record["every_call_requires_credential"] is False
+
+
+def test_an_issuer_that_is_not_text_does_not_make_a_jwt_definition():
+    for issuer in ("[x]", "{a: b}", "' '", "true"):
+        record, operations, _b = _one(
+            f"swagger: '2.0'\nsecurityDefinitions: {{j: {{type: oauth2, x-google-issuer: {issuer}}}}}\n"
+            "security: [{j: []}]\npaths: {/a: {get: {}}}\n")
+        assert record["security_definitions"][0]["kind"] == "other", issuer
+        assert operations[0]["requires_credential"] is False, issuer
+
+
+def test_alternatives_that_mix_an_api_key_with_none_are_not_counted_as_requiring_a_credential():
+    # Google: an OR of requirements is supported with an API key only if every alternative includes one.
+    kinds = {"key": "api_key", "jwt": "jwt", "jwt2": "jwt"}
+    mixed = fetcher.security_verdict([{"key": []}, {"jwt": []}], kinds)
+    assert (mixed["requires_credential"], mixed["unsupported_alternatives"]) == (False, True)
+    assert mixed["api_key_alone_accepted"] is False and mixed["requires_jwt"] is False
+    partly = fetcher.security_verdict([{"key": [], "jwt": []}, {"jwt": []}], kinds)
+    assert (partly["requires_credential"], partly["unsupported_alternatives"]) == (False, True)
+    for supported in ([{"key": []}], [{"jwt": []}, {"jwt2": []}], [{"key": [], "jwt": []}],
+                      [{"key": [], "jwt": []}, {"key": []}]):
+        verdict = fetcher.security_verdict(supported, kinds)
+        assert (verdict["requires_credential"], verdict["unsupported_alternatives"]) == (True, False), supported
+    optional = fetcher.security_verdict([{"key": []}, {}], kinds)
+    assert (optional["requires_credential"], optional["unsupported_alternatives"]) == (False, False)
+
+
+def test_a_document_with_a_duplicate_key_is_not_analyzed():
+    reason = "the document has a duplicate key, so which value applies cannot be told"
+    closed_last = "swagger: '2.0'\n" + JWT_AND_KEY + "paths:\n  /a:\n    get:\n      security: []\n      security: [{jwt: []}]\n"
+    record, operations, _b = _one(closed_last)
+    assert (record["analyzed"], record["not_analyzed_reason"], operations) == (False, reason, [])
+    assert record["every_call_requires_credential"] is None
+    same_path_twice = "swagger: '2.0'\n" + JWT_AND_KEY + "paths:\n  /a:\n    get: {security: []}\n  \"/a\":\n    get: {security: [{jwt: []}]}\n"
+    assert _one(same_path_twice)[0]["not_analyzed_reason"] == reason
+    as_json = ('{"swagger":"2.0","securityDefinitions":{"k":{"type":"apiKey","name":"key","in":"query"}},'
+               '"paths":{"/a":{"get":{"security":[],"security":[{"k":[]}]}}}}')
+    assert _one(as_json)[0]["not_analyzed_reason"] == reason
+    # A merge key that an explicit key overrides is not a duplicate, and an alias used twice is not one either.
+    merged = ("swagger: '2.0'\n" + JWT_AND_KEY + "x-common: &c {security: [{jwt: []}], operationId: shared}\n"
+              "paths:\n  /a:\n    get:\n      <<: *c\n      operationId: a\n  /b:\n    get: *c\n")
+    record, operations, _b = _one(merged)
+    assert record["analyzed"] is True and [o["operation_id"] for o in operations] == ["a", "shared"]
+    assert [o["requires_credential"] for o in operations] == [True, True]
+
+
+def test_a_path_item_key_that_may_be_an_operation_is_never_skipped():
+    secure = "swagger: '2.0'\n" + JWT_AND_KEY + "security: [{jwt: []}]\n"
+    reason = "a path item has a key that is not a known HTTP method or setting, so it may hold an operation that was not read"
+    for key in ("GET", "Post", "query", "additionalOperations", "connect"):
+        record, operations, _b = _one(secure + f"paths:\n  /a:\n    {key}: {{security: []}}\n    post: {{}}\n")
+        assert (record["analyzed"], record["not_analyzed_reason"], operations) == (False, reason, []), key
+        assert record["every_call_requires_credential"] is None
+    for value in ("", "[]", "7"):
+        record, _o, _b = _one(secure + f"paths:\n  /a:\n    get: {value}\n    post: {{}}\n")
+        assert record["not_analyzed_reason"] == "an operation is not a mapping", value
+    # Settings and vendor extensions at path level, and a vendor extension beside the paths, are not operations.
+    plain = secure + ("paths:\n  x-note: 7\n  x-group: {get: {security: []}}\n  /a:\n    parameters: [{name: q, in: query, type: string}]\n"
+                      "    summary: s\n    description: d\n    servers: []\n    x-ext: {get: {security: []}}\n    get: {}\n    trace: {}\n")
+    record, operations, _b = _one(plain)
+    assert record["analyzed"] is True and [(o["method"], o["path"]) for o in operations] == [("GET", "/a"), ("TRACE", "/a")]
+    assert record["every_call_requires_credential"] is True
+
+
+def _alias_bomb(levels: int = 6) -> str:
+    """Aliases that expand to ten million items wherever one is written out: enough to fail the size check below,
+    small enough not to take the test machine down if this ever regresses. Three more levels need gigabytes."""
+    lines = ["a0: &a0 [x,x,x,x,x,x,x,x,x,x]"]
+    lines += [f"a{i}: &a{i} [{','.join(['*a%d' % (i - 1)] * 10)}]" for i in range(1, levels + 1)]
+    return "\n".join(lines) + "\n"
+
+
+def test_only_text_and_numbers_are_copied_from_a_document_so_an_alias_bomb_cannot_reach_the_evidence():
+    # Google allows 200 alias nodes in a document; these 60 already expand a million times over.
+    bomb = _alias_bomb()
+    document = "swagger: '2.0'\n" + bomb + """
+basePath: *a6
+x-google-allow: *a6
+x-google-endpoints: [{name: n, allowCors: *a6}]
+x-google-backend: {address: "https://b.run.app", jwt_audience: *a6, protocol: *a6, disable_auth: *a6}
+securityDefinitions:
+  k: {type: apiKey, name: *a6, in: *a6}
+  j:
+    type: oauth2
+    x-google-issuer: iss
+    x-google-jwks_uri: *a6
+    x-google-audiences: *a6
+    x-google-jwt-locations: [{header: *a6, value_prefix: *a6}, {query: token, value_prefix: *a6}]
+  t: {type: *a6, x-google-issuer: *a6}
+security: [{j: []}]
+paths:
+  /a:
+    get: {operationId: *a6}
+    post: {operationId: 7, x-google-backend: {address: *a6}}
+"""
+    record, operations, backends = _one(document)
+    assert record["analyzed"] is True
+    dumped = json.dumps([record, operations, backends])  # would need gigabytes if the bomb were copied
+    assert len(dumped) < 10_000
+    assert [o["operation_id"] for o in operations] == [None, "7"]
+    assert record["documents"][0]["base_path"] is None and record["allows_undeclared_paths"] is False
+    definitions = {d["name"]: d for d in record["security_definitions"]}
+    assert definitions["k"]["kind"] == "api_key_unsupported_location" and definitions["k"]["api_key_parameter"] is None
+    assert definitions["j"]["jwt_jwks_uri"] is None and definitions["j"]["jwt_audiences"] == []
+    assert definitions["j"]["jwt_locations"] == ["query:token"]
+    assert definitions["t"]["type"] is None and definitions["t"]["kind"] == "other"
+    assert backends[0]["jwt_audiences"] == [] and backends[0]["protocols"] == []
+    assert backends[0]["gateway_identity_token_disabled"] is False
+
+    version_bomb, _o, _b = _one(bomb + "swagger: *a6\npaths: {}\n")
+    assert version_bomb["not_analyzed_reason"] == "the document is not OpenAPI 2.0 or 3.x"
+    circular, operations, _b = _one("swagger: '2.0'\nx: &x [*x]\npaths: {/a: {get: {operationId: *x}}}\n")
+    assert json.dumps([circular, operations]) and operations[0]["operation_id"] is None
+
+    mapping_where_text_belongs, operations, _b = _one(
+        f"swagger: '2.0'\nbasePath: {{note: {SECRET}}}\npaths: {{/a: {{get: {{operationId: {{note: {SECRET}}}}}}}}}\n")
+    assert SECRET not in json.dumps([mapping_where_text_belongs, operations])
+
+
+def test_a_key_set_address_is_stored_without_user_info_and_query_string():
+    # For a symmetric key the JWKS URI points to a file that holds the key; a signed URL carries its signature in the query.
+    document = f"""
+swagger: "2.0"
+securityDefinitions:
+  j: {{type: oauth2, x-google-issuer: iss, x-google-jwks_uri: "https://user:{SECRET}@storage.example/keys.json?X-Goog-Signature={SECRET}"}}
+security: [{{j: []}}]
+paths: {{/a: {{get: {{}}}}}}
+"""
+    record, operations, backends = _one(document)
+    assert record["security_definitions"][0]["jwt_jwks_uri"] == "https://storage.example/keys.json"
+    assert SECRET not in json.dumps([record, operations, backends])
+    v3 = f"""
+openapi: 3.0.4
+components:
+  securitySchemes:
+    j: {{type: oauth2, x-google-auth: {{issuer: iss, jwksUri: "https://storage.example/keys.json?sig={SECRET}"}}}}
+paths: {{}}
+"""
+    record, _o, _b = _one(v3)
+    assert record["security_definitions"][0]["jwt_jwks_uri"] == "https://storage.example/keys.json"
+    assert SECRET not in json.dumps(record)
+
+
+def test_api_config_names_match_when_one_holds_the_project_number_and_the_other_its_id():
+    same = fetcher.same_api_config
+    by_id = "projects/proj-a/locations/global/apis/orders/configs/v2"
+    by_number = "projects/123456789012/locations/global/apis/orders/configs/v2"
+    assert same(by_id, by_id) and same(by_id, by_number) and same(by_number, by_id)
+    assert not same(by_id, "projects/proj-b/locations/global/apis/orders/configs/v2")
+    assert not same(by_number, "projects/999/locations/global/apis/orders/configs/v2")
+    assert not same(by_id, "projects/123456789012/locations/global/apis/orders/configs/v1")
+    assert not same(by_id, "projects/123456789012/locations/global/apis/other/configs/v2")
+    assert not same(None, None) and not same(by_id, None) and not same("", "")
+
+
+def test_a_gateway_that_names_its_config_by_project_number_still_marks_it_in_use(gcp_fake, monkeypatch, tmp_path):
+    by_number = CONFIG_V2.replace("projects/proj-a/", "projects/123456789012/")
+    gateway = {**GATEWAY_EAST, "apiConfig": by_number}
+    gcp_fake.on(r"/projects/123456789012/locations/global/apis/orders/configs/v2\?", config(CONFIG_V2, SECURE))
+    gcp_fake.on(r"/apis/orders/configs\?", {"apiConfigs": [basic(FULL_V2), basic(FULL_V1)]})
+    gcp_fake.on(r"/locations/global/apis\?", {"apis": [API_ORDERS]})
+    gcp_fake.on(r"/locations/-/gateways\?", {"gateways": [gateway]})
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    configs = {c["resource_name"]: c for c in evidence["results"]["api_configs"]}
+    assert list(configs) == [CONFIG_V1, CONFIG_V2]  # the served config is listed once, not once for each spelling
+    assert configs[CONFIG_V2]["in_use"] is True and configs[CONFIG_V2]["analyzed"] is True
+    assert configs[CONFIG_V2]["gateways"] == [GATEWAY_EAST["name"]]
+    summary = evidence["summary"]
+    assert (summary["total_api_configs"], summary["api_configs_in_use"], summary["api_configs_analyzed"]) == (2, 1, 1)
+    assert (summary["every_call_requires_credential"], summary["every_backend_uses_https"]) == (True, True)
+    gcp_fake.assert_clean()
+
+
+def test_a_served_config_that_fails_to_read_by_number_keeps_the_listed_record(gcp_fake, monkeypatch, tmp_path):
+    by_number = CONFIG_V2.replace("projects/proj-a/", "projects/123456789012/")
+    gcp_fake.on(r"/projects/123456789012/locations/global/apis/orders/configs/v2\?", permission_denied("apigateway.apiconfigs.get"))
+    gcp_fake.on(r"/apis/orders/configs\?", {"apiConfigs": [basic(FULL_V2)]})
+    gcp_fake.on(r"/locations/global/apis\?", {"apis": [API_ORDERS]})
+    gcp_fake.on(r"/locations/-/gateways\?", {"gateways": [{**GATEWAY_EAST, "apiConfig": by_number}]})
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1
+    assert [(c["resource_name"], c["in_use"], c["analyzed"]) for c in evidence["results"]["api_configs"]] == [(CONFIG_V2, True, False)]
+    assert evidence["summary"]["api_configs_not_analyzed"] == [CONFIG_V2]
+    assert evidence["summary"]["every_call_requires_credential"] is None
+
+
+def test_an_answer_of_the_wrong_shape_fails_the_run_and_still_writes_evidence(gcp_fake, monkeypatch, tmp_path):
+    gcp_fake.on(r"/locations/global/apis\?", {"apis": []})
+    gcp_fake.on(r"/locations/-/gateways\?", {"gateways": [{**GATEWAY_EAST, "name": 7}]})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None and evidence is not None
+    assert evidence["metadata"]["partial_failure"] is True and evidence["results"]["gateways"] == []
+    assert evidence["summary"]["api_gateway_api_readable"] is False
+    assert evidence["summary"]["every_call_requires_credential"] is None

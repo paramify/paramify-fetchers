@@ -255,6 +255,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "proxies_with_authz_policy": 1,
         "proxies_without_policy": 0,
         "proxies_with_tls_inspection_policy": 1,
+        "proxies_without_enforced_rules": 0,
         "total_gateway_security_policies": 2,
         "attached_gateway_security_policies": 1,
         "total_authz_policies": 1,
@@ -447,13 +448,28 @@ def test_a_list_that_reports_unreachable_locations_is_a_failure(gcp_fake, monkey
 
 
 def test_a_proxy_whose_policy_api_is_off_says_the_policies_were_not_read(gcp_fake, monkeypatch, tmp_path):
-    route_gateways(gcp_fake)
+    # No proxy names a gateway security policy, so a Network Security API that is not enabled is believable.
+    gcp_fake.on(SERVICES + r"\?", LOCATIONS)
+    gcp_fake.on(SERVICES + r"/us-central1/gateways", {"gateways": [BARE_PROXY]})
+    gcp_fake.on(SERVICES + r"/[a-z0-9-]+/gateways", {})
     gcp_fake.on(SECURITY, service_disabled("networksecurity.googleapis.com"))
     code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
     assert (code, status) == (0, None)
-    assert evidence["summary"]["policies_readable"] is False and evidence["summary"]["total_proxies"] == 2
+    assert evidence["summary"]["policies_readable"] is False and evidence["summary"]["total_proxies"] == 1
     assert [s["operation"] for s in evidence["metadata"]["skipped_calls"]] == [
         "networksecurity.projects.locations.gatewaySecurityPolicies.list"]
+
+
+def test_a_policy_api_that_is_off_while_a_proxy_names_a_policy_fails_the_run(gcp_fake, monkeypatch, tmp_path):
+    # The policy a proxy names lives in that API: its rules exist and are enforced, and they were not read.
+    route_gateways(gcp_fake)
+    gcp_fake.on(SECURITY, service_disabled("networksecurity.googleapis.com"))
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None
+    assert "skipped_calls" not in evidence["metadata"]
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == [
+        "networksecurity.projects.locations.gatewaySecurityPolicies.list"]
+    assert evidence["summary"]["policies_readable"] is False and evidence["summary"]["enforced_allow_rules"] == 0
 
 
 def test_a_server_error_is_a_failure_not_an_empty_project(gcp_fake, monkeypatch, tmp_path):
@@ -461,3 +477,100 @@ def test_a_server_error_is_a_failure_not_an_empty_project(gcp_fake, monkeypatch,
     code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
     assert code == 1 and status["code"] == "target_unreachable"
     assert evidence["summary"]["secure_web_proxy_in_use"] is None
+
+
+# --- review r4 ---
+
+@pytest.mark.parametrize("expression", [
+    "true", "(true)", "1 == 1", "'a' == 'a'", "!false", "true || false", "2 > 1",
+    f"source.matchServiceAccount('{SA}') || true",
+    f"true || source.matchServiceAccount('{SA}')",
+    f"source.matchServiceAccount('{SA}') || 1 == 1",
+    f"source.matchServiceAccount('{SA}') || !false",
+    f"source.matchServiceAccount('{SA}') || !(1 == 2)",
+    f"source.matchServiceAccount('{SA}') || destination.port > 0",
+    f"source.matchServiceAccount('{SA}') || host().size() >= 0",
+    f"source.matchServiceAccount('{SA}')\n|| true",
+    f"true && source.matchServiceAccount('{SA}') || true",
+    f"!source.matchServiceAccount('{SA}')",
+    f"!(source.matchServiceAccount('{SA}') && false)",
+    f"source.matchServiceAccount('{SA}') == false",
+    f"source.matchServiceAccount('{SA}') != true",
+    f"source.matchServiceAccount('{SA}') ? true : true",
+    f"true ? true : source.matchServiceAccount('{SA}')",
+    f"[source.matchServiceAccount('{SA}'), true].exists(x, x)",
+    f"source.matchServiceAccount('{SA}') || !source.matchTag('tagValues/1')",
+    f"source.matchServiceAccount('{SA}') || inIpRange(source.ip, '0.0.0.0/0')",
+    f"source.matchServiceAccount('{SA}') || inIpRange(source.ip, '::/0')",
+    f"source.matchServiceAccount('{SA}') // || true",
+    "source.matchServiceAccount", "source", "",
+])
+def test_an_expression_that_can_match_without_an_identity_is_never_read_as_workload_identity(expression):
+    assert fetcher.source_match(expression)["source_restriction"] in ("none", "unparsed")
+    record = fetcher.rule_record(rule("egress", "r", expression))
+    assert record["source_restriction"] in ("none", "unparsed")
+
+
+def test_a_rule_belongs_to_the_policy_whose_list_returned_it(gcp_fake, monkeypatch, tmp_path):
+    # If rule names carry the project number while policy names carry the project id, an enforced catch-all allow
+    # rule must still be tied to its policy, or it drops out of every count.
+    by_number = [{**r, "name": r["name"].replace("projects/proj-a/", "projects/123456789012/")} for r in (RULE_ANY, RULE_SA)]
+    route_gateways(gcp_fake)
+    route_policies(gcp_fake, egress_rules=({"gatewaySecurityPolicyRules": by_number},))
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    egress = [r for r in evidence["results"]["rules"] if r["policy_resource_name"] == POLICY["name"]]
+    assert [r["name"] for r in egress] == ["allow-app", "allow-any"] and all(r["policy_attached"] for r in egress)
+    summary = evidence["summary"]
+    assert (summary["enforced_allow_rules"], summary["allow_rules_without_source_identity"]) == (2, 1)
+    assert summary["catch_all_allow_rules"] == 1 and summary["allow_rules_with_workload_identity"] == 1
+    policy = next(p for p in evidence["results"]["gateway_security_policies"] if p["name"] == "egress")
+    assert policy["rule_count"] == 2
+
+
+def test_a_policy_in_another_project_is_not_taken_for_the_local_one_of_the_same_name():
+    elsewhere = {**PROXY, "gatewaySecurityPolicy": POLICY["name"].replace("projects/proj-a/", "projects/other-proj/")}
+    gateways, policies, rules, _authz = records(gateways=(elsewhere,))
+    assert gateways[0]["gateway_security_policy_found"] is False and gateways[0]["tls_inspection_policy"] is None
+    assert not any(r["policy_attached"] for r in rules) and policies[0]["attached_gateways"] == []
+    summary = fetcher.summarize(gateways, policies, rules, [], [])
+    assert (summary["proxies_with_policy_not_found"], summary["enforced_rules"]) == (1, 0)
+    # The same policy named by project number, or as a full URL, is the local one.
+    for reference in (POLICY["name"].replace("projects/proj-a/", "projects/123456789012/"),
+                      "https://networksecurity.googleapis.com/v1/" + POLICY["name"]):
+        gateways, _p, rules, _a = records(gateways=({**PROXY, "gatewaySecurityPolicy": reference},))
+        assert gateways[0]["gateway_security_policy_found"] is True and sum(r["policy_attached"] for r in rules) == 6
+
+
+def test_an_authorization_rule_whose_source_names_nothing_counts_as_without_source():
+    def without_source(*rules):
+        return fetcher.authz_policy_record({"name": f"{CENTRAL}/authzPolicies/a", "action": "ALLOW", "httpRules": list(rules)})["rules_without_source"]
+
+    assert without_source({"from": {"sources": [{}]}}) == 1
+    assert without_source({"from": {"notSources": [{"ipBlocks": [{"prefix": "10.0.0.0", "length": 8}]}]}}) == 1
+    assert without_source({"to": {}}, {}) == 2
+    assert without_source({"from": {"sources": [{"resources": [{}]}]}}) == 1
+    assert without_source({"from": {"sources": [{"ipBlocks": [{"prefix": "0.0.0.0"}]}]}}) == 1, "a /0 block holds every address"
+    assert without_source({"from": {"sources": [{"resources": [{"iamServiceAccount": {"exact": SA}}]}]}}) == 0
+    assert without_source({"from": {"sources": [{"ipBlocks": [{"prefix": "10.0.0.0", "length": 8}]}]}}) == 0
+    assert without_source({"from": {"sources": [{"principals": [{"principal": {"exact": "spiffe://a"}}]}]}}) == 0
+
+
+def test_a_proxy_whose_policy_has_no_enabled_rule_is_counted():
+    gateways, policies, rules, authz = records(rules=(RULE_OFF, SPARE_RULE))
+    summary = fetcher.summarize(gateways, policies, rules, [], authz)
+    assert (summary["enforced_rules"], summary["disabled_rules"]) == (0, 1)
+    assert summary["proxies_without_enforced_rules"] == 1
+    gateways, policies, rules, authz = records()
+    assert fetcher.summarize(gateways, policies, rules, [], authz)["proxies_without_enforced_rules"] == 0
+    unread, policies, rules, authz = records(policies=(), rules=(), authz=(), policies_read=False)
+    assert fetcher.summarize(unread, policies, rules, [], authz, policies_readable=False)["proxies_without_enforced_rules"] == 0
+
+
+def test_an_answer_of_the_wrong_shape_fails_the_run_and_still_writes_evidence(gcp_fake, monkeypatch, tmp_path):
+    route_gateways(gcp_fake)
+    route_policies(gcp_fake, egress_rules=({"gatewaySecurityPolicyRules": [{**RULE_SA, "applicationMatcher": {"not": "text"}}]},))
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status is not None and evidence is not None
+    assert evidence["summary"]["policies_readable"] is False and evidence["results"]["rules"] == []
+    assert evidence["metadata"]["partial_failure"] is True

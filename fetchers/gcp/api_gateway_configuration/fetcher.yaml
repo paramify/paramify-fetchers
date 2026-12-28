@@ -46,7 +46,7 @@ evidence_set:
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/api_gateway_configuration/fetcher.py
 
     Shared code:
-    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, builds the API client, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, builds the API client, pages the list calls, records failed calls and writes the evidence file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
     Access: The apigateway.gateways.list, apigateway.apis.list, apigateway.apiconfigs.list and apigateway.apiconfigs.get permissions on the project, which the ApiGateway Viewer role (roles/apigateway.viewer) holds.
@@ -74,12 +74,12 @@ evidence_set:
 
     Was every API config in use analyzed?
     - api_configs_analyzed — Number of API configs in use whose OpenAPI 2.0 or 3.x documents were all read and understood
-    - api_configs_not_analyzed — List of the API configs in use that were not analyzed: a gRPC service definition, a document that is not OpenAPI 2.0 or 3.x or could not be parsed, or a config that could not be read; each config's not_analyzed_reason says which
+    - api_configs_not_analyzed — List of the API configs in use that were not analyzed: a gRPC service definition, a document that is not OpenAPI 2.0 or 3.x or could not be parsed, a document that writes one key twice, a path item key that is not a known HTTP method or setting, or a config that could not be read; each config's not_analyzed_reason says which
 
     Does every call need a credential?
     - total_operations — Number of operations (one path and one HTTP method) in the analyzed API configs
-    - operations_requiring_credential — Number of operations that require a credential: the operation's security requirement, or the document's when the operation sets none, has at least one alternative, and every alternative names an API key or a JWT security definition
-    - operations_without_credential — Number of operations that do not require a credential: no security requirement applies, it is empty, or one of its alternatives names no API key or JWT security definition
+    - operations_requiring_credential — Number of operations that require a credential: the operation's security requirement, or the document's when the operation sets none, has at least one alternative, every alternative names an API key or a JWT security definition, and either every alternative names an API key or none does. An API key definition counts only when it names a place Google reads the key from: the query parameter key or api_key, or the header x-api-key. A JWT definition is one that names a token issuer
+    - operations_without_credential — Number of operations that do not require a credential: no security requirement applies, it is empty, one of its alternatives names no API key or JWT security definition that counts, or only some of its alternatives name an API key, which Google does not support (the operation's unsupported_alternatives is then true)
     - operations_accepting_api_key_alone — Number of operations that require a credential and have an alternative that an API key satisfies without a JWT
     - api_configs_with_operations_without_credential — Number of analyzed API configs with at least one operation that does not require a credential
     - api_config_names_with_operations_without_credential — List of the analyzed API configs with at least one operation that does not require a credential

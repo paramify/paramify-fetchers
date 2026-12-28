@@ -38,10 +38,6 @@ SWP_GATEWAY_TYPE = "SECURE_WEB_GATEWAY"
 MAX_URL_LIST_ENTRIES = 500
 
 
-class ServiceUnavailable(RuntimeError):
-    """A list answered without some of its locations, so what it returned is not the whole list."""
-
-
 class _Unparsed(Exception):
     """The expression is outside the forms this fetcher reads."""
 
@@ -250,6 +246,24 @@ def _in_location(reference) -> str | None:
     return "/".join(parts[parts.index("locations"):]) if "locations" in parts else None
 
 
+def _project_of(reference) -> str | None:
+    parts = (relative_name(reference) or "").split("/")
+    return parts[1] if len(parts) > 1 and parts[0] == "projects" else None
+
+
+def same_resource(one, other) -> bool:
+    """True when two references name one resource: the same location, collection and id, in the same project.
+
+    The project parts are equal, or one is a project number and the other a project id, which Google uses for the
+    same project in different places. Two different ids, or two different numbers, are two projects.
+    """
+    tail = _in_location(one)
+    if tail is None or tail != _in_location(other):
+        return False
+    a, b = _project_of(one), _project_of(other)
+    return a == b or (bool(a) and bool(b) and a.isdigit() != b.isdigit())
+
+
 def gateway_record(gateway: dict) -> dict:
     name = first(gateway, "name")
     return {
@@ -282,7 +296,8 @@ def policy_record(policy: dict) -> dict:
     }
 
 
-def rule_record(rule: dict) -> dict:
+def rule_record(rule: dict, policy_name: str | None = None) -> dict:
+    """Normalize one rule. `policy_name` is the policy whose list returned it; without it the rule's own name is cut."""
     name = first(rule, "name")
     session = first(rule, "sessionMatcher")
     application = first(rule, "applicationMatcher")
@@ -291,7 +306,7 @@ def rule_record(rule: dict) -> dict:
     return {
         "name": basename(name),
         "resource_name": name,
-        "policy_resource_name": name.rsplit("/rules/", 1)[0] if name and "/rules/" in name else None,
+        "policy_resource_name": policy_name or (name.rsplit("/rules/", 1)[0] if name and "/rules/" in name else None),
         "location": location_of(name),
         # The API leaves out a number that is 0 and a flag that is false.
         "priority": first(rule, "priority") or 0,
@@ -333,6 +348,25 @@ def _string_matches(matches) -> list[str]:
     return found
 
 
+def _names_a_source(source: dict) -> bool:
+    """True when a request source holds a service account, a tag value, a certificate principal or an IP block
+    narrower than /0. An empty source, and a block of length 0, match every caller."""
+    resources = source.get("resources") or []
+    return bool(
+        any(res.get("iamServiceAccount") or (res.get("tagValueIdSet") or {}).get("ids") for res in resources)
+        or source.get("principals")
+        or any(block.get("length") for block in source.get("ipBlocks") or [])
+    )
+
+
+def _rule_names_its_source(rule: dict) -> bool:
+    """A rule matches when any of its sources or notSources matches, so every source must name something, and a
+    notSources entry (everyone but these) leaves the rule open to the rest."""
+    origin = rule.get("from") or {}
+    sources = origin.get("sources") or []
+    return bool(sources) and not origin.get("notSources") and all(_names_a_source(s) for s in sources)
+
+
 def authz_policy_record(policy: dict) -> dict:
     """An authorization policy: the other kind of policy a Secure Web Proxy gateway can be the target of."""
     name = first(policy, "name")
@@ -347,7 +381,7 @@ def authz_policy_record(policy: dict) -> dict:
         "policy_profile": first(policy, "policyProfile"),
         "targets": sorted(relative_name(t) for t in (first(policy, "target") or {}).get("resources") or [] if t),
         "rule_count": len(rules),
-        "rules_without_source": sum(1 for r in rules if not (r.get("from") or {}).get("sources")),
+        "rules_without_source": sum(1 for r in rules if not _rule_names_its_source(r)),
         "source_service_accounts": sorted(set(_string_matches(
             [res["iamServiceAccount"] for res in resources if res.get("iamServiceAccount")]))),
         "source_tag_value_ids": sorted(
@@ -362,15 +396,14 @@ def authz_policy_record(policy: dict) -> dict:
 
 def targeting(authz_policies: list[dict], gateways: list[dict]) -> list[dict]:
     """The authorization policies that name one of `gateways` as a target; the others guard load balancers."""
-    tails = {_in_location(g["resource_name"]) for g in gateways}
-    return [a for a in authz_policies if tails & {_in_location(t) for t in a["targets"]}]
+    return [a for a in authz_policies
+            if any(same_resource(t, g["resource_name"]) for t in a["targets"] for g in gateways)]
 
 
 def join_records(gateways: list[dict], policies: list[dict], rules: list[dict], authz_policies: list[dict],
                  *, policies_read: bool = True) -> None:
-    """Tie each gateway to its policies, in place. A policy is matched on its location and id, since one side
-    may name the project by number and the other by id."""
-    by_tail = {_in_location(p["resource_name"]): p for p in policies}
+    """Tie each gateway to its policies, in place. A policy is matched on its location and id, and on its project
+    unless one side names it by number and the other by id."""
     for policy in policies:
         policy["attached_gateways"] = []
         policy["rule_count"] = sum(1 for r in rules if r["policy_resource_name"] == policy["resource_name"])
@@ -378,12 +411,12 @@ def join_records(gateways: list[dict], policies: list[dict], rules: list[dict], 
         rule["policy_attached"] = False
     for gateway in gateways:
         reference = gateway["gateway_security_policy"]
-        policy = by_tail.get(_in_location(reference)) if reference else None
-        tail = _in_location(gateway["resource_name"])
+        policy = next((p for p in policies if same_resource(reference, p["resource_name"])), None)
         gateway["gateway_security_policy_found"] = None if not reference or not policies_read else policy is not None
         gateway["tls_inspection_policy"] = policy["tls_inspection_policy"] if policy else None
         gateway["authz_policies"] = sorted(
-            a["resource_name"] for a in authz_policies if tail in {_in_location(t) for t in a["targets"]}
+            a["resource_name"] for a in authz_policies
+            if any(same_resource(t, gateway["resource_name"]) for t in a["targets"])
         )
         if policy:
             policy["attached_gateways"].append(gateway["resource_name"])
@@ -401,6 +434,7 @@ def summarize(gateways: list[dict], policies: list[dict], rules: list[dict], url
     enforced = [r for r in rules if r.get("policy_attached") and r["enabled"]]
     allow = [r for r in enforced if r["action"] == "ALLOW"]
     in_use = None if gateways_readable is False else bool(gateways)
+    with_enabled_rule = {r["policy_resource_name"] for r in enforced}
     return {
         "network_services_api_readable": bool(gateways_readable),
         "policies_readable": policies_readable if gateways else None,
@@ -414,6 +448,8 @@ def summarize(gateways: list[dict], policies: list[dict], rules: list[dict], url
         "proxies_without_policy": sum(
             1 for g in gateways if not g["gateway_security_policy"] and not g.get("authz_policies")),
         "proxies_with_tls_inspection_policy": sum(1 for g in gateways if g.get("tls_inspection_policy")),
+        "proxies_without_enforced_rules": sum(
+            len(p.get("attached_gateways") or []) for p in policies if p["resource_name"] not in with_enabled_rule),
         "total_gateway_security_policies": len(policies),
         "attached_gateway_security_policies": sum(1 for p in policies if p.get("attached_gateways")),
         "enforced_rules": len(enforced),
@@ -439,21 +475,10 @@ def summarize(gateways: list[dict], policies: list[dict], rules: list[dict], url
 
 # --- collection ---
 
-class _Whole:
-    """A list request that refuses a page with unreachable locations, so a short list never reads as the whole one."""
-
-    def __init__(self, request):
-        self._request = request
-
-    def execute(self, **kwargs):
-        response = self._request.execute(**kwargs) or {}
-        if response.get("unreachable"):
-            raise ServiceUnavailable(f"the list left out unreachable locations: {sorted(response['unreachable'])}")
-        return response
-
-
 def _list(method, items_key: str, parent: str) -> list[dict]:
-    return list_all(lambda token: _Whole(method.list(parent=parent, pageToken=token)), items_key)
+    """Every item under `parent`. list_all raises when a page names locations it could not reach, so a short list
+    never reads as the whole one."""
+    return list_all(lambda token: method.list(parent=parent, pageToken=token), items_key)
 
 
 def collect_gateways(project, creds, collector: Collector) -> tuple[list[dict] | None, int, bool]:
@@ -480,8 +505,13 @@ def collect_gateways(project, creds, collector: Collector) -> tuple[list[dict] |
     return sorted(records, key=lambda g: g["resource_name"] or ""), len(ids), False
 
 
-def collect_policies(project, creds, locations: list[str], collector: Collector) -> dict | None:
-    """Policies, rules, URL lists and authorization policies of the locations that hold a proxy, or None when unread."""
+def collect_policies(project, creds, locations: list[str], collector: Collector, *,
+                     api_may_be_off: bool = True) -> dict | None:
+    """Policies, rules, URL lists and authorization policies of the locations that hold a proxy, or None when unread.
+
+    `api_may_be_off` is False when a proxy names a gateway security policy: that policy lives in the Network Security
+    API, so an answer that the API is not enabled is then a failure and not a finding.
+    """
     api = None
 
     def _service():
@@ -494,13 +524,14 @@ def collect_policies(project, creds, locations: list[str], collector: Collector)
                 for item in _list(getattr(_service(), collection)(), items_key, f"projects/{project}/locations/{loc}")]
 
     def _rules(policies):
-        return [rule for p in policies
+        # Each rule with the policy whose list returned it, whatever form its own name takes.
+        return [(p["name"], rule) for p in policies
                 for rule in _list(_service().gatewaySecurityPolicies().rules(), "gatewaySecurityPolicyRules", p["name"])]
 
     prefix = "networksecurity.projects.locations"
     raw_policies = collector.guard(f"{prefix}.gatewaySecurityPolicies.list",
                                    lambda: _each("gatewaySecurityPolicies", "gatewaySecurityPolicies"),
-                                   tolerate=service_disabled)
+                                   tolerate=service_disabled if api_may_be_off else None)
     if raw_policies is None:
         return None
     raw_rules = collector.guard(f"{prefix}.gatewaySecurityPolicies.rules.list", lambda: _rules(raw_policies))
@@ -512,13 +543,14 @@ def collect_policies(project, creds, locations: list[str], collector: Collector)
     def by_name(records):
         return sorted(records, key=lambda r: r["resource_name"] or "")
 
-    return {
+    # Guarded too: an answer of a shape the record functions do not expect fails the run instead of ending it.
+    return collector.guard(f"{prefix} (read the answers)", lambda: {
         "policies": by_name(policy_record(p) for p in raw_policies),
-        "rules": sorted((rule_record(r) for r in raw_rules),
+        "rules": sorted((rule_record(r, policy) for policy, r in raw_rules),
                         key=lambda r: (r["policy_resource_name"] or "", r["priority"], r["resource_name"] or "")),
         "url_lists": by_name(url_list_record(u) for u in raw_url_lists),
         "authz_policies": by_name(authz_policy_record(a) for a in raw_authz),
-    }
+    })
 
 
 def main() -> int:
@@ -541,7 +573,9 @@ def main() -> int:
     if project and creds is not None:
         gateways, locations_checked, api_off = collect_gateways(project, creds, collector)
         if gateways:
-            found = collect_policies(project, creds, sorted({g["location"] for g in gateways if g["location"]}), collector)
+            found = collect_policies(
+                project, creds, sorted({g["location"] for g in gateways if g["location"]}), collector,
+                api_may_be_off=not any(g["gateway_security_policy"] for g in gateways))
     elif not project:
         collector.record(
             "resolve_project",

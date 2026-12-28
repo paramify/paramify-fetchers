@@ -68,7 +68,7 @@ evidence_set:
 
     Could the configuration be read?
     - network_services_api_readable — True if the gateways of every location were listed; false if the Network Services API is not enabled on the project (the call is then listed under metadata.skipped_calls) or a call failed
-    - policies_readable — True if the policies, rules, URL lists and authorization policies were read; false if the Network Security API is not enabled or a call failed; null if the project has no proxy, so none were asked for
+    - policies_readable — True if the policies, rules, URL lists and authorization policies were read; false if the Network Security API is not enabled or a call failed, and every rule count below is then 0 because no rule was read; null if the project has no proxy, so none were asked for. A Network Security API that is not enabled is listed under metadata.skipped_calls when no proxy names a gateway security policy, and fails the run when one does
     - locations_checked — Number of locations whose gateways were listed
 
     Is Secure Web Proxy in use?
@@ -77,11 +77,12 @@ evidence_set:
     - proxy_locations — List of the locations that hold a Secure Web Proxy gateway, each once
 
     Does each proxy have a policy?
-    - proxies_with_gateway_security_policy — Number of proxies that name a gateway security policy found in the same location of the project
-    - proxies_with_policy_not_found — Number of proxies that name a gateway security policy the project does not hold in that location
+    - proxies_with_gateway_security_policy — Number of proxies that name a gateway security policy found in the same location of the same project
+    - proxies_with_policy_not_found — Number of proxies that name a gateway security policy the project does not hold in that location, which includes a policy of another project
     - proxies_with_authz_policy — Number of proxies that an authorization policy names as a target
     - proxies_without_policy — Number of proxies that name no gateway security policy and that no authorization policy targets
     - proxies_with_tls_inspection_policy — Number of proxies whose gateway security policy names a TLS inspection policy
+    - proxies_without_enforced_rules — Number of proxies whose gateway security policy was found and has no enabled rule, so that policy lets no request out
     - total_gateway_security_policies — Number of gateway security policies in the locations that hold a proxy
     - attached_gateway_security_policies — Number of gateway security policies that at least one proxy uses
     - total_authz_policies — Number of authorization policies that name a proxy as a target
@@ -98,10 +99,10 @@ evidence_set:
     - allow_rules_with_ip_range_only — Number of enforced allow rules whose source_restriction is ip_range: every way to match names a source, and at least one names only a source IP range
     - allow_rules_without_source_identity — Number of enforced allow rules whose source_restriction is none: some way to match names no service account, secure tag or source IP range (a range ending in /0 counts as none)
     - allow_rules_unparsed — Number of enforced allow rules whose session matcher is not one of the documented forms, so the source it matches is not known
-    - catch_all_allow_rules — Number of enforced allow rules whose session matcher is the single word true and that have no application matcher, so they let every request out
+    - catch_all_allow_rules — Number of enforced allow rules whose session matcher is the single word true and that have no application matcher, so they let every request out; a rule that matches everything in another way, such as 1 == 1, is counted under allow_rules_without_source_identity only
     - source_service_accounts — List of the service accounts that enforced allow rules name, each once
     - source_secure_tags — List of the secure tag values that enforced allow rules name, each once
-    - authz_allow_rules_without_source — Number of rules that name no source, in authorization policies with action ALLOW that target a proxy
+    - authz_allow_rules_without_source — Number of rules that do not name their source, in authorization policies with action ALLOW that target a proxy; a rule names its source when it has sources and no notSources, and each source holds a service account, a tag value, a certificate principal or an IP block narrower than /0
 
     Which destinations do the URL lists hold?
     - total_url_lists — Number of URL lists in the locations that hold a proxy

@@ -16,7 +16,6 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
-import gcp_common  # noqa: E402
 from gcp_common import (  # noqa: E402
     CLOUD_PLATFORM_SCOPE,
     Collector,
@@ -24,7 +23,9 @@ from gcp_common import (  # noqa: E402
     build_payload,
     credentials,
     dig,
+    execute,
     first,
+    list_all,
     resolve_project,
     rest_service,
     sanitize_for_filename,
@@ -39,15 +40,44 @@ logger = logging.getLogger("gcp_api_gateway_configuration")
 SCOPES = [CLOUD_PLATFORM_SCOPE]
 
 HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
+# The keys of a path item that hold a setting and not an operation; a key that starts with x- is an extension.
+PATH_ITEM_SETTINGS = ("parameters", "summary", "description", "servers")
 # The credential kinds API Gateway checks before a call reaches a backend.
 ENFORCED_KINDS = ("api_key", "jwt")
+# Where Google reads an API key (in, name). It ignores an API key definition that names another place.
+API_KEY_PLACES = (("query", "key"), ("query", "api_key"), ("header", "x-api-key"))
 NOT_IN_USE = "no gateway serves this API config"
+DUPLICATE_KEY = "the document has a duplicate key, so which value applies cannot be told"
 _SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*)://")
-_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+_MERGE_TAG = "tag:yaml.org,2002:merge"
 
 
 class NotAnalyzed(Exception):
     """A document this fetcher does not read; the message is the reason written to evidence."""
+
+
+class _UniqueKeyLoader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):
+    """The safe YAML loader, refusing a mapping that writes one key twice: parsers disagree on which value wins."""
+
+    def construct_mapping(self, node, deep=False):
+        if isinstance(node, yaml.MappingNode):
+            seen = set()
+            for key_node, _value in node.value:
+                if not isinstance(key_node, yaml.ScalarNode) or key_node.tag == _MERGE_TAG:
+                    continue
+                key = (key_node.tag, key_node.value)
+                if key in seen:
+                    raise NotAnalyzed(DUPLICATE_KEY)
+                seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
+def _unique_pairs(pairs: list) -> dict:
+    """A JSON object as a dict, refusing one that writes a key twice."""
+    found = dict(pairs)
+    if len(found) != len(pairs):
+        raise NotAnalyzed(DUPLICATE_KEY)
+    return found
 
 
 # --- pure transforms: resources ---
@@ -130,10 +160,10 @@ def parse_document(raw: bytes) -> dict:
         raise NotAnalyzed("the document is not UTF-8 text") from None
     try:
         # JSON first: YAML reads most JSON, but not all of it (a tab between tokens, for one).
-        document = json.loads(text)
+        document = json.loads(text, object_pairs_hook=_unique_pairs)
     except ValueError:
         try:
-            document = yaml.load(text, Loader=_YAML_LOADER)  # noqa: S506 — a safe loader
+            document = yaml.load(text, Loader=_UniqueKeyLoader)  # noqa: S506 — a safe loader
         except (ValueError, yaml.YAMLError, RecursionError) as exc:
             raise NotAnalyzed(f"the document could not be parsed ({type(exc).__name__})") from None
     if not isinstance(document, dict):
@@ -141,18 +171,29 @@ def parse_document(raw: bytes) -> dict:
     return document
 
 
+def _text(value) -> str | None:
+    """A document value as text when it is a string or a number, else None.
+
+    Only such values are copied to evidence. A mapping or a list where a name belongs is dropped: it could hold
+    anything, and a YAML alias can make it expand without end when it is written out.
+    """
+    if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+        return str(value)
+    return None
+
+
 def spec_version(document: dict) -> str | None:
     """`2.0` for a Swagger document, the `openapi` value for OpenAPI 3.x, else None."""
-    swagger = str(document.get("swagger") or "")
+    swagger = _text(document.get("swagger")) or ""
     if swagger.startswith("2"):
         return "2.0"
-    openapi = str(document.get("openapi") or "")
+    openapi = _text(document.get("openapi")) or ""
     return openapi if openapi.startswith("3.") else None
 
 
 def backend_address_parts(address) -> dict:
     """Scheme and address of a backend URL, without the user info and query string a URL can carry secrets in."""
-    text = str(address or "").strip()
+    text = (_text(address) or "").strip()
     match = _SCHEME.match(text)
     scheme = match.group(1).lower() if match else None
     rest = text[match.end():] if match else text
@@ -169,7 +210,7 @@ def backend_address_parts(address) -> dict:
 
 def _is_true(value) -> bool:
     """True for a YAML true and for the quoted "true" some documents carry."""
-    return value is True or str(value).strip().lower() == "true"
+    return value is True or (isinstance(value, str) and value.strip().lower() == "true")
 
 
 def _as_list(value) -> list:
@@ -184,14 +225,26 @@ def _jwt_locations(locations, prefix_key: str) -> list[str]:
     found = []
     for location in _as_list(locations):
         for where in ("header", "query"):
-            if isinstance(location, dict) and location.get(where):
-                prefix = location.get(prefix_key)
-                found.append(f"{where}:{location[where]}" + (f" (prefix {str(prefix).strip()})" if prefix else ""))
+            name = _text(_as_dict(location).get(where))
+            if name:
+                prefix = (_text(_as_dict(location).get(prefix_key)) or "").strip()
+                found.append(f"{where}:{name}" + (f" (prefix {prefix})" if prefix else ""))
     return sorted(found)
 
 
+def _api_key_is_read(location, parameter) -> bool:
+    """True when an API key definition names a place Google reads the key from. A header name matches in any case."""
+    if location == "header":
+        parameter = (parameter or "").lower()
+    return (location, parameter) in API_KEY_PLACES
+
+
 def security_definitions(document: dict, version: str) -> list[dict]:
-    """Each security definition with the kind of credential it stands for: api_key, jwt, or other (not checked by the gateway)."""
+    """Each security definition with the kind of credential it stands for.
+
+    api_key and jwt are checked by the gateway. api_key_unsupported_location (an API key definition that names a
+    place Google does not read the key from, which Google ignores) and other are not.
+    """
     if version == "2.0":
         definitions = _as_dict(document.get("securityDefinitions"))
     else:
@@ -200,26 +253,32 @@ def security_definitions(document: dict, version: str) -> list[dict]:
     for name, raw in definitions.items():
         definition = _as_dict(raw)
         if version == "2.0":
-            issuer = definition.get("x-google-issuer")
+            issuer = _text(definition.get("x-google-issuer"))
             jwks_uri = definition.get("x-google-jwks_uri")
-            audiences = [a for a in str(definition.get("x-google-audiences") or "").split(",") if a]
+            audiences = [a for a in (_text(definition.get("x-google-audiences")) or "").split(",") if a]
             locations = _jwt_locations(definition.get("x-google-jwt-locations"), "value_prefix")
         else:
             auth = _as_dict(definition.get("x-google-auth"))
-            issuer = auth.get("issuer")
+            issuer = _text(auth.get("issuer"))
             jwks_uri = auth.get("jwksUri")
-            audiences = [str(a) for a in _as_list(auth.get("audiences"))]
+            audiences = [a for a in map(_text, _as_list(auth.get("audiences"))) if a]
             locations = _jwt_locations(auth.get("jwtLocations"), "valuePrefix")
-        scheme_type = definition.get("type")
-        kind = "api_key" if scheme_type == "apiKey" else "jwt" if issuer else "other"
+        scheme_type = _text(definition.get("type"))
+        is_key = scheme_type == "apiKey"
+        location, parameter = _text(definition.get("in")), _text(definition.get("name"))
+        if is_key:
+            kind = "api_key" if _api_key_is_read(location, parameter) else "api_key_unsupported_location"
+        else:
+            kind = "jwt" if (issuer or "").strip() else "other"
         records.append({
             "name": str(name),
             "type": scheme_type,
             "kind": kind,
-            "api_key_location": definition.get("in") if kind == "api_key" else None,
-            "api_key_parameter": definition.get("name") if kind == "api_key" else None,
+            "api_key_location": location if is_key else None,
+            "api_key_parameter": parameter if is_key else None,
             "jwt_issuer": issuer if kind == "jwt" else None,
-            "jwt_jwks_uri": jwks_uri if kind == "jwt" else None,
+            # Without user info and query string: for a symmetric key this address is the key file, and may be signed.
+            "jwt_jwks_uri": backend_address_parts(jwks_uri)["address"] if kind == "jwt" else None,
             "jwt_audiences": sorted(audiences) if kind == "jwt" else [],
             "jwt_locations": locations if kind == "jwt" else [],
         })
@@ -230,15 +289,22 @@ def security_verdict(requirements, kinds: dict) -> dict:
     """What a security requirement list demands. The list holds alternatives; one alternative needs every scheme it names.
 
     A credential is required when there is at least one alternative and each alternative names an API key or JWT scheme.
+    Google supports alternatives with an API key only when every alternative names one, so a list where each
+    alternative names a credential but only some name an API key is not counted: what the gateway does with it is
+    not documented.
     """
     alternatives = [sorted(str(name) for name in _as_dict(alternative)) for alternative in _as_list(requirements)]
     alternative_kinds = [sorted({kinds.get(name, "undefined") for name in names}) for names in alternatives]
     enforced = [[kind for kind in names if kind in ENFORCED_KINDS] for names in alternative_kinds]
-    requires = bool(enforced) and all(enforced)
+    each_names_a_credential = bool(enforced) and all(enforced)
+    with_key = ["api_key" in names for names in enforced]
+    unsupported = each_names_a_credential and any(with_key) and not all(with_key)
+    requires = each_names_a_credential and not unsupported
     requires_jwt = requires and all("jwt" in names for names in enforced)
     return {
         "security_requirements": sorted(alternatives),
         "credential_kinds": sorted("+".join(names) or "none" for names in enforced),
+        "unsupported_alternatives": unsupported,
         "requires_credential": requires,
         "requires_jwt": requires_jwt,
         "api_key_alone_accepted": requires and not requires_jwt,
@@ -280,8 +346,8 @@ def _backend_facts(raw: dict, version: str) -> dict:
     return {
         **backend_address_parts(raw.get("address")),
         "gateway_identity_token_disabled": _is_true(raw.get(keys[0])),
-        "jwt_audience": raw.get(keys[1]),
-        "protocol": raw.get("protocol"),
+        "jwt_audience": _text(raw.get(keys[1])),
+        "protocol": _text(raw.get("protocol")),
     }
 
 
@@ -311,8 +377,8 @@ def analyze_document(document: dict) -> dict:
             })
             entry["address_redacted"] |= facts["address_redacted"]
             entry["gateway_identity_token_disabled"] |= facts["gateway_identity_token_disabled"]
-            entry["jwt_audiences"] |= {str(facts["jwt_audience"])} if facts["jwt_audience"] else set()
-            entry["protocols"] |= {str(facts["protocol"])} if facts["protocol"] else set()
+            entry["jwt_audiences"] |= {facts["jwt_audience"]} if facts["jwt_audience"] else set()
+            entry["protocols"] |= {facts["protocol"]} if facts["protocol"] else set()
             entry["set_at"].add(source)
             entry["operation_count"] += 1 if counted else 0
         return addresses
@@ -324,14 +390,21 @@ def analyze_document(document: dict) -> dict:
     if paths is not None and not isinstance(paths, dict):
         raise NotAnalyzed("the document's paths are not a mapping")
     for path, item in (paths or {}).items():
+        if str(path).startswith("x-"):
+            continue
         if not isinstance(item, dict):
             raise NotAnalyzed("a path item is not a mapping")
         if "$ref" in item:
             raise NotAnalyzed("a path item is a $ref, which is not followed")
-        for method in HTTP_METHODS:
-            operation = item.get(method)
-            if not isinstance(operation, dict):
+        for method, operation in item.items():
+            if str(method).startswith("x-") or method in PATH_ITEM_SETTINGS:
                 continue
+            if method not in HTTP_METHODS:
+                # GET in capitals, or a method a later OpenAPI version adds: skipping it could hide an open operation.
+                raise NotAnalyzed("a path item has a key that is not a known HTTP method or setting, "
+                                  "so it may hold an operation that was not read")
+            if not isinstance(operation, dict):
+                raise NotAnalyzed("an operation is not a mapping")
             if "security" in operation:
                 source, requirements = "operation", operation.get("security")
             elif "security" in document:
@@ -348,7 +421,7 @@ def analyze_document(document: dict) -> dict:
             operations.append({
                 "path": str(path),
                 "method": method.upper(),
-                "operation_id": operation.get("operationId"),
+                "operation_id": _text(operation.get("operationId")),
                 "security_set_at": source,
                 **security_verdict(requirements, kinds),
                 "backend_set_at": backend_source,
@@ -357,10 +430,10 @@ def analyze_document(document: dict) -> dict:
             })
 
     if version == "2.0":
-        allow = str(document.get("x-google-allow") or "configured").lower()
+        allow = (_text(document.get("x-google-allow")) or "configured").strip().lower()
         endpoints = _as_list(document.get("x-google-endpoints"))
         allow_cors = any(_is_true(_as_dict(e).get("allowCors")) for e in endpoints)
-        base_path = document.get("basePath")
+        base_path = _text(document.get("basePath"))
         mcp_enabled, mcp_list_protected = False, None
     else:
         allow = "configured"  # x-google-allow is not supported in OpenAPI 3.x
@@ -510,9 +583,26 @@ def analyze_config(config: dict) -> tuple[dict, list[dict], list[dict]]:
     }, operations, backend_records
 
 
+def same_api_config(one, other) -> bool:
+    """True when two API config names are one config.
+
+    A gateway may name its config with the project number where a list names it with the project id, so two names
+    with the same API and config ids also match when one project part is a number and the other is not.
+    """
+    if not one or not other:
+        return False
+    if one == other:
+        return True
+    a, b = _resource_parts(one), _resource_parts(other)
+    if not a.get("configs") or (a.get("apis"), a.get("configs")) != (b.get("apis"), b.get("configs")):
+        return False
+    return str(a.get("projects") or "").isdigit() != str(b.get("projects") or "").isdigit()
+
+
 def with_usage(config_record: dict, gateways: list[dict]) -> dict:
     """Add the gateways that serve an API config."""
-    serving = sorted(g["resource_name"] for g in gateways if g["api_config"] == config_record["resource_name"])
+    serving = sorted(g["resource_name"] or "" for g in gateways
+                     if same_api_config(g["api_config"], config_record["resource_name"]))
     return {**config_record, "in_use": bool(serving), "gateways": serving}
 
 
@@ -573,20 +663,6 @@ def summarize(gateways: list[dict], apis: list[dict], api_configs: list[dict], o
 
 # --- collection ---
 
-def _list_complete(request_for_page, items_key: str) -> list[dict]:
-    """Every item of a list method. API Gateway returns what it could reach, so an unreachable location is an error here."""
-    items, token = [], None
-    while True:
-        response = request_for_page(token).execute(num_retries=gcp_common.API_RETRIES) or {}
-        unreachable = response.get("unreachableLocations") or []
-        if unreachable:
-            raise RuntimeError(f"locations could not be reached: {', '.join(sorted(unreachable))}")
-        items.extend(response.get(items_key) or [])
-        token = response.get("nextPageToken")
-        if not token:
-            return items
-
-
 def collect(project, creds, collector: Collector) -> dict | None:
     """Gateways, APIs, API configs, operations and backends, or None when the inventory could not be listed in full."""
     locations = collector.guard("apigateway (client)", lambda: rest_service("apigateway", "v1", creds).projects().locations())
@@ -595,9 +671,10 @@ def collect(project, creds, collector: Collector) -> dict | None:
     missing = object()
 
     # `-` lists every location; APIs and API configs exist only in `global`.
+    # list_all raises when a page names locations it could not reach, so a shorter list never reads as the whole one.
     raw_gateways = collector.guard(
         "apigateway.projects.locations.gateways.list",
-        lambda: _list_complete(
+        lambda: list_all(
             lambda token: locations.gateways().list(parent=f"projects/{project}/locations/-", pageToken=token), "gateways"),
         default=missing, tolerate=service_disabled,
     )
@@ -605,7 +682,7 @@ def collect(project, creds, collector: Collector) -> dict | None:
         return None
     raw_apis = collector.guard(
         "apigateway.projects.locations.apis.list",
-        lambda: _list_complete(
+        lambda: list_all(
             lambda token: locations.apis().list(parent=f"projects/{project}/locations/global", pageToken=token), "apis"),
         default=missing,
     )
@@ -619,34 +696,41 @@ def collect(project, creds, collector: Collector) -> dict | None:
         parent = api["resource_name"]
         raw_configs = collector.guard(
             f"apigateway.projects.locations.apis.configs.list ({api['name']})",
-            lambda parent=parent: _list_complete(
+            lambda parent=parent: list_all(
                 lambda token: locations.apis().configs().list(parent=parent, pageToken=token), "apiConfigs"),
             default=missing,
         )
         if raw_configs is missing:
             return None
-        listed.update({c.get("name"): api_config_record(c) for c in raw_configs})
+        listed.update({c["name"]: api_config_record(c) for c in raw_configs if c.get("name")})
 
-    api_configs, operations, backends = [], [], []
-    served = {g["api_config"] for g in gateways if g["api_config"]}
-    for name in sorted(set(listed) | served):
-        if name not in served:
-            api_configs.append(with_usage(_unanalyzed(listed[name], NOT_IN_USE), gateways))
-            continue
+    # A config is in use because a gateway names it, so it is read by the name the gateway gives, once.
+    served: list[str] = []
+    for name in sorted({g["api_config"] for g in gateways if g["api_config"]}):
+        if not any(same_api_config(name, other) for other in served):
+            served.append(name)
+
+    api_configs = [with_usage(_unanalyzed(record, NOT_IN_USE), gateways) for name, record in listed.items()
+                   if not any(same_api_config(name, other) for other in served)]
+    operations, backends = [], []
+    for name in served:
         full = collector.guard(
             f"apigateway.projects.locations.apis.configs.get ({'/'.join(name.split('/')[-3:])})",
-            lambda name=name: locations.apis().configs().get(name=name, view="FULL").execute(
-                num_retries=gcp_common.API_RETRIES),
+            lambda name=name: execute(locations.apis().configs().get(name=name, view="FULL")),
         )
-        if full is None:
-            known = listed.get(name) or api_config_record({"name": name})
-            api_configs.append(with_usage(_unanalyzed(known, "the API config could not be read"), gateways))
+        if not isinstance(full, dict):
+            known = next((record for listed_name, record in listed.items() if same_api_config(listed_name, name)), None)
+            unread = _unanalyzed(known or api_config_record({"name": name}), "the API config could not be read")
+            api_configs.append(with_usage(unread, gateways))
             continue
-        record, config_operations, config_backends = analyze_config(full)
+        record, config_operations, config_backends = analyze_config({**full, "name": first(full, "name") or name})
         api_configs.append(with_usage(record, gateways))
         operations += config_operations
         backends += config_backends
 
+    api_configs.sort(key=lambda c: c["resource_name"] or "")
+    operations.sort(key=lambda o: (o["api_config"] or "", o["path"], o["method"], o["document_path"] or ""))
+    backends.sort(key=lambda b: (b["api_config"] or "", b["address"]))
     return {"gateways": gateways, "apis": apis, "api_configs": api_configs, "operations": operations, "backends": backends}
 
 
@@ -666,7 +750,8 @@ def main() -> int:
 
     found: dict | None = None
     if project and creds is not None:
-        found = collect(project, creds, collector)
+        # Guarded as a whole too: an answer of a shape the record functions do not expect fails the run instead of ending it.
+        found = collector.guard("apigateway (read the answers)", lambda: collect(project, creds, collector))
     elif not project:
         collector.record(
             "resolve_project",

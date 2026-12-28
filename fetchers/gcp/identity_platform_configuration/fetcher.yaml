@@ -66,8 +66,8 @@ evidence_set:
     Summary fields:
 
     Could Identity Platform be read?
-    - identity_platform_api_readable — True if the API answered, with the configuration or with the answer that the project has none; false if the Identity Toolkit API is not enabled on the project (the call is then listed under metadata.skipped_calls) or the call failed
-    - identity_platform_configured — True if the project has an Identity Platform or Firebase Authentication configuration; false if the API is not enabled or it answered that the project has no configuration (listed under metadata.skipped_calls); null if the call failed
+    - identity_platform_api_readable — True if the API answered, with the configuration or with the answer that the project has none (CONFIGURATION_NOT_FOUND); false if the Identity Toolkit API is not enabled on the project (the call is then listed under metadata.skipped_calls) or the call failed
+    - identity_platform_configured — True if the project has an Identity Platform or Firebase Authentication configuration; false if the API is not enabled or it answered CONFIGURATION_NOT_FOUND, which means the project has no configuration (listed under metadata.skipped_calls); null if the call failed, which includes any other not-found answer
     - subtype — Whether the project runs Identity Platform or Firebase Authentication: IDENTITY_PLATFORM, FIREBASE_AUTH; null if there is no configuration
     - identity_providers_readable — True if the project's three identity provider lists were read; false if one failed; null if they were not asked for because there is no configuration
     - tenants_readable — True if the tenants and each tenant's identity providers were listed, or multi-tenancy is off and the API declined to list tenants (listed under metadata.skipped_calls); false if a call failed; null if they were not asked for because there is no configuration
@@ -97,7 +97,7 @@ evidence_set:
     - federated_issuers — List of the OpenID Connect issuers and SAML identity provider entity IDs of the enabled providers, each once
     - federated_sign_in_enabled — True if at least one SAML or OpenID Connect identity provider is enabled in the project or a tenant; false if everything was read and none is; null if something could not be read and none was seen
     - password_sign_in_enabled_anywhere — True if email and password sign-in is on for the project or any tenant; false if the configuration and tenants were read and it is off everywhere; null otherwise
-    - non_federated_sign_in_methods — List of the sign-in methods enabled in the project or any tenant that are not SAML or OpenID Connect: password, email_link, phone, anonymous, and the id of each built-in identity provider
+    - non_federated_sign_in_methods — List of the sign-in methods enabled in the project or any tenant that are not SAML or OpenID Connect: password, email_link, phone, anonymous, and the id of each built-in identity provider. Phone sign-in is read for the project only: the API has no tenant setting for it. Sign-in with a custom token that the application's own server issues is not a setting and is not listed
     - only_federated_sign_in — True if everything was read, at least one SAML or OpenID Connect provider is enabled and non_federated_sign_in_methods is empty; false if non_federated_sign_in_methods is not empty, or everything was read and no SAML or OpenID Connect provider is enabled; null if something could not be read and no other method was seen
 
     Is a second factor required?
@@ -108,4 +108,4 @@ evidence_set:
     - tenants_with_mfa_optional — List of the tenants whose own multi-factor setting is optional
     - tenants_with_mfa_off — List of the tenants whose own multi-factor setting is off
     - tenants_with_sms_second_factor — List of the tenants that allow a code sent by SMS as a second factor
-    - phone_or_sms_factor_enabled — True if sign-in by SMS code is on for the project, or SMS is an allowed second factor for the project or any tenant; false if the configuration and tenants were read and neither is; null otherwise
+    - phone_or_sms_factor_enabled — True if sign-in by SMS code is on for the project, or SMS is an allowed second factor for the project or any tenant; false if the configuration and tenants were read and neither is; null otherwise. Sign-in by SMS code for a tenant cannot be read, because the API has no tenant setting for it
