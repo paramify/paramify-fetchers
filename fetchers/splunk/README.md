@@ -1,5 +1,9 @@
 # Splunk
 
+New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to Splunk.
+
+**On this page:** [What you get](#evidence-about-splunk) · [Before you start](#before-you-start) · [Create access](#setting-up-access-for-the-evidence-fetchers) · [Test the token](#5-test-the-token) · [Add it and run it](#add-it-and-run-it) · [Settings](#targets-and-settings) · [Change the token](#change-the-token) · [Limits](#known-limitations)
+
 There are two reasons to read from Splunk, and each has its own kind of fetcher:
 
 | Kind | What it answers | What it reads | Result in Paramify | Status |
@@ -30,12 +34,17 @@ standalone instance with its own URL and token.
 | `splunk_alert_delivery` | When an alert fired, did the notification go out? | `EVD-SPLUNK-ALERT-DELIVERY` | MLA-RVL |
 | `splunk_role_index_access` | Who can read, or delete, which logs? | `EVD-SPLUNK-ROLE-INDEX-ACCESS` | MLA-ALA |
 
-Each writes `$EVIDENCE_DIR/<fetcher>_<target name>.json`. Start from
-`examples/splunk_run.yaml`, which runs all seven against one target.
+## Before you start
+
+- **Splunk Enterprise.** Splunk Cloud is [not yet supported](#known-limitations).
+- **A Splunk administrator** to create the access. This is often not you, so the next section is written for that person.
+- **Network access** from the computer that runs the fetchers to the Splunk management port, usually 8089. This is not the port of the web page.
 
 ---
 
 ## Setting up access for the evidence fetchers
+
+> **For the Splunk administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need a Splunk token for a separate user with its own role. The fetchers send only read requests and searches. The role is broad, because Splunk shows some settings only to a user with `admin_all_objects`. [The collection role](#the-collection-role) gives the reason for each capability.
 
 The steps below use Splunk Web on Splunk Enterprise 10.4. You need an admin account. Do them in this order, because the user needs the role and the token needs the user.
 
@@ -91,11 +100,11 @@ Splunk docs: [Create and manage users with Splunk Web](https://help.splunk.com/e
 4. For **Expiration**, enter a relative time, for example `+90d`. If you leave it empty, the token gets the default expiration, which is 30 days on a stock install.
 5. Click **Create**.
 6. Copy the token before you close the window. Splunk does not show it again.
-7. Store the token in your secrets manager and reference it as the target's `token` secret.
+7. Send back three things: the token, the management URL, for example `https://splunk.example.com:8089`, and the date when the token expires. Share the token through your password manager, not by email or chat.
 
 <img src="../../docs/img/splunk/05-new-token.png" width="380" alt="New Token dialog: user svc_paramify, audience paramify-evidence, expiration +90d">
 
-You cannot extend a token. Create a new one before the old one expires, or collection stops.
+You cannot extend a token. [Create a new one](#change-the-token) before the old one expires, or collection stops.
 
 Splunk docs: [Create authentication tokens](https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/authenticate-into-the-splunk-platform-with-tokens/create-authentication-tokens), [Manage or delete authentication tokens](https://help.splunk.com/en/splunk-enterprise/administer/manage-users-and-security/10.4/authenticate-into-the-splunk-platform-with-tokens/manage-or-delete-authentication-tokens)
 
@@ -117,7 +126,75 @@ The response shows `"username":"svc_paramify"` and the role `paramify_evidence`.
 | A certificate error | Port 8089 uses a certificate that this machine does not trust. Set `ca_bundle` on the target. To test only, add `-k` to the command. |
 | No connection | A firewall blocks port 8089, or the URL uses the web port (8000). |
 
-### The collection role
+---
+
+## Add it and run it
+
+Each Splunk fetcher needs a target: the Splunk deployment that it reads. A target is one search head or one standalone instance.
+
+**In the TUI**
+
+1. Open `paramify tui` and open your manifest.
+2. Press `/`, type `splunk`, press `enter`, and select a fetcher. Press `a` to add it.
+3. Press `tab` until the manifest list is active, and select the fetcher.
+4. Press `t` for its targets, then `a` to add one. Enter:
+   - **name**: a short label, for example `prod`. It becomes part of the file name.
+   - **base_url**: the management URL, for example `https://splunk.example.com:8089`.
+   - **token**: keep `SPLUNK_TOKEN`. This is the name of the variable, not the token.
+5. Select **Save**, then press `esc`.
+6. Press `E`, then `enter`, to add `SPLUNK_TOKEN` to `.env`. Close the TUI and [enter the value](../../docs/getting_started.md#5-enter-the-credentials).
+7. Open the TUI again. Press `2`, then `ctrl+r` to run.
+
+**With commands**
+
+```bash
+paramify manifest new splunk     # skip this if you have the manifest
+paramify manifest add splunk_index_retention -f splunk
+paramify manifest add-target splunk_index_retention name=prod \
+  base_url=https://splunk.example.com:8089 --secret token=SPLUNK_TOKEN -f splunk
+paramify env -m manifests/splunk.yaml --write     # then enter the value in .env
+paramify run manifests/splunk.yaml
+```
+
+To run all seven fetchers, copy [`examples/splunk_run.yaml`](../../examples/splunk_run.yaml) to the `manifests` folder and change the URL. For a second deployment, add a second target with a different variable name for its token, for example `SPLUNK_TOKEN_DEV`.
+
+To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
+
+## Targets and settings
+
+| Target field | Env var | Required | Description |
+|---|---|---|---|
+| `name` | `SPLUNK_TARGET_NAME` | Yes | Label for the deployment; used in the evidence filename. |
+| `base_url` | `SPLUNK_BASE_URL` | Yes | Management URL, e.g. `https://splunk.example.com:8089`. Port 8089, not the 8000 web UI. See Splunk's [REST API basics](https://help.splunk.com/en/splunk-enterprise/leverage-rest-apis/rest-api-user-manual/10.4/rest-api-user-manual/basic-concepts-about-the-splunk-platform-rest-api). |
+| `verify_ssl` | `SPLUNK_VERIFY_SSL` | No | Default `true`. Set `false` only for a self-signed test instance. |
+| `ca_bundle` | `SPLUNK_CA_BUNDLE` | No | CA bundle for a certificate from a private CA. Overrides `verify_ssl`. |
+
+The token is a per-target secret, `SPLUNK_TOKEN`. Every evidence file records
+`metadata.tls_verified`.
+
+| Setting | Env var | Default | Used by |
+|---|---|---|---|
+| `max_silence_minutes` | `SPLUNK_MAX_SILENCE_MINUTES` | 60 | index activity, log source freshness, data inputs |
+| `forwarder_lookback_days` | `SPLUNK_FORWARDER_LOOKBACK_DAYS` | 30 | log source freshness |
+| `lookback_days` | `SPLUNK_ALERT_LOOKBACK_DAYS` | 30 | alert rules |
+| `lookback_days` | `SPLUNK_DELIVERY_LOOKBACK_DAYS` | 30 | alert delivery |
+| `dormant_days` | `SPLUNK_DORMANT_DAYS` | 90 | role index access |
+
+Every setting a fetcher used is recorded in its `metadata`. The lookbacks read
+`_internal`, which keeps 30 days by default.
+
+### Change the token
+
+You cannot extend a Splunk token. Before it expires:
+
+1. [Create a new token](#4-create-the-token) for the same user.
+2. Put the new value in `.env` or in your secret manager.
+3. [Test the new token](#5-test-the-token).
+4. Delete the old token in **Settings → Tokens**.
+
+---
+
+## The collection role
 
 Splunk filters lists by capability and reports the filtered count as the
 total, so a token that lacks a capability gets a list that looks complete and
@@ -170,29 +247,6 @@ requests and searches.
 Stock `admin` lists every user without `list_all_users`, so that requirement is
 stricter than Splunk needs for an admin-derived role. It stays, because a
 token without it and without admin rights sees only its own user.
-
-### Targets and settings
-
-| Target field | Env var | Required | Description |
-|---|---|---|---|
-| `name` | `SPLUNK_TARGET_NAME` | Yes | Label for the deployment; used in the evidence filename. |
-| `base_url` | `SPLUNK_BASE_URL` | Yes | Management URL, e.g. `https://splunk.example.com:8089`. Port 8089, not the 8000 web UI. See Splunk's [REST API basics](https://help.splunk.com/en/splunk-enterprise/leverage-rest-apis/rest-api-user-manual/10.4/rest-api-user-manual/basic-concepts-about-the-splunk-platform-rest-api). |
-| `verify_ssl` | `SPLUNK_VERIFY_SSL` | No | Default `true`. Set `false` only for a self-signed test instance. |
-| `ca_bundle` | `SPLUNK_CA_BUNDLE` | No | CA bundle for a certificate from a private CA. Overrides `verify_ssl`. |
-
-The token is a per-target secret, `SPLUNK_TOKEN`. Every evidence file records
-`metadata.tls_verified`.
-
-| Setting | Env var | Default | Used by |
-|---|---|---|---|
-| `max_silence_minutes` | `SPLUNK_MAX_SILENCE_MINUTES` | 60 | index activity, log source freshness, data inputs |
-| `forwarder_lookback_days` | `SPLUNK_FORWARDER_LOOKBACK_DAYS` | 30 | log source freshness |
-| `lookback_days` | `SPLUNK_ALERT_LOOKBACK_DAYS` | 30 | alert rules |
-| `lookback_days` | `SPLUNK_DELIVERY_LOOKBACK_DAYS` | 30 | alert delivery |
-| `dormant_days` | `SPLUNK_DORMANT_DAYS` | 90 | role index access |
-
-Every setting a fetcher used is recorded in its `metadata`. The lookbacks read
-`_internal`, which keeps 30 days by default.
 
 ---
 
