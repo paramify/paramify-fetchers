@@ -1,5 +1,5 @@
 name: gcp_iam_policy_bindings
-version: 0.1.0
+version: 0.2.0
 description: >
   The project's IAM policy, read both ways: every binding with its role and its
   members, and the same policy rolled up per principal so every role one identity
@@ -8,7 +8,9 @@ description: >
   allAuthenticatedUsers members, members outside the organization's domain,
   consumer Google accounts, service accounts owned by another project, and
   bindings gated on an IAM condition. Also reports whether Cloud Audit Logging is
-  configured on the policy and which identities are exempted from it.
+  configured on the policy and which identities are exempted from it, the audit
+  configuration set on each parent folder and the organization, and the effective
+  audit configuration the project inherits from them.
 category: gcp
 
 supports_targets: true
@@ -62,5 +64,37 @@ evidence_set:
   instructions: >
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/iam_policy_bindings/fetcher.py. Google Cloud client library calls:
     cloudresourcemanager projects.getIamPolicy() at policy version 3,
-    projects.get(), organizations.get() and folders.get() for ancestry. One
-    evidence file per project.
+    projects.get(), organizations.get() and folders.get() for ancestry, and
+    folders.getIamPolicy() and organizations.getIamPolicy() on each ancestor for
+    its audit configuration (IAM permissions resourcemanager.folders.get,
+    resourcemanager.folders.getIamPolicy and
+    resourcemanager.organizations.getIamPolicy, granted on the folder or
+    organization). One evidence file per project.
+    Inherited audit configuration: Data Access audit logging set on a folder or
+    the organization applies to every project under it, and a project can add to
+    it but cannot turn it off. results.ancestor_audit_configs has one record for
+    each ancestor, nearest first, with policy_readable false when its policy
+    could not be read; only the audit configuration of an ancestor's policy is
+    kept, never its bindings. These reads are above the project, so a refusal is
+    recorded in metadata.skipped_calls and does not fail the run.
+    results.effective_audit_configs combines the project with every ancestor that
+    was read: for each service, the log types are those set for that service or
+    for allServices at any level, and a member exempted for a log type at any
+    level, for that service or for allServices, is counted as exempt, because a
+    project cannot remove a parent's exemption. set_on names the levels that turn
+    a log type on (project, or the folder or organization).
+    The audit_ summary fields still describe the project's own policy only. Each
+    has an effective_ counterpart computed from the effective view:
+    effective_audit_logging_configured, effective_audit_config_services,
+    effective_audit_all_services_configured,
+    effective_audit_all_services_log_types,
+    effective_audit_full_log_types_on_all_services (ADMIN_READ, DATA_READ and
+    DATA_WRITE on allServices) and effective_audit_exempted_member_count.
+    audit_ancestors_readable is true when the walk reached the top of the
+    hierarchy and every ancestor's policy was read; when it is false the
+    effective fields cover only the levels read, so a log type or an exemption
+    set on an unread level is missing from them. audit_ancestor_levels_found,
+    audit_ancestor_levels_read and audit_ancestor_levels_with_configs count the
+    ancestors found, those whose policy was read, and those that set any audit
+    configuration. Admin Activity audit logs are always on and have no setting,
+    so nothing here shows them.

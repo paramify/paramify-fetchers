@@ -5,7 +5,10 @@ GCP Project IAM Policy Bindings
 The "who has what access" evidence set for one GCP project: every binding in the
 project's IAM policy with its role and members, rolled up a second time per
 principal so the policy can be read either way, plus whether Cloud Audit Logging
-is configured and who is exempted from it.
+is configured and who is exempted from it. Data Access audit logging set on a
+parent folder or the organization is inherited, so the audit configuration of
+each ancestor is read too (where the role allows) and combined with the
+project's into an effective view.
 
 Ported from Prowler's GCP Cloud Resource Manager service (Apache-2.0).
 """
@@ -300,6 +303,82 @@ def audit_config_record(config: dict) -> dict:
     }
 
 
+def ancestor_audit_record(resource: str, level: int, raw_audit_configs: list[dict] | None) -> dict:
+    """The audit configuration set on one ancestor (level 1 is the project's parent).
+
+    `raw_audit_configs` is None when the ancestor's policy could not be read, which
+    is not the same as an ancestor that sets none.
+    """
+    return {
+        "resource": resource,
+        "level": level,
+        "policy_readable": raw_audit_configs is not None,
+        "audit_configs": sorted(
+            (audit_config_record(c) for c in raw_audit_configs or []),
+            key=lambda c: c["service"] or "",
+        ),
+    }
+
+
+def effective_audit_configs(project_configs: list[dict], ancestors: list[dict]) -> list[dict]:
+    """The audit configuration in force on the project: its own plus every readable ancestor's.
+
+    Google's rule: a parent's Data Access configuration applies to everything under
+    it, a child can add log types and exemptions but can remove neither, and within
+    one policy `allServices` and a named service combine the same way. So for each
+    service the log types are the union over every level of those set for the
+    service and for allServices, and a member exempted for a log type at any level,
+    for the service or for allServices, is exempt.
+    """
+    levels = [("project", project_configs)] + [
+        (a["resource"], a["audit_configs"]) for a in ancestors if a["policy_readable"]
+    ]
+    table: dict[str, dict[str, dict]] = {}
+    for resource, configs in levels:
+        for config in configs:
+            service = config["service"]
+            if not service:
+                continue
+            for entry in config["log_configs"]:
+                if not entry["log_type"]:
+                    continue
+                cell = table.setdefault(service, {}).setdefault(
+                    entry["log_type"], {"exempted": set(), "set_on": []}
+                )
+                cell["exempted"].update(entry["exempted_members"])
+                if resource not in cell["set_on"]:
+                    cell["set_on"].append(resource)
+
+    everything = table.get("allServices", {})
+    order = {resource: index for index, (resource, _configs) in enumerate(levels)}
+    records = []
+    for service in sorted(table):
+        merged = {t: {"exempted": set(c["exempted"]), "set_on": list(c["set_on"])}
+                  for t, c in table[service].items()}
+        if service != "allServices":
+            for log_type, cell in everything.items():
+                target = merged.setdefault(log_type, {"exempted": set(), "set_on": []})
+                target["exempted"].update(cell["exempted"])
+                target["set_on"] += [r for r in cell["set_on"] if r not in target["set_on"]]
+        exempted = sorted({m for cell in merged.values() for m in cell["exempted"]})
+        records.append({
+            "service": service,
+            "log_types": sorted(merged),
+            "log_configs": [
+                {
+                    "log_type": log_type,
+                    "exempted_members": sorted(merged[log_type]["exempted"]),
+                    # Where the log type is turned on, nearest first: "project", then each ancestor.
+                    "set_on": sorted(merged[log_type]["set_on"], key=lambda r: order[r]),
+                }
+                for log_type in sorted(merged)
+            ],
+            "exempted_members": exempted,
+            "exempted_member_count": len(exempted),
+        })
+    return records
+
+
 def project_record(project_details: dict | None, project_id: str | None) -> dict:
     """The project the policy belongs to. Empty-but-present when the read failed."""
     details = project_details or {}
@@ -322,9 +401,18 @@ def summarize(
     audit_configs: list[dict],
     org_domain: str | None,
     domain_source: str,
+    ancestors: list[dict] | None = None,
+    ancestry_complete: bool = False,
 ) -> dict:
+    """`ancestors` are the ancestor_audit_records; `ancestry_complete` is whether the
+    walk from the project reached the top of its hierarchy.
+    """
     all_services = next((c for c in audit_configs if c["service"] == "allServices"), None)
     all_service_log_types = set(all_services["log_types"]) if all_services else set()
+    ancestors = ancestors or []
+    effective = effective_audit_configs(audit_configs, ancestors)
+    effective_all = next((c for c in effective if c["service"] == "allServices"), None)
+    effective_all_log_types = set(effective_all["log_types"]) if effective_all else set()
     non_primitive = sum(1 for b in bindings if not b["primitive_role"])
 
     def holders(role: str) -> int:
@@ -372,6 +460,24 @@ def summarize(
         ),
         "audit_exempted_member_count": len(
             {m for c in audit_configs for m in c["exempted_members"]}
+        ),
+        # --- inherited audit configuration ---
+        "audit_ancestor_levels_found": len(ancestors),
+        "audit_ancestor_levels_read": sum(1 for a in ancestors if a["policy_readable"]),
+        "audit_ancestor_levels_with_configs": sum(1 for a in ancestors if a["audit_configs"]),
+        # False means "could not look above the project", not "nothing is set there":
+        # the effective fields below then cover only the levels that were read.
+        "audit_ancestors_readable": ancestry_complete
+        and all(a["policy_readable"] for a in ancestors),
+        "effective_audit_logging_configured": bool(effective),
+        "effective_audit_config_services": [c["service"] for c in effective],
+        "effective_audit_all_services_configured": effective_all is not None,
+        "effective_audit_all_services_log_types": sorted(effective_all_log_types),
+        "effective_audit_full_log_types_on_all_services": _FULL_AUDIT_LOG_TYPES.issubset(
+            effective_all_log_types
+        ),
+        "effective_audit_exempted_member_count": len(
+            {m for c in effective for m in c["exempted_members"]}
         ),
     }
 
@@ -473,19 +579,20 @@ def collect_project_details(project, creds, collector: Collector) -> dict:
     return collector.guard("cloudresourcemanager.projects.get", _get, default={}) or {}
 
 
-def collect_organization_domain(
-    parent: str | None, creds, collector: Collector
-) -> tuple[str | None, str | None]:
-    """Walk up from the project to its organization and read its primary domain.
+def collect_ancestry(parent: str | None, creds, collector: Collector) -> tuple[list[str], bool]:
+    """(the project's ancestors, nearest first; whether the walk reached the top).
 
-    An organization's `display_name` IS its primary domain (that is how the resource
-    is created), which is what makes "member outside the org" answerable at all.
+    A folder's parent needs resourcemanager.folders.get on that folder; denied, the
+    walk stops there and reports itself incomplete. A project with no parent has no
+    ancestors and is complete.
     """
     from google.cloud import resourcemanager_v3
 
-    depth = 0
-    while parent and parent.startswith("folders/") and depth < _MAX_ANCESTRY_DEPTH:
-        depth += 1
+    ancestors: list[str] = []
+    while parent and len(ancestors) <= _MAX_ANCESTRY_DEPTH:
+        ancestors.append(parent)
+        if not parent.startswith("folders/"):
+            return ancestors, True
 
         def _parent_of_folder(folder=parent):
             client = resourcemanager_v3.FoldersClient(credentials=creds)
@@ -497,7 +604,20 @@ def collect_organization_domain(
             default="",
             tolerate=_outside_project_scope,
         )
+    return ancestors, not ancestors
 
+
+def collect_organization_domain(
+    ancestors: list[str], creds, collector: Collector
+) -> tuple[str | None, str | None]:
+    """The organization at the top of the ancestry, and its primary domain.
+
+    An organization's `display_name` IS its primary domain (that is how the resource
+    is created), which is what makes "member outside the org" answerable at all.
+    """
+    from google.cloud import resourcemanager_v3
+
+    parent = ancestors[-1] if ancestors else None
     if not parent or not parent.startswith("organizations/"):
         return None, None
 
@@ -512,6 +632,45 @@ def collect_organization_domain(
         tolerate=_outside_project_scope,
     )
     return parent, (domain or None)
+
+
+def collect_ancestor_audit_configs(
+    ancestors: list[str], creds, collector: Collector
+) -> list[dict]:
+    """The audit configuration of each ancestor's IAM policy. Only auditConfigs are kept.
+
+    Reading a folder's or the organization's policy is above a project-scoped role:
+    denied, the level is recorded as not readable and the run still succeeds.
+    """
+    from google.cloud import resourcemanager_v3
+    from google.iam.v1 import iam_policy_pb2, options_pb2
+
+    records = []
+    for level, resource in enumerate(ancestors, start=1):
+        is_folder = resource.startswith("folders/")
+
+        def _get(resource=resource, is_folder=is_folder):
+            client_class = (
+                resourcemanager_v3.FoldersClient if is_folder
+                else resourcemanager_v3.OrganizationsClient
+            )
+            request = iam_policy_pb2.GetIamPolicyRequest(
+                resource=resource,
+                options=options_pb2.GetPolicyOptions(requested_policy_version=3),
+            )
+            _bindings, audit_configs = policy_dicts(
+                client_class(credentials=creds).get_iam_policy(request=request)
+            )
+            return audit_configs
+
+        kind = "folders" if is_folder else "organizations"
+        raw = collector.guard(
+            f"cloudresourcemanager.{kind}.getIamPolicy ({resource})",
+            _get,
+            tolerate=_outside_project_scope,
+        )
+        records.append(ancestor_audit_record(resource, level, raw))
+    return records
 
 
 def main() -> int:
@@ -536,20 +695,25 @@ def main() -> int:
     raw_audit_configs: list[dict] = []
     details: dict = {}
     organization: str | None = None
+    ancestors: list[dict] = []
+    ancestry_complete = False
     org_domain: str | None = configured_domain or None
     domain_source = "config" if configured_domain else "unresolved"
 
     if project and creds is not None:
         details = collect_project_details(project, creds, collector)
         raw_bindings, raw_audit_configs = collect_policy(project, creds, collector)
+        # With the project unread its parent is unknown, which is not "no parent".
+        ancestry, ancestry_complete = (
+            collect_ancestry(details.get("parent"), creds, collector) if details else ([], False)
+        )
         if not configured_domain:
-            organization, resolved = collect_organization_domain(
-                details.get("parent"), creds, collector
-            )
+            organization, resolved = collect_organization_domain(ancestry, creds, collector)
             if resolved:
                 org_domain, domain_source = resolved.lower(), "organization"
         else:
             organization = details.get("parent") or None
+        ancestors = collect_ancestor_audit_configs(ancestry, creds, collector)
     elif not project:
         collector.record(
             "resolve_project",
@@ -580,8 +744,13 @@ def main() -> int:
             "bindings": bindings,
             "principals": principals,
             "audit_configs": audit_configs,
+            "ancestor_audit_configs": ancestors,
+            "effective_audit_configs": effective_audit_configs(audit_configs, ancestors),
         },
-        summary=summarize(bindings, principals, audit_configs, org_domain, domain_source),
+        summary=summarize(
+            bindings, principals, audit_configs, org_domain, domain_source,
+            ancestors, ancestry_complete,
+        ),
     )
 
     filename = f"gcp_iam_policy_bindings_{sanitize_for_filename(project or 'unknown')}.json"
