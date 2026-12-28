@@ -233,6 +233,12 @@ schemas and the `paramify` CLI — not the internal code.
   `k8s_eks_microservice_segmentation` 0.1.2, `k8s_eks_pod_inventory` 0.1.2, `k8s_kubectl_security` 0.2.1,
   `knowbe4_developer_specific_training` 0.1.1, `knowbe4_high_risk_training` 0.1.1, `knowbe4_module_based_summary` 0.1.1
   and `knowbe4_security_awareness_training` 0.1.1.
+- **A credential with stray whitespace or a line break stays out of logs, run metadata and evidence.** The runner now
+  masks a secret without the whitespace around it, on one line, in its escaped forms, and line by line when it has
+  long lines; values under 5 characters are still left alone. The GitLab, SentinelOne, Rippling, Splunk, Loki,
+  Alertmanager, Okta and Paramify fetchers and KnowBe4 discovery strip the token when they read it, so a token saved
+  with a final newline now works. When a request header is refused, they and the Paramify API client name the error
+  type and say to check the credential for a line break. Other error messages are unchanged.
 - **`gitlab_merge_request_summary`: a heading or a rule in a code block no longer ends a description section.** The
   section parser did not know code blocks. A shell comment such as `# restart the worker` between ```` ``` ```` or
   `~~~` fences read as a heading, so the section ended there and the text after the code block was lost, with
