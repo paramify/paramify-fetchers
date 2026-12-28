@@ -4,6 +4,8 @@ Reads the newest asset file under an S3 prefix and writes one inventory record
 per asset, for a Paramify inventory pipeline. Each target is one prefix, and
 each target has its own evidence set, `EVD-S3-INVENTORY-<name>`.
 
+For the steps from access to upload, see [Exports in S3](../../../docs/s3_exports_guide.md).
+
 This is an **inventory** fetcher (`kind: inventory`). See
 [docs/inventory_fetchers_guide.md](../../../docs/inventory_fetchers_guide.md).
 

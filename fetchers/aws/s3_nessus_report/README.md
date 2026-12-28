@@ -4,6 +4,8 @@ Sends the newest `.nessus` scan file under an S3 prefix to a Paramify
 vulnerability assessment. The file goes byte for byte as it is in S3, with the
 `.nessus` extension, so Paramify reads it with its own Nessus parser.
 
+For the steps from access to upload, see [Exports in S3](../../../docs/s3_exports_guide.md).
+
 This is an **issue report** fetcher (`kind: issue_report`). See
 [docs/issue_report_fetchers_guide.md](../../../docs/issue_report_fetchers_guide.md).
 

@@ -1,5 +1,5 @@
 # Exports read from S3: each target is one prefix, read for its newest file.
-# See fetchers/aws/s3_export/README.md for the IAM policy.
+# See docs/s3_exports_guide.md for the access, the targets and the Paramify setup.
 #
 # The fetcher uses the AWS credential chain: a role where the runner is
 # deployed, or a profile per target.

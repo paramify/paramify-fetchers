@@ -4,6 +4,8 @@ Reads the newest file under an S3 prefix and writes it as evidence. Each
 target is one prefix, and each target has its own evidence set,
 `EVD-S3-EXPORT-<name>`.
 
+For the steps from access to upload, see [Exports in S3](../../../docs/s3_exports_guide.md).
+
 Use it when the runner cannot reach a tool, but the tool (or a
 partner who runs it) writes exports to a bucket on a schedule. For example, a
 scanner that a partner runs writes its rule list and its scan list as JSON

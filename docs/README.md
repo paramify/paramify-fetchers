@@ -66,6 +66,7 @@ permissions:
   [Wiz pipeline guide](wiz_pipeline_guide.md)
 - [Write a Splunk fetcher](splunk_fetchers_guide.md)
 - [Pull data from Splunk](splunk_data_guide.md)
+- [Read exports from S3](s3_exports_guide.md): evidence, inventory and scan reports that a tool writes to a bucket
 - [Write a pipeline fetcher](pipeline_fetchers_guide.md), and the
   [pipeline fetchers design](pipeline_fetchers_design.md): inventory and scan
   fetchers that feed Paramify pipelines
