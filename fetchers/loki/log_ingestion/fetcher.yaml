@@ -1,5 +1,5 @@
 name: loki_log_ingestion
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows whether each expected log source is arriving in Loki and how recently, from line counts, stream counts and the newest entry time, without copying log lines.
 category: loki

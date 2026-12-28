@@ -411,6 +411,8 @@ paramify run manifest.yaml                      # raw report → run-<ts>/issue-
 paramify issues upload                          # → POST /pipelines/{id}/intake + /process
 ```
 
+To give one target its own assessment, add `--target <name>` to `assessments select`.
+
 The runner never wraps or rewrites the file. The intake parser reads the
 original CSV, XML, JSON or Nessus structure of the vendor, so any addition breaks
 the parse. This one constraint is why issue reports are a separate kind with a

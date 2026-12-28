@@ -14,6 +14,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -613,15 +614,85 @@ def test_publish_names_a_head_sha_this_clone_lacks(clone, week):
         release.publish(clone, head_sha="0" * 40, merge_sha=_sha(clone), gh=FakeGitHub(), notify=lambda t, u: None)
 
 
+def _pull(number: int, head_repo, title: str = "t", body="") -> dict:
+    """A row of GitHub's REST pulls list, with the fields the lookup reads."""
+    return {"number": number, "html_url": PR_URL, "title": title, "body": body,
+            "head": {"ref": "release/next", "repo": head_repo and {"full_name": head_repo}},
+            "base": {"ref": "main", "repo": {"full_name": "paramify/paramify-fetchers"}}}
+
+
+def test_open_release_pr_asks_github_for_this_repos_branch_only(tmp_path, monkeypatch):
+    # The filter belongs in the request: a filter on the reply sees one page of it.
+    seen = []
+
+    def fake_gh(self, *args):
+        seen.append(args)
+        return json.dumps([_pull(4, "paramify/paramify-fetchers", "Release v1", None)])
+
+    monkeypatch.setattr(release.GitHub, "_gh", fake_gh)
+    assert release.GitHub(tmp_path).open_release_pr() == {
+        "number": 4, "url": PR_URL, "title": "Release v1", "body": ""}
+    [(command, endpoint)] = seen
+    path, _, query = endpoint.partition("?")
+    assert (command, path) == ("api", "repos/{owner}/{repo}/pulls")
+    assert set(query.split("&")) == {"state=open", "base=main", "head={owner}:release/next"}
+
+
 def test_open_release_pr_ignores_a_pr_from_a_fork(tmp_path, monkeypatch):
-    prs = [{"number": 3, "url": "fork", "title": "t", "body": "", "isCrossRepository": True},
-           {"number": 4, "url": PR_URL, "title": "t", "body": "", "isCrossRepository": False}]
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    (bin_dir / "gh").write_text(f"#!/bin/sh\ncat <<'EOF'\n{json.dumps(prs)}\nEOF\n")
-    (bin_dir / "gh").chmod(0o755)
-    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ['PATH']}")
+    rows = [_pull(3, "someone/paramify-fetchers"), _pull(5, None)]  # None: the fork was deleted
+    monkeypatch.setattr(release.GitHub, "_gh", lambda self, *args: json.dumps(rows))
+    assert release.GitHub(tmp_path).open_release_pr() is None
+    rows.append(_pull(4, "paramify/paramify-fetchers"))
     assert release.GitHub(tmp_path).open_release_pr()["number"] == 4
+
+
+# --- the release workflows and their lock file ------------------------------------------------
+
+LOCK = REPO_ROOT / "tools" / "release-requirements.txt"
+RELEASE_WORKFLOWS = {"release-draft": "draft", "release-redraft": "draft", "release-publish": "publish"}
+
+
+def test_release_lock_holds_every_package_the_release_tool_imports():
+    # The release jobs install only this file. Import the tool with every other
+    # installed package hidden; a new import needs a line in the lock.
+    locked = dict(re.findall(r"^([a-z0-9-]+)==(\S+) \\$", LOCK.read_text(), re.M))
+    modules = {"pyyaml": "yaml"}
+    allowed = sorted(modules.get(name, name) for name in locked)
+    code = f"""
+import runpy, sys
+allowed = set({allowed!r}) | set(sys.stdlib_module_names) | {{"framework"}}
+class OnlyLocked:
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0].lstrip("_") not in allowed and name.split(".")[0] not in allowed:
+            raise ModuleNotFoundError(f"{{name}} is not in the release lock file", name=name)
+sys.meta_path.insert(0, OnlyLocked())
+sys.argv = ["release.py", "--help"]
+runpy.run_path("tools/release.py", run_name="__main__")
+"""
+    proc = subprocess.run([sys.executable, "-c", code], cwd=REPO_ROOT, capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+
+
+@pytest.mark.parametrize("name, job", RELEASE_WORKFLOWS.items())
+def test_release_jobs_install_the_lock_before_they_hold_the_app_token(name, job):
+    text = (REPO_ROOT / ".github" / "workflows" / f"{name}.yml").read_text()
+    steps = yaml.safe_load(text)["jobs"][job]["steps"]
+    assert "setup-uv" not in text and "actions/cache" not in text  # caches are shared with the CI jobs
+
+    def index(match) -> int:
+        [i] = [i for i, step in enumerate(steps) if match(step)]
+        return i
+
+    checkout = index(lambda s: "actions/checkout" in s.get("uses", ""))
+    install = index(lambda s: "pip install" in s.get("run", ""))
+    token = index(lambda s: "create-github-app-token" in s.get("uses", ""))
+    auth = index(lambda s: "gh auth setup-git" in s.get("run", ""))
+    tool = index(lambda s: "tools/release.py" in s.get("run", ""))
+    assert checkout < install < token < auth < tool
+    assert steps[checkout]["with"]["persist-credentials"] is False and "token" not in steps[checkout]["with"]
+    assert "--require-hashes" in steps[install]["run"] and "tools/release-requirements.txt" in steps[install]["run"]
+    for step in (steps[auth], steps[tool]):
+        assert step["env"]["GH_TOKEN"] == "${{ steps.app-token.outputs.token }}"
 
 
 def test_a_garbled_webhook_reply_is_printed_and_does_not_raise(monkeypatch, capsys):

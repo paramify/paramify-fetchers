@@ -108,6 +108,28 @@ def test_e_opens_the_view_which_never_shows_a_value(okta, run_tui):
     assert closed
 
 
+def test_an_invalid_variable_name_is_shown_and_nothing_is_written(okta, run_tui):
+    path, env = okta
+    before = env.read_text()
+    m = api.read_manifest(path)
+    api.set_passthrough_env(m, "okta", ["EXTRA_X[/b]\nINJECTED=1"])
+    api.dump_manifest(m, path, REPO_ROOT)
+
+    async def body(app, pilot):
+        await _settle(pilot)
+        issues = _text(app.screen.query_one("#manifest-issues", Static).content)
+        await pilot.press("E")
+        await _settle(pilot)
+        await pilot.press("enter")  # the focused Add button
+        await _settle(pilot)
+        return issues, [n.message for n in app._notifications]
+
+    issues, notices = run_tui(body, path)
+    assert "platforms.okta.auth.passthrough_env" in issues
+    assert notices and all("not a valid environment variable name" in n for n in notices)
+    assert env.read_text() == before
+
+
 def test_the_button_adds_blank_lines_without_touching_values(okta, run_tui):
     path, env = okta
 
