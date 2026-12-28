@@ -315,3 +315,37 @@ def test_a_job_stuck_in_the_queue_still_times_out():
     results = pl.wait_for_jobs(p, ["a", "b"], timeout=60)
     assert results["a"][1] is True and results["b"][1] is True
     assert p.clock <= 2 * 60
+
+
+# --------------------------------------------------------------------------- #
+# Ids in request paths
+# --------------------------------------------------------------------------- #
+
+ID_CALLS = {
+    "intake": (lambda p, i: p.intake(i, "scan.csv", RAW_CSV, "text/csv", {}), "/pipelines/{}/intake"),
+    "process": (lambda p, i: p.process(i, ["a-1"], pl.PROCESS), "/pipelines/{}/process"),
+    "close": (lambda p, i: p.close(i), "/pipelines/{}/close"),
+    "list_cycles": (lambda p, i: p.list_cycles(i), "/assessment/{}/cycle"),
+    "get_job": (lambda p, i: p.get_job(i), "/pipeline-jobs/{}"),
+    "retry_job": (lambda p, i: p.retry_job(i), "/pipeline-jobs/{}/retry"),
+    "cancel_job": (lambda p, i: p.cancel_job(i), "/pipeline-jobs/{}/cancel"),
+}
+
+
+@pytest.mark.parametrize("name", ID_CALLS)
+def test_an_id_stays_one_segment_of_the_path(name):
+    call, route = ID_CALLS[name]
+    p, session = _pipelines()
+    call(p, ASSESSMENT)
+    call(p, "../a/b?c=#d%2e")
+    assert [s["path"] for s in session.sent] == [
+        route.format(ASSESSMENT), route.format("..%2Fa%2Fb%3Fc%3D%23d%252e")]
+
+
+@pytest.mark.parametrize("bad", ["", ".", "..", None])
+@pytest.mark.parametrize("name", ID_CALLS)
+def test_an_id_that_cannot_be_a_segment_is_refused_before_any_request(name, bad):
+    p, session = _pipelines()
+    with pytest.raises(pl.PipelineError, match="not a valid Paramify id"):
+        ID_CALLS[name][0](p, bad)
+    assert session.sent == []

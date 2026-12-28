@@ -61,6 +61,11 @@ Three options, in order of preference:
    PARAMIFY_SECRETS_ID=paramify/fetchers/beta
    AWS_REGION=us-east-1
    ```
+   Each key must be a plain variable name (letters, digits and `_`), and each
+   value a string, number, boolean or null. The container stops at startup if a
+   key isn't one, or if it changes how programs run (`PATH`, `LD_*`, `BASH_ENV`,
+   `PYTHONPATH` and the like); set those on the container instead.
+
    The role needs `secretsmanager:GetSecretValue` on that secret. (The same role
    also serves as the AWS *fetchers'* identity — they don't use SM, they use the
    role directly via `auth.passthrough_env`.)
@@ -73,7 +78,8 @@ Three options, in order of preference:
 
 > Caveats for the long-running `scheduler`: SM is read once at container start, so
 > rotated secrets need a restart; and on the Debian image the cron env-snapshot
-> writes secrets to a file inside the container (`/tmp`). Both are reasons to
+> writes secrets to a file inside the container (in `/tmp`, readable only by the
+> container's user). Both are reasons to
 > prefer option 2 for production. The Wolfi image writes no snapshot (see
 > [Two images](#two-images-debian-and-wolfi)).
 
@@ -295,7 +301,8 @@ You don't SSH in — use Docker:
 | `Cannot connect to the Docker daemon` | Start Docker Desktop |
 | `[entrypoint] ERROR: cannot read secret …` | AWS creds expired → re-run the `aws configure export-credentials` line; or wrong `AWS_REGION` |
 | `AccessDenied … GetSecretValue` | Your identity lacks `secretsmanager:GetSecretValue` on that secret |
-| `secret … must be a flat JSON object` | The secret isn't `{"VAR":"value", …}` — fix its shape |
+| `secret … must be a flat JSON object` | The secret isn't `{"VAR":"value", …}` — fix its shape. Lists and nested objects are not accepted as values |
+| `… is not a valid variable name` / `… changes how programs run` | A key in the secret can't be used as an environment variable. Rename or remove the key that the message names |
 | Fetcher exits with "missing secret" | A `${env:VAR}` in the manifest has no matching key in the secret — align the names |
 | Evidence not on host | Run from the repo root so `./evidence` maps correctly |
 | `code stamp unknown: …` | The image was built without a stamp, with one made for other code, or on a host that couldn't stamp, or your clone has no stamp; the note says which. To see why, run `python3 -I framework/code_stamp.py` on the host. If it reports no stamp file, the folder isn't a git clone (for example a downloaded zip), so clone the repo and build from the clone. Then rebuild with the command in [2. Build](#2-build) |
