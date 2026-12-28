@@ -1,4 +1,4 @@
-validator: ssllabs_tls_no_insecure_protocols
+validator: web_tls_no_insecure_protocols
 cases:
   - name: all_insecure_protocols_disabled
     expect: PASS

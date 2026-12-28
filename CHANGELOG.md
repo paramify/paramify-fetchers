@@ -12,8 +12,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **`ssllabs_tls_scan` 0.1.0: Qualys SSL Labs TLS grade for each public host.** Scans every host in `SSLLABS_HOSTS` with
-  the SSL Labs API v4 (`EVD-SSLLABS-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
+- **`web_tls_scan` 0.1.0: the TLS grade of each public host.** Scans every host in `WEB_TLS_SCAN_HOSTS` with
+  the Qualys SSL Labs API v4 (`EVD-WEB-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
   known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
   detected vulnerability and no TLS 1.1 or older. If a host or one of its endpoints cannot be tested, the pass counts are
   `null` and the run exits 1. Needs an email registered with SSL Labs, not a token. Each run shows Qualys's terms

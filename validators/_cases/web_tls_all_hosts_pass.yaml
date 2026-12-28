@@ -1,4 +1,4 @@
-validator: ssllabs_tls_all_hosts_pass
+validator: web_tls_all_hosts_pass
 cases:
   - name: all_hosts_pass
     expect: PASS

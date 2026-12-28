@@ -1,14 +1,14 @@
-key: ssllabs_tls_no_insecure_protocols
-name: SSL Labs No Deprecated TLS or SSL Protocols Enabled
+key: web_tls_no_insecure_protocols
+name: Public TLS No Deprecated TLS or SSL Protocols Enabled
 type: AUTOMATED
 role: configuration
 statement: >-
-  Asserts that no endpoint in ssllabs_tls_scan reports support for deprecated
+  Asserts that no endpoint in web_tls_scan reports support for deprecated
   protocols TLS 1.1, TLS 1.0, SSL 3.0, or SSL 2.0 (*_insecure: true), and that
   none has an unknown result for them (*_insecure: null, written when SSL Labs
   could not test the endpoint). Enforces the TLS 1.2+ minimum policy in support
   of KSI-SVC-SIN. Because zero matches is the pass condition, this validator
-  relies on its integrity partner ssllabs_tls_protocol_fields_present to fail
+  relies on its integrity partner web_tls_protocol_fields_present to fail
   if the protocol keys are renamed or omitted upstream. Does not assert cipher
   strength, RC4, or certificate grade.
 
@@ -20,4 +20,4 @@ validation_rules:
     value: { type: CUSTOM_TEXT, customText: "0" }
 
 evidence_sets:
-  - EVD-SSLLABS-TLS-SCAN
+  - EVD-WEB-TLS-SCAN

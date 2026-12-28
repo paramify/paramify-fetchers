@@ -17,7 +17,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 from fetcher_status import report_failure  # noqa: E402
 
-logger = logging.getLogger("ssllabs_tls_scan")
+logger = logging.getLogger("web_tls_scan")
 
 API_V4_URL = "https://api.ssllabs.com/api/v4/analyze"
 API_V4_INFO_URL = "https://api.ssllabs.com/api/v4/info"
@@ -523,21 +523,21 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        email = get_env("SSLLABS_EMAIL")
-        hosts_raw = get_env("SSLLABS_HOSTS")
+        email = get_env("WEB_TLS_SCAN_EMAIL")
+        hosts_raw = get_env("WEB_TLS_SCAN_HOSTS")
     except RuntimeError as e:
         report_failure(str(e), "bad_config")
         return 1
 
     hosts = [h.strip() for h in hosts_raw.split(",") if h.strip()]
     if not hosts:
-        msg = "SSLLABS_HOSTS is empty"
+        msg = "WEB_TLS_SCAN_HOSTS is empty"
         report_failure(msg, "bad_config")
         return 1
 
     evidence, failure_code = run_scan(hosts, email)
 
-    output_path = output_dir / "ssllabs_tls_scan.json"
+    output_path = output_dir / "web_tls_scan.json"
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(evidence, f, indent=2, default=str)
     logger.info("Evidence saved to %s", output_path)

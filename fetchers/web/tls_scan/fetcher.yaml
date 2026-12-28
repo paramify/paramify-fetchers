@@ -1,7 +1,7 @@
-name: ssllabs_tls_scan
+name: web_tls_scan
 version: 0.1.0
-description: Shows the Qualys SSL Labs TLS grade, certificate expiry, protocol support, and vulnerability posture for every configured host.
-category: ssllabs
+description: Shows the TLS grade, certificate expiry, protocol support, and vulnerability posture of every configured public host, as scanned by the Qualys SSL Labs API.
+category: web
 
 supports_targets: false
 
@@ -12,16 +12,21 @@ runtime:
 
 output:
   type: json
-  path: ssllabs_tls_scan.json
+  path: web_tls_scan.json
 
-# SSLLABS_EMAIL is declared once on the category (fetchers/_categories/ssllabs.yaml).
-secrets: []
+secrets:
+  - name: email
+    env: WEB_TLS_SCAN_EMAIL
+    description: >-
+      Email address registered with the Qualys SSL Labs API v4
+      (https://api.ssllabs.com/api/v4/register). An identity, not a token. Sent
+      in the `email` request header.
 
 config_schema:
   hosts:
     type: string
     required: true
-    env: SSLLABS_HOSTS
+    env: WEB_TLS_SCAN_HOSTS
     description: >-
       Comma-separated list of public hostnames to scan via Qualys SSL Labs API
       v4 (e.g. app.example.com,proxy.example.com).
@@ -30,10 +35,10 @@ ksis:
   - KSI-SVC-SIN
 
 evidence_set:
-  reference_id: EVD-SSLLABS-TLS-SCAN
-  name: SSL Labs TLS Scan
+  reference_id: EVD-WEB-TLS-SCAN
+  name: Public TLS Scan
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/ssllabs/tls_scan/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/web/tls_scan/fetcher.py
 
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
@@ -45,7 +50,7 @@ evidence_set:
     - GET https://api.ssllabs.com/api/v4/analyze?host={host}&publish=off&startNew=on&all=done&ignoreMismatch=on — starts a fresh scan for each configured host
     - GET https://api.ssllabs.com/api/v4/analyze?host={host}&publish=off&all=done&ignoreMismatch=on — polls each host until status is READY or ERROR
 
-    Output: ssllabs_tls_scan.json — per-host TLS grade, certificate expiry, protocol support, forward secrecy, RC4 status, and known vulnerability checks across every configured host. A value is null when SSL Labs could not test the endpoint or the test was inconclusive. The run stops scanning after about 28 minutes and records each remaining host as a timeout.
+    Output: web_tls_scan.json — per-host TLS grade, certificate expiry, protocol support, forward secrecy, RC4 status, and known vulnerability checks across every configured host. A value is null when SSL Labs could not test the endpoint or the test was inconclusive. The run stops scanning after about 28 minutes and records each remaining host as a timeout.
 
     Summary fields:
 

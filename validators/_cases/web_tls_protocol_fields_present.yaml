@@ -1,4 +1,4 @@
-validator: ssllabs_tls_protocol_fields_present
+validator: web_tls_protocol_fields_present
 cases:
   - name: protocol_fields_present_false
     expect: PASS

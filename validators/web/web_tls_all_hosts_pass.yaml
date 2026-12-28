@@ -1,10 +1,10 @@
-key: ssllabs_tls_all_hosts_pass
-name: SSL Labs All Scanned Hosts Pass TLS Baseline
+key: web_tls_all_hosts_pass
+name: Public TLS All Scanned Hosts Pass TLS Baseline
 type: AUTOMATED
 role: configuration
 statement: >-
-  Asserts that ssllabs_tls_scan scanned at least one configured host and that
-  every host passed the SSL Labs TLS baseline (hosts_passing equals
+  Asserts that web_tls_scan scanned at least one configured host and that
+  every host passed the TLS baseline (hosts_passing equals
   total_hosts): every IP endpoint achieved grade A-, A, or A+ with zero
   detected TLS vulnerabilities (Heartbleed, POODLE, BEAST, FREAK, DROWN,
   OpenSSL CCS, LuckyMinus20) and no TLS 1.1, TLS 1.0, SSL 3.0, or SSL 2.0
@@ -25,4 +25,4 @@ validation_rules:
     value: { type: MATCH_GROUP, groupNumber: 2 }
 
 evidence_sets:
-  - EVD-SSLLABS-TLS-SCAN
+  - EVD-WEB-TLS-SCAN

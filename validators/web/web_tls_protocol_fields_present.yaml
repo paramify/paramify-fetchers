@@ -1,10 +1,10 @@
-key: ssllabs_tls_protocol_fields_present
-name: SSL Labs Endpoint Protocol Fields Present
+key: web_tls_protocol_fields_present
+name: Public TLS Endpoint Protocol Fields Present
 type: AUTOMATED
 role: integrity
 statement: >-
-  Integrity partner for ssllabs_tls_no_insecure_protocols: asserts that at
-  least one scanned endpoint in ssllabs_tls_scan carries boolean
+  Integrity partner for web_tls_no_insecure_protocols: asserts that at
+  least one scanned endpoint in web_tls_scan carries boolean
   *_insecure protocol fields (tls_1_1_insecure, tls_1_0_insecure,
   ssl_3_0_insecure, or ssl_2_0_insecure), so renamed, null, or omitted protocol
   keys cannot silently read as zero insecure protocol violations. Does not
@@ -18,4 +18,4 @@ validation_rules:
     value: { type: CUSTOM_TEXT, customText: "0" }
 
 evidence_sets:
-  - EVD-SSLLABS-TLS-SCAN
+  - EVD-WEB-TLS-SCAN
