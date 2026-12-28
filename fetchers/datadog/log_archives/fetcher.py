@@ -196,8 +196,8 @@ def answer_message(archives: int, destinations: int) -> str:
     """What Datadog answered, in words: with none set up, the status alone (partial_or_empty) reads like a gap."""
     found = " and ".join(f"{count or 'no'} {name}{'' if count == 1 else 's'}" for count, name in (
         (archives, "log archive"), (destinations, "custom destination")))
-    hidden = "" if archives else " Datadog doesn't say when an archive is restricted to roles this account doesn't have."
-    return f"Datadog answered in full: {found}.{hidden}"
+    return (f"Datadog answered both reads and listed {found}. "
+            "It leaves out, without a sign, an archive restricted to roles this account doesn't have.")
 
 
 def is_archive_working(archive: Dict[str, Any]) -> bool:

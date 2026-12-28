@@ -64,16 +64,18 @@ def test_protection_and_destinations_are_summarized(run_datadog, assert_summary_
     assert_summary_documented("datadog/log_archives", summary)
 
 
-@pytest.mark.parametrize("archives, destinations, message", [
-    ([], [], "Datadog answered in full: no log archives and no custom destinations. Datadog doesn't say when an archive "
-             "is restricted to roles this account doesn't have."),
-    (BODY["data"][:1], [], "Datadog answered in full: 1 log archive and no custom destinations."),
-    (BODY["data"], FORWARDS["data"], "Datadog answered in full: 6 log archives and 3 custom destinations."),
+@pytest.mark.parametrize("archives, destinations, found", [
+    ([], [], "no log archives and no custom destinations"),
+    (BODY["data"][:1], [], "1 log archive and no custom destinations"),
+    (BODY["data"], FORWARDS["data"], "6 log archives and 3 custom destinations"),
 ], ids=["none", "one", "many"])
-def test_none_set_up_is_a_complete_answer_in_words(archives, destinations, message, run_datadog):
+def test_what_datadog_listed_is_said_in_words(archives, destinations, found, run_datadog):
     code, evidence, status, _ = run_datadog("log_archives", {ARCHIVES: {"data": archives}, DESTINATIONS: {"data": destinations}})
     summary = evidence["summary"]
-    assert (code, status, evidence["message"]) == (0, None, message)
+    assert (code, status) == (0, None)
+    assert evidence["message"] == (  # a hidden archive is possible whatever the count
+        f"Datadog answered both reads and listed {found}. "
+        "It leaves out, without a sign, an archive restricted to roles this account doesn't have.")
     assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
     assert (summary["total_archives"], summary["total_custom_destinations"]) == (len(archives), len(destinations))
     if not archives:

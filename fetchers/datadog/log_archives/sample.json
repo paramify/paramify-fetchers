@@ -57,7 +57,7 @@
   ],
   "payload": {
     "status": "success",
-    "message": "Datadog answered in full: 5 log archives and 2 custom destinations.",
+    "message": "Datadog answered both reads and listed 5 log archives and 2 custom destinations. It leaves out, without a sign, an archive restricted to roles this account doesn't have.",
     "api_endpoint": "https://api.datadog.example.invalid/api/v2/logs/config/archives",
     "api_endpoints_additional": [
       "https://api.datadog.example.invalid/api/v2/logs/config/custom-destinations"
