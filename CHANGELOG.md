@@ -227,6 +227,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **A Datadog key with a line break in it is no longer written to the evidence.** `requests` refuses such a key and
+  quotes it in the error, and all 13 Datadog fetchers copied that error into the evidence file. The runner masked it in
+  the failure reason and the log, but it does not mask evidence. The run still fails, and the reason now says to check
+  the credential for a line break. **If a Datadog run failed with an error that says `in header value` or
+  `Invalid header value`, replace that key** and remove the evidence file.
 - **Significant change descriptions are read in linear time, and a malformed package URI no longer ends the run.** The
   Markdown parser shared by `github_significant_change_notifications` 0.2.2, `gitlab_significant_change_notifications`
   0.1.3, `gitlab_merge_request_summary`, `gitlab_incidents` and `gitlab_access_tickets` could take minutes on a
