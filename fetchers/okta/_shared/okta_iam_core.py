@@ -48,6 +48,9 @@ from typing import (
 import requests
 from dotenv import load_dotenv
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
+from fetcher_status import error_text  # noqa: E402
+
 # Load environment variables from .env file
 # Try multiple strategies to find and load .env file
 env_loaded = False
@@ -411,7 +414,7 @@ class OktaAPIClient:
 
     def __init__(self):
         self.org_url = os.getenv("OKTA_ORG_URL", "").rstrip("/")
-        self.api_token = os.getenv("OKTA_API_TOKEN")
+        self.api_token = os.getenv("OKTA_API_TOKEN", "").strip()
         
         if not self.org_url:
             raise RuntimeError("OKTA_ORG_URL environment variable is required")
@@ -468,14 +471,14 @@ class OktaAPIClient:
             prediction = self._get_feature_prediction(feature_name, None)
             self.feature_availability[feature_name] = {
                 "available": False,
-                "error": str(e),
+                "error": error_text(e),
                 "endpoint": endpoint
             }
             self.unavailable_features.append({
                 "feature": feature_name,
                 "endpoint": endpoint,
                 "status_code": None,
-                "reason": str(e),
+                "reason": error_text(e),
                 "prediction": prediction
             })
             return False
@@ -607,8 +610,8 @@ class OktaAPIClient:
 
     def record_unexpected(self, endpoint: str, error: Exception) -> None:
         """Record an error that isn't a failed request, such as an answer of the wrong shape."""
-        self._failures().append({"endpoint": endpoint, "type": type(error).__name__, "message": str(error)})
-        print(f"    ⚠️ Unexpected error reading {endpoint}: {type(error).__name__}: {error}")
+        self._failures().append({"endpoint": endpoint, "type": type(error).__name__, "message": error_text(error)})
+        print(f"    ⚠️ Unexpected error reading {endpoint}: {type(error).__name__}: {error_text(error)}")
 
     def _send(self, endpoint: str, send) -> requests.Response:
         """Send a request, retrying after a 429 as long as RATE_LIMIT_RETRIES allows. In the factor-read pool the
@@ -730,9 +733,9 @@ class OktaAPIClient:
             self._failures().append({
                 "endpoint": endpoint,
                 "type": type(e).__name__,
-                "message": str(e),
+                "message": error_text(e),
             })
-            print(f"    ⚠️ Request failed for {endpoint}: {e}")
+            print(f"    ⚠️ Request failed for {endpoint}: {error_text(e)}")
             return PartialList()
 
     def _paginated_get(self, endpoint: str, params: Optional[Dict] = None, max_pages: Optional[int] = None, sample: bool = False) -> List[Dict]:
@@ -789,9 +792,9 @@ class OktaAPIClient:
                 self._failures().append({
                     "endpoint": endpoint,
                     "type": type(e).__name__,
-                    "message": str(e),
+                    "message": error_text(e),
                 })
-                print(f"    ⚠️ Pagination failed: {e}")
+                print(f"    ⚠️ Pagination failed: {error_text(e)}")
                 break
                 
         # A sample wants only the first pages, so stopping there doesn't cut anything short.

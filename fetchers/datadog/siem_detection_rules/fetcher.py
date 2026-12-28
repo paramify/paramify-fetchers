@@ -35,7 +35,7 @@ from datadog_siem_state import (  # noqa: E402
     SIEM_RULE_TYPES,
     read_siem_state,
 )
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("datadog_siem_detection_rules")
 
@@ -226,7 +226,7 @@ def get_siem_detection_rules() -> Dict[str, Any]:
             return result
         return failure_result(e, endpoint, current_timestamp())
     except Exception as e:
-        return error_result(str(e), current_timestamp())
+        return error_result(error_text(e), current_timestamp())
 
 
 def main() -> int:

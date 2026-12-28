@@ -22,7 +22,7 @@ from dotenv import load_dotenv
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("sentinelone_xdr_assets")
 
@@ -32,7 +32,7 @@ def current_timestamp() -> str:
 
 
 def get_env(name: str) -> str:
-    value = os.environ.get(name, "")
+    value = os.environ.get(name, "").strip()
     if not value:
         raise RuntimeError(f"Missing required env var: {name}")
     return value
@@ -70,8 +70,8 @@ def fetch_all_pages(
             if not cursor:
                 break
         except requests.exceptions.RequestException as e:
-            api_failures.append({"endpoint": endpoint, "type": type(e).__name__, "message": str(e)})
-            logger.warning("Pagination interrupted: %s", e)
+            api_failures.append({"endpoint": endpoint, "type": type(e).__name__, "message": error_text(e)})
+            logger.warning("Pagination interrupted: %s", error_text(e))
             break
 
     return all_records
@@ -113,7 +113,7 @@ def get_xdr_assets(api_url: str, api_token: str) -> Dict[str, Any]:
     except Exception as e:
         return {
             "status": "error",
-            "message": str(e),
+            "message": error_text(e),
             "api_failures": api_failures,
             "retrieved_at": current_timestamp(),
         }
