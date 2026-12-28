@@ -16,6 +16,15 @@ This is the full list for SentinelOne, made from the fetchers themselves. To set
 | [`sentinelone_user_config`](user_config) | Pulls SentinelOne user accounts with 2FA enrollment status, admin role counts, and last-login metadata. | `EVD-S1-USER` | IAM-APM, IAM-ELP |
 | [`sentinelone_xdr_assets`](xdr_assets) | Pulls SentinelOne XDR asset inventory with health and region breakdowns. | `EVD-S1-XDR-ASSET` | PIY-GIV |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| The Viewer role at Account scope in SentinelOne. | `sentinelone_policies` |
+| The Viewer role at Account scope in SentinelOne. A token with a narrower scope lists only the sites it can see. | `sentinelone_sites` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

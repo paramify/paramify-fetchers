@@ -70,6 +70,13 @@ def _fold(rows: Dict[tuple, List[str]], fixed: int) -> Dict[tuple, List[str]]:
     return out
 
 
+def _access(doc: dict) -> str:
+    """The fetcher's own `Access:` paragraph: the permissions it needs. Empty when it has none."""
+    text = str((doc.get("evidence_set") or {}).get("instructions") or "")
+    found = re.search(r"^Access:\s*(.*?)(?=^\s*$|^Commands Executed|\Z)", text, re.M | re.S)
+    return _cell(found[1]) if found else ""
+
+
 def _table(head: List[str], rows: List[List[str]]) -> List[str]:
     return ["| " + " | ".join(head) + " |", "|" + "---|" * len(head), *("| " + " | ".join(r) + " |" for r in rows), ""]
 
@@ -111,6 +118,14 @@ def render(root: Path, platform: str, files: List[Path]) -> str:
             ", ".join(k.removeprefix("KSI-") for k in d.get("ksis") or []) or "None",
         ] for d in docs]),
     ]
+    access: Dict[str, List[str]] = {}
+    for d in docs:
+        if _access(d):
+            access.setdefault(_access(d), []).append(f"`{d['name']}`")
+    if access:
+        lines += ["## Access", "", "The permissions that each fetcher needs. The most common ones are first.", "",
+                  *_table(["Access", "Fetchers"], [[text, ", ".join(by)] for text, by in
+                                                   sorted(access.items(), key=lambda item: -len(item[1]))])]
     if secrets:
         lines += ["## Credentials", "", "Put the values in `.env` or in your secret manager, not in the manifest.", "",
                   *_table(["Variable", "Used by", "Description"],

@@ -17,6 +17,20 @@ This is the full list for GitLab, made from the fetchers themselves. To set up G
 | [`gitlab_project_summary`](project_summary) | FedRAMP KSI-PIY-GIV evidence. Inventories configuration files (Terraform, Dockerfiles, YAML configs, etc.) in a GitLab project repository. Records which build inputs are pinned: base images, dependency lock files and Terraform version constraints. Single-target per invocation; runner does fanout. | `EVD-GITLAB-PROJECT-SUMMARY` | PIY-GIV |
 | [`gitlab_significant_change_notifications`](significant_change_notifications) | FedRAMP Significant Change Notification evidence. Finds GitLab merge requests flagged as significant changes (ticked "Significant Change — SCN required" checkbox, or a configured label), parses the MR description's Significant Change section, and emits one FedRAMP-schema-valid SCN object per flagged MR (schema 2026-06-24, SCN-CSO-INF). Single-target per invocation; runner does fanout. | `EVD-GITLAB-SCN` | CMT-LMC |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| A project access token with the read_api scope and the Reporter role on the project. All calls work on the Free tier. A linked issue in a project that the token cannot read is not in the list that GitLab returns. | `gitlab_access_tickets` |
+| a project access token with the read_api scope and the Reporter role. The Reporter role is necessary to read the container registry and the package registry of a private project. Deployment approvals come only from GitLab Premium or Ultimate. The attestations API is on GitLab Ultimate 18.5 and later, is an experiment, and is behind the slsa_provenance_statement feature flag. All calls are GET calls. The fetcher does not download artifacts, images or packages. | `gitlab_build_provenance` |
+| a project access token with the read_api scope and the Reporter role, on any tier. The lint call that this fetcher uses (GET, with no dry run) needs only permission to read the code. If the configuration includes a file or component from a different private project, the token must also have access to that project. Without it, the merged configuration reads failed, metadata.api_failures names the include, and the run fails. A group access token can give that access. To skip the merged configuration instead, set collect_merged_config to false. | `gitlab_ci_cd_pipeline_config` |
+| A project access token with the read_api scope and the Reporter role on the project. All calls work on the Free tier. A linked issue in a project that the token cannot read is not in the list that GitLab returns, so a review or corrective action in such a project is not seen. | `gitlab_incidents` |
+| a project access token with the read_api scope and the Reporter role. All calls that the change record needs work on the Free tier. Approval rules (approval_state) need Premium; when GitLab refuses that call (403 or 404), the fetcher uses the approvals call only, and this is not a failure. An issue that the token cannot read (for example, in a different private project) is not in the list that GitLab returns. | `gitlab_merge_request_summary` |
+| a project access token with the read_api scope and the Maintainer role. The CI/CD variables, protected environments and merge request approval setting calls need the Maintainer role. Approvals, approval rules, the merge request approval setting and protected environments need the Premium or Ultimate tier. When CI/CD or the repository is turned off for the project, GitLab refuses the CI/CD variables and protected environments calls for every role. When the repository is turned off, GitLab also refuses the protected branches call. | `gitlab_project_settings` |
+| a project access token with the read_api scope and the Reporter role, on any tier. Add read_repository if the GitLab instance needs it for file contents. | `gitlab_project_summary` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

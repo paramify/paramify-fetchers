@@ -10,6 +10,14 @@ This is the full list for Alertmanager, made from the fetchers themselves. To se
 |---|---|---|---|
 | [`alertmanager_alert_delivery`](alert_delivery) | Shows whether Alertmanager routes alerts to receivers that can deliver them, what is firing or suppressed, and how many notifications were started and how many finally failed. | `EVD-ALERTMANAGER-ALERT-DELIVERY` | INR-RIR, MLA-OSM |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| Network access to the Alertmanager API and its metrics endpoint. Alertmanager has no authentication of its own; set the optional token only when a proxy in front of it requires one. Every call is a GET: the fetcher never creates, changes or expires silences or alerts. | `alertmanager_alert_delivery` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

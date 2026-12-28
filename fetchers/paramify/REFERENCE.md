@@ -13,6 +13,14 @@ This is the full list for Paramify, made from the fetchers themselves. To set up
 | [`paramify_validator_results`](validator_results) | Shows the latest result of every Paramify validator carrying a chosen custom tag, on each evidence set it is paired with, and whether any is failing. | `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS` | PIY-RIS |
 | [`paramify_vulnerability_detail_report`](vulnerability_detail_report) | Generates the FedRAMP 20x Vulnerability Detail Report (VER-RPT-VDT) from Paramify issues: all non-accepted vulnerabilities (the exact partition complement of VER-RPT-AVI), with derived overdue status and final disposition. | `EVD-PARAMIFY-VER-RPT-VDT` | SVC-EIS |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| A Paramify API key with read access to evidence sets and their artifacts, validators and custom tags. | `paramify_validator_results` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

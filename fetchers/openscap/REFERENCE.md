@@ -10,6 +10,14 @@ This is the full list for OpenSCAP, made from the fetchers themselves. To set up
 |---|---|---|---|
 | [`openscap_benchmark_results`](benchmark_results) | Reads OpenSCAP XCCDF and ARF results from Azure Blob Storage, GitLab job artifacts or a directory, and reports each target's latest evaluation: profile, failed rules, waivers and scan age. | `EVD-OPENSCAP-BENCHMARK-RESULTS` | None |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| Either Storage Blob Data Reader on the Azure Blob Storage container the scans write to, held by the run's Azure identity (a managed identity, a service principal in AZURE_CLIENT_ID, AZURE_TENANT_ID and AZURE_CLIENT_SECRET, or an Azure CLI login), or a GitLab project access token in OPENSCAP_GITLAB_TOKEN with read_api and the Reporter role on the project whose CI job saves the files as artifacts, or read access to a local directory holding the files. Every call is a GET. | `openscap_benchmark_results` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

@@ -10,6 +10,14 @@ This is the full list for Loki, made from the fetchers themselves. To set up Lok
 |---|---|---|---|
 | [`loki_log_ingestion`](log_ingestion) | Shows whether each expected log source is arriving in Loki and how recently, from line counts, stream counts and the newest entry time, without copying log lines. | `EVD-LOKI-LOG-INGESTION` | None |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| Network access to Loki's query API (or the gateway in front of it), with the tenant set when Loki is multi-tenant. Loki has no authentication of its own; set the optional token only when a proxy in front of it requires one. Every call is a GET. | `loki_log_ingestion` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

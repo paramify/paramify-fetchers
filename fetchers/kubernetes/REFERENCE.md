@@ -12,6 +12,16 @@ This is the full list for Kubernetes (any cluster), made from the fetchers thems
 | [`kubernetes_workload_images`](workload_images) | Lists every container image running in the cluster's pods, where each comes from and the digest each node pulled, and whether each image's source is on an approved list. | `EVD-KUBERNETES-WORKLOAD-IMAGES` | None |
 | [`kubernetes_workload_resilience`](workload_resilience) | Shows whether Deployments and StatefulSets can survive losing a pod, a node or a zone: replicas, disruption budgets, zone spread, health probes and where they keep data. | `EVD-KUBERNETES-WORKLOAD-RESILIENCE` | CNA-OFA |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| use kubeconfig or the in-cluster service account. The identity needs get on the kube-system Namespace, get on the named StatefulSet, and list on Pods in that StatefulSet's namespace. The collector does not read Secret objects, call the Keycloak API, execute in containers, or write to Kubernetes. | `kubernetes_keycloak_bootstrap` |
+| A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on pods. Nothing else: it reads no secrets, pulls no images, can't exec into pods and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin. | `kubernetes_workload_images` |
+| A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on deployments, replicasets and statefulsets (apps), poddisruptionbudgets (policy), horizontalpodautoscalers (autoscaling), and pods, nodes and persistentvolumeclaims. Nothing else: it reads no Secret or ConfigMap, can't exec into pods and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin. | `kubernetes_workload_resilience` |
+
 ## Settings
 
 **Platform** settings apply to all the fetchers that use them. Set **Fetcher** settings on each fetcher in the manifest.

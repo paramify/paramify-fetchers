@@ -12,6 +12,14 @@ This is the full list for FedRAMP Marketplace, made from the fetchers themselves
 | [`fedramp_marketplace_vendor_certification_status`](vendor_certification_status) | Checks the FedRAMP Marketplace certification status of a configured list of third-party vendor packages: listed or delisted, certified / in process / ready / in remediation, certification class and impact level, the latest status change, and the marketplace listing link. | `EVD-FEDRAMP-VENDOR-CERTIFICATION` | SCR-MIT, SCR-MON |
 | [`fedramp_marketplace_workspace_vendor_certification_status`](workspace_vendor_certification_status) | Checks the FedRAMP Marketplace certification status of every FedRAMP system recorded in the Paramify workspace (elements of subtype COM_FEDRAMP_SYSTEM by default): listed or delisted, certified / in process / ready / in remediation, certification class and impact level, the latest status change, and the marketplace listing link. | `EVD-FEDRAMP-WORKSPACE-VENDOR-CERTIFICATION` | SCR-MIT, SCR-MON |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| Unauthenticated GET requests to raw.githubusercontent.com for FedRAMP's published marketplace data (github.com/FedRAMP/marketplace-fedramp-gov-data). No credentials required. The fetcher never writes to any external system. | `fedramp_marketplace_service_filter` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

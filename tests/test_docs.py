@@ -26,6 +26,14 @@ _spec.loader.exec_module(gen)
 PLATFORMS = gen.platforms(ROOT)
 
 
+def test_access_is_the_fetchers_own_paragraph():
+    """A platform page sends its reader to this column for permissions, so it must not run on or lose text."""
+    doc = {"evidence_set": {"instructions": "Script: x\n\nAccess: Reader on\nthe subscription.\n\nCommands Executed:\n- a"}}
+    assert gen._access(doc) == "Reader on the subscription."
+    assert gen._access({"evidence_set": {"instructions": "Access: Reader.\nCommands Executed:\n- a"}}) == "Reader."
+    assert gen._access({"evidence_set": {"instructions": "Script: x"}}) == ""
+
+
 def _prose(text):
     """The text with code removed, so that an example link is not checked."""
     text = re.sub(r"^( *)(```+|~~~+).*?^ *\2`*\s*?$", "", text, flags=re.S | re.M)
