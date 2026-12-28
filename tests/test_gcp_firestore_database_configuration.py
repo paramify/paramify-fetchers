@@ -122,6 +122,44 @@ def test_settings_the_api_leaves_out_are_not_read_as_enabled():
     assert record["location_type"] == "unknown"
 
 
+def test_a_key_configuration_that_names_no_key_is_not_read_as_customer_managed():
+    # CMEK is the key a database names. An empty configuration object, or an empty key name, names none.
+    for empty in ({}, {"kmsKeyName": ""}, {"activeKeyVersion": []}):
+        record = fetcher.database_record({"name": "projects/p/databases/odd", "cmekConfig": empty})
+        assert (record["cmek"], record["kms_key_name"]) == (False, None), empty
+    databases, schedules, backups = records(databases=({**HARDENED_DB, "cmekConfig": {}},), schedules=(), backups=())
+    summary = fetcher.summarize(databases, schedules, backups)
+    assert (summary["all_databases_cmek"], summary["cmek_databases"], summary["databases_without_cmek"]) == (False, 0, ["orders"])
+
+
+def test_a_backup_counts_only_for_the_database_with_its_uid_and_only_when_ready():
+    daily_default = {**DAILY, "name": "projects/proj-a/databases/(default)/backupSchedules/d"}
+    # Fresh READY backups of orders do nothing for (default), whatever database name a backup carries.
+    misnamed = backup("b-misnamed", "2026-12-28T03:00:00Z", uid="uid-orders", database="(default)")
+    databases, _schedules, _backups = records(schedules=(DAILY, daily_default), backups=(FRESH, misnamed))
+    by_name = {d["name"]: d for d in databases}
+    assert (by_name["orders"]["has_recent_backup"], by_name["(default)"]["has_recent_backup"]) == (True, False)
+    assert by_name["(default)"]["backup_count"] == 0
+    # A database made again under an old id has a new uid, so the old database's backups are not its own.
+    remade = backup("b-old-life", "2026-12-28T03:00:00Z", uid="uid-before-delete", database="(default)", location="nam5")
+    databases, _schedules, backup_records = records(schedules=(daily_default,), backups=(remade,))
+    assert {d["name"]: d["has_recent_backup"] for d in databases} == {"orders": False, "(default)": False}
+    assert backup_records[0]["database_listed"] is False and backup_records[0]["database_cmek"] is None
+    # Only a READY backup counts: one still being made, one not available and one with no state do not.
+    for state in ("CREATING", "NOT_AVAILABLE", "STATE_UNSPECIFIED", None):
+        unfinished = backup("b", "2026-12-28T11:00:00Z", state=state)
+        if state is None:
+            del unfinished["state"]
+        databases, _schedules, _backups = records(databases=(HARDENED_DB,), backups=(unfinished,))
+        assert (databases[0]["has_recent_backup"], databases[0]["ready_backup_count"]) == (False, 0), state
+        assert fetcher.summarize(databases, _schedules, _backups)["all_databases_have_recent_backup"] is False, state
+    # Neither side reporting a uid is not a match.
+    no_uid = {k: v for k, v in HARDENED_DB.items() if k != "uid"}
+    orphan = {k: v for k, v in FRESH.items() if k != "databaseUid"}
+    databases, _schedules, _backups = records(databases=(no_uid,), backups=(orphan,))
+    assert (databases[0]["has_recent_backup"], databases[0]["backup_count"]) == (False, 0)
+
+
 def test_the_location_type_comes_from_the_id_and_says_unknown_for_the_rest():
     assert [fetcher.location_type(i) for i in ("nam5", "nam7", "eur3")] == ["multi_region"] * 3
     assert [fetcher.location_type(i) for i in ("us-east4", "northamerica-northeast1", "me-central2")] == ["region"] * 3

@@ -12,14 +12,15 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
-import gcp_common  # noqa: E402
 from gcp_common import (  # noqa: E402
     CLOUD_PLATFORM_SCOPE,
     Collector,
+    IncompleteList,
     basename,
     build_payload,
     credentials,
     dig,
+    execute,
     first,
     resolve_project,
     rest_service,
@@ -45,10 +46,6 @@ MAX_BACKUPS_LISTED_PER_DATABASE = 30
 RECENT_BACKUP_MAX_AGE_DAYS = {"DAILY": 1, "WEEKLY": 7}
 
 _SECONDS_PER_DAY = 86400
-
-
-class LocationServiceUnavailable(RuntimeError):
-    """A list call answered, but named locations it could not read, so the list is not whole."""
 
 
 # --- pure transforms ---
@@ -101,10 +98,11 @@ def kms_key_parts(key_name) -> dict:
 
 
 def database_record(database: dict) -> dict:
-    """Normalize one Database resource. CMEK is the presence of cmekConfig; without it Google-managed encryption applies."""
+    """Normalize one Database resource. CMEK is a cmekConfig that names a key; without one Google-managed encryption
+    applies. An empty cmekConfig names no key, so it is not read as CMEK."""
     name = first(database, "name")
     cmek_config = first(database, "cmekConfig")
-    kms = first(cmek_config, "kmsKeyName")
+    kms = first(cmek_config, "kmsKeyName") or None
     pitr = first(database, "pointInTimeRecoveryEnablement")
     delete_protection = first(database, "deleteProtectionState")
     location_id = first(database, "locationId")
@@ -116,7 +114,7 @@ def database_record(database: dict) -> dict:
         "database_edition": first(database, "databaseEdition"),
         "location_id": location_id,
         "location_type": location_type(location_id),
-        "cmek": cmek_config is not None,
+        "cmek": kms is not None,
         "kms_key_name": kms,
         **kms_key_parts(kms),
         "active_key_versions": sorted(first(cmek_config, "activeKeyVersion") or []),
@@ -307,16 +305,13 @@ def summarize(
 
 # --- collection ---
 
-def execute(request) -> dict:
-    """One call of a method that has no pages."""
-    return request.execute(num_retries=gcp_common.API_RETRIES) or {}
-
-
-def whole_list(response: dict, items_key: str) -> list[dict]:
-    """The items of a list response, refusing one that names locations it could not read."""
+def whole_list(response: dict | None, items_key: str) -> list[dict]:
+    """The items of a list response, refusing one that names locations it could not read. These Firestore lists
+    have no pages, so each is one call."""
+    response = response or {}
     unreachable = response.get("unreachable") or []
     if unreachable:
-        raise LocationServiceUnavailable(f"Firestore could not read these locations: {', '.join(sorted(unreachable))}")
+        raise IncompleteList(f"Firestore could not read these locations: {', '.join(sorted(map(str, unreachable)))}")
     return response.get(items_key) or []
 
 
@@ -325,7 +320,7 @@ def collect_schedules(projects, databases: list[dict], collector: Collector) -> 
     records: list[dict] = []
     for database in databases:
         def _list(parent=database["resource_name"]):
-            response = execute(projects.databases().backupSchedules().list(parent=parent))
+            response = execute(projects.databases().backupSchedules().list(parent=parent)) or {}
             return [schedule_record(s) for s in response.get("backupSchedules") or []]
 
         found = collector.guard(f"firestore.projects.databases.backupSchedules.list ({database['name']})", _list)

@@ -6,7 +6,10 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from tests.gcp_fake import (
+    ApiError,
     gcp_fake_fixture,  # noqa: F401
     load_fetcher,
     not_found,
@@ -365,6 +368,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
     assert summary == {
         "dlp_api_readable": True,
         "locations_read": 2,
+        "locations_not_available": [],
         "total_job_triggers": 4,
         "scheduled_job_triggers": 3,
         "total_discovery_configs": 2,
@@ -373,6 +377,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "paused_scheduled_scans": 2,
         "cancelled_scheduled_scans": 1,
         "scheduled_scans_with_errors": 1,
+        "scheduled_scans_latest_job_failed": 0,
         "scheduled_scans_never_run": 2,
         "most_recent_scan_run_time": "2026-12-27T09:30:00Z",
         "data_store_types_covered": ["cloud_sql", "cloud_storage"],
@@ -400,6 +405,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "most_recent_profile_time": "2026-12-21T00:00:00.100Z",
         "data_profiles_by_info_type": {"EMAIL_ADDRESS": 2, "PERSON_NAME": 1, "US_SOCIAL_SECURITY_NUMBER": 1},
         "data_profiles_by_data_location": {"us-east4": 2},
+        "info_types_by_data_location": {"us-east4": ["EMAIL_ADDRESS", "PERSON_NAME", "US_SOCIAL_SECURITY_NUMBER"]},
     }
     assert_summary_documented("gcp/sensitive_data_protection_configuration", summary)
 
@@ -412,6 +418,74 @@ def test_an_active_scan_with_an_error_is_not_healthy_and_an_empty_project_reads_
     assert empty["scheduled_scans"] == 0 and empty["most_recent_scan_run_time"] is None
     assert empty["data_store_types_covered"] == [] and empty["findings_by_info_type"] == {}
     assert empty["most_recent_job_end_time"] is None and empty["most_recent_profile_time"] is None
+
+
+def test_a_scan_that_never_ran_is_not_healthy():
+    never_ran = {k: v for k, v in TRIGGER_GCS.items() if k != "lastRunTime"}
+    trigger = fetcher.job_trigger_record(never_ran)
+    config = fetcher.discovery_config_record({k: v for k, v in DISCOVERY.items() if k != "lastRunTime"})
+    summary = fetcher.summarize([trigger], [config], [], [], [], [])
+    assert (summary["scheduled_scans"], summary["scheduled_scans_never_run"], summary["healthy_scheduled_scans"]) == (2, 2, 0)
+    ran = fetcher.summarize([fetcher.job_trigger_record(TRIGGER_GCS)], [fetcher.discovery_config_record(DISCOVERY)], [], [], [], [])
+    assert ran["healthy_scheduled_scans"] == 2
+
+
+def test_a_trigger_whose_latest_job_failed_is_not_healthy():
+    # The trigger itself is HEALTHY with no error: it started the job. The job is what failed.
+    failed = job("i-120", "FAILED", "2026-12-28T03:00:00Z", jobTriggerName=TRIGGER_GCS["name"],
+                 errors=[{"details": {"code": 7, "message": "Permission denied on bucket"}}])
+    jobs = [fetcher.dlp_job_record(j) for j in (JOB_DONE, JOB_DONE_EARLIER, failed, JOB_RUNNING)]
+    trigger = fetcher.job_trigger_record(TRIGGER_GCS)
+    status = fetcher.trigger_job_fields(trigger, jobs)
+    assert status == {"jobs_read": 3, "latest_job_state": "FAILED", "latest_job_create_time": "2026-12-28T03:00:00Z"}
+    summary = fetcher.summarize([{**trigger, **status}], [], jobs, [], [], [])
+    assert (summary["healthy_scheduled_scans"], summary["scheduled_scans_latest_job_failed"]) == (0, 1)
+    # Once a later job is done the trigger is healthy again; a job with no trigger name belongs to no trigger.
+    recovered = jobs + [fetcher.dlp_job_record(job("i-130", "DONE", "2026-12-28T09:00:00.5Z", jobTriggerName=TRIGGER_GCS["name"]))]
+    status = fetcher.trigger_job_fields(trigger, recovered)
+    assert (status["jobs_read"], status["latest_job_state"]) == (4, "DONE")
+    assert fetcher.summarize([{**trigger, **status}], [], recovered, [], [], [])["healthy_scheduled_scans"] == 1
+    # The job names its trigger by project number where the trigger list spells the project id.
+    numbered = fetcher.dlp_job_record(job("i-140", "FAILED", "2026-12-29T00:00:00Z",
+                                          jobTriggerName="projects/123456789012/locations/us-east4/jobTriggers/daily-uploads"))
+    assert fetcher.trigger_job_fields(trigger, [numbered])["latest_job_state"] == "FAILED"
+    # A trigger of the same id in another location is another trigger.
+    elsewhere = fetcher.job_trigger_record({**TRIGGER_GCS, "name": "projects/proj-a/locations/us/jobTriggers/daily-uploads"})
+    assert fetcher.trigger_job_fields(elsewhere, jobs) == {"jobs_read": 0, "latest_job_state": None, "latest_job_create_time": None}
+
+
+def test_a_location_the_api_does_not_serve_is_told_from_other_errors():
+    class _Error(Exception):
+        def __init__(self, status, reason):
+            super().__init__(f"<HttpError {status} when requesting https://dlp.googleapis.com/v2/projects/p/locations/x/jobTriggers>")
+            self.status_code, self.reason = status, reason
+
+    assert fetcher.location_rejected(_Error(400, "Invalid location 'me-central2'.")) is True
+    assert fetcher.location_rejected(_Error(404, "Region me-central2 is not supported.")) is True
+    # The request URL always holds the word locations, so it is the message that has to name the location.
+    assert fetcher.location_rejected(_Error(400, "Request contains an invalid argument.")) is False
+    assert fetcher.location_rejected(_Error(403, "Permission denied on location us.")) is False
+    assert fetcher.location_rejected(_Error(500, "location backend error")) is False
+    assert fetcher.location_rejected(RuntimeError("location")) is False
+
+
+def test_the_summary_says_which_info_types_were_seen_in_which_data_location():
+    # The capability reports a type found outside the locations recorded for it, so the summary keeps type by location.
+    abroad = {**BUCKET_PROFILE, "name": f"{EAST}/fileStoreDataProfiles/f-2", "fileStorePath": "gs://bitrip-eu",
+              "fileStoreLocation": "europe-west1", "fileStoreInfoTypeSummaries": [{"infoType": {"name": "US_SOCIAL_SECURITY_NUMBER"}}]}
+    nowhere = {**TABLE_PROFILE, "name": f"{EAST}/tableDataProfiles/t-2", "datasetLocation": None}
+    clean = {**BUCKET_PROFILE, "name": f"{EAST}/fileStoreDataProfiles/f-3", "fileStoreLocation": "us-west1", "fileStoreInfoTypeSummaries": []}
+    profiles = [fetcher.data_profile_record(TABLE_PROFILE, "table"), fetcher.data_profile_record(BUCKET_PROFILE, "file_store"),
+                fetcher.data_profile_record(abroad, "file_store"), fetcher.data_profile_record(nowhere, "table"),
+                fetcher.data_profile_record(clean, "file_store")]
+    summary = fetcher.summarize([], [], [], profiles, [], [])
+    assert summary["info_types_by_data_location"] == {
+        "europe-west1": ["US_SOCIAL_SECURITY_NUMBER"],
+        "unknown": ["EMAIL_ADDRESS", "PERSON_NAME"],
+        "us-east4": ["EMAIL_ADDRESS", "PERSON_NAME", "US_SOCIAL_SECURITY_NUMBER"],
+        "us-west1": [],
+    }
+    assert summary["data_profiles_by_data_location"] == {"europe-west1": 1, "unknown": 1, "us-east4": 2, "us-west1": 1}
 
 
 class _Request:
@@ -452,6 +526,36 @@ def test_newest_first_reading_stops_once_a_page_ends_past_the_window():
     asked: list = []
     items, capped = fetcher.list_newest(_pages(pages, asked), "jobs", cap=3, past_window=lambda job: job["n"] < 5)
     assert ([i["n"] for i in items], capped, asked) == ([9, 8, 7, 2], False, [None, "p2"])
+
+
+def test_a_list_that_does_not_come_newest_first_fails_instead_of_stopping_on_old_jobs():
+    def created(item):
+        return fetcher.parse_time(item.get("createTime"))
+
+    def old(item):
+        return created(item) < WINDOW_START
+
+    # Oldest first: the first page ends on a job from before the window, which would end the reading right there.
+    ascending = [{"jobs": [{"createTime": "2025-01-01T00:00:00Z"}, {"createTime": "2025-06-01T00:00:00Z"}], "nextPageToken": "p2"},
+                 {"jobs": [{"createTime": "2026-12-27T00:00:00Z"}]}]
+    with pytest.raises(fetcher.UnexpectedOrder):
+        fetcher.list_newest(_pages(ascending, []), "jobs", cap=50, past_window=old, order_time=created)
+    # Newest first inside each page, but the second page is newer than the first.
+    across = [{"jobs": [{"createTime": "2026-11-02T00:00:00Z"}, {"createTime": "2026-11-01T00:00:00Z"}], "nextPageToken": "p2"},
+              {"jobs": [{"createTime": "2026-12-27T00:00:00Z"}]}]
+    with pytest.raises(fetcher.UnexpectedOrder):
+        fetcher.list_newest(_pages(across, []), "jobs", cap=50, past_window=old, order_time=created)
+    # Newest first, equal times, a missing time and times that differ only inside one second are all in order.
+    descending = [{"jobs": [{"createTime": "2026-12-27T00:00:00.100Z"}, {"createTime": "2026-12-27T00:00:00.900Z"}, {},
+                            {"createTime": "2026-12-26T00:00:00Z"}], "nextPageToken": "p2"},
+                  {"jobs": [{"createTime": "2026-12-26T00:00:00Z"}, {"createTime": "2025-01-01T00:00:00Z"}], "nextPageToken": "p3"},
+                  {"jobs": [{"createTime": "2024-01-01T00:00:00Z"}]}]
+    asked: list = []
+    items, capped = fetcher.list_newest(_pages(descending, asked), "jobs", cap=50, past_window=old, order_time=created)
+    assert (len(items), capped, asked) == (6, False, [None, "p2"])
+    # A list that fits one page was read whole, so its order decides nothing.
+    whole = [{"jobs": [{"createTime": "2025-01-01T00:00:00Z"}, {"createTime": "2026-12-27T00:00:00Z"}]}]
+    assert len(fetcher.list_newest(_pages(whole, []), "jobs", cap=50, past_window=old, order_time=created)[0]) == 2
 
 
 # --- main() through the discovery client (needs the gcp extra) ---
@@ -628,3 +732,75 @@ def test_a_template_in_the_project_that_is_denied_is_a_failure(gcp_fake, monkeyp
     assert code == 1 and status["code"] == "not_authorized"
     assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == [
         f"dlp.projects.locations.inspectTemplates.get ({TEMPLATE_NAME})"]
+
+
+def test_jobs_served_oldest_first_fail_the_run(gcp_fake, monkeypatch, tmp_path):
+    page = {"jobs": [{**JOB_DONE_EARLIER, "createTime": _stamp(400)}, {**JOB_FAILED, "createTime": _stamp(200)}],
+            "nextPageToken": "page2"}
+    route_everything(gcp_fake, monkeypatch, jobs=(page, {"jobs": [{**JOB_FAILED, "name": f"{EAST}/dlpJobs/i-new", "createTime": _stamp(1)}]}))
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and "newest first" in status["error"]
+    assert [f["operation"] for f in evidence["metadata"]["api_failures"]] == ["dlp.projects.locations.dlpJobs.list"]
+    assert evidence["results"]["jobs"] == [] and evidence["summary"]["dlp_api_readable"] is False
+
+
+def test_main_ties_each_trigger_to_its_jobs(gcp_fake, monkeypatch, tmp_path):
+    failed = {**JOB_FAILED, "name": f"{EAST}/dlpJobs/i-999", "createTime": _stamp(0.05), "jobTriggerName": TRIGGER_GCS["name"]}
+    done = {**JOB_DONE, "createTime": _stamp(1), "endTime": _stamp(0.9)}
+    route_everything(gcp_fake, monkeypatch, jobs=({"jobs": [failed, done]},))
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    daily = next(t for t in evidence["results"]["job_triggers"] if t["name"] == "daily-uploads")
+    assert (daily["jobs_read"], daily["latest_job_state"]) == (2, "FAILED")
+    summary = evidence["summary"]
+    # Of the five scheduled scans only the discovery configuration is left healthy.
+    assert (summary["healthy_scheduled_scans"], summary["scheduled_scans_latest_job_failed"]) == (1, 1)
+
+
+REJECTED = ApiError(400, "Invalid location 'me-central2' for this project.", grpc_status="INVALID_ARGUMENT")
+
+
+def test_a_built_in_location_the_api_rejects_is_skipped_and_named(gcp_fake, monkeypatch, tmp_path):
+    monkeypatch.delenv("GCP_DLP_LOCATIONS", raising=False)
+    gcp_fake.on(DLP + r"/me-central2/jobTriggers\?", REJECTED)
+    gcp_fake.on(DLP + r"/us-east4/jobTriggers\?", {"jobTriggers": [TRIGGER_GCS]})
+    gcp_fake.on(DLP + r"/[a-z0-9-]+/(jobTriggers|discoveryConfigs|connections|dlpJobs|tableDataProfiles|fileStoreDataProfiles)\?", {})
+    gcp_fake.on(DLP + r"/us-east4/inspectTemplates/pii", TEMPLATE)
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert (code, status) == (0, None)
+    read = [location for location in fetcher.DLP_LOCATIONS if location != "me-central2"]
+    assert evidence["results"]["locations"] == read and evidence["results"]["locations_not_available"] == ["me-central2"]
+    summary = evidence["summary"]
+    assert (summary["dlp_api_readable"], summary["locations_read"]) == (True, len(read))
+    assert summary["locations_not_available"] == ["me-central2"] and summary["scheduled_scans"] == 1
+    assert [s["operation"] for s in evidence["metadata"]["skipped_calls"]] == ["dlp.projects.locations.jobTriggers.list (me-central2)"]
+    # The rejected location is asked once, and the other five lists leave it alone.
+    assert len([c for c in gcp_fake.calls if "/locations/me-central2/" in c]) == 1
+    assert len(gcp_fake.calls) == 6 * len(read) + 1 + 1
+    gcp_fake.assert_clean()
+
+
+def test_a_location_the_operator_chose_or_the_global_location_must_answer(gcp_fake, monkeypatch, tmp_path):
+    # Chosen by the operator: a rejected location is a wrong setting, and the run says so.
+    monkeypatch.setenv("GCP_DLP_LOCATIONS", "us-east4,me-central2")
+    gcp_fake.on(DLP + r"/me-central2/jobTriggers\?", REJECTED)
+    gcp_fake.on(DLP + r"/us-east4/", {})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status["code"] == "bad_config"
+    assert evidence["summary"]["dlp_api_readable"] is False and evidence["summary"]["locations_not_available"] == []
+
+
+def test_a_rejected_global_location_or_a_denial_in_any_location_fails_the_run(gcp_fake, monkeypatch, tmp_path):
+    monkeypatch.delenv("GCP_DLP_LOCATIONS", raising=False)
+    gcp_fake.on(DLP + r"/global/jobTriggers\?", ApiError(400, "Invalid location 'global'.", grpc_status="INVALID_ARGUMENT"))
+    code, evidence, _status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and evidence["summary"]["dlp_api_readable"] is False and len(gcp_fake.calls) == 1
+
+
+def test_a_denial_in_one_built_in_location_is_not_read_as_a_rejected_location(gcp_fake, monkeypatch, tmp_path):
+    monkeypatch.delenv("GCP_DLP_LOCATIONS", raising=False)
+    gcp_fake.on(DLP + r"/us/jobTriggers\?", permission_denied("dlp.jobTriggers.list", "projects/proj-a/locations/us"))
+    gcp_fake.on(DLP + r"/[a-z0-9-]+/jobTriggers\?", {})
+    code, evidence, status = gcp_fake.run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 1 and status["code"] == "not_authorized"
+    assert evidence["results"]["locations"] == [] and evidence["summary"]["dlp_api_readable"] is False

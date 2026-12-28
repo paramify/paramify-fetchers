@@ -38,8 +38,24 @@ _UPTIME_METRIC = re.compile(r"(?:monitoring\.googleapis\.com/uptime_check/|monit
 # The metric that says whether a check passed. The others (latency, certificate expiry) do not report an outage.
 AVAILABILITY_METRIC = "check_passed"
 
-_CHECK_ID_CLAUSE = re.compile(r"check_id\s*(=~|!~|!=|==|=|:)\s*")
+# The condition kinds that compare the metric's values, so they can fire when a check fails. An absence condition
+# fires when data stops, and a failing check keeps writing check_passed points; a denominator is not what is compared.
+ALERTING_KINDS = ("threshold", "mql", "promql")
+
+_OPERATOR = r"\s*(=~|!~|!=|==|=|:)\s*"
+_CHECK_ID_CLAUSE = re.compile(r"check_id[\"']?" + _OPERATOR)
 _NEGATED = re.compile(r"\bnot\s*\(?\s*[\w.]*$", re.IGNORECASE)
+_NOT_OPENS_GROUP = re.compile(r"(?:\bnot|!)\s*$", re.IGNORECASE)
+# Tests on anything but the metric type and the check id: resource.type, metric.labels.K, resource.labels.K,
+# metadata.*, group.id and project in a filter; metric.K and resource.K in MQL; bare label names inside {} in PromQL.
+_DOTTED_TEST = re.compile(r"\b((?:metric|resource|metadata|group)\.[\w.]+|project)" + _OPERATOR)
+_BRACES = re.compile(r"\{[^{}]*\}")
+_BARE_TEST = re.compile(r"(?<![\w.])(\w+)\s*(=~|!~|!=|=)\s*")
+_MQL_FETCH = re.compile(r"\bfetch\s+([a-z][a-z0-9_]*)")
+_MQL_ABSENT = re.compile(r"\babsent_for\b")
+_PROMQL_ABSENT = re.compile(r"\babsent(?:_over_time)?\s*\(")
+# The monitored resource types the time series of a group check or a synthetic monitor are written under.
+_GROUP_RESOURCE_TYPES = {"INSTANCE": ["gce_instance", "aws_ec2_instance"], "AWS_ELB_LOAD_BALANCER": ["aws_elb_load_balancer"]}
 _QUOTED = re.compile(r"""(["'])(.*?)\1""")
 _FUNCTION = re.compile(r"([A-Za-z_.]+)\s*\(")
 _FUNCTION_KINDS = {
@@ -60,32 +76,113 @@ def duration_seconds(value) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def _negated(text: str, position: int) -> bool:
+    """True when the test at `position` sits under a NOT: right before it, or before a group that holds it."""
+    before = _QUOTED.sub(lambda quoted: " " * len(quoted.group(0)), text[:position])
+    if _NEGATED.search(before):
+        return True
+    depth = 0
+    for index in range(len(before) - 1, -1, -1):
+        if before[index] == ")":
+            depth += 1
+        elif before[index] == "(":
+            if depth:
+                depth -= 1
+            elif _NOT_OPENS_GROUP.search(before[:index]):
+                return True
+    return False
+
+
+def _clause_selectors(text: str, clause: re.Match) -> list[tuple[str, str]]:
+    """What one `name operator value` test accepts, as (kind, value). The operator is the clause's last group."""
+    operator, rest = clause.group(clause.lastindex), text[clause.end():]
+    quoted = _QUOTED.match(rest)
+    function = _FUNCTION.match(rest)
+    if operator in ("!=", "!~") or _negated(text, clause.start()):
+        return [("other", operator)]
+    if quoted:
+        return [({"=~": "regex", ":": "substring"}.get(operator, "equals"), quoted.group(2))]
+    if function and function.group(1) in _FUNCTION_KINDS:
+        kind = _FUNCTION_KINDS[function.group(1)]
+        arguments = rest[function.end():]
+        if kind == "equals":
+            arguments = arguments.split(")", 1)[0]
+        values = [m.group(2) for m in _QUOTED.finditer(arguments)]
+        return [(kind, v) for v in (values if kind == "equals" else values[:1])] or [("other", function.group(1))]
+    return [("other", operator)]
+
+
 def check_id_selectors(text) -> list[tuple[str, str]]:
     """The check_id tests in one filter or query, as (kind, value): equals, regex, prefix, suffix, substring or other.
 
     `other` is a test this fetcher can't decide, such as a negation.
     """
-    selectors: list[tuple[str, str]] = []
     text = str(text or "")
-    for clause in _CHECK_ID_CLAUSE.finditer(text):
-        operator, rest = clause.group(1), text[clause.end():]
-        quoted = _QUOTED.match(rest)
-        function = _FUNCTION.match(rest)
-        if operator in ("!=", "!~") or _NEGATED.search(text[:clause.start()]):
-            selectors.append(("other", operator))
-        elif quoted:
-            kind = {"=~": "regex", ":": "substring"}.get(operator, "equals")
-            selectors.append((kind, quoted.group(2)))
-        elif function and function.group(1) in _FUNCTION_KINDS:
-            kind = _FUNCTION_KINDS[function.group(1)]
-            arguments = rest[function.end():]
-            if kind == "equals":
-                arguments = arguments.split(")", 1)[0]
-            values = [m.group(2) for m in _QUOTED.finditer(arguments)]
-            selectors += [(kind, v) for v in (values if kind == "equals" else values[:1])] or [("other", function.group(1))]
+    return [selector for clause in _CHECK_ID_CLAUSE.finditer(text) for selector in _clause_selectors(text, clause)]
+
+
+def scope_tests(text) -> dict[tuple[str, str], list[tuple[str, str]]]:
+    """The tests in one filter or query besides the metric type and the check id, as {(scope, name): selectors}.
+
+    The scope is resource_type, resource_label, label (a PromQL label, which may be a metric or a resource label) or
+    other (a metric label, metadata, a group or a project, which the check's configuration cannot answer).
+    """
+    text = str(text or "")
+    quoted = [match.span() for match in _QUOTED.finditer(text)]
+    tests: dict[tuple[str, str], list[tuple[str, str]]] = {}
+
+    def outside_quotes(position: int) -> bool:
+        return not any(start < position < end for start, end in quoted)
+
+    for fetch in _MQL_FETCH.finditer(text):
+        if outside_quotes(fetch.start()):
+            tests.setdefault(("resource_type", "fetch"), []).append(("equals", fetch.group(1)))
+    for clause in _DOTTED_TEST.finditer(text):
+        name = clause.group(1)
+        if not outside_quotes(clause.start()) or name == "metric.type" or name.rsplit(".", 1)[-1] == "check_id":
+            continue
+        scope = "resource_type" if name == "resource.type" else "resource_label" if name.startswith("resource.") else "other"
+        tests.setdefault((scope, name), []).extend(_clause_selectors(text, clause))
+    for braces in _BRACES.finditer(text):
+        for clause in _BARE_TEST.finditer(text, braces.start(), braces.end()):
+            name = clause.group(1)
+            if not outside_quotes(clause.start()) or name in ("check_id", "__name__"):
+                continue
+            scope = "resource_type" if name == "monitored_resource" else "label"
+            tests.setdefault((scope, name), []).extend(_clause_selectors(text, clause))
+    return tests
+
+
+def metric_resource_types(check: dict) -> list[str]:
+    """The monitored resource types a check's time series are written under; empty when that is not known."""
+    target_type = check.get("target_type")
+    if target_type == "resource_group":
+        return _GROUP_RESOURCE_TYPES.get(check.get("resource_group_type"), [])
+    if target_type == "synthetic_monitor":
+        return ["cloud_run_revision"]
+    return [target_type] if target_type else []
+
+
+def scope_verdict(text, check: dict) -> str:
+    """Whether the tests besides the check id let this check's time series through: selects, excludes or undecided.
+
+    A resource type is held against the check's, a resource label against the check's monitored resource labels.
+    Tests of one name are alternatives. Any other test, or a label the check does not carry, is undecided.
+    """
+    verdict = "selects"
+    for (scope, name), selectors in scope_tests(text).items():
+        if scope == "resource_type":
+            values = metric_resource_types(check)
+        elif scope in ("resource_label", "label"):
+            value = (check.get("target_labels") or {}).get(name.rsplit(".", 1)[-1])
+            values = [value] if isinstance(value, str) else []
         else:
-            selectors.append(("other", operator))
-    return selectors
+            values = []
+        if not values or any(kind == "other" for kind, _value in selectors):
+            verdict = "undecided"
+        elif not any(selector_matches(selector, value) for selector in selectors for value in values):
+            return "excludes"
+    return verdict
 
 
 def selector_matches(selector: tuple[str, str], check_id: str) -> bool:
@@ -106,35 +203,49 @@ def selector_matches(selector: tuple[str, str], check_id: str) -> bool:
     return False
 
 
-def uptime_condition(text) -> dict | None:
+def uptime_condition(text, kind: str = "threshold") -> dict | None:
     """What one condition filter or query says about uptime checks, or None when it names no uptime-check metric."""
     metrics = sorted(set(_UPTIME_METRIC.findall(str(text or ""))))
     if not metrics:
         return None
     selectors = check_id_selectors(text)
+    tests = scope_tests(text)
     return {
         "filter": text,
+        "kind": kind,
         "uptime_metrics": metrics,
         "names_check_id": bool(selectors),
-        "undecided_check_id_test": any(kind == "other" for kind, _value in selectors),
+        "undecided_check_id_test": any(how == "other" for how, _value in selectors),
+        "resource_types": sorted({value for (scope, _name), found in tests.items() if scope == "resource_type"
+                                  for how, value in found if how == "equals"}),
+        "other_label_tests": sorted({name for scope, name in tests if scope != "resource_type"}),
     }
 
 
-def condition_texts(policy: dict) -> list[str]:
-    """Every metric filter and query of a policy's conditions. Log-match and SQL conditions read logs, not metrics."""
-    texts = []
+def condition_sources(policy: dict) -> list[tuple[str, str]]:
+    """(kind, text) for every metric filter and query of a policy's conditions: threshold, denominator, absent, mql
+    or promql. A query that tests for missing data is absent. Log-match and SQL conditions read logs, not metrics."""
+    sources = []
     for condition in first(policy, "conditions") or []:
-        for path in (
-            ("conditionThreshold", "filter"),
-            ("conditionThreshold", "denominatorFilter"),
-            ("conditionAbsent", "filter"),
-            ("conditionMonitoringQueryLanguage", "query"),
-            ("conditionPrometheusQueryLanguage", "query"),
+        for kind, path in (
+            ("threshold", ("conditionThreshold", "filter")),
+            ("denominator", ("conditionThreshold", "denominatorFilter")),
+            ("absent", ("conditionAbsent", "filter")),
+            ("mql", ("conditionMonitoringQueryLanguage", "query")),
+            ("promql", ("conditionPrometheusQueryLanguage", "query")),
         ):
             value = dig(condition, *path)
-            if value:
-                texts.append(value)
-    return texts
+            if not value:
+                continue
+            if (kind == "mql" and _MQL_ABSENT.search(str(value))) or (kind == "promql" and _PROMQL_ABSENT.search(str(value))):
+                kind = "absent"
+            sources.append((kind, value))
+    return sources
+
+
+def condition_texts(policy: dict) -> list[str]:
+    """Every metric filter and query of a policy's conditions."""
+    return [text for _kind, text in condition_sources(policy)]
 
 
 def channel_record(channel: dict) -> dict:
@@ -156,9 +267,9 @@ def alert_policy_record(policy: dict, channels: list[dict]) -> dict:
     """Normalize one AlertPolicy, keeping only its conditions on uptime-check metrics."""
     # By channel id: a policy may spell the project by number where the channel list spells it by id.
     by_id = {c["name"]: c for c in channels}
-    referenced = sorted(basename(name) for name in first(policy, "notificationChannels") or [])
+    referenced = sorted(basename(name) for name in first(policy, "notificationChannels") or [] if isinstance(name, str) and name)
     found = [by_id[channel_id] for channel_id in referenced if channel_id in by_id]
-    conditions = [c for c in map(uptime_condition, condition_texts(policy)) if c]
+    conditions = [c for c in (uptime_condition(text, kind) for kind, text in condition_sources(policy)) if c]
     return {
         "name": basename(first(policy, "name")),
         "resource_name": first(policy, "name"),
@@ -183,9 +294,11 @@ def _status_code(code: dict) -> str:
 
 
 def uptime_check_record(config: dict) -> dict:
-    """Normalize one UptimeCheckConfig. Passwords, header values, the request body and matcher content are left out."""
+    """Normalize one UptimeCheckConfig. Passwords, header values, the request body, matcher content and the query
+    string of the path (it can carry a key or a token) are left out."""
     name = first(config, "name")
     http = first(config, "httpCheck")
+    path = first(http, "path")
     tcp = first(config, "tcpCheck")
     synthetic = first(config, "syntheticMonitor")
     resource = first(config, "monitoredResource")
@@ -229,7 +342,8 @@ def uptime_check_record(config: dict) -> dict:
         "resource_group_type": first(group, "resourceType"),
         "synthetic_monitor_function": dig(synthetic, "cloudFunctionV2", "name"),
         "protocol": protocol,
-        "path": first(http, "path"),
+        "path": path.split("?", 1)[0] if isinstance(path, str) else path,
+        "path_has_query": isinstance(path, str) and "?" in path,
         "port": first(http, "port") if http is not None else first(tcp, "port"),
         "request_method": first(http, "requestMethod"),
         "validates_ssl": bool(first(http, "validateSsl")) if protocol == "HTTPS" else None,
@@ -252,14 +366,24 @@ def uptime_check_record(config: dict) -> dict:
     }
 
 
-def policies_watching(check_id: str, policies: list[dict]) -> list[dict]:
-    """The policies with an uptime condition that selects this check: by its id, by a pattern, or by naming no id."""
+def policies_watching(check: dict, policies: list[dict]) -> list[dict]:
+    """The policies with an uptime condition that selects this check: by its id, by a pattern, or by naming no id.
+
+    A condition whose resource type or resource label test leaves the check out does not select it. One that names
+    no check id selects it only when every other test it makes can be decided from the check's configuration.
+    """
+    check_id = check.get("check_id") or ""
     watching = []
     for policy in policies:
-        matched: list[tuple[str, list[str]]] = []
+        matched: list[tuple[str, list[str], str]] = []
         for condition in policy["uptime_conditions"]:
+            scope = scope_verdict(condition["filter"], check)
+            if scope == "excludes":
+                continue
             selectors = check_id_selectors(condition["filter"])
             if not selectors:
+                if scope == "undecided":
+                    continue
                 how = "all_checks"
             elif any(kind == "equals" and selector_matches((kind, value), check_id) for kind, value in selectors):
                 how = "check_id"
@@ -267,18 +391,18 @@ def policies_watching(check_id: str, policies: list[dict]) -> list[dict]:
                 how = "check_id_pattern"
             else:
                 continue
-            matched.append((how, condition["uptime_metrics"]))
+            matched.append((how, condition["uptime_metrics"], condition.get("kind", "threshold")))
         if not matched:
             continue
-        # How the check is matched is read from the conditions on the availability metric when there are any.
-        on_availability = [how for how, metrics in matched if AVAILABILITY_METRIC in metrics]
+        # How the check is matched is read from the conditions that can fire on a failed check when there are any.
+        on_availability = [how for how, metrics, kind in matched if AVAILABILITY_METRIC in metrics and kind in ALERTING_KINDS]
         watches_availability = bool(on_availability)
-        hows = on_availability or [how for how, _metrics in matched]
+        hows = on_availability or [how for how, _metrics, _kind in matched]
         watching.append({
             "name": policy["name"],
             "display_name": policy["display_name"],
             "matched_by": next(how for how in ("check_id", "check_id_pattern", "all_checks") if how in hows),
-            "uptime_metrics": sorted({m for _how, metrics in matched for m in metrics}),
+            "uptime_metrics": sorted({m for _how, metrics, _kind in matched for m in metrics}),
             "watches_availability": watches_availability,
             "enabled": policy["enabled"],
             "invalid": policy["invalid"],
@@ -296,7 +420,7 @@ def alerting_status(check: dict, policies: list[dict] | None) -> dict:
     """The alerting fields of one check record. None when the policies or the channels could not be read."""
     if policies is None:
         return {"alert_policies": None, "alert_policy_count": None, "alerted": None, "alerted_by_check_id": None}
-    watching = policies_watching(check["check_id"] or "", policies)
+    watching = policies_watching(check, policies)
     return {
         "alert_policies": watching,
         "alert_policy_count": len(watching),

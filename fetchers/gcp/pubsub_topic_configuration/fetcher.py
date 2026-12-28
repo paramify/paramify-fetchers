@@ -46,8 +46,8 @@ def kms_key_parts(key_name) -> dict:
 
 
 def topic_record(topic: dict) -> dict:
-    """Normalize one Topic resource. CMEK is the presence of kmsKeyName; without it Google-managed encryption applies."""
-    kms = first(topic, "kmsKeyName")
+    """Normalize one Topic resource. CMEK is a kmsKeyName that names a key; without one Google-managed encryption applies."""
+    kms = first(topic, "kmsKeyName") or None
     policy = first(topic, "messageStoragePolicy") or {}
     regions = sorted(first(policy, "allowedPersistenceRegions") or [])
     return {

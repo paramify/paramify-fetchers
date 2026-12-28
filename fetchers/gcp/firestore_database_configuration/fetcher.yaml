@@ -77,10 +77,10 @@ evidence_set:
     - database_locations — List of the location ids the databases use, each once
 
     Which databases does a customer-managed key encrypt?
-    - cmek_databases — Number of databases with a customer-managed encryption key configuration, so a Cloud KMS key encrypts their data
-    - google_managed_databases — Number of databases with no customer-managed key configuration, so Google-managed encryption applies
-    - all_databases_cmek — True if every database has a customer-managed key configuration; false if any has none; null if there is no database
-    - databases_without_cmek — List of the database ids that have no customer-managed key configuration
+    - cmek_databases — Number of databases whose customer-managed encryption key configuration names a Cloud KMS key, so that key encrypts their data
+    - google_managed_databases — Number of databases that name no Cloud KMS key, so Google-managed encryption applies
+    - all_databases_cmek — True if every database names a Cloud KMS key; false if any names none; null if there is no database
+    - databases_without_cmek — List of the database ids that name no Cloud KMS key
     - kms_keys_in_use — List of the Cloud KMS key names the databases use, each once
 
     Can each database be recovered to a point in time, and is it protected from deletion?
@@ -101,8 +101,8 @@ evidence_set:
     - ready_backups — Number of backups in state READY, which is a finished backup; null if the backups were not read
     - backups_listed — Number of backups written to this file: at most the 30 newest of each database; null if the backups were not read
     - backups_truncated — True if total_backups is larger than backups_listed, so older backups were read and counted but not written; false if every backup is written; null if the backups were not read
-    - backups_of_cmek_databases — Number of backups whose database is listed and has a customer-managed key configuration; null if the backups were not read
-    - backups_of_google_managed_databases — Number of backups whose database is listed and has no customer-managed key configuration; null if the backups were not read
+    - backups_of_cmek_databases — Number of backups whose database is listed and names a Cloud KMS key; null if the backups were not read
+    - backups_of_google_managed_databases — Number of backups whose database is listed and names no Cloud KMS key; null if the backups were not read
     - backups_of_unlisted_databases — Number of backups whose database is no longer listed, so its key is not known; null if the backups were not read
     - databases_with_recent_backup — Number of databases with a recent backup. A backup is recent when the newest READY backup of the database was taken at most 1 whole day ago if the database has a daily schedule, and at most 7 whole days ago otherwise, counted when the fetcher ran; null if the schedules or the backups were not read
     - databases_without_recent_backup — List of the database ids that have no recent backup; null if the schedules or the backups were not read

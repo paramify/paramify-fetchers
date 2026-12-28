@@ -201,8 +201,8 @@ def test_a_selector_matches_whole_ids_only():
 
 def test_only_conditions_on_uptime_metrics_count_as_uptime_conditions():
     assert fetcher.uptime_condition(f"{PASSED} AND {URL}") == {
-        "filter": f"{PASSED} AND {URL}", "uptime_metrics": ["check_passed"], "names_check_id": False,
-        "undecided_check_id_test": False}
+        "filter": f"{PASSED} AND {URL}", "kind": "threshold", "uptime_metrics": ["check_passed"], "names_check_id": False,
+        "undecided_check_id_test": False, "resource_types": ["uptime_url"], "other_label_tests": []}
     promql = 'monitoring_googleapis_com:uptime_check_check_passed{check_id="a-1"} < 1'
     assert fetcher.uptime_condition(promql)["uptime_metrics"] == ["check_passed"]
     assert fetcher.uptime_condition(f'{CERT} AND metric.label.check_id!="a"')["undecided_check_id_test"] is True
@@ -260,8 +260,8 @@ def test_a_check_named_by_an_enabled_policy_with_a_working_channel_is_alerted():
     assert (other["alert_policy_count"], other["alerted"], other["alert_policies"]) == (0, False, [])
 
 
-def test_a_policy_that_names_no_check_watches_every_check_but_not_by_id():
-    check = one(TCP_CHECK, ALL_CHECKS_POLICY)
+def test_a_policy_that_names_no_check_watches_every_check_of_its_resource_type_but_not_by_id():
+    check = one(PLAIN_CHECK, ALL_CHECKS_POLICY)
     assert check["alert_policies"][0]["matched_by"] == "all_checks"
     assert (check["alerted"], check["alerted_by_check_id"]) == (True, False)
 
@@ -298,7 +298,7 @@ def test_how_a_check_is_matched_is_read_from_the_availability_condition():
     assert entry["matched_by"] == "all_checks" and entry["uptime_metrics"] == ["check_passed", "time_until_ssl_cert_expires"]
     assert one(API_CHECK, both)["alerted_by_check_id"] is False
     # For a check the id condition does not name, only the availability condition applies.
-    assert one(TCP_CHECK, both)["alert_policies"][0]["uptime_metrics"] == ["check_passed"]
+    assert one(PLAIN_CHECK, both)["alert_policies"][0]["uptime_metrics"] == ["check_passed"]
 
 
 def test_a_check_id_is_not_found_inside_a_host_name_or_a_longer_id():
@@ -362,6 +362,156 @@ def test_summary_of_a_project_with_no_checks_claims_no_coverage():
     assert unread["checks_with_alerting"] is None
 
 
+# --- what a condition's filter really selects (review r3) ---
+
+GCE_CHECK = {
+    "name": "projects/proj-a/uptimeCheckConfigs/vm-ssh",
+    "displayName": "VM ssh",
+    "monitoredResource": {"type": "gce_instance", "labels": {"instance_id": "42", "zone": "us-east4-a", "project_id": "proj-a"}},
+    "tcpCheck": {"port": 22},
+    "period": "60s",
+    "timeout": "10s",
+}
+
+
+def test_a_policy_for_one_resource_type_does_not_watch_checks_of_another_type():
+    # Google requires a threshold filter to name the resource type, so this is the documented "every check" form.
+    assert one(API_CHECK, ALL_CHECKS_POLICY)["alerted"] is True
+    for other_type in (TCP_CHECK, GCE_CHECK, SYNTHETIC_CHECK):
+        check = one(other_type, ALL_CHECKS_POLICY)
+        assert (check["alerted"], check["alert_policies"]) == (False, []), other_type["displayName"]
+    # The type a check reports under: its monitored resource, a Cloud Run revision for a synthetic monitor.
+    vm_policy = policy("p-vm", f'{PASSED} AND resource.type="gce_instance"')
+    assert one(GCE_CHECK, vm_policy)["alerted"] is True and one(API_CHECK, vm_policy)["alerted"] is False
+    synthetic_policy = policy("p-syn", f'{PASSED} AND resource.type = "cloud_run_revision"')
+    assert one(SYNTHETIC_CHECK, synthetic_policy)["alert_policies"][0]["matched_by"] == "all_checks"
+    group = {"name": "projects/p/uptimeCheckConfigs/g", "tcpCheck": {"port": 22},
+             "resourceGroup": {"groupId": "42", "resourceType": "INSTANCE"}}
+    assert one(group, vm_policy)["alerted"] is True and one(group, ALL_CHECKS_POLICY)["alerted"] is False
+    # A check named by id under the wrong resource type is not watched either: the filter selects no time series.
+    wrong_type = policy("p", f'{PASSED} AND metric.label.check_id="vm-ssh" AND {URL}')
+    assert one(GCE_CHECK, wrong_type)["alert_policies"] == []
+
+
+def test_a_policy_narrowed_to_another_host_does_not_watch_this_check():
+    other_host = policy("p", f'{PASSED} AND {URL} AND resource.label.host="www.example.com"')
+    assert one(API_CHECK, other_host)["alert_policies"] == []
+    own_host = policy("p", f'{PASSED} AND {URL} AND resource.labels.host = one_of("api.example.com", "x.example.com")')
+    assert one(API_CHECK, own_host)["alert_policies"][0]["matched_by"] == "all_checks"
+    assert one(API_CHECK, own_host)["alerted"] is True
+    either = policy("p", f'{PASSED} AND {URL} AND (resource.label.host="www.example.com" OR resource.label.host="api.example.com")')
+    assert one(API_CHECK, either)["alerted"] is True
+
+
+def test_a_condition_with_no_check_id_and_a_test_that_cannot_be_decided_watches_nothing():
+    cases = {
+        "metric label": f'{PASSED} AND {URL} AND metric.label.checker_location="usa-iowa"',
+        "resource label the check does not have": f'{PASSED} AND resource.type="gce_instance" AND resource.label.cluster="c"',
+        "negated resource type": f'{PASSED} AND resource.type!="gce_instance"',
+        "metadata": f'{PASSED} AND {URL} AND metadata.user_labels.env="prod"',
+        "group": f'{PASSED} AND {URL} AND group.id="77"',
+    }
+    for why, text in cases.items():
+        narrowed = policy("p", text)
+        for check in (API_CHECK, GCE_CHECK):
+            record = one(check, narrowed)
+            assert (record["alerted"], record["alert_policies"]) == (False, []), why
+    # The policy record says what was not evaluated, and the summary counts the policy as matching no check.
+    checks, policies = build([API_CHECK], [policy("p", cases["metric label"])])
+    assert policies[0]["uptime_conditions"][0]["other_label_tests"] == ["metric.label.checker_location"]
+    assert fetcher.summarize(checks, policies)["uptime_alert_policies_matching_no_check"] == 1
+    # A check named by its id stays watched: the id decides, whatever else the filter tests.
+    named = policy("p", f'{PASSED} AND metric.label.check_id="api-health-abc123" AND metric.label.checker_location="usa-iowa"')
+    assert one(API_CHECK, named)["alerted_by_check_id"] is True
+
+
+def test_mql_and_promql_conditions_are_held_to_the_resource_type_and_labels_they_name():
+    def language_policy(kind, query):
+        body = policy("p", PASSED)
+        body["conditions"] = [{kind: {"query": query}}]
+        return body
+
+    metric = "monitoring.googleapis.com/uptime_check/check_passed"
+    mql_vm = language_policy("conditionMonitoringQueryLanguage",
+                             f"fetch gce_instance | metric '{metric}' | group_by [], [v: count_true(not(value.check_passed))] | condition v > 1")
+    assert one(GCE_CHECK, mql_vm)["alerted"] is True and one(API_CHECK, mql_vm)["alert_policies"] == []
+    mql_host = language_policy("conditionMonitoringQueryLanguage",
+                               f"fetch uptime_url::{metric} | filter (resource.host == 'www.example.com') | condition val() < 1")
+    assert one(API_CHECK, mql_host)["alert_policies"] == []
+    promql = "monitoring_googleapis_com:uptime_check_check_passed"
+    prom_all = language_policy("conditionPrometheusQueryLanguage", f'avg_over_time({promql}{{monitored_resource="uptime_url"}}[5m]) < 1')
+    assert one(API_CHECK, prom_all)["alerted"] is True and one(GCE_CHECK, prom_all)["alert_policies"] == []
+    prom_host = language_policy("conditionPrometheusQueryLanguage", f'{promql}{{host="www.example.com"}} == 0')
+    assert one(API_CHECK, prom_host)["alert_policies"] == []
+    prom_own_host = language_policy("conditionPrometheusQueryLanguage", f'{promql}{{host=~"api.*"}} == 0')
+    assert one(API_CHECK, prom_own_host)["alerted"] is True
+    prom_unknown = language_policy("conditionPrometheusQueryLanguage", f'{promql}{{checker_location="usa-iowa"}} == 0')
+    assert one(API_CHECK, prom_unknown)["alert_policies"] == []
+
+
+def test_a_condition_that_fires_on_missing_data_is_not_an_alert_on_a_failing_check():
+    # A failing check still writes check_passed points (false), so an absence condition stays quiet.
+    by_id = f'{PASSED} AND metric.label.check_id="api-health-abc123" AND {URL}'
+    absent = policy("p", by_id)
+    absent["conditions"] = [{"conditionAbsent": {"filter": by_id, "duration": "300s"}}]
+    entry = one(API_CHECK, absent)["alert_policies"][0]
+    assert (entry["watches_availability"], entry["alerts"]) == (False, False)
+    assert one(API_CHECK, absent)["alerted"] is False
+    # check_passed only in the denominator of a ratio: the numerator is what is compared with the threshold.
+    ratio = policy("p", 'metric.type="custom.googleapis.com/errors" AND resource.type="global"')
+    ratio["conditions"][0]["conditionThreshold"]["denominatorFilter"] = by_id
+    assert one(API_CHECK, ratio)["alerted"] is False
+    mql_absent = policy("p", PASSED)
+    mql_absent["conditions"] = [{"conditionMonitoringQueryLanguage": {
+        "query": "fetch uptime_url::monitoring.googleapis.com/uptime_check/check_passed | absent_for 10m"}}]
+    assert one(API_CHECK, mql_absent)["alerted"] is False
+    prom_absent = policy("p", PASSED)
+    prom_absent["conditions"] = [{"conditionPrometheusQueryLanguage": {
+        "query": 'absent(monitoring_googleapis_com:uptime_check_check_passed{check_id="api-health-abc123"})'}}]
+    assert one(API_CHECK, prom_absent)["alerted"] is False
+    kinds = [c["kind"] for p in (absent, ratio, mql_absent, prom_absent)
+             for c in fetcher.alert_policy_record(p, [])["uptime_conditions"]]
+    assert kinds == ["absent", "denominator", "absent", "absent"]
+    assert fetcher.alert_policy_record(API_POLICY, [])["uptime_conditions"][0]["kind"] == "threshold"
+
+
+def test_a_check_id_inside_a_negated_group_is_not_read_as_a_match():
+    grouped = policy("p", f'{PASSED} AND NOT (resource.type="uptime_url" AND metric.label.check_id="api-health-abc123")')
+    assert one(API_CHECK, grouped)["alert_policies"] == []
+    mql = policy("p", PASSED)
+    mql["conditions"] = [{"conditionMonitoringQueryLanguage": {"query": (
+        "fetch uptime_url::monitoring.googleapis.com/uptime_check/check_passed"
+        " | filter not (resource.host == 'x' && metric.check_id == 'api-health-abc123')")}}]
+    assert one(API_CHECK, mql)["alert_policies"] == []
+    assert fetcher.check_id_selectors('metric.type="m" AND NOT (resource.type="x" AND metric.label.check_id="a")') == [("other", "=")]
+    # A label key written in quotes is still the check id test, not a filter that names no check.
+    assert fetcher.check_id_selectors('metric.labels."check_id"="a-1"') == [("equals", "a-1")]
+    quoted_key = policy("p", f'{PASSED} AND {URL} AND metric.labels."check_id"="web-plain"')
+    assert one(API_CHECK, quoted_key)["alert_policies"] == [] and one(PLAIN_CHECK, quoted_key)["alerted_by_check_id"] is True
+    # A name that merely ends in "not" does not negate.
+    assert fetcher.check_id_selectors('resource.label.knot="x" AND metric.label.check_id="a"') == [("equals", "a")]
+
+
+def test_a_query_string_in_the_path_is_not_written():
+    record = fetcher.uptime_check_record({**API_CHECK, "httpCheck": {"useSsl": True, "path": "/healthz?token=tok-SECRET-9&v=2"}})
+    assert (record["path"], record["path_has_query"]) == ("/healthz", True)
+    assert "SECRET" not in json.dumps(record)
+    plain = fetcher.uptime_check_record(API_CHECK)
+    assert (plain["path"], plain["path_has_query"]) == ("/healthz", False)
+    assert fetcher.uptime_check_record(TCP_CHECK)["path_has_query"] is False
+
+
+def test_malformed_policies_and_checks_do_not_stop_the_run():
+    record = fetcher.alert_policy_record({"notificationChannels": [None, 7, "projects/p/notificationChannels/111"],
+                                          "conditions": [None, {"conditionThreshold": None}, {"conditionThreshold": {"filter": 5}}]},
+                                         [fetcher.channel_record(EMAIL)])
+    assert record["notification_channels"] == ["111"] and record["usable_notification_channel_count"] == 1
+    assert record["uptime_conditions"] == []
+    check = fetcher.uptime_check_record({"name": "projects/p/uptimeCheckConfigs/x", "monitoredResource": {"type": "uptime_url"},
+                                         "httpCheck": {"path": 5, "acceptedResponseStatusCodes": [None]}, "contentMatchers": [None]})
+    assert fetcher.alerting_status(check, [fetcher.alert_policy_record(ALL_CHECKS_POLICY, [])])["alert_policy_count"] == 1
+
+
 # --- main() through the discovery client (needs the gcp extra) ---
 
 CHECKS_URL = r"/v3/projects/proj-a/uptimeCheckConfigs"
@@ -419,11 +569,14 @@ def test_main_reads_every_page_and_writes_sorted_evidence(gcp_fake, monkeypatch,
     assert [c["name"] for c in results["notification_channels"]] == ["111", "222"]
     api, tcp, plain = results["uptime_checks"]
     assert [p["name"] for p in api["alert_policies"]] == ["p-all", "p-api"] and api["alerted_by_check_id"] is True
-    assert [p["matched_by"] for p in tcp["alert_policies"]] == ["all_checks"] and tcp["alerted"] is True
+    assert [p["matched_by"] for p in plain["alert_policies"]] == ["all_checks"] and plain["alerted"] is True
+    # p-all reads resource type uptime_url, so it does not watch the Service Directory check.
+    assert (tcp["alert_policies"], tcp["alerted"]) == ([], False)
     assert "SECRET" not in json.dumps(evidence)
 
     summary = evidence["summary"]
-    assert (summary["total_uptime_checks"], summary["checks_with_alerting"], summary["checks_without_alerting"]) == (3, 3, 0)
+    assert (summary["total_uptime_checks"], summary["checks_with_alerting"], summary["checks_without_alerting"]) == (3, 2, 1)
+    assert summary["checks_without_alerting_names"] == ["Database port"]
     assert (summary["total_alert_policies"], summary["uptime_alert_policies"], summary["total_notification_channels"]) == (3, 2, 4)
     assert summary["checks_alerted_by_check_id"] == 1 and summary["disabled_uptime_checks"] == 1
     assert_summary_documented("gcp/monitoring_uptime_checks", summary)

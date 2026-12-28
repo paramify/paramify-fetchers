@@ -53,6 +53,18 @@ def test_a_malformed_key_name_is_kept_but_not_split():
     assert (record["kms_key_project"], record["kms_key_location"]) == (None, None)
 
 
+def test_an_empty_key_name_is_not_read_as_customer_managed():
+    record = fetcher.topic_record({"name": "projects/p/topics/t", "kmsKeyName": ""})
+    assert (record["cmek"], record["kms_key_name"]) == (False, None)
+    summary = fetcher.summarize([record])
+    assert (summary["cmek_topics"], summary["google_managed_topics"], summary["kms_keys_in_use"]) == (0, 1, [])
+
+
+def test_a_topic_list_entry_that_is_not_a_topic_does_not_read_as_encrypted():
+    record = fetcher.topic_record(None)
+    assert (record["cmek"], record["name"], record["allowed_persistence_regions"]) == (False, None, [])
+
+
 def test_summary_counts_and_is_documented(assert_summary_documented):
     topics = [fetcher.topic_record(t) for t in (CMEK_TOPIC, PLAIN_TOPIC, {**CMEK_TOPIC, "name": "projects/proj-a/topics/b"})]
     summary = fetcher.summarize(topics)

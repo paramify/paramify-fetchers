@@ -39,6 +39,8 @@ SCOPES = [CLOUD_PLATFORM_SCOPE]
 
 # The DLP API has no method that lists its locations and documents no all-locations wildcard, so this is the list on
 # https://cloud.google.com/sensitive-data-protection/docs/locations (read 2026-12-28). GCP_DLP_LOCATIONS replaces it.
+# One of these that the API rejects for a project is skipped and named in the evidence (see location_rejected); one
+# the operator chose is not.
 DLP_LOCATIONS = (
     "global", "us", "europe", "asia", "in",
     "africa-south1",
@@ -59,6 +61,8 @@ PAGE_SIZE = 100
 MAX_ERRORS_PER_RECORD = 5
 
 ACTIVE_STATUSES = ("HEALTHY", "RUNNING")       # a job trigger is HEALTHY, a discovery configuration RUNNING
+_LOCATION_WORD = re.compile(r"location|region", re.IGNORECASE)
+_URL = re.compile(r"https?://\S+")
 IN_PROGRESS_JOB_STATES = ("PENDING", "RUNNING", "ACTIVE")
 _TARGET_KINDS = {
     "bigQueryTarget": "bigquery",
@@ -379,6 +383,46 @@ def template_names(triggers: list[dict], configs: list[dict]) -> list[str]:
     return sorted(names)
 
 
+def _trigger_key(name) -> tuple[str, str | None]:
+    """Location and id of a job trigger name. The project part is left out: one list spells it by id, another by number."""
+    return location_of(name), basename(name)
+
+
+def trigger_job_fields(trigger: dict, jobs: list[dict]) -> dict:
+    """The jobs read that one trigger started, and the state of the newest. A trigger can be HEALTHY while every job
+    it starts fails: its own errors are about starting a job, not about what the job met."""
+    key = _trigger_key(trigger["resource_name"])
+    own = [j for j in jobs if j["job_trigger_name"] and _trigger_key(j["job_trigger_name"]) == key]
+    dated = [j for j in own if parse_time(j["create_time"]) is not None]
+    newest = max(dated, key=lambda j: (parse_time(j["create_time"]), j["resource_name"] or "")) if dated else None
+    return {
+        "jobs_read": len(own),
+        "latest_job_state": newest["state"] if newest else None,
+        "latest_job_create_time": newest["create_time"] if newest else None,
+    }
+
+
+def is_healthy(scan: dict) -> bool:
+    """A scheduled scan that is active, has run, has no error recorded, and whose newest job read did not fail."""
+    return bool(
+        scan["status"] in ACTIVE_STATUSES and scan["last_run_time"] and not scan["error_count"]
+        and scan.get("latest_job_state") != "FAILED"
+    )
+
+
+def location_rejected(exc: BaseException) -> bool:
+    """True when the API answers that it does not serve a location: a 400 or 404 whose message names the location.
+
+    The request URL always holds the word locations, so only the message is read. Never seen live: if Google words
+    the refusal another way, the run fails as it would for any other error.
+    """
+    status = getattr(exc, "status_code", None)
+    if status not in (400, 404):
+        return False
+    message = getattr(exc, "reason", None) or _URL.sub(" ", str(exc))
+    return bool(_LOCATION_WORD.search(str(message)))
+
+
 def jobs_in_window(jobs: list[dict], window_start: datetime) -> list[dict]:
     """Jobs created at or after `window_start`; one with no readable creation time is kept."""
     return [j for j in jobs if (parse_time(j["create_time"]) or window_start) >= window_start]
@@ -386,8 +430,10 @@ def jobs_in_window(jobs: list[dict], window_start: datetime) -> list[dict]:
 
 def summarize(triggers: list[dict], configs: list[dict], jobs: list[dict], profiles: list[dict],
               templates: list[dict], connections: list[dict], *, api_readable: bool = True, locations_read: int = 0,
+              locations_not_available: list[str] | None = None,
               job_lookback_days: int = DEFAULT_JOB_LOOKBACK_DAYS, job_cap_reached: bool = False,
               profile_cap_reached: bool = False) -> dict:
+    """`triggers` carry their trigger_job_fields when main() builds them; without them no job state is held against a trigger."""
     scheduled = [t for t in triggers if t["scheduled"]] + configs
     active = [s for s in scheduled if s["status"] in ACTIVE_STATUSES]
     by_template = {t["resource_name"]: t for t in templates}
@@ -411,23 +457,27 @@ def summarize(triggers: list[dict], configs: list[dict], jobs: list[dict], profi
             by_target[target] = by_target.get(target, 0) + job["total_findings"]
     profiled: dict[str, int] = {}
     by_location: dict[str, int] = {}
+    types_by_location: dict[str, set[str]] = {}
     for profile in profiles:
         for name in profile["info_types"]:
             profiled[name] = profiled.get(name, 0) + 1
         where = profile["data_location"] or "unknown"
         by_location[where] = by_location.get(where, 0) + 1
+        types_by_location.setdefault(where, set()).update(profile["info_types"])
 
     return {
         "dlp_api_readable": api_readable,
         "locations_read": locations_read,
+        "locations_not_available": sorted(locations_not_available or []),
         "total_job_triggers": len(triggers),
         "scheduled_job_triggers": sum(1 for t in triggers if t["scheduled"]),
         "total_discovery_configs": len(configs),
         "scheduled_scans": len(scheduled),
-        "healthy_scheduled_scans": sum(1 for s in active if not s["error_count"]),
+        "healthy_scheduled_scans": sum(1 for s in scheduled if is_healthy(s)),
         "paused_scheduled_scans": sum(1 for s in scheduled if s["status"] == "PAUSED"),
         "cancelled_scheduled_scans": sum(1 for s in scheduled if s["status"] == "CANCELLED"),
         "scheduled_scans_with_errors": sum(1 for s in scheduled if s["error_count"]),
+        "scheduled_scans_latest_job_failed": sum(1 for s in scheduled if s.get("latest_job_state") == "FAILED"),
         "scheduled_scans_never_run": sum(1 for s in scheduled if not s["last_run_time"]),
         "most_recent_scan_run_time": latest(s["last_run_time"] for s in scheduled),
         "data_store_types_covered": sorted(store_types),
@@ -454,6 +504,7 @@ def summarize(triggers: list[dict], configs: list[dict], jobs: list[dict], profi
         "most_recent_profile_time": latest(p["profile_last_generated"] for p in profiles),
         "data_profiles_by_info_type": dict(sorted(profiled.items())),
         "data_profiles_by_data_location": dict(sorted(by_location.items())),
+        "info_types_by_data_location": {where: sorted(names) for where, names in sorted(types_by_location.items())},
     }
 
 
@@ -473,12 +524,35 @@ def lookback_days(raw) -> int:
 
 # --- collection ---
 
-def list_newest(request_for_page, items_key: str, cap: int, past_window=None) -> tuple[list[dict], bool]:
+class UnexpectedOrder(RuntimeError):
+    """A list that was asked newest first came back in another order."""
+
+
+def _whole_second(moment: datetime | None) -> datetime | None:
+    return moment.replace(microsecond=0) if moment is not None else None
+
+
+def list_newest(request_for_page, items_key: str, cap: int, past_window=None, order_time=None) -> tuple[list[dict], bool]:
     """A newest-first list, read until `cap` items are in or a page ends on an item `past_window` accepts.
 
-    Returns the items and whether the cap cut the reading short.
+    Returns the items and whether the cap cut the reading short. Stopping early is only right when the newest items
+    come first, so with `order_time` (the time of an item, or None) a list of more than one page that is not in
+    that order raises UnexpectedOrder instead of leaving the newest items unread. Times are compared by the second.
     """
-    state = {"count": 0, "capped": False}
+    state = {"count": 0, "capped": False, "previous": None}
+
+    def check_order(page: list[dict], more: bool) -> None:
+        if order_time is None or not (more or state["previous"] is not None):
+            return
+        for item in page:
+            moment = _whole_second(order_time(item))
+            if moment is None:
+                continue
+            if state["previous"] is not None and moment > state["previous"]:
+                raise UnexpectedOrder(
+                    f"the {items_key} list is not newest first ({moment.isoformat()} comes after "
+                    f"{state['previous'].isoformat()}), so reading it stops too early")
+            state["previous"] = moment
 
     class _Page:
         def __init__(self, request):
@@ -488,6 +562,7 @@ def list_newest(request_for_page, items_key: str, cap: int, past_window=None) ->
             response = dict(self._request.execute(**kwargs) or {})
             page = response.get(items_key) or []
             state["count"] += len(page)
+            check_order(page, bool(response.get("nextPageToken")))
             if response.get("nextPageToken"):
                 if past_window is not None and page and past_window(page[-1]):
                     del response["nextPageToken"]
@@ -504,11 +579,20 @@ def _unique(records: list[dict]) -> list[dict]:
     return sorted({r["resource_name"]: r for r in records}.values(), key=lambda r: r["resource_name"] or "")
 
 
-def collect_scans(project, creds, locations: list[str], window_start: datetime, collector: Collector) -> dict | None:
+def collect_scans(project, creds, locations: list[str], window_start: datetime, collector: Collector,
+                  skip_rejected_locations: bool = False) -> dict | None:
     """Job triggers, discovery configurations, connections, recent jobs and data profiles of every location, or None
     when the DLP API is not enabled or a list failed. One guard per kind of resource, so a list that fails in any
-    location leaves nothing of that kind behind."""
+    location leaves nothing of that kind behind.
+
+    The trigger list is read first and tells which locations the API serves. With `skip_rejected_locations` (the
+    built-in list is in use) a location other than global that it rejects is recorded as skipped and left out of the
+    other lists; without it, or for any other error, the list fails.
+    """
     api = None
+    served: list[str] = []
+    rejected: list[str] = []
+    prefix = "dlp.projects.locations"
 
     def _locations():
         nonlocal api
@@ -519,27 +603,41 @@ def collect_scans(project, creds, locations: list[str], window_start: datetime, 
         return f"projects/{project}/locations/{location}"
 
     def _triggers():
-        return [job_trigger_record(t) for loc in locations for t in list_all(
-            lambda token, loc=loc: _locations().jobTriggers().list(parent=_parent(loc), pageToken=token), "jobTriggers")]
+        records = []
+        for loc in locations:
+            try:
+                found = list_all(
+                    lambda token, loc=loc: _locations().jobTriggers().list(parent=_parent(loc), pageToken=token),
+                    "jobTriggers")
+            except Exception as exc:  # noqa: BLE001 — sorted below: a location the API does not serve, or a failure
+                if not (skip_rejected_locations and loc != "global" and location_rejected(exc)):
+                    raise
+                collector.skip(f"{prefix}.jobTriggers.list ({loc})", exc)
+                rejected.append(loc)
+                continue
+            served.append(loc)
+            records += [job_trigger_record(t) for t in found]
+        return records
 
     def _configs():
-        return [discovery_config_record(c) for loc in locations for c in list_all(
+        return [discovery_config_record(c) for loc in served for c in list_all(
             lambda token, loc=loc: _locations().discoveryConfigs().list(parent=_parent(loc), pageToken=token),
             "discoveryConfigs")]
 
     def _connections():
-        return [connection_record(c) for loc in locations for c in list_all(
+        return [connection_record(c) for loc in served for c in list_all(
             lambda token, loc=loc: _locations().connections().list(parent=_parent(loc), pageToken=token), "connections")]
 
     def _jobs():
         records, capped = [], False
-        for loc in locations:
+        for loc in served:
             found, cut = list_newest(
                 lambda token, loc=loc: _locations().dlpJobs().list(
                     parent=_parent(loc), type="INSPECT_JOB", orderBy="create_time desc", pageSize=PAGE_SIZE,
                     pageToken=token),
                 "jobs", MAX_JOBS_PER_LOCATION,
                 past_window=lambda job: (parse_time(job.get("createTime")) or window_start) < window_start,
+                order_time=lambda job: parse_time(job.get("createTime")),
             )
             records += [dlp_job_record(j) for j in found]
             capped = capped or cut
@@ -547,7 +645,7 @@ def collect_scans(project, creds, locations: list[str], window_start: datetime, 
 
     def _profiles(collection, kind):
         records, capped = [], False
-        for loc in locations:
+        for loc in served:
             found, cut = list_newest(
                 lambda token, loc=loc: getattr(_locations(), collection)().list(
                     parent=_parent(loc), orderBy="profile_last_generated desc", pageSize=PAGE_SIZE, pageToken=token),
@@ -557,7 +655,6 @@ def collect_scans(project, creds, locations: list[str], window_start: datetime, 
             capped = capped or cut
         return records, capped
 
-    prefix = "dlp.projects.locations"
     triggers = collector.guard(f"{prefix}.jobTriggers.list", _triggers, tolerate=service_disabled)
     if triggers is None:
         return None
@@ -569,11 +666,14 @@ def collect_scans(project, creds, locations: list[str], window_start: datetime, 
                                   lambda: _profiles("fileStoreDataProfiles", "file_store"))
     if configs is None or connections is None or jobs is None or tables is None or file_stores is None:
         return None
+    job_records = _unique(jobs[0])
     return {
-        "triggers": _unique(triggers),
+        "locations": served,
+        "locations_not_available": rejected,
+        "triggers": [{**t, **trigger_job_fields(t, job_records)} for t in _unique(triggers)],
         "configs": _unique(configs),
         "connections": _unique(connections),
-        "jobs": _unique(jobs[0]),
+        "jobs": job_records,
         "job_cap_reached": jobs[1],
         "profiles": _unique(tables[0] + file_stores[0]),
         "profile_cap_reached": tables[1] or file_stores[1],
@@ -618,7 +718,9 @@ def main() -> int:
 
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     collector = Collector(logger)
-    locations = configured_locations(os.environ.get("GCP_DLP_LOCATIONS"))
+    chosen = os.environ.get("GCP_DLP_LOCATIONS")
+    locations = configured_locations(chosen)
+    built_in_locations = not str(chosen or "").replace(",", " ").split()
     days = lookback_days(os.environ.get("GCP_DLP_JOB_LOOKBACK_DAYS"))
     window_start = datetime.now(timezone.utc) - timedelta(days=days)
 
@@ -629,7 +731,8 @@ def main() -> int:
     found: dict | None = None
     templates: list[dict] = []
     if project and creds is not None:
-        found = collect_scans(project, creds, locations, window_start, collector)
+        found = collect_scans(project, creds, locations, window_start, collector,
+                              skip_rejected_locations=built_in_locations)
         if found is not None:
             templates = collect_templates(project, creds, template_names(found["triggers"], found["configs"]), collector)
     elif not project:
@@ -638,14 +741,15 @@ def main() -> int:
             RuntimeError("no project id (set GOOGLE_CLOUD_PROJECT or configure ADC)"),
         )
 
-    read = found or {"triggers": [], "configs": [], "connections": [], "jobs": [], "profiles": [],
-                     "job_cap_reached": False, "profile_cap_reached": False}
+    read = found or {"locations": [], "locations_not_available": [], "triggers": [], "configs": [], "connections": [],
+                     "jobs": [], "profiles": [], "job_cap_reached": False, "profile_cap_reached": False}
     evidence = build_payload(
         project=project,
         project_source=proj["project_source"],
         collector=collector,
         results={
-            "locations": locations if found is not None else [],
+            "locations": read["locations"],
+            "locations_not_available": read["locations_not_available"],
             "job_triggers": read["triggers"],
             "discovery_configs": read["configs"],
             "inspect_templates": templates,
@@ -656,7 +760,8 @@ def main() -> int:
         summary=summarize(
             read["triggers"], read["configs"], read["jobs"], read["profiles"], templates, read["connections"],
             api_readable=found is not None,
-            locations_read=len(locations) if found is not None else 0,
+            locations_read=len(read["locations"]),
+            locations_not_available=read["locations_not_available"],
             job_lookback_days=days,
             job_cap_reached=read["job_cap_reached"],
             profile_cap_reached=read["profile_cap_reached"],
