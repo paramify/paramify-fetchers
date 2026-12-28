@@ -5,9 +5,9 @@ There are two reasons to read from Splunk, and each has its own kind of fetcher:
 | Kind | What it answers | What it reads | Result in Paramify | Status |
 |---|---|---|---|---|
 | **Evidence about Splunk** | Is Splunk set up and working correctly? | Splunk's own configuration and internal logs | Control evidence | Seven fetchers, below |
-| **Data from Splunk** | What assets, vulnerabilities or events does Splunk hold? | Indexes, lookup tables and saved searches | Inventory, issues or control evidence | Planned |
+| **Data from Splunk** | What assets, vulnerabilities or events does Splunk hold? | Indexes, lookup tables and saved searches | Inventory, issues or control evidence | Three fetchers: [Pulling data from Splunk](../../docs/splunk_data_guide.md) |
 
-**The access steps on this page are only for the first kind.** They give a broad role, which includes `admin_all_objects`. Data from Splunk needs much less: the `search` capability and read access to the agreed data. Do not use this role for it.
+**The access steps on this page are only for the first kind.** They give a broad role, which includes `admin_all_objects`. Data from Splunk needs much less, so do not use this role for it. See [its access steps](../../docs/splunk_data_guide.md#1-give-the-fetchers-access).
 
 To write a Splunk fetcher, see [Writing a Splunk fetcher](../../docs/splunk_fetchers_guide.md).
 

@@ -28,7 +28,7 @@ from framework.contract import (
     Secret,
     TargetField,
 )
-from framework.issue_reports import reserved_config_schema
+from framework.issue_reports import reserved_config_schema, reserved_target_schema
 
 
 def _parse_config_schema(raw: Optional[dict]) -> dict:
@@ -178,15 +178,16 @@ def _parse_secrets(raw) -> list:
 
 
 def _check_per_target_set(f: Fetcher) -> None:
-    """A per-target set needs a fetcher that fans out and feeds no pipeline (a pipeline
-    reads one set), and targets that can always fill it."""
+    """A per-target set needs a fetcher that fans out and uploads to evidence sets (an
+    evidence fetcher or an inventory, whose pipeline is attached to each target's set),
+    and targets that can always fill it."""
     where = f.path / "fetcher.yaml"
     if not f.supports_targets:
         raise ValueError(f"{where}: evidence_set.reference_id names target fields, "
                          "but the fetcher does not set supports_targets: true")
-    if f.is_pipeline or f.kind != "evidence":
-        raise ValueError(f"{where}: only an evidence fetcher can give each target its own "
-                         "evidence set; a pipeline reads one set")
+    if f.kind not in ("evidence", "inventory"):
+        raise ValueError(f"{where}: only an evidence or inventory fetcher can give each target "
+                         "its own evidence set")
     problems = f.evidence_set.target_problems(f.target_schema) if f.evidence_set else []
     if problems:
         raise ValueError(f"{where}: " + "; ".join(problems))
@@ -246,6 +247,10 @@ def _parse_fetcher(data: dict, path: Path) -> Fetcher:
         # The fetcher's own config wins on a name clash, matching every other
         # merge in the loader.
         config_schema = {**reserved_config_schema(), **config_schema}
+        if data.get("supports_targets"):
+            # Each target can name its own assessment, over the entry's.
+            target_schema = {**target_schema, **{n: f for n, f in reserved_target_schema().items()
+                                                 if n not in target_schema}}
 
     fetcher = Fetcher(
         name=data["name"],
