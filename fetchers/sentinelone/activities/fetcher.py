@@ -49,10 +49,6 @@ ALL_ACTIVITY_TYPE_IDS = list(
 )
 
 
-def current_timestamp() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def get_env(name: str) -> str:
     value = os.environ.get(name, "").strip()
     if not value:
@@ -118,7 +114,9 @@ def fetch_paginated(
             return all_records, False, "target_unreachable"
 
         if response.status_code != 200:
-            code = CODES.get(response.status_code, "target_unreachable")
+            # Any other 4xx is a request SentinelOne rejected, not an outage.
+            rejected = 400 <= response.status_code < 500
+            code = CODES.get(response.status_code, "internal_error" if rejected else "target_unreachable")
             api_failures.append({"operation": operation, "type": "HTTPError", "message": f"HTTP {response.status_code}"})
             return all_records, False, code
 
@@ -202,6 +200,10 @@ def _age_fields(created_at: Optional[str], now: datetime, review_window_days: in
     return age_days, age_days > review_window_days
 
 
+def _has_status(alert: Dict[str, Any], status: str) -> bool:
+    return str(alert["incident_status"] or "").strip().lower() == status
+
+
 def _normalize_threat(record: Dict[str, Any], now: datetime, review_window_days: int) -> Dict[str, Any]:
     ti = record.get("threatInfo") if isinstance(record.get("threatInfo"), dict) else {}
     agent = record.get("agentRealtimeInfo") if isinstance(record.get("agentRealtimeInfo"), dict) else {}
@@ -282,14 +284,20 @@ def get_activities(
     status_changes = [_normalize_status_change(r) for r in records if r.get("activityType") in ALERT_STATUS_CHANGE_TYPES]
     verdict_changes = [_normalize_verdict_change(r) for r in records if r.get("activityType") in ANALYST_VERDICT_TYPES]
 
-    unresolved_alerts = [
+    returned_alerts = [
         *(_normalize_threat(r, now, review_window_days) for r in raw_threats),
         *(_normalize_cloud_alert(r, now, review_window_days) for r in raw_alerts),
     ]
+    # The status filters are not trusted: a resolved alert that comes back anyway must not be counted.
+    unresolved_alerts = [a for a in returned_alerts if not _has_status(a, "resolved")]
+    if len(unresolved_alerts) < len(returned_alerts):
+        logger.warning("Left out %d resolved alert(s) that the status filters returned", len(returned_alerts) - len(unresolved_alerts))
     unresolved_alerts.sort(key=lambda a: (a["age_days"] is None, -(a["age_days"] or 0.0), str(a["id"] or "")))
-    overdue_alerts = [a for a in unresolved_alerts if a["exceeds_review_window"] is True]
-    within_window = sum(1 for a in unresolved_alerts if a["exceeds_review_window"] is False)
-    missing_ts = sum(1 for a in unresolved_alerts if a["exceeds_review_window"] is None)
+    # An in-progress alert has been picked up, so only the others can be overdue for review.
+    awaiting_review = [a for a in unresolved_alerts if not _has_status(a, "in_progress")]
+    overdue_alerts = [a for a in awaiting_review if a["exceeds_review_window"] is True]
+    within_window = sum(1 for a in awaiting_review if a["exceeds_review_window"] is False)
+    missing_ts = sum(1 for a in awaiting_review if a["exceeds_review_window"] is None)
 
     activity_type = [r.get("activityType") for r in records if "activityType" in r]
     created_at = [r.get("createdAt") for r in records if "createdAt" in r]
@@ -306,6 +314,7 @@ def get_activities(
         "alert_status_changes_count": len(status_changes) if activities_ok else None,
         "analyst_verdicts_count": len(verdict_changes) if activities_ok else None,
         "unresolved_alerts_total": len(unresolved_alerts) if alerts_complete else None,
+        "unresolved_alerts_in_progress": len(unresolved_alerts) - len(awaiting_review) if alerts_complete else None,
         "unresolved_alerts_within_window": within_window if alerts_complete else None,
         "unresolved_alerts_older_than_window": len(overdue_alerts) if alerts_complete else None,
         "unresolved_alerts_missing_timestamp": missing_ts if alerts_complete else None,
@@ -314,9 +323,7 @@ def get_activities(
     result = {
         "status": "error" if partial_failure else "success",
         "api_endpoint": f"{api_url}{API}/activities",
-        "review_window_days": review_window_days,
         "record_count": len(records),
-        "api_failures": api_failures,
         "data": records,
         "alert_status_changes": status_changes,
         "analyst_verdicts": verdict_changes,

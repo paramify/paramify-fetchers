@@ -12,13 +12,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **`sentinelone_activities` 0.2.0 reports unresolved alerts older than a review window.** It now also reads unresolved
-  threats and unresolved or in-progress cloud-detection alerts, and records the age of each. The new `summary` counts
-  those within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those with no readable
-  timestamp. Alert status changes and analyst verdicts are collected as activities and listed on their own. A count
-  whose call failed is `null` and the run exits 1. An empty activity list now reads `status: success`, not
-  `partial_or_empty`. Three validators on `EVD-S1-ACTIVITY` check for overdue alerts, missing timestamps and partial
-  failures, and `collection_succeeded` now covers the set.
+- **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
+  unresolved and in-progress threats and cloud-detection alerts, and records the age of each. The new `summary` counts
+  those awaiting review within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those
+  with no readable timestamp. In-progress alerts are counted on their own and are never overdue. Alert status changes
+  and analyst verdicts are collected as activities and listed on their own. A count whose call failed is `null` and the
+  run exits 1. **Check your token:** it must now also read threats and cloud-detection (STAR) alerts, or a run that
+  passes today exits 1. An empty activity list now reads `status: success`, not `partial_or_empty`, and `api_failures`
+  is now under `metadata`. Two validators on `EVD-S1-ACTIVITY` check for overdue alerts and missing timestamps, and
+  `collection_succeeded` now covers the set.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

@@ -1,16 +1,15 @@
 key: sentinelone_activities_no_missing_timestamps
-name: SentinelOne Activities All Unresolved Alerts Have Timestamps
+name: SentinelOne Activities All Alerts Awaiting Review Have Timestamps
 type: AUTOMATED
 role: integrity
 statement: >-
   Asserts that payload.summary.unresolved_alerts_missing_timestamp is present
-  as a numeric count and equals 0, so every unresolved SentinelOne threat and
-  cloud-detection alert had a parseable creation timestamp and was evaluated
+  as a numeric count and equals 0, so every SentinelOne threat and cloud-detection
+  alert awaiting review had a parseable creation timestamp and was evaluated
   against review_window_days rather than silently omitted from
-  unresolved_alerts_older_than_window. Supports Log Review and Finding
-  Disposition (SC-03-03-05-07) and KSI-MLA-RVL alongside
-  sentinelone_activities_no_overdue_alerts. Does not assert whether any
-  unresolved alert is overdue, whether all API endpoints succeeded, or whether
+  unresolved_alerts_older_than_window. Supports KSI-MLA-RVL alongside
+  sentinelone_activities_no_overdue_alerts. Does not cover in-progress alerts,
+  and does not assert whether any alert is overdue, whether all API endpoints succeeded, or whether
   dispositions were approved by the responsible role.
 
 regex: '"unresolved_alerts_missing_timestamp":\s*(?<unresolved_alerts_missing_timestamp>\d+)'
