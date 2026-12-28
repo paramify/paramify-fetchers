@@ -70,8 +70,11 @@ emergency_checkbox: Emergency Change
 ```
 
 `emergency_without_notification` lists the emergency changes where neither `emergency_notification_heading` nor
-`emergency_notification_label` records that the notifications were sent. A label also gives the date
-(`emergency_notification.label.added_at`). A section gives only the text, as it is at collection time.
+`emergency_notification_label` records that the notifications were sent. Prefer the label: it has a
+date (`emergency_notification.label.added_at`), and it counts only when it was added after the merge. When that date is
+not known, `recorded` and the count are `null`. A section has only text, as it is at collection time, so it does not
+show when the notifications were sent. Text such as "No", "Pending" or "Not required" does not count, and other text is
+for a person to read. Set the full heading: `Notification` also matches a section named `Advance Notification`.
 
 ## Approval routing
 

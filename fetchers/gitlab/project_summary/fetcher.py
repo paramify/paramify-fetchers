@@ -161,8 +161,10 @@ def retry_after_seconds(response: requests.Response, attempt: int) -> float:
 
 # --- Dockerfiles -----------------------------------------------------------------
 
-# BuildKit takes a heredoc only when the word follows << with no space; <<< is a here-string and << N a shift.
-HEREDOC = re.compile(r"(?<!<)<<(?!<)-?([\"']?)([A-Za-z_][A-Za-z0-9_]*)\1")
+# BuildKit takes a heredoc only when a whole word is << and a name, so not in "<<EOF", $((1<<N)) or <<<. The name can
+# hold - and . and be quoted.
+HEREDOC = re.compile(r"\d*<<(-?)([^<\s]+)")
+PARSER_DIRECTIVES = {"syntax", "escape", "check"}
 VARIABLE = re.compile(r"\$(?:\{(?P<braced>\w+)(?:(?P<op>:?[-+])(?P<word>[^}]*))?\}|(?P<bare>\w+))")
 FLAG_WORD = re.compile(r"""(?:"[^"]*"|'[^']*'|[^\s"'])+""")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}|sha384:[0-9a-f]{96}|sha512:[0-9a-f]{128}", re.IGNORECASE)
@@ -178,13 +180,23 @@ def arg_words(arguments: str) -> List[str]:
         return [word.replace('"', "").replace("'", "") for word in arguments.split()]
 
 
+def heredoc_ends(keyword: str, arguments: str) -> List[Tuple[bool, str]]:
+    """(whether leading tabs are dropped, the line that ends it) for each heredoc an instruction opens."""
+    if keyword == "ONBUILD":
+        keyword, _, arguments = arguments.partition(" ")
+    if keyword.upper() not in ("RUN", "COPY", "ADD"):
+        return []
+    matches = [HEREDOC.fullmatch(word) for word in FLAG_WORD.findall(arguments)]
+    return [(bool(m.group(1)), re.sub("[\"']", "", m.group(2))) for m in matches if m]
+
+
 def dockerfile_instructions(text: str) -> Iterator[Tuple[int, str, str]]:
     """(line number, keyword, arguments) for each instruction, with continuations joined and heredocs skipped."""
     lines = text.lstrip("\ufeff").splitlines()
     escape = "\\"
-    for line in lines:  # parser directives are the comments at the very top
+    for line in lines:  # parser directives are the comments at the very top; any other comment ends them
         directive = re.match(r"#\s*(\w+)\s*=\s*(\S+)\s*$", line.strip())
-        if not directive:
+        if not directive or directive.group(1).lower() not in PARSER_DIRECTIVES:
             break
         if directive.group(1).lower() == "escape":
             escape = directive.group(2)
@@ -192,24 +204,25 @@ def dockerfile_instructions(text: str) -> Iterator[Tuple[int, str, str]]:
     while i < len(lines):
         start, parts = i, []  # `start` moves past any comment above the instruction
         while i < len(lines):
-            line = lines[i].strip()
+            line = lines[i].rstrip()
             i += 1
-            if line.startswith("#") or (parts and not line):
+            if line.lstrip().startswith("#") or (parts and not line):
                 start = start if parts else i
                 continue  # a comment or an empty line doesn't end a continuation
-            if not line.endswith(escape):
+            # An escaped escape character at the end of a line is a character, not a continuation.
+            if not line.endswith(escape) or line.endswith(escape * 2):
                 parts.append(line)
                 break
             parts.append(line[:-1])
-        words = re.split(r"\s+", " ".join(parts).strip(), maxsplit=1)  # a tab can follow the keyword
+        words = re.split(r"\s+", "".join(parts).strip(), maxsplit=1)  # a tab can follow the keyword
         keyword, arguments = words[0], words[1] if len(words) > 1 else ""
         if not keyword:
             continue
-        if keyword.upper() in ("RUN", "COPY", "ADD"):
-            for _quote, end in HEREDOC.findall(arguments):
-                while i < len(lines) and lines[i].strip() != end:
-                    i += 1
-                i += 1
+        for tabs_dropped, end in heredoc_ends(keyword.upper(), arguments):
+            closing = next((n for n in range(i, len(lines))
+                            if (lines[n].lstrip("\t") if tabs_dropped else lines[n]) == end), None)
+            if closing is not None:  # with no end line it is not a heredoc that can build, so nothing is skipped
+                i = closing + 1
         yield start + 1, keyword.upper(), arguments.strip()
 
 
@@ -341,14 +354,30 @@ def parse_dockerfile(text: str) -> Dict[str, Any]:
 
 # The accounts a USER instruction can name that have full rights in the container.
 ROOT_USERS = {"root", "containeradministrator"}
+# What a user name or uid looks like. Anything else (a template, a leftover comment, a form of variable that is not
+# expanded here) is not known to be an account, so it is not known to be other than root.
+ACCOUNT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*\$?")
 
 
 def is_root(user: Optional[str]) -> Optional[bool]:
-    """Whether a USER value is root, by name or by uid 0. None when the value is not known. The group is not read."""
+    """Whether a USER value is root: by name, by uid 0, or by an empty name, which runs as uid 0. None when the value
+    is not known or is not an account name. The group is not read."""
     if user is None:
         return None
-    name = user.partition(":")[0].strip().lower()
-    return name in ROOT_USERS or bool(re.fullmatch(r"0+", name))
+    name = user.partition(":")[0].strip()
+    if not name or name.lower() in ROOT_USERS or re.fullmatch(r"[+-]?0+", name):
+        return True
+    return False if ACCOUNT.fullmatch(name) else None
+
+
+# A value that is set but not known. The `$` keeps it unresolved wherever it is used, and `${X:-word}` does not take
+# the word for it.
+NOT_KNOWN = "$?"
+
+
+def unquote(text: str) -> str:
+    """A Dockerfile word without its quotes and backslashes, as the build reads it."""
+    return re.sub(r"""["'\\]""", "", text)
 
 
 def env_pairs(arguments: str) -> Iterator[Tuple[str, str]]:
@@ -369,59 +398,69 @@ def final_user(text: str) -> Dict[str, Any]:
     variable in a USER line and are not kept."""
     global_args: Dict[str, Optional[str]] = {}
     stages: List[Dict[str, Any]] = []
+    unknown_user = {"line": None, "reference": None, "user": None, "resolved_from_arg_default": False}
     for line, keyword, arguments in dockerfile_instructions(text):
+        stage = stages[-1] if stages else None
         if keyword == "FROM":
             words = [w for w in arguments.split() if not w.startswith("--")]
             if not words:
                 continue
-            reference = expand_arguments(words[0].strip("\"'"), global_args)[0].lower()
-            base = next((s for s in reversed(stages) if s["name"] == reference), None)
+            reference, base_args, _ = expand_arguments(words[0].strip("\"'"), global_args)
+            base = next((s for s in reversed(stages) if s["name"] == reference.lower()), None)
+            # A stage starts with the user, the ENV and the ARG values of the stage it builds on.
+            user = base and base["user"]
+            if base and base["onbuild_user"]:  # an ONBUILD USER runs now, and which one wins is not worked out here
+                user = unknown_user
             stages.append({
                 "name": words[2].lower() if len(words) >= 3 and words[1].upper() == "AS" else None,
-                "scratch": reference == "scratch" if base is None else base["scratch"],
-                # A stage starts with the user and the ENV of the stage it builds on. ARG values don't carry over.
-                "user": dict(base["user"], inherited=True) if base and base["user"] else None,
-                "env": dict(base["env"]) if base else {},
-                "args": {},
+                "scratch": reference.lower() == "scratch" if base is None else base["scratch"],
+                "user": dict(user, inherited=True, resolved_from_arg_default=user["resolved_from_arg_default"]
+                             or bool(base_args)) if user else None,
+                "values": dict(base["values"]) if base else {},
+                "env_names": set(base["env_names"]) if base else set(),
                 # The names whose value a --build-arg can replace: each ARG, and each ENV set from one.
-                "replaceable": {n for n in base["replaceable"] if n in base["env"]} if base else set(),
+                "replaceable": set(base["replaceable"]) if base else set(),
+                "onbuild_user": False,
             })
         elif keyword == "ARG":
             for word in arg_words(arguments):
                 name, has_default, default = word.partition("=")
-                if not stages:
+                if stage is None:
                     global_args[name] = expand_arguments(default, global_args)[0] if has_default else None
                     continue
-                known = {**stages[-1]["args"], **stages[-1]["env"]}
-                stages[-1]["args"][name] = (
-                    expand_arguments(default, known)[0] if has_default else global_args.get(name))
-                if name not in stages[-1]["env"]:  # an ENV of the same name wins over the ARG
-                    stages[-1]["replaceable"].add(name)
-        elif keyword == "ENV" and stages:
-            known = {**stages[-1]["args"], **stages[-1]["env"]}  # one ENV line sees the values from before it
-            before = set(stages[-1]["replaceable"])
+                value = expand_arguments(default, stage["values"])[0] if has_default else global_args.get(name)
+                if value is None and name in stage["values"]:
+                    continue  # declared again with no value: it keeps the one it has
+                if name not in stage["env_names"]:
+                    stage["values"][name] = value
+                    stage["replaceable"].add(name)
+                elif value is not None and value != stage["values"][name]:
+                    # Docker's reference says that the ENV wins here, and BuildKit uses the later ARG.
+                    stage["values"][name] = NOT_KNOWN
+        elif keyword == "ENV" and stage is not None:
+            known, replaceable = dict(stage["values"]), set(stage["replaceable"])  # as they were before this line
             for name, written in env_pairs(arguments):
-                stages[-1]["env"][name], used, _ = expand_arguments(written, known)
-                (stages[-1]["replaceable"].add if before & set(used) else stages[-1]["replaceable"].discard)(name)
-        elif keyword == "USER" and stages and arguments:
-            known = {**stages[-1]["args"], **stages[-1]["env"]}
-            reference = arguments.strip().strip("\"'")
-            value, used, resolved = expand_arguments(reference, known)
-            from_arg = bool(stages[-1]["replaceable"] & set(used))
-            known_value = resolved and value and "$" not in value
-            stages[-1]["user"] = {"line": line, "reference": reference, "user": value if known_value else None,
-                                  "resolved_from_arg_default": from_arg and bool(known_value), "inherited": False}
+                stage["values"][name], used, _ = expand_arguments(written, known)
+                stage["env_names"].add(name)
+                (stage["replaceable"].add if replaceable & set(used) else stage["replaceable"].discard)(name)
+        elif keyword == "ONBUILD" and stage is not None:
+            stage["onbuild_user"] |= arguments.split(maxsplit=1)[:1] != [] and arguments.split()[0].upper() == "USER"
+        elif keyword == "USER" and stage is not None and arguments:
+            value, used, resolved = expand_arguments(arguments, stage["values"])
+            known_value = resolved and "$" not in value
+            stage["user"] = {"line": line, "reference": arguments, "user": unquote(value) if known_value else None,
+                             "resolved_from_arg_default": known_value and bool(stage["replaceable"] & set(used)),
+                             "inherited": False}
     if not stages:
-        return {"source": None, "line": None, "reference": None, "user": None, "runs_as_root": None,
-                "resolved_from_arg_default": False}
+        return {"source": None, "runs_as_root": None, **unknown_user}
     last = stages[-1]
     if last["user"]:
         found = last["user"]
         return {"source": "earlier_stage" if found["inherited"] else "user_instruction", "line": found["line"],
                 "reference": found["reference"], "user": found["user"], "runs_as_root": is_root(found["user"]),
                 "resolved_from_arg_default": found["resolved_from_arg_default"]}
-    return {"source": "scratch" if last["scratch"] else "base_image", "line": None, "reference": None, "user": None,
-            "runs_as_root": True if last["scratch"] else None, "resolved_from_arg_default": False}
+    return {**unknown_user, "source": "scratch" if last["scratch"] else "base_image",
+            "runs_as_root": True if last["scratch"] else None}
 
 
 def summarize_container_users(users: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -437,9 +476,9 @@ def summarize_container_users(users: List[Dict[str, Any]]) -> Dict[str, Any]:
         "dockerfiles_count": len(users),
         "non_root_count": len(paths(False)) if complete else None,
         "root_count": len(root) if complete else None,
-        "user_not_stated_count": len(unknown) if complete else None,
+        "user_not_known_count": len(unknown) if complete else None,
         "root": root if complete or root else None,
-        "user_not_stated": unknown if complete or unknown else None,
+        "user_not_known": unknown if complete or unknown else None,
         "dockerfiles": users,
     }
 

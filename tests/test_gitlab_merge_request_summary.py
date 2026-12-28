@@ -673,3 +673,50 @@ def test_undecided_is_off_by_default_and_makes_no_call(run):
 def test_an_unusable_undecided_setting_is_bad_config(run, tmp_path):
     code, evidence, _ = run({}, {"GITLAB_MR_UNDECIDED_AFTER_DAYS": "two weeks"})
     assert code == 1 and evidence is None and status_file(tmp_path)["code"] == "bad_config"
+
+
+@pytest.mark.parametrize("events, env, evaluation, count", [
+    ([event("notified", "add", "2026-03-09T09:00:00.000Z")], {}, "evaluated", 1),  # before the merge: not "afterward"
+    ([], {}, "incomplete", None),                                                   # no event says when
+    ((500, {"message": "boom"}), {}, "incomplete", None),
+    ([], {"GITLAB_MR_COLLECT_CHANGE_RECORDS": "false"}, "incomplete", None),
+])
+def test_a_notification_label_counts_only_when_added_after_the_merge(run, events, env, evaluation, count):
+    _, evidence, _ = run(routes_for([mr(1, "- [x] Emergency Change", ["notified"])], resource_label_events=events),
+                         {**NOTIFY, **env})
+    found = evidence["change_records"]["emergency_without_notification"]
+    assert (found["evaluation"], found["count"]) == (evaluation, count)
+
+
+@pytest.mark.parametrize("body, recorded", [
+    ("No", False), ("Not yet sent", False), ("Pending", False), ("(list who was told and when)", False),
+    ("- [x] Not required", False), ("No\nCustomers mailed on 11 March", True), ("- [x] Customers mailed", True),
+])
+def test_a_section_that_says_nothing_was_sent_is_no_record(run, body, recorded):
+    description = f"- [x] Emergency Change\n\n## Notifications Sent\n{body}\n"
+    _, evidence, _ = run(routes_for([mr(1, description)]), NOTIFY)
+    assert evidence["merge_requests"][0]["emergency_notification"]["recorded"] is recorded
+
+
+def test_the_emergency_checkbox_does_not_stand_in_for_the_notification_section(run):
+    _, evidence, _ = run(routes_for([mr(1, "- [x] Emergency Change (complete Notifications Sent below)")]), NOTIFY)
+    assert evidence["change_records"]["emergency_without_notification"]["iids"] == [1]
+
+
+@pytest.mark.parametrize("body", [{"rules": [None]}, {"rules": [{"eligible_approvers": [None]}]}, {"message": "odd"}])
+def test_an_odd_approval_state_costs_only_the_rules(run, body):
+    code, evidence, _ = run(routes_for([mr(1)], approval_state=body))
+    assert code == 1 and evidence["status"] == "success"
+    assert evidence["merge_requests"][0]["approval_rules"] == {"status": "failed", "items": None}
+
+
+def test_an_odd_open_merge_request_costs_only_the_undecided_list(run_open):
+    code, evidence, _ = run_open([{**opened(1, 90), "created_at": "1999-not-a-date"}], {1: NOT_APPROVED})
+    assert code == 1 and evidence["status"] == "success" and len(evidence["merge_requests"]) == 1
+    assert evidence["undecided_changes"]["evaluation"] == "failed" and evidence["undecided_changes"]["count"] is None
+
+
+@pytest.mark.parametrize("days", ["1000000", "\u00b2"])
+def test_an_unusable_number_of_undecided_days_is_bad_config(run, tmp_path, days):
+    code, evidence, _ = run({}, {"GITLAB_MR_UNDECIDED_AFTER_DAYS": days})
+    assert code == 1 and evidence is None and status_file(tmp_path)["code"] == "bad_config"

@@ -43,6 +43,11 @@ http_get = partial(gitlab_api.http_get, log=logger)
 # The runner kills a fetcher at 600 seconds and its evidence is lost, so no call or wait starts after this.
 COLLECTION_BUDGET_SECONDS = 480
 MAX_PAGES = 50
+MAX_UNDECIDED_DAYS = 3650
+# A notification section that says nothing was sent, or repeats its instructions.
+NOT_SENT = re.compile(r"\W*(?:no|not|none|never|pending|to be|will be)\b.*|.*\bnot (?:yet|sent|required|needed)\b.*",
+                      re.IGNORECASE)
+MAX_NOT_SENT_WORDS = 5
 
 
 class Settings(NamedTuple):
@@ -473,6 +478,8 @@ def describe_approval_rules(state_data: Optional[Dict[str, Any]], failed: bool) 
     as it does on the Free tier."""
     if state_data is None:
         return {"status": "failed" if failed else "not_available", "items": None}
+    if not isinstance(state_data.get("rules"), list):
+        raise TypeError("expected a list of rules")
     return {
         "status": "read",
         "items": [
@@ -486,7 +493,7 @@ def describe_approval_rules(state_data: Optional[Dict[str, Any]], failed: bool) 
                 # A private group's members are left out of eligible_approvers.
                 "contains_hidden_groups": rule.get("contains_hidden_groups"),
             }
-            for rule in state_data.get("rules") or []
+            for rule in state_data["rules"]
         ],
     }
 
@@ -494,20 +501,38 @@ def describe_approval_rules(state_data: Optional[Dict[str, Any]], failed: bool) 
 def read_emergency_notification(mr: Dict[str, Any], labels: Dict[str, Any], settings: Settings) -> Dict[str, Any]:
     """Where the merge request records the notifications sent after an emergency change: the configured section, or the
     configured label with the date it was added."""
+    # "Emergency Change (complete Notifications Sent below)" is the emergency checkbox, not a record of notifications.
+    marker = normalize(settings.emergency_checkbox)
+    description = "\n".join(
+        line for line in strip_comments(mr.get("description") or "").splitlines()
+        if not (marker and CHECKBOX_RE.match(line) and marker in normalize(line)))
     others = [settings.classification_heading, settings.impact_analysis_heading,
               settings.emergency_justification_heading]
     section = read_description_section(
-        strip_comments(mr.get("description") or ""), settings.emergency_notification_heading,
+        description, settings.emergency_notification_heading,
         settings.section_max_chars, others)
     wanted = settings.emergency_notification_label.lower()
     label = next((item for item in labels["items"] if wanted and item["name"].lower() == wanted), None)
+    said = [line for line in (section.get("text") or "").splitlines() if line.strip()] + (section.get("selected") or [])
+    # Only a short answer is read as "nothing was sent": longer text can hold a "no" and still name what was sent.
+    in_section = bool(section.get("filled_in")) and not all(
+        (len(line.split()) <= MAX_NOT_SENT_WORDS and NOT_SENT.fullmatch(line.strip()))
+        or (line.strip().startswith("(") and line.strip().endswith(")")) for line in said)
+    # A label added before the merge records no notification sent after it. One with no date is unknown.
+    by_label = label["added_after_merge"] if label else False
     configured = bool(settings.emergency_notification_heading or wanted)
     return {
         "configured": configured,
-        "recorded": bool(section.get("filled_in") or label) if configured else None,
+        "recorded": (True if in_section else by_label) if configured else None,
         "section": section,
         "label": label,
     }
+
+
+UNDECIDED_NOT_CONFIGURED: Dict[str, Any] = {
+    "after_days": None, "evaluation": "not_configured", "count": None, "items": None, "unknown_iids": None,
+    "drafts_excluded": None, "truncated": None,
+}
 
 
 def collect_undecided(
@@ -516,9 +541,7 @@ def collect_undecided(
     """Every open merge request, not a draft, created more than `undecided_after_days` ago and not approved. This is a
     list of its own: `state` and `days_back` leave out the open merge requests that nobody touched, which are the ones
     this looks for."""
-    result: Dict[str, Any] = {"after_days": settings.undecided_after_days or None, "evaluation": "not_configured",
-                              "count": None, "items": None, "unknown_iids": None, "drafts_excluded": None,
-                              "truncated": None}
+    result = {**UNDECIDED_NOT_CONFIGURED, "after_days": settings.undecided_after_days or None}
     if not settings.undecided_after_days:
         return result
     before = (now - timedelta(days=settings.undecided_after_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -635,7 +658,7 @@ def summarize_change_records(merged: List[Dict[str, Any]], settings: Settings) -
             merged, emergency(lambda mr: lacks_any_approval(mr, settings.post_approval_label)),
             configured("emergency_checkbox")),
         "emergency_without_notification": select_merge_requests(
-            merged, emergency(lambda mr: not mr["emergency_notification"]["recorded"]),
+            merged, emergency(lambda mr: invert(mr["emergency_notification"]["recorded"])),
             configured("emergency_checkbox")
             if settings.emergency_notification_heading or settings.emergency_notification_label
             else "not_configured"),
@@ -709,7 +732,11 @@ def get_merge_requests_summary(
             failures_before = len(reader.failures)
             approval_state_read = read_object(
                 reader, approval_state_url, "get merge request approval state", iid, optional=True)
-            approval_rules = describe_approval_rules(approval_state_read, len(reader.failures) > failures_before)
+            try:
+                approval_rules = describe_approval_rules(approval_state_read, len(reader.failures) > failures_before)
+            except (AttributeError, TypeError) as e:  # an unexpected shape must not cost the rest of the evidence
+                reader.fail("get merge request approval state", type(e).__name__, f"!{iid}: {e}")
+                approval_rules = {"status": "failed", "items": None}
             approval_state_data = approval_state_read or {}
             discussions = read_all_pages(reader, discussions_url, "list merge request discussions", iid) or []
             changes_data = read_object(reader, changes_url, "get merge request changes", iid) or {}
@@ -768,7 +795,11 @@ def get_merge_requests_summary(
                 mr, enriched["approval_records"], enriched["label_records"], settings.post_approval_label)
             enriched["description_sections"] = read_description(mr.get("description") or "", settings)
             enriched["emergency_notification"] = read_emergency_notification(mr, enriched["label_records"], settings)
-        undecided = collect_undecided(reader, mr_url, settings, max_results, end_date)
+        try:
+            undecided = collect_undecided(reader, mr_url, settings, max_results, end_date)
+        except Exception as e:  # it runs last, and must not cost the evidence collected before it
+            reader.fail("list open merge requests", type(e).__name__, error_text(e))
+            undecided = {**UNDECIDED_NOT_CONFIGURED, "after_days": settings.undecided_after_days, "evaluation": "failed"}
 
         merged_mrs = [mr for mr in enriched_mrs if mr.get("state") == "merged"]
         mrs_with_known_approval_timing = [
@@ -875,8 +906,9 @@ def read_settings() -> Settings:
     if not max_chars.isdigit() or int(max_chars) < 1:
         raise RuntimeError(f"GITLAB_MR_SECTION_MAX_CHARS must be a whole number above 0, not {max_chars!r}")
     undecided = os.environ.get("GITLAB_MR_UNDECIDED_AFTER_DAYS", "").strip() or "0"
-    if not undecided.isdigit():
-        raise RuntimeError(f"GITLAB_MR_UNDECIDED_AFTER_DAYS must be a whole number, 0 or more, not {undecided!r}")
+    if not (undecided.isascii() and undecided.isdigit()) or int(undecided) > MAX_UNDECIDED_DAYS:
+        raise RuntimeError(f"GITLAB_MR_UNDECIDED_AFTER_DAYS must be a whole number from 0 to {MAX_UNDECIDED_DAYS}, "
+                           f"not {undecided!r}")
     return Settings(
         collect_change_records=collect == "true",
         classification_heading=os.environ.get("GITLAB_MR_CLASSIFICATION_HEADING", "").strip(),

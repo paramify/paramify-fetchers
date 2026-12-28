@@ -450,7 +450,11 @@ def test_unusable_setting_is_bad_config(run, tmp_path):
     ("ARG U=app\nFROM a\nUSER $U", "user_instruction", None, None),  # a global ARG is not visible in a stage
     ("ARG U=app\nFROM a\nARG U\nUSER $U", "user_instruction", "app", False),  # until the stage declares it
     ("FROM a AS base\nENV U=app\nFROM base\nUSER $U", "user_instruction", "app", False),
-    ("FROM a AS base\nARG U=app\nFROM base\nUSER $U", "user_instruction", None, None),
+    ("FROM a AS base\nARG U=root\nFROM base\nUSER ${U:-app}", "user_instruction", "root", True),  # ARG carries over
+    ("FROM a\nENV U=app\nARG U=root\nUSER $U", "user_instruction", None, None),  # the docs and BuildKit disagree
+    ("FROM a\nENV U=app\nARG U=root\nUSER ${U:-app}", "user_instruction", None, None),
+    ("FROM a\nENV U=app\nARG U\nUSER $U", "user_instruction", "app", False),
+    ("FROM a\nARG U=root\nARG U\nUSER ${U:-app}", "user_instruction", "root", True),  # keeps its first value
     ("FROM a\nRUN cat <<EOF\nUSER root\nEOF\nUSER app", "user_instruction", "app", False),
     ("FROM a\n# USER root\nONBUILD USER root", "base_image", None, None),
 ])
@@ -477,7 +481,7 @@ def test_container_users_name_the_images_that_run_as_root(run):
         "user": "app", "runs_as_root": False, "resolved_from_arg_default": False}
     assert users == {
         "all_dockerfiles_read": True, "dockerfiles_count": 3, "non_root_count": 1, "root_count": 1,
-        "user_not_stated_count": 1, "root": ["web/Dockerfile"], "user_not_stated": ["job/Dockerfile"]}
+        "user_not_known_count": 1, "root": ["web/Dockerfile"], "user_not_known": ["job/Dockerfile"]}
     assert "container_users" not in evidence["pinned_inputs"]
     assert len(fake.calls) == 1 + 3  # no file is read twice
 
@@ -487,11 +491,52 @@ def test_an_unread_dockerfile_leaves_the_user_counts_unknown(run):
                             {"b/Dockerfile": (403, {"message": "403 Forbidden"})})
     users = evidence["container_users"]
     assert code == 1 and users["all_dockerfiles_read"] is False
-    assert (users["root_count"], users["non_root_count"], users["user_not_stated_count"]) == (None, None, None)
-    assert users["root"] == ["a/Dockerfile"] and users["user_not_stated"] is None
+    assert (users["root_count"], users["non_root_count"], users["user_not_known_count"]) == (None, None, None)
+    assert users["root"] == ["a/Dockerfile"] and users["user_not_known"] is None
     assert users["dockerfiles"][1]["runs_as_root"] is None
 
 
 def test_container_users_without_file_contents_are_null(run):
     _, evidence, _ = run({"Dockerfile": "FROM a"}, env={"GITLAB_MAX_CONTENT_FILES": "0"})
     assert evidence["container_users"] is None
+
+
+@pytest.mark.parametrize("hides", [
+    'RUN echo "<<EOF" > /x', "RUN echo $((1<<N))", "RUN cat <<<EOF", "RUN bash -c 'cat <<EOF > /x \\\nfoo \\\nEOF'",
+    "RUN <<END-SCRIPT\nx\nEND-SCRIPT", "RUN <<EOF.sh\nx\nEOF.sh", "RUN cat <<EOF\nno end line",
+    "RUN <<EOF\ncat <<X\n  EOF\nUSER app\nEOF", "RUN <<-EOF\n\tUSER app\n\tEOF", "ONBUILD COPY <<EOF /x\nUSER app\nEOF",
+    "WORKDIR C:\\\\",
+])
+def test_a_later_user_root_is_never_hidden(hides):
+    # Compared with BuildKit 0.26.3. Each of these made a root image read as non-root.
+    assert ps.final_user(f"FROM a\nUSER app\n{hides}\nUSER root")["runs_as_root"] is True
+
+
+def test_a_comment_that_is_no_directive_ends_the_directives():
+    assert ps.final_user("# v=1\n# escape=`\nFROM a\nUSER app\nRUN x `\nUSER root")["runs_as_root"] is True
+
+
+@pytest.mark.parametrize("line, root", [
+    ("USER :1000", True), ("USER +0", True), ('USER ro"ot"', True), ("USER r\\oot", True), ("USER ro\\\not", True),
+    ('ARG U=0\nARG G=0\nUSER "${U}":"${G}"', True), ("ENV U=\nUSER ${U}:1000", True),
+    ("ARG U=0\nUSER ${U:-${D}}", None), ("USER {{ app_user }}", None), ("USER @APP_USER@", None),
+    ("USER root # switch back", None), ("USER app-1.x$", None), ("USER my_app.user-1", False), ("USER 65532:65532", False),
+])
+def test_only_a_plain_account_name_is_non_root(line, root):
+    assert ps.final_user(f"FROM a\n{line}")["runs_as_root"] is root
+
+
+def test_an_onbuild_user_makes_the_next_stage_unknown():
+    text = "FROM a AS base\nUSER app\nONBUILD USER root\nFROM base"
+    assert (ps.final_user(text)["source"], ps.final_user(text)["runs_as_root"]) == ("earlier_stage", None)
+    assert ps.final_user(text + "\nUSER app")["runs_as_root"] is False
+
+
+def test_a_base_stage_chosen_by_an_arg_is_marked():
+    found = ps.final_user("ARG B=hard\nFROM a AS hard\nUSER app\nFROM ${B}")
+    assert found["runs_as_root"] is False and found["resolved_from_arg_default"] is True
+
+
+def test_no_dockerfile_is_not_read_as_all_non_root(run):
+    _, evidence, _ = run({"main.tf": "# none"})
+    assert evidence["container_users"]["dockerfiles_count"] == 0 and evidence["container_users"]["non_root_count"] == 0

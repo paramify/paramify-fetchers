@@ -64,12 +64,15 @@ value.
   - `base_image`: no USER in the file. The base image decides, and the file does not say how, so `runs_as_root` is
     `null`. Images such as `python` and `node` run as root unless a Dockerfile changes it.
   - `scratch`: no USER, and the image is built on `scratch`. `runs_as_root` is `true`.
-- `non_root_count`, `root_count`, `user_not_stated_count`: the counts. They are `null` when a Dockerfile was not read.
-- `root`, `user_not_stated`: the paths of those Dockerfiles.
+- `non_root_count`, `root_count`, `user_not_known_count`: the counts. They are `null` when a Dockerfile was not read.
+- `root`, `user_not_known`: the paths of those Dockerfiles.
 
-`runs_as_root` is `true` for `root`, uid `0` and `ContainerAdministrator`. When the user comes from an ARG default,
+`runs_as_root` is `true` for `root`, uid `0`, an empty user name and `ContainerAdministrator`. It is `null` when the user
+is not known: a variable with no value in the file, text that is not a plain account name (such as `{{ app_user }}` in
+a template), or an earlier stage with an `ONBUILD USER`. When the user comes from an ARG default,
 `resolved_from_arg_default` is `true`, and a build can replace it with `--build-arg`. A validator that needs every image
-to run as a non-root user checks that `root_count` and `user_not_stated_count` are both `0`.
+to run as a non-root user checks that `non_root_count` equals `dockerfiles_count` and is above `0`. Zero `root_count` alone also describes a
+project with no Dockerfile. A file such as `Dockerfile.go` or `Dockerfile.sh` is taken for a code file and is not read.
 
 This is the user that the image is built with. A runtime setting (`docker run --user`) or a build of a different stage
 (`--target`) can change it.

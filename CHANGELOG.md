@@ -24,8 +24,9 @@ schemas and the `paramify` CLI — not the internal code.
   `emergency_notification_heading` or `emergency_notification_label`, `change_records.emergency_without_notification`
   lists the emergency changes that record no notification. Existing fields are unchanged.
 - **`gitlab_project_summary` 0.3.0: the user a container runs as.** `container_users` has, for each Dockerfile, the
-  user that the last stage runs as and whether it is root. When no USER is set, the base image decides and the answer
-  is `null`, not a pass. Existing fields are unchanged.
+  user that the last stage runs as and whether it is root. When no USER is set, or the value is not a plain account
+  name, the answer is `null`, not a pass. The Dockerfile reader also no longer loses the lines after a `<<` that is
+  not a heredoc or after a heredoc name with `-` or `.`, so `pinned_inputs` can list images it missed before.
 - **GCP fetchers can use Google's discovery client through shared helpers.** `fetchers/gcp/_shared/gcp_common.py`
   gains `rest_service`, `list_all` (follows every page and fails on a list Google marks as incomplete),
   `location_ids`, `not_found` and `credentials(scopes)`, so a fetcher for a service with no client library needs no
