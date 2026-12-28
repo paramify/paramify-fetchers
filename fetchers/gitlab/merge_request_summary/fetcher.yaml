@@ -1,5 +1,5 @@
 name: gitlab_merge_request_summary
-version: 0.2.0
+version: 0.2.1
 description: >-
   FedRAMP KSI-CMT-LMC evidence. Pulls recent merge requests for a GitLab project with
   approval, discussion, and timing metadata to demonstrate change-management process.

@@ -90,7 +90,8 @@ issue_report:
 ```
 
 Check that discovery finds it. The framework adds `assessment_id`,
-`assessment_name`, and `close_cycle` to its config, so you never declare them.
+`assessment_name`, and `close_cycle` to its config, so you never declare them. If
+the fetcher has targets, it adds them to each target too.
 
 ![paramify describe tenable_vuln_scan: supports_targets True, and three config fields the framework added: assessment_id, assessment_name, close_cycle](img/issue_report_fetchers/02-describe.png)
 
@@ -143,7 +144,9 @@ with output_path.open("wb") as fh:
 ```
 
 **One filename per invocation.** Every target writes into the same directory, so
-the name must carry the target or each target overwrites the last. Keep the
+the name must carry the target or each target overwrites the last. Write the
+target field in `output.path`, as `splunk_vulnerability_report_<name>.csv`, and
+`paramify validate` refuses two targets that give the same file. Keep the
 template's empty-file check: Paramify reads an empty report as "no findings" and
 resolves every open issue.
 

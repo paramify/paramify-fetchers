@@ -343,3 +343,13 @@ def test_invalid_json_on_success_becomes_fatal_api_error():
     with pytest.raises(ApiError) as ei:
         c.get("/x")
     assert ei.value.kind is ErrorKind.FATAL and ei.value.status == 200
+
+
+@pytest.mark.parametrize("token", ["fake-token\nsecond-half", "fake-token\r\nsecond-half"])
+def test_a_token_that_is_not_a_valid_header_is_not_quoted(token):
+    """requests refuses the header before it opens a connection, so this makes no call."""
+    client = Client(token, "http://127.0.0.1:9", sleep=lambda _: None)
+    with pytest.raises(ApiError) as err:
+        client.get("/evidence")
+    assert "InvalidHeader" in str(err.value) and "line break" in str(err.value)
+    assert "fake-token" not in str(err.value) and "second-half" not in str(err.value)

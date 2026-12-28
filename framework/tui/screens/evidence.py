@@ -18,6 +18,7 @@ from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
+from textual.content import Content
 from textual.widgets import Button, Static
 
 from framework import api
@@ -114,8 +115,8 @@ class EvidencePage(Vertical):
             return
         # The run's scoreboard lives in the panel border, Posting-style.
         right = self.query_one("#evidence-right", Vertical)
-        right.border_title = (
-            f"{run['run_id']}  [{palette.OK}]✓ {run['ok']}[/]  [{palette.FAIL}]✗ {run['fail']}[/]"
+        right.border_title = Content.from_markup(
+            f"$run  [{palette.OK}]✓ {run['ok']}[/]  [{palette.FAIL}]✗ {run['fail']}[/]", run=run["run_id"]
         )
         right.set_class(not run["files"], "empty")
         for f in run["files"]:

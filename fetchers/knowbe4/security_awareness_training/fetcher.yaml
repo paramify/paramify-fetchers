@@ -1,5 +1,5 @@
 name: knowbe4_security_awareness_training
-version: 0.1.1
+version: 0.1.2
 description: Validates completion of the Security Awareness Training campaign(s) named in config, for all active users. Tracks per-user status (completed / in_progress / past_due / not_started) and flags users whose last completion is older than the retraining interval. When a configured campaign name matches nothing in the tenant, every compliance metric is reported as null (not 0) and results.config_resolution names what did not resolve.
 category: knowbe4
 
