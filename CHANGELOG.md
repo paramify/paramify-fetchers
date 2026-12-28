@@ -205,6 +205,10 @@ schemas and the `paramify` CLI — not the internal code.
   actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
   differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
   `detection_method` for a user seen for two. They are now added sorted by user id, then event type.
+- **`paramify env` checks variable names and keeps every note on one line.** A name under a platform's
+  `auth.passthrough_env` that isn't a valid environment variable name (letters, digits and `_`, not starting with a
+  digit) is now an error that says where it is, in the CLI and the TUI, and `.env` is not written. Titles, notes and
+  defaults are written on a single line without control characters. Output for valid manifests is unchanged.
 - **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
   created within the configured window cannot have been inactive for the full window. A successful read
   of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require

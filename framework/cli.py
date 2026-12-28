@@ -96,6 +96,7 @@ import typer
 
 from framework import api, paramify_auth, patterns
 from framework import cli_style as style
+from framework.envgen import EnvNameError
 from framework.issue_reports import (
     CLOSE_CYCLE_FIELD,
     CLOSE_CYCLE_VALUES,
@@ -1443,7 +1444,10 @@ def env_cmd(
         data = api.read_manifest(mpath, must_exist=True)
     except Exception as e:  # noqa: BLE001 — a setup error, reported as one line
         _fail(mpath, f"could not read {mpath}: {e}", json_out)
-    res = api.generate_env(root, data, write=write, path=path)
+    try:
+        res = api.generate_env(root, data, write=write, path=path)
+    except EnvNameError as e:
+        _fail(mpath, f"{mpath}: {e}", json_out)
     if json_out:
         doc = {k: v for k, v in res.items() if k != "text"}
         typer.echo(json.dumps({"ok": True, "manifest": str(mpath), "written": write and bool(res["added"]), **doc},
