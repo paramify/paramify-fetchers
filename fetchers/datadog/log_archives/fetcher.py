@@ -9,6 +9,8 @@ Inherited rules (shared code; see each module):
   not_authorized, 429 rate_limited (after 3 retries), connection error or
   timeout target_unreachable, anything else no code. A 200 body with no `data`
   list is a failed read, never "no archives"; an empty list still is.
+- datadog_records: one record in an unexpected shape fails the run as partial;
+  the figures that need it are null, and everything else stays.
 - fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
   nothing failed; otherwise exit 1, with that code (if any) in the status file.
 """
@@ -39,6 +41,7 @@ from datadog_paging import (  # noqa: E402
     request_json,
     with_paging_status,
 )
+from datadog_records import read_each, switch, text, texts  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_log_archives")
@@ -64,6 +67,8 @@ SITE_LOCATIONS = {
     "ap2.datadoghq.com": "Australia",
     "uk1.datadoghq.com": "UK",
 }
+CUSTOM_DESTINATIONS_READ = "Datadog list custom log destinations"
+CLOUD_ENCRYPTED = ("azure", "gcs")  # Datadog has no encryption setting for these
 ENCRYPTION_TYPES = ("SSE_KMS", "SSE_S3", "NO_OVERRIDE", "not_stated", "set_in_the_cloud_provider")
 ACCESS_TYPES = ("aws_role", "aws_access_key", "azure_app", "gcp_service_account", "unknown")
 
@@ -76,9 +81,18 @@ def _first_present(mapping: Dict[str, Any], *keys: str) -> Any:
     return None
 
 
+def host_of(address: Any) -> Optional[str]:
+    """The host in an address, or None when it can't be told: in a malformed one, a user name or token can sit in its place."""
+    try:
+        parts = urlparse(address)
+        return None if "@" in parts.path + parts.query + parts.fragment else parts.hostname
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
 def datadog_site(base_url: str) -> Dict[str, Any]:
     """The Datadog site the base URL names, and where it is. The location is None for a host Datadog doesn't list."""
-    host = (urlparse(base_url).hostname or "").removeprefix("api.")
+    host = (host_of(base_url) or "").removeprefix("api.")
     return {
         "datadog_site": host or None,
         "datadog_site_location": SITE_LOCATIONS.get(host),
@@ -97,19 +111,25 @@ def access_type(integration: Dict[str, Any]) -> str:
     return "gcp_service_account" if integration.get("client_email") else "unknown"
 
 
-def protection_fields(attrs: Dict[str, Any], destination: Dict[str, Any]) -> Dict[str, Any]:
+PROTECTION_FIELDS = ("encryption_type", "encryption_key", "access_type", "storage_class", "region",
+                     "rehydration_max_scan_size_in_gb", "rehydration_limit_set", "rehydration_tags")
+
+
+def protection_fields(archive: Dict[str, Any]) -> Dict[str, Any]:
+    attrs = archive.get("attributes", archive)
+    destination = attrs.get("destination") or {}
     encryption = destination.get("encryption") or {}
-    kind = encryption.get("type") or "not_stated"
     limit = attrs.get("rehydration_max_scan_size_in_gb")
     return {
-        "encryption_type": kind if destination.get("type") == "s3" else "set_in_the_cloud_provider",
+        "encryption_type": ("set_in_the_cloud_provider" if destination.get("type") in CLOUD_ENCRYPTED
+                            else text(encryption.get("type")) or "not_stated"),
         "encryption_key": encryption.get("key"),
         "access_type": access_type(destination.get("integration") or {}),
         "storage_class": destination.get("storage_class"),
         "region": destination.get("region"),
         "rehydration_max_scan_size_in_gb": limit,
         "rehydration_limit_set": limit is not None if "rehydration_max_scan_size_in_gb" in attrs else None,
-        "rehydration_tags": list(attrs.get("rehydration_tags") or []),
+        "rehydration_tags": texts(attrs.get("rehydration_tags")),
     }
 
 
@@ -120,10 +140,10 @@ def extract_custom_destination(item: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": item.get("id"),
         "name": attrs.get("name"),
-        "enabled": attrs.get("enabled"),
+        "enabled": switch(attrs.get("enabled")),
         "query": attrs.get("query"),
         "type": target.get("type"),
-        "endpoint_host": urlparse(target.get("endpoint") or target.get("data_collection_endpoint") or "").hostname,
+        "endpoint_host": host_of(target.get("endpoint") or target.get("data_collection_endpoint") or ""),
         "auth_type": (target.get("auth") or {}).get("type"),
         "forward_tags": attrs.get("forward_tags"),
     }
@@ -133,7 +153,7 @@ def summarize_destinations(destinations: Optional[List[Dict[str, Any]]]) -> Dict
     if destinations is None:
         return dict.fromkeys(("total_custom_destinations", "enabled_custom_destinations", "enabled_custom_destination_hosts"))
     enabled = [d for d in destinations if d["enabled"]]
-    known = all(isinstance(d["enabled"], bool) for d in destinations)
+    known = all(d["enabled"] is not None for d in destinations)
     return {
         "total_custom_destinations": len(destinations),
         "enabled_custom_destinations": len(enabled) if known else None,
@@ -169,7 +189,6 @@ def extract_archive_fields(archive: Dict[str, Any]) -> Dict[str, Any]:
         # validators.
         "includeTags": _first_present(attrs, "include_tags", "includeTags"),
         "query": attrs.get("query"),
-        **protection_fields(attrs, destination),
     }
 
 
@@ -192,15 +211,23 @@ def get_log_archives() -> Dict[str, Any]:
         return failure_result(error, endpoint, current_timestamp())
 
     destinations: Optional[List[Dict[str, Any]]] = None
+    destinations_whole = False
     failures: List[Dict[str, Any]] = []
     try:
         listed = records_at(request_json("GET", f"{base_url}{CUSTOM_DESTINATIONS_PATH}", headers), "data")
-        destinations = [extract_custom_destination(d) for d in listed]
+        records = read_each(CUSTOM_DESTINATIONS_READ, listed, extract_custom_destination, failures)
+        destinations_whole = None not in records
+        readable = [r for r in records if r is not None]
+        destinations = readable if destinations_whole else readable or None
     except (requests.exceptions.RequestException, ValueError) as e:
-        failures.append(request_failure("Datadog list custom log destinations", e))
+        failures.append(request_failure(CUSTOM_DESTINATIONS_READ, e))
 
     try:
         extracted = [extract_archive_fields(a) for a in archives_raw]
+        protection = read_each("Datadog read each archive's protection", archives_raw, protection_fields, failures)
+        protection_whole = None not in protection
+        for record, fields in zip(extracted, protection, strict=True):
+            record.update(dict.fromkeys(PROTECTION_FIELDS) if fields is None else fields)
 
         enabled = [a for a in extracted if is_archive_working(a)]
         dest_type_counts: Dict[str, int] = dict(Counter(
@@ -226,10 +253,16 @@ def get_log_archives() -> Dict[str, Any]:
             "archives_by_state": dict(Counter(a.get("state") or "UNKNOWN" for a in extracted)),
             "archives_by_destination_type": dest_type_counts,
             "archives_summary": archives_summary,
-            "archives_by_encryption": {**dict.fromkeys(ENCRYPTION_TYPES, 0), **Counter(a["encryption_type"] for a in extracted)},
-            "archives_by_access_type": {**dict.fromkeys(ACCESS_TYPES, 0), **Counter(a["access_type"] for a in extracted)},
-            "archives_without_rehydration_limit": [a["name"] for a in extracted if a["rehydration_limit_set"] is False],
-            **summarize_destinations(destinations),
+            "archives_by_encryption": {
+                **dict.fromkeys(ENCRYPTION_TYPES, 0), **Counter(a["encryption_type"] for a in extracted),
+            } if protection_whole else None,
+            "archives_by_access_type": {
+                **dict.fromkeys(ACCESS_TYPES, 0), **Counter(a["access_type"] for a in extracted),
+            } if protection_whole else None,
+            "archives_without_rehydration_limit": (
+                [a["name"] for a in extracted if not a["rehydration_limit_set"]]
+                if all(a["rehydration_limit_set"] is not None for a in extracted) else None),
+            **summarize_destinations(destinations if destinations_whole else None),
             **datadog_site(base_url),
         }
         return with_paging_status({
@@ -241,7 +274,7 @@ def get_log_archives() -> Dict[str, Any]:
             "custom_destinations": destinations,
             "summary": summary,
             "retrieved_at": current_timestamp(),
-        }, keep_summary=tuple(summary), other_failures=failures)  # the archives were read in full either way
+        }, keep_summary=tuple(summary), other_failures=failures)  # a figure that depends on a failed read is already null
 
     except Exception as e:
         return error_result(str(e), current_timestamp())

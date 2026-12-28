@@ -32,11 +32,11 @@ BODY = {"data": [
     archive("role", s3(ROLE, encryption={"type": "SSE_KMS", "key": KMS_KEY}, storage_class="GLACIER_IR"),
             rehydration_max_scan_size_in_gb=100, rehydration_tags=["team:sec"]),
     archive("key", s3({"access_key_id": "ACCESS-KEY-TEXT"}, encryption={"type": "NO_OVERRIDE"}), rehydration_max_scan_size_in_gb=None),
-    archive("bare", s3({})),
+    archive("bare", s3({}), rehydration_max_scan_size_in_gb=5),
     archive("azure", {"type": "azure", "container": "logs", "storage_account": "examplelogs", "region": "eastus",
-                      "integration": {"client_id": "c", "tenant_id": "t"}}),
-    archive("gcs", {"type": "gcs", "bucket": "example-gcs", "integration": {"client_email": "a@example.com"}}),
-    archive("gone", None),
+                      "integration": {"client_id": "c", "tenant_id": "t"}}, rehydration_max_scan_size_in_gb=5),
+    archive("gcs", {"type": "gcs", "bucket": "example-gcs", "integration": {"client_email": "a@example.com"}}, rehydration_max_scan_size_in_gb=5),
+    archive("gone", None, rehydration_max_scan_size_in_gb=5),
 ]}
 FORWARDS = {"data": [
     forward("web", True, type="http", endpoint="https://collector.example.com/receiver/TOKEN-TEXT?k=TOKEN-TEXT",
@@ -52,11 +52,11 @@ def test_protection_and_destinations_are_summarized(run_datadog, assert_summary_
 
     assert (code, status) == (0, None)
     assert summary["archives_by_encryption"] == {
-        "SSE_KMS": 1, "SSE_S3": 0, "NO_OVERRIDE": 1, "not_stated": 1, "set_in_the_cloud_provider": 3}
+        "SSE_KMS": 1, "SSE_S3": 0, "NO_OVERRIDE": 1, "not_stated": 2, "set_in_the_cloud_provider": 2}
     assert summary["archives_by_access_type"] == {
         "aws_role": 1, "aws_access_key": 1, "azure_app": 1, "gcp_service_account": 1, "unknown": 2}
     assert summary["archives_without_rehydration_limit"] == ["key"]
-    assert [records[n]["rehydration_limit_set"] for n in ("role", "key", "bare")] == [True, False, None]
+    assert [records[n]["rehydration_limit_set"] for n in ("role", "key")] == [True, False]
     assert (records["role"]["encryption_key"], records["role"]["storage_class"]) == (KMS_KEY, "GLACIER_IR")
     assert (records["azure"]["region"], records["role"]["rehydration_tags"]) == ("eastus", ["team:sec"])
     assert [summary[f] for f in DESTINATION_FIELDS] == [3, 2, ["collector.example.com", "dce.example.net"]]
@@ -67,6 +67,54 @@ def test_protection_and_destinations_are_summarized(run_datadog, assert_summary_
 def test_no_access_key_or_endpoint_path_is_written(run_datadog):
     _, evidence, _, _ = run_datadog("log_archives", {ARCHIVES: BODY, DESTINATIONS: FORWARDS})
     assert "-TEXT" not in json.dumps(evidence)
+
+
+@pytest.mark.parametrize("address, host", [
+    ("https://user:PRIVATE-TEXT@collector.example.com:8088/x", "collector.example.com"),
+    ("https://PRIVATE\u2100TEXT@collector.example.com/", "unknown"),
+    ("https://PRIVATE/TEXT@collector.example.com/", "unknown"),
+    ("https://PRIVATE?TEXT@collector.example.com/", "unknown"),
+    ("https://PRIVATE#TEXT@collector.example.com/", "unknown"),
+    ("https://[PRIVATE-TEXT", "unknown"),
+    ("PRIVATE-TEXT", "unknown"),
+    (["PRIVATE-TEXT"], "unknown"),
+    (None, "unknown"),
+])
+def test_a_malformed_address_gives_no_host_and_quotes_nothing(address, host, run_datadog, caplog):
+    body = {"data": [forward("web", True, type="http", endpoint=address)]}
+    code, evidence, status, _ = run_datadog("log_archives", {ARCHIVES: BODY, DESTINATIONS: body})
+    assert (code, status) == (0, None)
+    assert evidence["summary"]["enabled_custom_destination_hosts"] == [host]
+    assert "private" not in (json.dumps(evidence) + caplog.text).lower()
+
+
+@pytest.mark.parametrize("odd", [None, "PRIVATE-TEXT", {"id": "x", "attributes": ["PRIVATE-TEXT"]}], ids=["null", "text", "list"])
+def test_one_odd_destination_fails_the_run_and_keeps_the_rest(odd, run_datadog):
+    body = {"data": [*FORWARDS["data"], odd]}
+    code, evidence, _, _ = run_datadog("log_archives", {ARCHIVES: BODY, DESTINATIONS: body})
+    assert (code, evidence["status"]) == (1, "partial_failure")
+    assert [d["name"] for d in evidence["custom_destinations"]] == ["web", "sentinel", "old"]
+    assert [evidence["summary"][f] for f in DESTINATION_FIELDS] == [None] * 3
+    assert (evidence["summary"]["total_archives"], evidence["summary"]["archives_by_encryption"]["SSE_KMS"]) == (6, 1)
+    assert "PRIVATE-TEXT" not in json.dumps(evidence)
+
+
+@pytest.mark.parametrize("bucket", [s3(["PRIVATE-TEXT"]), s3(ROLE, encryption={"type": ["PRIVATE-TEXT"]})], ids=["sign-in", "encryption"])
+def test_an_odd_protection_setting_keeps_every_archive(bucket, run_datadog):
+    body = {"data": [*BODY["data"], archive("odd", bucket, rehydration_max_scan_size_in_gb=1)]}
+    code, evidence, _, _ = run_datadog("log_archives", {ARCHIVES: body, DESTINATIONS: FORWARDS})
+    summary = evidence["summary"]
+    assert (code, summary["total_archives"], evidence["data"][-1]["access_type"]) == (1, 7, None)
+    assert [summary[f] for f in ("archives_by_encryption", "archives_by_access_type", "archives_without_rehydration_limit")] == [None] * 3
+    assert summary["enabled_custom_destinations"] == 2
+    assert "PRIVATE-TEXT" not in json.dumps(evidence)
+
+
+def test_a_rehydration_setting_datadog_left_out_is_unknown_not_limited(run_datadog):
+    body = {"data": [archive("bare", s3({}))]}
+    code, evidence, _, _ = run_datadog("log_archives", {ARCHIVES: body, DESTINATIONS: FORWARDS})
+    assert (code, evidence["data"][0]["rehydration_limit_set"], evidence["data"][0]["rehydration_tags"]) == (0, None, None)
+    assert evidence["summary"]["archives_without_rehydration_limit"] is None
 
 
 @pytest.mark.parametrize("reply", [(403, {"errors": ["Forbidden"]}), (500, {}), {"data": None}],
@@ -82,8 +130,9 @@ def test_unread_destinations_are_null_and_fail_but_keep_the_archives(reply, run_
     assert failure["operation"] == "Datadog list custom log destinations"
 
 
-def test_a_destination_that_does_not_say_it_is_on_makes_the_enabled_figures_unknown(run_datadog):
-    body = {"data": [*FORWARDS["data"], forward("odd", None, type="http", endpoint="https://x.example.com")]}
+@pytest.mark.parametrize("enabled", [None, "false"])
+def test_a_destination_that_does_not_say_it_is_on_makes_the_enabled_figures_unknown(enabled, run_datadog):
+    body = {"data": [*FORWARDS["data"], forward("odd", enabled, type="http", endpoint="https://x.example.com")]}
     _, evidence, _, _ = run_datadog("log_archives", {ARCHIVES: BODY, DESTINATIONS: body})
     assert [evidence["summary"][f] for f in DESTINATION_FIELDS] == [4, None, None]
 
