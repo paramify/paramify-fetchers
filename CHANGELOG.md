@@ -192,6 +192,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
+  their type, whether they run (the processor and every pipeline around it are on), and whether they remove an attribute
+  or overwrite one with fixed text. The summary counts both, on and off. Parsing rules, sample logs and lookup tables are
+  not copied. Every field from 0.3.0 is unchanged.
 - **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
   targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
   `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file

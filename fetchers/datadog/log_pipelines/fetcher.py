@@ -15,8 +15,9 @@ Inherited rules (shared code; see each module):
 
 import logging
 import sys
+from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterable, List, Optional
 
 import requests
 
@@ -49,16 +50,75 @@ def _first_present(mapping: Dict[str, Any], *keys: str) -> Any:
     return None
 
 
+def all_on(states: Iterable[Any]) -> Optional[bool]:
+    """False if any switch is off, None if one isn't known, else True."""
+    switches = list(states)
+    if any(s is False for s in switches):
+        return False
+    return True if all(s is True for s in switches) else None
+
+
+def redaction_of(processor: Dict[str, Any]) -> Optional[str]:
+    """How a processor can take a value out of a log, or None when it doesn't."""
+    if processor.get("type") == "exclude-attribute":
+        return "removes_attribute"
+    template = processor.get("template")
+    if processor.get("type") == "string-builder-processor" and isinstance(template, str) and "%{" not in template:
+        return "writes_fixed_text"
+    return None
+
+
+def extract_processors(items: List[Dict[str, Any]], switches: List[Any], inside: List[str]) -> List[Dict[str, Any]]:
+    """Every processor, nested ones too. Named fields only: a grok parser's samples can hold real log lines."""
+    found: List[Dict[str, Any]] = []
+    for item in items:
+        chain = [*switches, item.get("is_enabled")]
+        found.append({
+            "type": item.get("type"),
+            "name": item.get("name"),
+            "is_enabled": item.get("is_enabled"),
+            "is_active": all_on(chain),
+            "nested_in": list(inside),
+            "redaction": redaction_of(item),
+            "attribute": item.get("attribute_to_exclude") or item.get("target"),
+        })
+        found += extract_processors(item.get("processors") or [], chain, [*inside, str(item.get("name") or item.get("type"))])
+    return found
+
+
 def extract_pipeline_fields(pipeline: Dict[str, Any]) -> Dict[str, Any]:
-    processors = pipeline.get("processors", [])
+    processors = pipeline.get("processors") or []
+    enabled = _first_present(pipeline, "is_enabled", "isEnabled")
     # The API sends is_enabled / is_read_only; the evidence keeps its camelCase keys for existing validators.
     return {
         "id": pipeline.get("id"),
         "name": pipeline.get("name"),
-        "isEnabled": _first_present(pipeline, "is_enabled", "isEnabled"),
+        "isEnabled": enabled,
         "isReadOnly": _first_present(pipeline, "is_read_only", "isReadOnly"),
         "filter_query": pipeline.get("filter", {}).get("query"),
         "processor_count": len(processors),
+        "processors": extract_processors(processors, [enabled], []),
+    }
+
+
+def summarize_processors(pipelines: List[Dict[str, Any]]) -> Dict[str, Any]:
+    pairs = [(p["name"], proc) for p in pipelines for proc in p["processors"]]
+    redacting = [(name, proc) for name, proc in pairs if proc["redaction"]]
+
+    def count(redaction: str, active: bool) -> int:
+        return sum(1 for _, proc in redacting if proc["redaction"] == redaction and proc["is_active"] is active)
+
+    return {
+        "total_processors": len(pairs),
+        "processors_by_type": dict(Counter(proc["type"] or "unknown" for _, proc in pairs)),
+        "active_attribute_removals": count("removes_attribute", True),
+        "inactive_attribute_removals": count("removes_attribute", False),
+        "active_fixed_text_writers": count("writes_fixed_text", True),
+        "inactive_fixed_text_writers": count("writes_fixed_text", False),
+        "redacting_processors": [
+            {"pipeline": name, **{k: proc[k] for k in ("name", "nested_in", "redaction", "attribute", "is_active")}}
+            for name, proc in redacting
+        ],
     }
 
 
@@ -118,6 +178,7 @@ def get_log_pipelines() -> Dict[str, Any]:
                 "read_only_pipelines": len(read_only),
                 "disabled_pipelines_with_zero_processors": disabled_zero_processors,
                 "pipelines_summary": pipelines_summary,
+                **summarize_processors(extracted),
             },
             "retrieved_at": current_timestamp(),
         })

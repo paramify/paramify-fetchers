@@ -92,7 +92,11 @@ LOG_INDEXES = [{"name": name, "filter": {"query": query}, "num_retention_days": 
 # The API's own keys (is_enabled, is_read_only), as Datadog's reference names them.
 PIPELINES = [{"id": f"pl-{i}", "type": "pipeline", "name": f"pipeline {i}", "is_enabled": i % 4 > 0,
               "is_read_only": i % 5 == 0, "filter": {"query": f"source:app{i}"},
-              "processors": [{"type": "grok-parser", "name": "parse", "is_enabled": True}] * (i % 3)}
+              "processors": [{"type": "grok-parser", "name": "parse", "is_enabled": True}] * (i % 3) + ([
+                  {"type": "exclude-attribute", "name": "drop token", "is_enabled": True, "attribute_to_exclude": "token"},
+                  {"type": "pipeline", "name": "inner", "is_enabled": False, "filter": {"query": "env:dev"}, "processors": [
+                      {"type": "string-builder-processor", "name": "blank email", "is_enabled": True,
+                       "target": "usr.email", "template": "[removed]"}]}] if i == 5 else [])}
              for i in range(8)]
 INTEGRATIONS = [{"type": "integration", "id": f"int-{i}", "attributes": {
     "title": f"Integration {i}", "description": "synthetic", "installed": i % 4 == 0,

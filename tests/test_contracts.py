@@ -333,7 +333,6 @@ TEXT_FORMAT_PENDING = (
     "datadog/infra_agent_checks",
     "datadog/log_archives",
     "datadog/log_indexes",
-    "datadog/log_pipelines",
     "datadog/monitors_list",
     "datadog/siem_configuration",
     "datadog/siem_detection_rules",

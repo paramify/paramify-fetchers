@@ -52,7 +52,7 @@ The service account role must include read access to:
 |---|---|
 | Cloud SIEM | `security_monitoring_rules_read`, `security_monitoring_signals_read`, `security_monitoring_filters_read` (or `logs_read_index_data`) for the Cloud SIEM state check |
 | Cloud SIEM configuration (`datadog_siem_configuration`) | `security_monitoring_suppressions_read`, `security_monitoring_notification_profiles_read`, `integrations_read` |
-| Log Management | `logs_read_data`, `logs_read_index_data`, `logs_read_archives` |
+| Log Management | `logs_read_config`, `logs_read_data`, `logs_read_index_data`, `logs_read_archives` |
 | Log sources (`datadog_log_sources`) | `logs_read_data`, `logs_read_index_data`, `logs_read_config`, `integrations_read` |
 | Sensitive Data Scanner (`datadog_sensitive_data_scanner`) | `data_scanner_read` |
 | Infrastructure | `metrics_read`, `hosts_read` |
@@ -229,7 +229,7 @@ If `valid` is `false` or you receive a 403, the credentials are invalid or the s
 | `datadog_siem_configuration` | Whether Cloud SIEM is active, suppression rules, signal notification rules and detection rule notification targets, and the webhooks those targets name (domains only) | `EVD-DD-SIEM-CONFIG` |
 | `datadog_log_sources` | Installed integrations, and each log source's log count and last log in a window | `EVD-DD-LOG-SOURCES` |
 | `datadog_sensitive_data_scanner` | Sensitive Data Scanner groups and rules — on or off, products scanned, and whether a match is redacted, hashed, masked or left readable | `EVD-DD-SENSITIVE-DATA-SCANNER` |
-| `datadog_log_pipelines` | Log processing pipeline configurations and filter queries | `EVD-DD-LOG-PIPELINES` |
+| `datadog_log_pipelines` | Log processing pipelines, their filter queries, and each processor (nested ones too), with the ones that remove or overwrite values | `EVD-DD-LOG-PIPELINES` |
 | `datadog_log_indexes` | Log index retention settings and per-index filter queries, with audit-index retention | `EVD-DD-LOG-INDEXES` |
 | `datadog_log_archives` | Long-term log archive destinations (S3, Azure, GCS) and state | `EVD-DD-LOG-ARCHIVES` |
 | `datadog_monitors_list` | Monitor configurations — type, query, status, thresholds, notification targets | `EVD-DD-MONITORS` |
