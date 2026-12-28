@@ -11,7 +11,6 @@ keycloak
 knowbe4
 kubernetes
 loki
-nist_cmvp
 openscap
 paramify
 qualys
