@@ -1,5 +1,5 @@
 name: github_significant_change_notifications
-version: 0.2.1
+version: 0.2.2
 description: >-
   FedRAMP Significant Change Notifications from pull requests flagged as
   significant changes (a ticked "Significant Change — SCN required" checkbox

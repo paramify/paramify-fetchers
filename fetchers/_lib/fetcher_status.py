@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-__all__ = ["report_failure", "STATUS_CODES"]
+__all__ = ["error_text", "report_failure", "STATUS_CODES"]
 
 # The contract's closed set for `code`.
 # Exit codes stay binary (0 / non-zero); the category goes here, so the
@@ -76,6 +76,17 @@ def _normalize_reason(error: str) -> str:
     one_line = _DUP_SEP.sub(";", one_line)
     one_line = _EDGE_SEP.sub("", one_line).strip()
     return one_line
+
+
+def error_text(error: BaseException) -> str:
+    """str(error), for evidence, a failure reason or a log line.
+
+    requests (InvalidHeader) and http.client (ValueError) quote a header value they refuse, and that value can be
+    the credential. For those two errors this names the type and the likely cause instead."""
+    text = str(error)
+    if type(error).__name__ == "InvalidHeader" or text.startswith("Invalid header value"):
+        return f"{type(error).__name__}: a request header is not valid; check the credential for a line break"
+    return text
 
 
 def _fetcher_label() -> str:
