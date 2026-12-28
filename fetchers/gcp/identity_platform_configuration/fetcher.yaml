@@ -1,0 +1,111 @@
+name: gcp_identity_platform_configuration
+version: 0.1.0
+status: beta
+description: >-
+  Shows which sign-in methods and identity providers Identity Platform accepts
+  for the project and each tenant, whether password sign-in is off, and how
+  multi-factor authentication is set.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_identity_platform_configuration.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-IAM-APM
+
+evidence_set:
+  reference_id: EVD-GCP-IDENTITY-PLATFORM-CONFIG
+  name: Identity Platform Configuration
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/identity_platform_configuration/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, builds the API client, pages the list calls, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The firebaseauth.configs.get and identitytoolkit.tenants.list permissions on the project, which the Identity Platform Viewer role (roles/identityplatform.viewer) holds.
+
+    Commands Executed:
+    - identitytoolkit projects.getConfig — the project's sign-in methods, multi-factor settings and whether it allows tenants
+    - identitytoolkit projects.defaultSupportedIdpConfigs.list — the built-in identity providers set up for the project, such as google.com
+    - identitytoolkit projects.inboundSamlConfigs.list — the project's SAML identity providers
+    - identitytoolkit projects.oauthIdpConfigs.list — the project's OpenID Connect identity providers
+    - identitytoolkit projects.tenants.list — every tenant, with its sign-in methods and multi-factor settings
+    - identitytoolkit projects.tenants.defaultSupportedIdpConfigs.list — the built-in identity providers of one tenant (per tenant)
+    - identitytoolkit projects.tenants.inboundSamlConfigs.list — the SAML identity providers of one tenant (per tenant)
+    - identitytoolkit projects.tenants.oauthIdpConfigs.list — the OpenID Connect identity providers of one tenant (per tenant)
+
+    Output: gcp_identity_platform_configuration_<project>.json — the project's sign-in and multi-factor settings, each identity provider of the project and of each tenant with its issuer or entity ID and whether it is enabled, and each tenant's sign-in and multi-factor settings; no API key, client secret, private key, password or test phone code is written.
+
+    Summary fields:
+
+    Could Identity Platform be read?
+    - identity_platform_api_readable — True if the API answered, with the configuration or with the answer that the project has none; false if the Identity Toolkit API is not enabled on the project (the call is then listed under metadata.skipped_calls) or the call failed
+    - identity_platform_configured — True if the project has an Identity Platform or Firebase Authentication configuration; false if the API is not enabled or it answered that the project has no configuration (listed under metadata.skipped_calls); null if the call failed
+    - subtype — Whether the project runs Identity Platform or Firebase Authentication: IDENTITY_PLATFORM, FIREBASE_AUTH; null if there is no configuration
+    - identity_providers_readable — True if the project's three identity provider lists were read; false if one failed; null if they were not asked for because there is no configuration
+    - tenants_readable — True if the tenants and each tenant's identity providers were listed, or multi-tenancy is off and the API declined to list tenants (listed under metadata.skipped_calls); false if a call failed; null if they were not asked for because there is no configuration
+
+    Which sign-in methods does the project itself accept?
+    - password_sign_in_enabled — True if email and password sign-in is on for the project; false if it is off; null if there is no configuration
+    - email_link_sign_in_enabled — True if email sign-in is on and does not require a password, so a link sent by email signs a user in; false if not; null if there is no configuration
+    - phone_sign_in_enabled — True if sign-in with a code sent by SMS is on for the project; false if it is off; null if there is no configuration
+    - anonymous_sign_in_enabled — True if anonymous sign-in is on for the project; false if it is off; null if there is no configuration
+    - enabled_default_identity_providers — List of the built-in identity providers enabled for the project, such as google.com
+    - enabled_saml_providers — List of the SAML identity providers enabled for the project
+    - enabled_oidc_providers — List of the OpenID Connect identity providers enabled for the project
+
+    What do the tenants accept?
+    - multi_tenancy_enabled — True if the project allows tenants; false if not; null if there is no configuration
+    - total_tenants — Number of tenants in the project
+    - tenants_with_authentication_disabled — List of the tenants whose users cannot sign in; the tenant lists below leave them out
+    - tenants_with_password_sign_in — List of the tenants that allow email and password sign-in
+    - tenants_with_email_link_sign_in — List of the tenants that allow sign-in by a link sent by email
+    - tenants_with_anonymous_sign_in — List of the tenants that allow anonymous sign-in
+    - tenants_with_default_identity_providers — List of the tenants with a built-in identity provider enabled, such as google.com
+    - tenants_without_federated_provider — List of the tenants whose identity providers were read and that have no enabled SAML or OpenID Connect provider
+
+    Is sign-in limited to SAML and OpenID Connect identity providers?
+    - saml_providers_enabled — Number of enabled SAML identity providers, in the project and in every tenant
+    - oidc_providers_enabled — Number of enabled OpenID Connect identity providers, in the project and in every tenant
+    - federated_issuers — List of the OpenID Connect issuers and SAML identity provider entity IDs of the enabled providers, each once
+    - federated_sign_in_enabled — True if at least one SAML or OpenID Connect identity provider is enabled in the project or a tenant; false if everything was read and none is; null if something could not be read and none was seen
+    - password_sign_in_enabled_anywhere — True if email and password sign-in is on for the project or any tenant; false if the configuration and tenants were read and it is off everywhere; null otherwise
+    - non_federated_sign_in_methods — List of the sign-in methods enabled in the project or any tenant that are not SAML or OpenID Connect: password, email_link, phone, anonymous, and the id of each built-in identity provider
+    - only_federated_sign_in — True if everything was read, at least one SAML or OpenID Connect provider is enabled and non_federated_sign_in_methods is empty; false if non_federated_sign_in_methods is not empty, or everything was read and no SAML or OpenID Connect provider is enabled; null if something could not be read and no other method was seen
+
+    Is a second factor required?
+    - mfa_enforcement — Whether Identity Platform asks project users for a second factor: enforced (the multi-factor state or a factor's own state is MANDATORY), optional (one is ENABLED and none is MANDATORY), off (neither); null if there is no configuration
+    - mfa_sms_enabled — True if the project's multi-factor state is ENABLED or MANDATORY and a code sent by SMS is an allowed second factor; false if not; null if there is no configuration
+    - mfa_totp_enabled — True if a time-based one-time password is an allowed second factor for the project; false if not; null if there is no configuration
+    - tenants_with_mfa_enforced — List of the tenants whose own multi-factor setting is enforced
+    - tenants_with_mfa_optional — List of the tenants whose own multi-factor setting is optional
+    - tenants_with_mfa_off — List of the tenants whose own multi-factor setting is off
+    - tenants_with_sms_second_factor — List of the tenants that allow a code sent by SMS as a second factor
+    - phone_or_sms_factor_enabled — True if sign-in by SMS code is on for the project, or SMS is an allowed second factor for the project or any tenant; false if the configuration and tenants were read and neither is; null otherwise
