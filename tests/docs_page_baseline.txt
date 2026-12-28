@@ -1,4 +1,3 @@
 # Platforms whose page is from before docs/platform_page_guide.md, or that have no page yet.
 # When a page has the standard sections, remove its line. Do not add one.
-datadog
 servicenow
