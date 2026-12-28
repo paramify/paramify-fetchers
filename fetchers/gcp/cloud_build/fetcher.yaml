@@ -1,0 +1,161 @@
+name: gcp_cloud_build
+version: 0.1.0
+status: beta
+description: >-
+  Lists Cloud Build triggers with their approval requirement, recent builds
+  with source commit, pushed image digests and approval result, and Artifact
+  Registry repositories with their tag immutability setting.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1200
+
+output:
+  type: json
+  path: gcp_cloud_build.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+config_schema:
+  days_back:
+    type: integer
+    required: false
+    default: 30
+    env: GCP_CLOUD_BUILD_DAYS_BACK
+    description: >-
+      How many days of builds to collect, counted back from midnight UTC.
+  max_builds:
+    type: integer
+    required: false
+    default: 500
+    env: GCP_CLOUD_BUILD_MAX_BUILDS
+    description: >-
+      Most builds to keep, newest first. When the window holds more, the
+      summary says the cap was reached.
+  regions:
+    type: string
+    required: false
+    env: GCP_CLOUD_BUILD_REGIONS
+    description: >-
+      Comma-separated Cloud Build regions to read besides global. Unset reads
+      every region Cloud Build lists for the project.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-CMT-RMV
+  - KSI-CMT-VTD
+  - KSI-SVC-VRI
+
+evidence_set:
+  reference_id: EVD-GCP-CLOUD-BUILD
+  name: Cloud Build Triggers, Recent Builds and Artifact Registry Repositories
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_build/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, lists the locations, pages the list calls, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The cloudbuild.builds.list and cloudbuild.locations.list permissions on the project, which the Cloud Build Viewer role (roles/cloudbuild.builds.viewer) holds, and the artifactregistry.locations.list and artifactregistry.repositories.list permissions, which the Artifact Registry Reader role (roles/artifactregistry.reader) holds.
+
+    Commands Executed:
+    - cloudbuild projects.locations.triggers.list — the build triggers of one location (per location: global, then each region)
+    - cloudbuild projects.locations.list — the regions Cloud Build offers the project; not called when the regions are set in the configuration
+    - cloudbuild projects.locations.builds.list — the builds created in the look-back window, newest first, until the cap is passed (per location)
+    - artifactregistry projects.locations.list — the locations Artifact Registry offers the project
+    - artifactregistry projects.locations.repositories.list — the repositories of one location (per location)
+
+    Output: gcp_cloud_build_<project>.json — each trigger with its repository, branch or tag filter, build config location, service account and approval requirement; each recent build with its status, trigger, times, source repository and commit, pushed images with digests, step images, deploy steps and approval result; and each Artifact Registry repository with its format, mode, immutable tags setting, encryption key and cleanup policies. Step arguments, scripts, environment variable values and substitution values are never copied: only their names, and the values of Google's built-in substitutions that identify the source.
+
+    Summary fields:
+
+    Could Cloud Build and Artifact Registry be read?
+    - cloud_build_api_readable — True if the triggers and builds of every location were read; false if the Cloud Build API is not enabled on the project (the call is then listed under metadata.skipped_calls) or a call failed, and then no trigger or build is listed
+    - cloud_build_locations_read — List of the Cloud Build locations read: global, then every region Cloud Build lists or the regions set in the configuration
+    - artifact_registry_api_readable — True if the repositories of every location were read; false if the Artifact Registry API is not enabled on the project (the call is then listed under metadata.skipped_calls) or a call failed, and then no repository is listed
+    - artifact_registry_locations_read — Number of Artifact Registry locations read
+
+    Do the triggers that deploy require approval?
+    - total_triggers — Number of build triggers in every location read
+    - disabled_triggers — Number of triggers that are disabled, so they never start a build by themselves
+    - triggers_requiring_approval — Number of triggers whose builds wait for an approver before they start
+    - triggers_without_approval — List of the names of triggers whose builds start without approval
+    - deploying_triggers — Number of triggers known to deploy: the build config written on the trigger, or a build the trigger started in the window, has a deploy step. A deploy step runs gcloud run deploy, gcloud run services or jobs deploy, update or replace, gcloud functions deploy, gcloud app deploy, gcloud deploy releases create or promote, kubectl apply, replace, patch, set image or rollout restart, gke-deploy run or apply, helm upgrade or install, terraform, tofu or terragrunt apply, or firebase deploy. A deploy made by a script file in the repository is not seen
+    - deploying_triggers_without_approval — List of the names of triggers known to deploy whose builds start without approval
+    - all_deploying_triggers_require_approval — True if every trigger known to deploy requires approval; false if any does not; null if no trigger is known to deploy or Cloud Build was not read
+    - triggers_with_unknown_deploy — Number of triggers whose build config is not written on the trigger, such as a file in the repository, and that started no build in the window, so whether they deploy is not known
+
+    How many recent builds were read?
+    - builds_window_days — Number of days of builds asked for
+    - builds_window_start — Time the window starts, at midnight UTC; builds created after it are read
+    - max_builds — Number of builds kept at most, newest first
+    - builds_read — Number of builds in the evidence
+    - builds_cap_reached — True if the window holds more builds than max_builds, so the oldest are left out and every count below covers only the builds read; false if every build in the window was read
+    - builds_by_status — Number of builds for each status:
+      - STATUS_UNKNOWN (Cloud Build gave no status, or one not listed here)
+      - PENDING (created, not yet queued; a build waiting for approval is here)
+      - QUEUED (waiting to run)
+      - WORKING (running)
+      - SUCCESS (finished and every step passed)
+      - FAILURE (a step or a push failed)
+      - INTERNAL_ERROR (failed for a cause inside Cloud Build)
+      - TIMEOUT (ran longer than allowed)
+      - CANCELLED (cancelled by a user)
+      - EXPIRED (waited in the queue longer than allowed)
+
+    Did a trigger start every build?
+    - triggered_builds — Number of builds a trigger started, shown by the trigger id on the build
+    - manual_builds — Number of builds with no trigger id, submitted straight to Cloud Build by a person or another pipeline
+    - all_builds_triggered — True if a trigger started every build read; false if any has no trigger id; null if no build was read
+
+    Does every build record its source commit and image digests?
+    - builds_with_source_commit — Number of builds with a recorded commit: a 40 or 64 character hash in the source Cloud Build resolved, in the source asked for, or in the COMMIT_SHA or REVISION_ID substitution
+    - builds_without_source_commit — Number of builds with no recorded commit, such as a build from an uploaded archive
+    - all_builds_have_source_commit — True if every build read has a recorded commit; false if any does not; null if no build was read
+    - builds_with_pushed_images — Number of builds for which Cloud Build reports at least one pushed image. An image pushed by a step, and not named in the build's images list, is not reported
+    - successful_builds_without_pushed_images — Number of builds with status SUCCESS for which Cloud Build reports no pushed image
+    - pushed_images — Number of pushed images Cloud Build reports, over every build read
+    - pushed_images_without_digest — Number of pushed images reported without a digest
+    - all_pushed_images_have_digest — True if every pushed image has a digest; false if any does not; null if no pushed image is reported
+
+    Are the build step images pinned?
+    - builds_with_unpinned_step_images — Number of builds with a step whose builder image is named by tag or without one, not by sha256 digest
+    - all_step_images_pinned — True if every step of every build read names its image by digest; false if any does not; null if no build with steps was read
+
+    Were deploying builds approved, and where did they deploy?
+    - deploying_builds — Number of builds with a deploy step
+    - deploying_builds_approved — Number of builds with a deploy step whose approval state is APPROVED
+    - deploying_builds_started_without_approval — Number of builds with a deploy step that started and whose approval state is not APPROVED
+    - all_started_deploying_builds_approved — True if every build with a deploy step that started was approved; false if any was not; null if none started
+    - deploy_target_projects — List of the projects the deploy steps name with --project, or the build's own project when a gcloud deploy step names none, each once; where a kubectl, helm, Terraform or Firebase step deploys is not read
+    - deploying_builds_with_image_not_by_digest — Number of builds whose deploy step names an image with --image by tag, not by sha256 digest
+
+    Are the Docker repositories immutable?
+    - total_repositories — Number of Artifact Registry repositories in every location
+    - docker_repositories — Number of Docker format repositories in standard mode, which store the images pushed to them
+    - docker_repositories_with_immutable_tags — Number of standard Docker repositories with immutable tags on, so a tag cannot be moved or deleted
+    - docker_repositories_with_mutable_tags — List of standard Docker repositories, as location/name, with immutable tags off
+    - all_docker_repositories_immutable — True if every standard Docker repository has immutable tags on; false if any has not; null if there is none or Artifact Registry was not read
+    - other_mode_docker_repositories — Number of Docker format repositories in remote or virtual mode, which serve images from another source and are left out of the immutable tags counts
+    - cmek_repositories — Number of repositories that name a Cloud KMS key, so a customer-managed key encrypts their content
+    - repositories_with_cleanup_policy — Number of repositories with at least one cleanup policy
