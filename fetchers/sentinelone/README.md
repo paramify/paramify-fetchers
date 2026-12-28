@@ -59,4 +59,7 @@ curl -s -H "Authorization: ApiToken $SENTINELONE_API_TOKEN" \
 ## Notes
 
 - Track token expiration and rotate before it lapses — an expired token causes all SentinelOne fetchers to exit non-zero.
+- `sentinelone_activities` also reads threats and cloud-detection (STAR) alerts. If the token may not read either one, the run fails and the alert counts are null.
+- `sentinelone_activities` measures time to review: an unresolved alert older than `review_window_days` is overdue, an in-progress one is not.
+- An alert name in the `sentinelone_activities` evidence can be a file path. If a web application firewall in front of your upload blocks a path such as `/bin/sh` or `../`, allow it there.
 - The `cloud_detection_rules` fetcher uses `Bearer` auth for the PowerQuery endpoint; the same token value works for both auth schemes.
