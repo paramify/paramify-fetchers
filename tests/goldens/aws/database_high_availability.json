@@ -1,0 +1,381 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_database_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_database_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "RDS_Instance",
+      "InstanceInfo": {
+       "DBInstanceIdentifier": "z",
+       "Engine": "postgres",
+       "DBInstanceStatus": "available",
+       "AvailabilityZone": "us-gov-west-1a",
+       "InstanceCreateTime": "2026-01-01T00:00:00.123000+00:00",
+       "MultiAZ": true,
+       "SecondaryAvailabilityZone": "us-gov-west-1b"
+      }
+     },
+     {
+      "Type": "RDS_Instance",
+      "InstanceInfo": {
+       "DBInstanceIdentifier": "a",
+       "Engine": "postgres",
+       "DBInstanceStatus": "available",
+       "AvailabilityZone": "us-gov-west-1a",
+       "InstanceCreateTime": "2026-01-01T00:00:00.123000+00:00",
+       "MultiAZ": false,
+       "BackupRetentionPeriod": 0
+      }
+     },
+     {
+      "Type": "RDS_Instance",
+      "InstanceInfo": {
+       "DBInstanceIdentifier": "m-é",
+       "Engine": "postgres",
+       "DBInstanceStatus": "available",
+       "AvailabilityZone": "us-gov-west-1a",
+       "InstanceCreateTime": "2026-01-01T00:00:00.123000+00:00",
+       "VpcSecurityGroups": []
+      }
+     },
+     {
+      "Type": "Aurora_Cluster",
+      "ClusterInfo": {
+       "DBClusterIdentifier": "z",
+       "Engine": "aurora-postgresql",
+       "AvailabilityZones": [
+        "us-gov-west-1a"
+       ],
+       "MultiAZ": true
+      }
+     },
+     {
+      "Type": "Aurora_Cluster",
+      "ClusterInfo": {
+       "DBClusterIdentifier": "a",
+       "Engine": "aurora-postgresql",
+       "AvailabilityZones": [
+        "us-gov-west-1a"
+       ],
+       "MultiAZ": false
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_database_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "instances_denied": {
+  "exit": 1,
+  "files": {
+   "aws_database_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Aurora_Cluster",
+      "ClusterInfo": {
+       "DBClusterIdentifier": "a",
+       "Engine": "aurora-postgresql",
+       "AvailabilityZones": [
+        "us-gov-west-1a"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-instances failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_database_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "RDS_Instance",
+      "InstanceInfo": {
+       "DBInstanceIdentifier": "a",
+       "Engine": "postgres",
+       "DBInstanceStatus": "available",
+       "AvailabilityZone": "us-gov-west-1a",
+       "InstanceCreateTime": "2026-01-01T00:00:00.123000+00:00"
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_database_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "2 AWS API failure(s); first: aws rds describe-db-instances failed; aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_database_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "3 AWS API failure(s); first: aws sts get-caller-identity failed; aws rds describe-db-instances failed; aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_database_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "2 AWS API failure(s); first: aws rds describe-db-instances failed; aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

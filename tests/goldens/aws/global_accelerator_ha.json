@@ -1,0 +1,956 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/b",
+       "Name": "b",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00",
+       "IpSets": []
+      },
+      "Listeners": [
+       {
+        "ListenerArn": "arn:lis/2",
+        "PortRanges": [
+         {
+          "FromPort": 443,
+          "ToPort": 443
+         }
+        ],
+        "Protocol": "TCP",
+        "ClientAffinity": "NONE",
+        "EndpointGroups": [
+         {
+          "EndpointGroupArn": "arn:grp/y",
+          "EndpointGroupRegion": "us-east-1",
+          "TrafficDialPercentage": 100.0,
+          "EndpointDescriptions": []
+         },
+         {
+          "EndpointGroupArn": "arn:grp/x",
+          "EndpointGroupRegion": "us-east-1",
+          "TrafficDialPercentage": 0.0,
+          "EndpointDescriptions": []
+         }
+        ]
+       },
+       {
+        "ListenerArn": "arn:lis/1",
+        "PortRanges": [
+         {
+          "FromPort": 443,
+          "ToPort": 443
+         }
+        ],
+        "Protocol": "TCP",
+        "EndpointGroups": []
+       }
+      ]
+     },
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/a-é",
+       "Name": "a-é",
+       "Enabled": true,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": []
+     },
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/c",
+       "Name": "c",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": [
+       {
+        "ListenerArn": "arn:lis/3",
+        "PortRanges": [
+         {
+          "FromPort": 443,
+          "ToPort": 443
+         }
+        ],
+        "Protocol": "TCP",
+        "EndpointGroups": [
+         {
+          "EndpointGroupArn": "arn:grp/z",
+          "EndpointGroupRegion": "us-east-1",
+          "TrafficDialPercentage": 0.0,
+          "EndpointDescriptions": []
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "globalaccelerator",
+    "list_endpoint_groups",
+    "us-west-2",
+    {
+     "ListenerArn": "arn:lis/1"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_endpoint_groups",
+    "us-west-2",
+    {
+     "ListenerArn": "arn:lis/2"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_endpoint_groups",
+    "us-west-2",
+    {
+     "ListenerArn": "arn:lis/3"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/a-é"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/b"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/c"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "listeners_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/b",
+       "Name": "b",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": []
+     },
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/a",
+       "Name": "a",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/a"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/b",
+       "Name": "b",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": [
+       {
+        "ListenerArn": "arn:lis/1",
+        "PortRanges": [
+         {
+          "FromPort": 443,
+          "ToPort": 443
+         }
+        ],
+        "Protocol": "TCP",
+        "EndpointGroups": null
+       }
+      ]
+     },
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/a",
+       "Name": "a",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "globalaccelerator",
+    "list_endpoint_groups",
+    "us-west-2",
+    {
+     "ListenerArn": "arn:lis/1"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/a"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_subscribed": {
+  "exit": 0,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "ServiceStatus",
+      "Service": "GlobalAccelerator",
+      "Status": "NotSubscribed",
+      "Detail": "ListAccelerators reported the service as unavailable to this account (not subscribed or not enabled)."
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_enabled": {
+  "exit": 0,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "ServiceStatus",
+      "Service": "GlobalAccelerator",
+      "Status": "NotSubscribed",
+      "Detail": "ListAccelerators reported the service as unavailable to this account (not subscribed or not enabled)."
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_subscribed_without_identity": {
+  "exit": 1,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "Type": "ServiceStatus",
+      "Service": "GlobalAccelerator",
+      "Status": "NotSubscribed",
+      "Detail": "ListAccelerators reported the service as unavailable to this account (not subscribed or not enabled)."
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws globalaccelerator list-accelerators failed"
+  },
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "listeners_denied": {
+  "exit": 1,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/b",
+       "Name": "b",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": []
+     },
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/a",
+       "Name": "a",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": [
+       {
+        "ListenerArn": "arn:lis/1",
+        "PortRanges": [
+         {
+          "FromPort": 443,
+          "ToPort": 443
+         }
+        ],
+        "Protocol": "TCP",
+        "EndpointGroups": [
+         {
+          "EndpointGroupArn": "arn:grp/x",
+          "EndpointGroupRegion": "us-east-1",
+          "TrafficDialPercentage": 0.0,
+          "EndpointDescriptions": []
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws globalaccelerator list-listeners (arn:acc/b) failed"
+  },
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "globalaccelerator",
+    "list_endpoint_groups",
+    "us-west-2",
+    {
+     "ListenerArn": "arn:lis/1"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/a"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_denied": {
+  "exit": 1,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/b",
+       "Name": "b",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": [
+       {
+        "ListenerArn": "arn:lis/1",
+        "PortRanges": [
+         {
+          "FromPort": 443,
+          "ToPort": 443
+         }
+        ],
+        "Protocol": "TCP",
+        "EndpointGroups": []
+       },
+       {
+        "ListenerArn": "arn:lis/2",
+        "PortRanges": [
+         {
+          "FromPort": 443,
+          "ToPort": 443
+         }
+        ],
+        "Protocol": "TCP",
+        "EndpointGroups": [
+         {
+          "EndpointGroupArn": "arn:grp/x",
+          "EndpointGroupRegion": "us-east-1",
+          "TrafficDialPercentage": 0.0,
+          "EndpointDescriptions": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/a",
+       "Name": "a",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws globalaccelerator list-endpoint-groups (arn:lis/1) failed"
+  },
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "globalaccelerator",
+    "list_endpoint_groups",
+    "us-west-2",
+    {
+     "ListenerArn": "arn:lis/1"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_endpoint_groups",
+    "us-west-2",
+    {
+     "ListenerArn": "arn:lis/2"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/a"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws globalaccelerator list-accelerators failed"
+  },
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_of_details_fails": {
+  "exit": 1,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/b",
+       "Name": "b",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": []
+     },
+     {
+      "Type": "Accelerator",
+      "AcceleratorInfo": {
+       "AcceleratorArn": "arn:acc/a",
+       "Name": "a",
+       "Enabled": false,
+       "Status": "DEPLOYED",
+       "CreatedTime": "2026-01-01T00:00:00+00:00"
+      },
+      "Listeners": [
+       {
+        "ListenerArn": "arn:lis/2",
+        "PortRanges": [
+         {
+          "FromPort": 443,
+          "ToPort": 443
+         }
+        ],
+        "Protocol": "TCP",
+        "EndpointGroups": []
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "2 AWS API failure(s); first: aws globalaccelerator list-listeners (arn:acc/b) failed; aws globalaccelerator list-endpoint-groups (arn:lis/2) failed"
+  },
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "globalaccelerator",
+    "list_endpoint_groups",
+    "us-west-2",
+    {
+     "ListenerArn": "arn:lis/2"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/a"
+    }
+   ],
+   [
+    "globalaccelerator",
+    "list_listeners",
+    "us-west-2",
+    {
+     "AcceleratorArn": "arn:acc/b"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws globalaccelerator list-accelerators failed"
+  },
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 0,
+  "files": {
+   "aws_global_accelerator_ha_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "globalaccelerator",
+    "list_accelerators",
+    "us-west-2",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

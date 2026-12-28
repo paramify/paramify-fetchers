@@ -1,0 +1,555 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "AutoScalingGroup",
+      "ASGInfo": {
+       "AutoScalingGroupName": "web",
+       "MinSize": 0,
+       "MaxSize": 3,
+       "DesiredCapacity": 2,
+       "DefaultCooldown": 300,
+       "AvailabilityZones": [
+        "us-gov-west-1a",
+        "us-gov-west-1b"
+       ],
+       "HealthCheckType": "EC2",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Tags": [],
+       "NewInstancesProtectedFromScaleIn": false
+      },
+      "Instances": [
+       {
+        "InstanceId": "i-3",
+        "AutoScalingGroupName": "web",
+        "AvailabilityZone": "us-gov-west-1a",
+        "LifecycleState": "InService",
+        "HealthStatus": "HEALTHY",
+        "ProtectedFromScaleIn": false
+       },
+       {
+        "InstanceId": "i-2",
+        "AutoScalingGroupName": "web",
+        "AvailabilityZone": "us-gov-west-1a",
+        "LifecycleState": "InService",
+        "HealthStatus": "HEALTHY",
+        "ProtectedFromScaleIn": true
+       }
+      ]
+     },
+     {
+      "Type": "AutoScalingGroup",
+      "ASGInfo": {
+       "AutoScalingGroupName": "idle",
+       "MinSize": 0,
+       "MaxSize": 3,
+       "DesiredCapacity": 2,
+       "DefaultCooldown": 300,
+       "AvailabilityZones": [
+        "us-gov-west-1a",
+        "us-gov-west-1b"
+       ],
+       "HealthCheckType": "EC2",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00"
+      },
+      "Instances": []
+     },
+     {
+      "Type": "AutoScalingGroup",
+      "ASGInfo": {
+       "AutoScalingGroupName": "api-é",
+       "MinSize": 0,
+       "MaxSize": 3,
+       "DesiredCapacity": 2,
+       "DefaultCooldown": 300,
+       "AvailabilityZones": [
+        "us-gov-west-1a",
+        "us-gov-west-1b"
+       ],
+       "HealthCheckType": "EC2",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Instances": []
+      },
+      "Instances": [
+       {
+        "InstanceId": "i-1",
+        "AutoScalingGroupName": "api-é",
+        "AvailabilityZone": "us-gov-west-1a",
+        "LifecycleState": "InService",
+        "HealthStatus": "HEALTHY",
+        "ProtectedFromScaleIn": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "autoscaling",
+    "describe_auto_scaling_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_instances": {
+  "exit": 0,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "AutoScalingGroup",
+      "ASGInfo": {
+       "AutoScalingGroupName": "web",
+       "MinSize": 0,
+       "MaxSize": 3,
+       "DesiredCapacity": 2,
+       "DefaultCooldown": 300,
+       "AvailabilityZones": [
+        "us-gov-west-1a",
+        "us-gov-west-1b"
+       ],
+       "HealthCheckType": "EC2",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00"
+      },
+      "Instances": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "autoscaling",
+    "describe_auto_scaling_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "instance_list_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "AutoScalingGroup",
+      "ASGInfo": {
+       "AutoScalingGroupName": "web",
+       "MinSize": 0,
+       "MaxSize": 3,
+       "DesiredCapacity": 2,
+       "DefaultCooldown": 300,
+       "AvailabilityZones": [
+        "us-gov-west-1a",
+        "us-gov-west-1b"
+       ],
+       "HealthCheckType": "EC2",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00"
+      },
+      "Instances": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "autoscaling",
+    "describe_auto_scaling_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_denied": {
+  "exit": 1,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws autoscaling describe-auto-scaling-groups failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "instances_denied": {
+  "exit": 1,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "AutoScalingGroup",
+      "ASGInfo": {
+       "AutoScalingGroupName": "web",
+       "MinSize": 0,
+       "MaxSize": 3,
+       "DesiredCapacity": 2,
+       "DefaultCooldown": 300,
+       "AvailabilityZones": [
+        "us-gov-west-1a",
+        "us-gov-west-1b"
+       ],
+       "HealthCheckType": "EC2",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00"
+      },
+      "Instances": []
+     },
+     {
+      "Type": "AutoScalingGroup",
+      "ASGInfo": {
+       "AutoScalingGroupName": "api",
+       "MinSize": 0,
+       "MaxSize": 3,
+       "DesiredCapacity": 2,
+       "DefaultCooldown": 300,
+       "AvailabilityZones": [
+        "us-gov-west-1a",
+        "us-gov-west-1b"
+       ],
+       "HealthCheckType": "EC2",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00"
+      },
+      "Instances": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws autoscaling describe-auto-scaling-instances failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "autoscaling",
+    "describe_auto_scaling_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_of_groups_fails": {
+  "exit": 1,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws autoscaling describe-auto-scaling-groups failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_of_instances_fails": {
+  "exit": 1,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "AutoScalingGroup",
+      "ASGInfo": {
+       "AutoScalingGroupName": "web",
+       "MinSize": 0,
+       "MaxSize": 3,
+       "DesiredCapacity": 2,
+       "DefaultCooldown": 300,
+       "AvailabilityZones": [
+        "us-gov-west-1a",
+        "us-gov-west-1b"
+       ],
+       "HealthCheckType": "EC2",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00"
+      },
+      "Instances": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws autoscaling describe-auto-scaling-instances failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "autoscaling",
+    "describe_auto_scaling_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws autoscaling describe-auto-scaling-groups failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_auto_scaling_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_auto_scaling_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws autoscaling describe-auto-scaling-groups failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

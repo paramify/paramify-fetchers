@@ -1,0 +1,590 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dlm",
+    "get_lifecycle_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dlm",
+    "get_lifecycle_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "PolicyId": "policy-2",
+      "State": "ENABLED",
+      "PolicyType": "EBS_SNAPSHOT_MANAGEMENT",
+      "Description": "long",
+      "Tags": {
+       "env": "prod"
+      },
+      "TargetTags": [
+       {
+        "Key": "Backup",
+        "Value": "é"
+       }
+      ],
+      "ResourceTypes": [
+       "VOLUME"
+      ],
+      "Schedules": [
+       {
+        "Name": "daily",
+        "CopyTags": false,
+        "CreateRule": {
+         "Interval": 24,
+         "IntervalUnit": "HOURS",
+         "Times": [
+          "03:00"
+         ]
+        },
+        "RetainRule": {
+         "Count": 0
+        }
+       },
+       {
+        "Name": "weekly",
+        "RetainRule": {
+         "Interval": 7,
+         "IntervalUnit": "DAYS"
+        }
+       }
+      ],
+      "PolicyDetails": {
+       "PolicyType": "OTHER",
+       "ResourceTypes": [
+        "VOLUME"
+       ],
+       "TargetTags": [
+        {
+         "Key": "Backup",
+         "Value": "é"
+        }
+       ],
+       "Schedules": [
+        {
+         "Name": "daily",
+         "CopyTags": false,
+         "CreateRule": {
+          "Interval": 24,
+          "IntervalUnit": "HOURS",
+          "Times": [
+           "03:00"
+          ]
+         },
+         "RetainRule": {
+          "Count": 0
+         }
+        },
+        {
+         "Name": "weekly",
+         "RetainRule": {
+          "Interval": 7,
+          "IntervalUnit": "DAYS"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "PolicyId": "policy-1",
+      "State": "DISABLED",
+      "PolicyType": "IMAGE_MANAGEMENT",
+      "Description": "",
+      "Tags": {},
+      "TargetTags": [],
+      "ResourceTypes": [],
+      "Schedules": [],
+      "PolicyDetails": {
+       "ResourceTypes": [],
+       "TargetTags": [],
+       "Schedules": []
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dlm",
+    "get_lifecycle_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-1"
+    }
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-2"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "from_the_detail": {
+  "exit": 0,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "PolicyId": "policy-1",
+      "State": "ENABLED",
+      "PolicyType": "EVENT_BASED_POLICY",
+      "Description": null,
+      "Tags": {
+       "env": "prod"
+      },
+      "TargetTags": [],
+      "ResourceTypes": [],
+      "Schedules": [],
+      "PolicyDetails": {
+       "PolicyType": "EVENT_BASED_POLICY"
+      }
+     },
+     {
+      "PolicyId": "policy-2",
+      "State": "",
+      "PolicyType": "",
+      "Description": null,
+      "Tags": {},
+      "TargetTags": [],
+      "ResourceTypes": [],
+      "Schedules": [],
+      "PolicyDetails": {
+       "PolicyType": "EVENT_BASED_POLICY"
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dlm",
+    "get_lifecycle_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-1"
+    }
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-2"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "nothing_anywhere": {
+  "exit": 0,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "PolicyId": "policy-1",
+      "State": null,
+      "PolicyType": null,
+      "Description": null,
+      "Tags": {},
+      "TargetTags": [],
+      "ResourceTypes": [],
+      "Schedules": [],
+      "PolicyDetails": {}
+     },
+     {
+      "PolicyId": "policy-2",
+      "State": null,
+      "PolicyType": null,
+      "Description": null,
+      "Tags": {},
+      "TargetTags": [],
+      "ResourceTypes": [],
+      "Schedules": [],
+      "PolicyDetails": {}
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dlm",
+    "get_lifecycle_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-1"
+    }
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-2"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "blank_id": {
+  "exit": 0,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "PolicyId": "policy-1",
+      "State": null,
+      "PolicyType": null,
+      "Description": "one",
+      "Tags": {},
+      "TargetTags": [],
+      "ResourceTypes": [],
+      "Schedules": [],
+      "PolicyDetails": {}
+     },
+     {
+      "PolicyId": "policy-2",
+      "State": null,
+      "PolicyType": null,
+      "Description": "two",
+      "Tags": {},
+      "TargetTags": [],
+      "ResourceTypes": [],
+      "Schedules": [],
+      "PolicyDetails": {}
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "dlm",
+    "get_lifecycle_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-1"
+    }
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-2"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws dlm get-lifecycle-policies failed"
+  },
+  "requests": [
+   [
+    "dlm",
+    "get_lifecycle_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "detail_denied": {
+  "exit": 1,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "PolicyId": "policy-1",
+      "State": "ENABLED",
+      "PolicyType": null,
+      "Description": null,
+      "Tags": {
+       "a": "b"
+      },
+      "TargetTags": [],
+      "ResourceTypes": [],
+      "Schedules": [],
+      "PolicyDetails": {}
+     },
+     {
+      "PolicyId": "policy-2",
+      "State": null,
+      "PolicyType": null,
+      "Description": "two",
+      "Tags": {},
+      "TargetTags": [],
+      "ResourceTypes": [],
+      "Schedules": [],
+      "PolicyDetails": {}
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws dlm get-lifecycle-policy (policy-1) failed"
+  },
+  "requests": [
+   [
+    "dlm",
+    "get_lifecycle_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-1"
+    }
+   ],
+   [
+    "dlm",
+    "get_lifecycle_policy",
+    "us-gov-west-1",
+    {
+     "PolicyId": "policy-2"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws dlm get-lifecycle-policies failed"
+  },
+  "requests": [
+   [
+    "dlm",
+    "get_lifecycle_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_dlm_lifecycle_policies_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws dlm get-lifecycle-policies failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

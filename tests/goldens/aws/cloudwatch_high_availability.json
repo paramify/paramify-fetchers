@@ -1,0 +1,444 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "autoscaling",
+    "describe_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "ScalingPolicy",
+      "PolicyInfo": {
+       "AutoScalingGroupName": "web",
+       "PolicyName": "cpu",
+       "PolicyType": "TargetTrackingScaling",
+       "PolicyARN": "arn:aws-us-gov:autoscaling:us-gov-west-1:111122223333:policy/cpu",
+       "Enabled": true,
+       "TargetTrackingConfiguration": {
+        "TargetValue": 50.0,
+        "DisableScaleIn": false
+       }
+      }
+     },
+     {
+      "Type": "ScalingPolicy",
+      "PolicyInfo": {
+       "AutoScalingGroupName": "web",
+       "PolicyName": "b",
+       "PolicyType": "TargetTrackingScaling",
+       "PolicyARN": "arn:aws-us-gov:autoscaling:us-gov-west-1:111122223333:policy/b",
+       "Enabled": false
+      }
+     },
+     {
+      "Type": "ScalingPolicy",
+      "PolicyInfo": {
+       "AutoScalingGroupName": "web",
+       "PolicyName": "a-é",
+       "PolicyType": "TargetTrackingScaling",
+       "PolicyARN": "arn:aws-us-gov:autoscaling:us-gov-west-1:111122223333:policy/a-é",
+       "Enabled": true,
+       "ScalingAdjustment": 0,
+       "Alarms": []
+      }
+     },
+     {
+      "Type": "CloudWatch_Alarm",
+      "AlarmInfo": {
+       "AlarmName": "z",
+       "ActionsEnabled": false,
+       "StateValue": "OK",
+       "AlarmActions": [],
+       "Period": 60,
+       "Threshold": 0.0,
+       "StateUpdatedTimestamp": "2026-01-01T00:00:00.123000+00:00"
+      }
+     },
+     {
+      "Type": "CloudWatch_Alarm",
+      "AlarmInfo": {
+       "AlarmName": "a",
+       "ActionsEnabled": true,
+       "StateValue": "OK",
+       "AlarmActions": [],
+       "Period": 60,
+       "Threshold": 80.5,
+       "StateUpdatedTimestamp": "2026-01-01T00:00:00.123000+00:00"
+      }
+     },
+     {
+      "Type": "CloudWatch_Alarm",
+      "AlarmInfo": {
+       "AlarmName": "m",
+       "ActionsEnabled": false,
+       "StateValue": "OK",
+       "AlarmActions": [],
+       "Period": 60,
+       "Threshold": 80.5,
+       "StateUpdatedTimestamp": "2026-01-01T00:00:00.123000+00:00",
+       "Dimensions": [
+        {
+         "Name": "n",
+         "Value": "v"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "autoscaling",
+    "describe_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lists_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_cloudwatch_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "autoscaling",
+    "describe_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "policies_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "CloudWatch_Alarm",
+      "AlarmInfo": {
+       "AlarmName": "a",
+       "ActionsEnabled": false,
+       "StateValue": "OK",
+       "AlarmActions": [],
+       "Period": 60,
+       "Threshold": 80.5,
+       "StateUpdatedTimestamp": "2026-01-01T00:00:00.123000+00:00"
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws autoscaling describe-policies failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "alarms_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "ScalingPolicy",
+      "PolicyInfo": {
+       "AutoScalingGroupName": "web",
+       "PolicyName": "cpu",
+       "PolicyType": "TargetTrackingScaling",
+       "PolicyARN": "arn:aws-us-gov:autoscaling:us-gov-west-1:111122223333:policy/cpu",
+       "Enabled": true
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws cloudwatch describe-alarms failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "both_denied": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws autoscaling describe-policies failed; aws cloudwatch describe-alarms failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "2 AWS API failure(s); first: aws autoscaling describe-policies failed; aws cloudwatch describe-alarms failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "3 AWS API failure(s); first: aws sts get-caller-identity failed; aws autoscaling describe-policies failed; aws cloudwatch describe-alarms failed"
+  },
+  "requests": [
+   [
+    "autoscaling",
+    "describe_policies",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "cloudwatch",
+    "describe_alarms",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_cloudwatch_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "2 AWS API failure(s); first: aws autoscaling describe-policies failed; aws cloudwatch describe-alarms failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

@@ -1,0 +1,1514 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "z",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       },
+       "tags": {}
+      },
+      "SubnetDetails": [
+       [
+        "s-b",
+        "us-gov-west-1b",
+        "arn:s-b"
+       ],
+       [
+        "s-a",
+        "us-gov-west-1a",
+        "arn:s-a"
+       ]
+      ],
+      "NodeGroupInfo": {
+       "nodegroupName": "z",
+       "scalingConfig": {
+        "minSize": 0,
+        "maxSize": 3,
+        "desiredSize": 2
+       },
+       "labels": {}
+      }
+     },
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "a",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       },
+       "tags": {}
+      },
+      "SubnetDetails": [
+       [
+        "s-b",
+        "us-gov-west-1b",
+        "arn:s-b"
+       ],
+       [
+        "s-a",
+        "us-gov-west-1a",
+        "arn:s-a"
+       ]
+      ],
+      "NodeGroupInfo": {
+       "nodegroupName": "a",
+       "scalingConfig": {
+        "minSize": 0,
+        "maxSize": 3,
+        "desiredSize": 2
+       },
+       "capacityType": "SPOT"
+      }
+     },
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "m",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       },
+       "tags": {}
+      },
+      "SubnetDetails": [
+       [
+        "s-b",
+        "us-gov-west-1b",
+        "arn:s-b"
+       ],
+       [
+        "s-a",
+        "us-gov-west-1a",
+        "arn:s-a"
+       ]
+      ],
+      "NodeGroupInfo": {
+       "nodegroupName": "m",
+       "scalingConfig": {
+        "minSize": 0,
+        "maxSize": 3,
+        "desiredSize": 2
+       }
+      }
+     },
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "bare",
+      "ClusterInfo": {
+       "name": "bare",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [],
+        "endpointPrivateAccess": false
+       }
+      }
+     },
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "d",
+      "ClusterInfo": {
+       "name": "dev-é",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-c"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": [
+       [
+        "s-c",
+        "us-gov-west-1c",
+        "arn:s-c"
+       ]
+      ],
+      "NodeGroupInfo": {
+       "nodegroupName": "d",
+       "scalingConfig": {
+        "minSize": 0,
+        "maxSize": 3,
+        "desiredSize": 2
+       }
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-c"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dev-é"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev-é",
+     "nodegroupName": "d"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "a"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "m"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "z"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev-é"
+    }
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_nodegroups": {
+  "exit": 0,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "nodegroup_list_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_vpc_block": {
+  "exit": 0,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "prod",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE"
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "subnet_fields_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "a",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": [
+       [
+        "s-a",
+        null,
+        null
+       ],
+       [
+        null,
+        "us-gov-west-1b",
+        null
+       ]
+      ],
+      "NodeGroupInfo": {
+       "nodegroupName": "a",
+       "scalingConfig": {
+        "minSize": 0,
+        "maxSize": 3,
+        "desiredSize": 2
+       }
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "a"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "subnets_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "a",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": null,
+      "NodeGroupInfo": {
+       "nodegroupName": "a",
+       "scalingConfig": {
+        "minSize": 0,
+        "maxSize": 3,
+        "desiredSize": 2
+       }
+      }
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "a"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "details_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "prod",
+      "ClusterInfo": null
+     },
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "a",
+      "ClusterInfo": {
+       "name": "dev",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": [
+       [
+        "s-a",
+        "us-gov-west-1a",
+        "arn:s-a"
+       ]
+      ],
+      "NodeGroupInfo": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dev"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev",
+     "nodegroupName": "a"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "dev"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "cluster_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "bare",
+      "ClusterInfo": {
+       "name": "bare",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [],
+        "endpointPrivateAccess": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks describe-cluster (prod) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "subnets_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "a",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": [],
+      "NodeGroupInfo": {
+       "nodegroupName": "a",
+       "scalingConfig": {
+        "minSize": 0,
+        "maxSize": 3,
+        "desiredSize": 2
+       }
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-subnets (prod) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "a"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "nodegroups_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks list-nodegroups (prod) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "nodegroup_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "a",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": [
+       [
+        "s-a",
+        "us-gov-west-1a",
+        "arn:s-a"
+       ],
+       [
+        "s-b",
+        "us-gov-west-1b",
+        "arn:s-b"
+       ]
+      ],
+      "NodeGroupInfo": {}
+     },
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "b",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": [
+       [
+        "s-a",
+        "us-gov-west-1a",
+        "arn:s-a"
+       ],
+       [
+        "s-b",
+        "us-gov-west-1b",
+        "arn:s-b"
+       ]
+      ],
+      "NodeGroupInfo": {
+       "nodegroupName": "b",
+       "scalingConfig": {
+        "minSize": 0,
+        "maxSize": 3,
+        "desiredSize": 2
+       }
+      }
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks describe-nodegroup (prod/a) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "a"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "b"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_detail_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "a",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": [],
+      "NodeGroupInfo": {}
+     },
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "b",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": [],
+      "NodeGroupInfo": {}
+     },
+     {
+      "Type": "EKS_Cluster",
+      "ClusterName": "c",
+      "ClusterInfo": {
+       "name": "prod",
+       "createdAt": "2026-01-01T00:00:00.123000+00:00",
+       "status": "ACTIVE",
+       "resourcesVpcConfig": {
+        "subnetIds": [
+         "s-a",
+         "s-b"
+        ],
+        "endpointPrivateAccess": false
+       }
+      },
+      "SubnetDetails": [],
+      "NodeGroupInfo": {}
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws ec2 describe-subnets (prod) failed; aws eks describe-nodegroup (prod/a) failed; aws eks describe-nodegroup (prod/b) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "a"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "b"
+    }
+   ],
+   [
+    "eks",
+    "describe_nodegroup",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod",
+     "nodegroupName": "c"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_of_nodegroups_fails": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws eks list-nodegroups (prod) failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_subnets",
+    "us-gov-west-1",
+    {
+     "SubnetIds": [
+      "s-a",
+      "s-b"
+     ]
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "prod"
+    }
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_nodegroups",
+    "us-gov-west-1",
+    {
+     "clusterName": "prod"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_eks_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

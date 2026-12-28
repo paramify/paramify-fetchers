@@ -1,0 +1,827 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "LoadBalancerName": "web",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application",
+       "AvailabilityZones": [
+        {
+         "ZoneName": "us-gov-west-1b",
+         "SubnetId": "subnet-2",
+         "LoadBalancerAddresses": []
+        },
+        {
+         "ZoneName": "us-gov-west-1a",
+         "SubnetId": "subnet-1",
+         "LoadBalancerAddresses": [
+          {
+           "IpAddress": "10.0.0.1",
+           "AllocationId": "é \"quoted\""
+          },
+          {}
+         ]
+        }
+       ],
+       "SecurityGroups": []
+      },
+      "AvailabilityZones": "{   \"ZoneName\": \"us-gov-west-1b\",   \"SubnetId\": \"subnet-2\",   \"LoadBalancerAddresses\": [] } {   \"ZoneName\": \"us-gov-west-1a\",   \"SubnetId\": \"subnet-1\",   \"LoadBalancerAddresses\": [     {       \"IpAddress\": \"10.0.0.1\",       \"AllocationId\": \"é \\\"quoted\\\"\"     },     {}   ] } ",
+      "TargetGroups": [
+       {
+        "TargetGroupName": "z",
+        "Port": 443,
+        "HealthCheckEnabled": false
+       },
+       {
+        "TargetGroupName": "a",
+        "Port": 443,
+        "HealthCheckEnabled": false,
+        "TargetType": "ip"
+       }
+      ],
+      "Attributes": [
+       {
+        "Key": "load_balancing.cross_zone.enabled",
+        "Value": "false"
+       },
+       {
+        "Key": "k",
+        "Value": ""
+       }
+      ]
+     },
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "LoadBalancerName": "api",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application",
+       "AvailabilityZones": []
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": [],
+      "Attributes": []
+     },
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/net/1",
+       "LoadBalancerName": "net",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "network",
+       "AvailabilityZones": [
+        {
+         "ZoneName": "us-gov-west-1b",
+         "SubnetId": "subnet-2",
+         "LoadBalancerAddresses": []
+        }
+       ]
+      },
+      "AvailabilityZones": "{   \"ZoneName\": \"us-gov-west-1b\",   \"SubnetId\": \"subnet-2\",   \"LoadBalancerAddresses\": [] } ",
+      "TargetGroups": [
+       {
+        "TargetGroupName": "n",
+        "Port": 443,
+        "HealthCheckEnabled": false
+       }
+      ],
+      "Attributes": [
+       {
+        "Key": "load_balancing.cross_zone.enabled",
+        "Value": "false"
+       }
+      ]
+     },
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/gone/1",
+       "LoadBalancerName": "gone",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application"
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": [],
+      "Attributes": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/gone/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/net/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/gone/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/net/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "details_left_out": {
+  "exit": 0,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "LoadBalancerName": "web",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application"
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": null,
+      "Attributes": null
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws elbv2 describe-load-balancers failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "groups_denied": {
+  "exit": 1,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "LoadBalancerName": "web",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application"
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": [],
+      "Attributes": [
+       {
+        "Key": "load_balancing.cross_zone.enabled",
+        "Value": "false"
+       }
+      ]
+     },
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "LoadBalancerName": "api",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application"
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": [
+       {
+        "TargetGroupName": "a",
+        "Port": 443,
+        "HealthCheckEnabled": false
+       }
+      ],
+      "Attributes": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws elbv2 describe-target-groups (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1) failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "attributes_denied": {
+  "exit": 1,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "LoadBalancerName": "web",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application"
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": [
+       {
+        "TargetGroupName": "a",
+        "Port": 443,
+        "HealthCheckEnabled": false
+       }
+      ],
+      "Attributes": []
+     },
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "LoadBalancerName": "api",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application"
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": [],
+      "Attributes": [
+       {
+        "Key": "load_balancing.cross_zone.enabled",
+        "Value": "false"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws elbv2 describe-load-balancer-attributes (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1) failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_detail_denied": {
+  "exit": 1,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "LoadBalancerName": "web",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application"
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": [],
+      "Attributes": []
+     },
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1",
+       "LoadBalancerName": "api",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application"
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": [],
+      "Attributes": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "4 AWS API failure(s); first: aws elbv2 describe-target-groups (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1) failed; aws elbv2 describe-load-balancer-attributes (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1) failed; aws elbv2 describe-target-groups (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/api/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws elbv2 describe-load-balancers failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_of_groups_fails": {
+  "exit": 1,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "Type": "LoadBalancer",
+      "LoadBalancerInfo": {
+       "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "LoadBalancerName": "web",
+       "CreatedTime": "2026-01-01T00:00:00.123000+00:00",
+       "Scheme": "internal",
+       "Type": "application"
+      },
+      "AvailabilityZones": "",
+      "TargetGroups": [],
+      "Attributes": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws elbv2 describe-target-groups (arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1) failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancer_attributes",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "elbv2",
+    "describe_target_groups",
+    "us-gov-west-1",
+    {
+     "LoadBalancerArn": "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_load_balancer_high_availability_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws elbv2 describe-load-balancers failed"
+  },
+  "requests": [
+   [
+    "elbv2",
+    "describe_load_balancers",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_load_balancer_high_availability_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws elbv2 describe-load-balancers failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
