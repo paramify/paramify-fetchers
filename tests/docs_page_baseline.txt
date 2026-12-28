@@ -2,7 +2,6 @@
 # When a page has the standard sections, remove its line. Do not add one.
 alertmanager
 azure
-betterstack
 checkov
 cornerstone
 crowdstrike
@@ -27,7 +26,4 @@ rippling
 sentinelone
 servicenow
 sophos
-tenable
-web
 wiz
-zendesk
