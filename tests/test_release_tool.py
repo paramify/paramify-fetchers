@@ -669,7 +669,7 @@ def test_release_lock_holds_every_package_the_release_tool_imports():
     allowed = sorted(modules.get(name, name) for name in locked)
     code = f"""
 import runpy, sys
-allowed = set({allowed!r}) | set(sys.stdlib_module_names) | {{"framework"}}
+allowed = set({allowed!r}) | set(sys.stdlib_module_names) | {{"framework", "tools"}}  # tools: this repo's own
 class OnlyLocked:
     def find_spec(self, name, path=None, target=None):
         if name.split(".")[0].lstrip("_") not in allowed and name.split(".")[0] not in allowed:
