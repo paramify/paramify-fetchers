@@ -73,9 +73,10 @@ schemas and the `paramify` CLI — not the internal code.
   organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
   monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent.
   Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
-  [Datadog README](fetchers/datadog/README.md#validators) lists them by fetcher. `collection_succeeded` is unchanged:
-  it covers the pipelines, indexes, archives and monitors sets, and not yet the sets for organization settings, users,
-  keys and Audit Trail.
+  [Datadog README](fetchers/datadog/README.md#validators) lists them by fetcher.
+- **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
+  and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
+  regex, statement and rules are unchanged.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

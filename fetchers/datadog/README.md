@@ -334,6 +334,7 @@ If `valid` is `false` or you receive a 403, the credentials are invalid or the s
 - **Three fail until you fill in a [policy setting](#settings-that-hold-your-own-policy):** `datadog_org_no_recommendation_differs` needs `max_admin_users`, `datadog_users_privileged_all_approved` needs `approved_privileged_users`, and `datadog_keys_all_approved` needs `approved_keys`.
 - **Two fail after any change, approved or not,** until it is older than the window: `datadog_org_no_setting_changed` and `datadog_audit_trail_settings_unchanged`.
 - **`datadog_log_pipelines_attribute_removal_runs` fits only if you mask in log pipelines,** not in the Datadog Agent or with the Sensitive Data Scanner.
+- **Name `collection_succeeded` in the list too.** It fails a failed or partial run, which these don't check, and an entry with a list tracks only what the list names. It covers every Datadog evidence set except `EVD-DD-SENSITIVE-DATA-SCANNER`.
 
 ## Audit indexes
 
