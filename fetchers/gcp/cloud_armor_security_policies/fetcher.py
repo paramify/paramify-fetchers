@@ -51,8 +51,8 @@ PARTIAL_LIST_WARNINGS = {"UNREACHABLE", "PARTIAL_SUCCESS", "LIST_OVERHEAD_QUOTA_
 # Request headers whose compared value is no secret. A rule can also check a shared secret that a CDN sends in a
 # header of its own, so a value compared with any other header, or a cookie, is left out of the evidence.
 PUBLIC_HEADERS = {
-    ":authority", ":method", ":path", ":scheme", "accept", "accept-encoding", "accept-language", "cache-control",
-    "connection", "content-encoding", "content-length", "content-type", "host", "method", "origin", "referer", "te",
+    ":authority", ":method", ":scheme", "accept", "accept-encoding", "accept-language", "cache-control",
+    "connection", "content-encoding", "content-length", "content-type", "host", "method", "origin", "te",
     "transfer-encoding", "upgrade", "user-agent", "via", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto",
 }
 REDACTED = "[REDACTED]"
@@ -67,12 +67,12 @@ _STRING = r"""(?<![\w])(?:
 )"""
 _FLAGS = re.DOTALL | re.VERBOSE
 _LITERAL = re.compile(_STRING, _FLAGS)
-_PIECE = re.compile(rf"(?P<str>{_STRING})|(?P<bool>&&|\|\|)|(?P<other>(?:(?!{_STRING})[^'\"&|])+|[&|])", _FLAGS)
+_PIECE = re.compile(rf"(?P<str>{_STRING})|(?P<other>(?:(?!{_STRING})[^'\"])+)", _FLAGS)
 _HEADER = re.compile(rf"\bheaders\s*\[\s*({_STRING})\s*\]", _FLAGS)
 _FIELD_KEY = re.compile(r"\b(headers|cookies|params)\s*\[\s*$")
-# Parts of a request whose compared value can be a credential.
-_PRIVATE_FIELD = re.compile(r"\b(cookies|params|query|body)\b")
-_MACRO = re.compile(r"\.\s*(exists|exists_one|all|filter|map)\s*\(")
+# Parts of a request whose compared value can be a credential, and text that looks like a credential wherever it is.
+_PRIVATE_FIELD = re.compile(r"\b(cookies|params|query|body)\b|\brequest\s*\[")
+_CREDENTIAL = re.compile(r"(?i)(token|key|secret|passw?|pwd|sig|auth|credential|session)[\w.\-]*(=|%3d)")
 _WAF_CALL = re.compile(r"\b(evaluatePreconfiguredWaf|evaluatePreconfiguredExpr|evaluateManagedRules)\s*\(")
 _EVERY_IP_RANGE = re.compile(
     r"""inIpRange\(\s*origin\.(?:user_)?ip\s*,\s*[rR]?['"](?:\*|(?:\d+\.){3}\d+/0)['"]\s*\)""")
@@ -86,7 +86,7 @@ def _content(literal: str) -> str:
 
 
 def _pieces(expression: str) -> list[tuple[str, str]] | None:
-    """The expression as string literals, && / || and the text between; None when a quote is never closed."""
+    """The expression as string literals and the text between; None when a quote is never closed."""
     found, pos = [], 0
     while pos < len(expression):
         match = _PIECE.match(expression, pos)
@@ -97,35 +97,12 @@ def _pieces(expression: str) -> list[tuple[str, str]] | None:
     return found
 
 
-def _is_private(clause: list[tuple[str, str]]) -> bool:
-    """True when a term reads a private header, a cookie, a query, a parameter or the body."""
-    text = "".join(value for _kind, value in clause)
-    code = "".join(value for kind, value in clause if kind != "str")
-    headers = [_content(m.group(1)).strip().lower() for m in _HEADER.finditer(text)]
-    return (any(h not in PUBLIC_HEADERS for h in headers)
-            or len(re.findall(r"\bheaders\b", code)) > len(headers)  # a header read in a form not known here
-            or bool(_PRIVATE_FIELD.search(code)))
-
-
-def _redact_term(clause: list[tuple[str, str]]) -> str:
-    """One term without its literals, strings and numbers. The names of headers, cookies and parameters stay."""
-    out, before = [], ""
-    for kind, value in clause:
-        if kind == "str":
-            out.append(value if _FIELD_KEY.search(before) else f"'{REDACTED}'")
-        elif kind == "other":
-            out.append(re.sub(r"(?<![\w.])\d[\w.]*", REDACTED, value))
-        else:
-            out.append(value)
-        before = value if kind == "other" else ""
-    return "".join(out)
-
-
 def redact_expression(expression) -> tuple[str | None, bool]:
     """(expression, True when a value was left out of it).
 
-    A term between && and || that reads a private part of the request loses its literals. When the terms cannot be told
-    apart (a conditional, or a macro over headers or parameters), every term does. None when it cannot be read at all.
+    An expression that reads a private header, a cookie, a query, a parameter or the body anywhere, or that holds text
+    in the form of a credential, loses all its strings and numbers: which of them is compared with what is not worked
+    out. The names of headers, cookies and parameters stay. None when it cannot be read.
     """
     if not isinstance(expression, str):
         return None, False
@@ -133,16 +110,20 @@ def redact_expression(expression) -> tuple[str | None, bool]:
     code = "".join(value for kind, value in pieces or [] if kind != "str")
     if pieces is None or "//" in code:  # an open quote, or a comment, which can say anything
         return None, True
-    terms: list[list[tuple[str, str]]] = [[]]
-    for piece in pieces:
-        if piece[0] == "bool":
-            terms += [[piece], []]
+    headers = [_content(m.group(1)).strip().lower() for m in _HEADER.finditer(expression)]
+    private = (any(h not in PUBLIC_HEADERS for h in headers)
+               or len(re.findall(r"\bheaders\b", code)) > len(headers)  # a header read in a form not known here
+               or bool(_PRIVATE_FIELD.search(code)) or bool(_CREDENTIAL.search(expression)))
+    if not private:
+        return expression, False
+    out, before = [], ""
+    for kind, value in pieces:
+        if kind == "str":
+            out.append(value if _FIELD_KEY.search(before) else f"'{REDACTED}'")
         else:
-            terms[-1].append(piece)
-    private = [_is_private(term) for term in terms]
-    if any(private) and ("?" in code or _MACRO.search(code)):
-        private = [True] * len(terms)
-    text = "".join(_redact_term(t) if hide else "".join(v for _k, v in t) for t, hide in zip(terms, private))
+            out.append(re.sub(r"(?<![\w.])\d[\w.]*", REDACTED, value))
+        before = value if kind == "other" else ""
+    text = "".join(out)
     return text, text != expression
 
 
@@ -203,7 +184,7 @@ def waf_calls(expression) -> tuple[list[dict], str | None]:
             rest += "iplist"
             continue
         rest += "W"
-        sensitivity = re.search(r"""['"]sensitivity['"]\s*:\s*(\d+)""", arguments)
+        sensitivity = re.search(r"""['"]sensitivity['"]+\s*:\s*(\d+)""", arguments)
         opted_in = _id_list(arguments, "opt_in_rule_ids")
         opted_out = _id_list(arguments, "opt_out_rule_ids")
         if match.group(1) == "evaluatePreconfiguredExpr":  # its second argument is the list of signatures left out
@@ -278,6 +259,12 @@ def _rate_limit(options) -> dict | None:
     }
 
 
+def _field_name(value) -> str | None:
+    """The field or URI an exclusion names. A URI is cut where its query, parameters or fragment start."""
+    text = re.split(r"[?;#]|%3[fF]|%3[bB]|%23", str(value or ""))[0]
+    return REDACTED if _CREDENTIAL.search(text) else text or None
+
+
 def _exclusions(config) -> list[dict]:
     """WAF exclusions of a rule: the rule set, the signatures, and how many request fields of each kind it skips."""
     found = []
@@ -287,8 +274,7 @@ def _exclusions(config) -> list[dict]:
             "rule_ids": sorted(first(item, "targetRuleIds") or []),
             "every_signature": not first(item, "targetRuleIds"),
             "excluded_fields": {
-                # A URI is cut at its query string, which can carry a credential.
-                label: [{"op": p.get("op"), "value": str(p.get("val") or "").split("?")[0] or None}
+                label: [{"op": p.get("op"), "value": _field_name(p.get("val"))}
                         for p in first(item, key) or []]
                 for label, key in (
                     ("request_headers", "requestHeadersToExclude"), ("request_cookies", "requestCookiesToExclude"),
@@ -335,8 +321,10 @@ def _matches_every_address(priority, ranges, expression, network) -> bool:
 def _skips_a_field(calls, exclusions) -> bool:
     """True when an exclusion takes every value of a kind of field away from every signature of a rule set in use."""
     return any(
-        e["every_signature"] and e["rule_set"] in ("*", *(c["rule_set"] for c in calls))
-        and any(f["op"] == "EQUALS_ANY" for fields in e["excluded_fields"].values() for f in fields)
+        e["every_signature"] and e["rule_set"] in (None, "*", *(c["rule_set"] for c in calls))
+        # Every URI starts with, and so contains, a slash.
+        and any(f["op"] == "EQUALS_ANY" or f["op"] in ("STARTS_WITH", "CONTAINS") and f["value"] in (None, "/")
+                for fields in e["excluded_fields"].values() for f in fields)
         for e in exclusions)
 
 
@@ -400,10 +388,12 @@ def _families(rules) -> list[str]:
     return sorted({c["family"] for r in rules for c in r["waf_rule_sets"] if c["evaluates_signatures"]})
 
 
-def policy_record(policy: dict) -> dict:
+def policy_record(policy: dict, region: str | None = None) -> dict:
+    """`region` is the one the policy was listed in, for an answer that leaves it out."""
     rules = order_rules([rule_record(r) for r in first(policy, "rules") or []])
     blocking = [r for r in rules if r["waf_blocks"]]
-    last_waf = max((r["priority"] for r in rules if r["waf_blocks"] or r["waf_blocks_some_requests"]), default=-1)
+    last_waf = max((r["priority"] for r in rules if r["enforced"] and r["effect"] == "deny"
+                    and any(c["evaluates_signatures"] for c in r["waf_rule_sets"])), default=-1)
     default = next((r for r in rules if r["default_rule"]), None)
     kind = first(policy, "type") or "CLOUD_ARMOR"
     advanced = first(policy, "advancedOptionsConfig") or {}
@@ -413,7 +403,7 @@ def policy_record(policy: dict) -> dict:
         "name": first(policy, "name"),
         "id": first(policy, "id"),
         "project": project_in(first(policy, "selfLink")),
-        "scope": basename(first(policy, "region")) or "global",
+        "scope": basename(first(policy, "region")) or region or "global",
         "type": kind,
         "kind": POLICY_TYPES.get(kind, "other"),
         "description": first(policy, "description"),
@@ -493,7 +483,8 @@ def join_records(policies: list[dict] | None, services: list[dict] | None, bucke
             # No policy is a plain no. A policy that was named and not found is unknown.
             record["waf_blocks"] = (policy["waf_blocks"] and policy["kind"] == "backend" if policy
                                     else None if record["security_policy"] else False)
-            record["rules_that_skip_the_waf"] = policy["rules_that_skip_the_waf"] if policy else []
+            record["rules_that_skip_the_waf"] = (policy["rules_that_skip_the_waf"] if policy
+                                                 else None if record["security_policy"] else [])
     for policy in policies or []:
         lists = [policy["attached_backend_services"], policy["attached_backend_buckets"]]
         # Network and service mesh policies attach to resources this fetcher does not read.
@@ -608,6 +599,8 @@ def _checked_policy(policy, name: str) -> dict:
     rules = _checked(policy, "security policies").get("rules")
     if not isinstance(rules, list) or not all(isinstance(r, dict) for r in rules):
         raise IncompleteList(f"security policy {name!r} was answered without its rules")
+    if not isinstance(policy.get("type", ""), str):
+        raise IncompleteList(f"security policy {name!r} was answered without a type that can be read")
     priorities = [r.get("priority", 0) for r in rules]
     if any(type(p) is not int for p in priorities) or DEFAULT_RULE_PRIORITY not in priorities:
         raise IncompleteList(f"security policy {name!r} was answered without its default rule")
@@ -629,7 +622,7 @@ def collect_policies(compute, project, collector: Collector) -> list[dict] | Non
             region, name = basename(first(_checked(policy, "security policies"), "region")), policy["name"]
             full.append(policy_record(_checked_policy(execute(
                 compute.regionSecurityPolicies().get(project=project, region=region, securityPolicy=name) if region
-                else compute.securityPolicies().get(project=project, securityPolicy=name)), name)))
+                else compute.securityPolicies().get(project=project, securityPolicy=name)), name), region))
         return _by_name(full)
 
     return collector.guard("compute.securityPolicies (aggregatedList, get)", _read, tolerate=service_disabled)

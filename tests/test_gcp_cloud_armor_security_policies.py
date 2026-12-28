@@ -152,17 +152,23 @@ def test_waf_call_options():
     ("request.headers['x-origin-verify'] != 's3cret'", "request.headers['x-origin-verify'] != '[REDACTED]'"),
     ("'s3cret' == request.headers['x-cdn']", "'[REDACTED]' == request.headers['x-cdn']"),
     ("!request.headers[\"x-cdn\"].contains(\"s3cret\") && origin.region_code == 'US'",
-     "!request.headers[\"x-cdn\"].contains('[REDACTED]') && origin.region_code == 'US'"),
+     "!request.headers[\"x-cdn\"].contains('[REDACTED]') && origin.region_code == '[REDACTED]'"),
     ("request.headers['cookie'].contains('session=s3cret')", "request.headers['cookie'].contains('[REDACTED]')"),
     ("request.query.contains('api_key=s3cret')", "request.query.contains('[REDACTED]')"),
     ("request.params['token'] == 's3cret'", "request.params['token'] == '[REDACTED]'"),
-    ("request.body.matches('s3cret') || origin.asn == 64500", "request.body.matches('[REDACTED]') || origin.asn == 64500"),
+    ("request.body.matches('s3cret') || origin.asn == 64500", "request.body.matches('[REDACTED]') || origin.asn == [REDACTED]"),
     ("request.params.exists(k, k == 'a' && true && k.contains('s3cret'))",
      "request.params.exists(k, k == '[REDACTED]' && true && k.contains('[REDACTED]'))"),
     ("request.query.matches(r'token\\=s3cret')", "request.query.matches('[REDACTED]')"),
     ("int(request.headers['x-k']) == 90210", "int(request.headers['x-k']) == [REDACTED]"),
     ("request.path.matches(r'\\d\\') && request.headers['x-k'] == 's3cret'",
-     "request.path.matches(r'\\d\\') && request.headers['x-k'] == '[REDACTED]'"),
+     "request.path.matches('[REDACTED]') && request.headers['x-k'] == '[REDACTED]'"),
+    ("request.headers['referer'].contains('access_token=s3cret')", "request.headers['referer'].contains('[REDACTED]')"),
+    ("request.headers[':path'].contains('s3cret')", "request.headers[':path'].contains('[REDACTED]')"),
+    ("request.path.contains('token=s3cret')", "request.path.contains('[REDACTED]')"),
+    ("request.headers['x-k'] in ['a', (true || false) == true, 's3cret']",
+     "request.headers['x-k'] in ['[REDACTED]', (true || false) == true, '[REDACTED]']"),
+    ("request['headers']['x-k'] == 's3cret'", "request['[REDACTED]']['[REDACTED]'] == '[REDACTED]'"),
     ("request.headers['x-k'] == '''a's3cret'b'''", "request.headers['x-k'] == '[REDACTED]'"),
     ("request.headers['x-k'] == (request.path == '/' || true ? 's3cret' : 'b')",
      "request.headers['x-k'] == (request.path == '[REDACTED]' || true ? '[REDACTED]' : '[REDACTED]')"),
@@ -185,6 +191,12 @@ def test_other_expressions_are_written_as_they_are(expression):
 @pytest.mark.parametrize("expression", ["request.headers['x-cdn'] == 's3cret", "true // s3cret is old"])
 def test_an_expression_that_cannot_be_read_is_left_out(expression):
     assert fetcher.redact_expression(expression) == (None, True)
+
+
+@pytest.mark.parametrize("value, kept", [
+    ("/cb%3Ftoken=s3cret", "/cb"), ("/cb;jsessionid=s3cret", "/cb"), ("/cb#token=s3cret", "/cb"), ("token=s3cret", "[REDACTED]")])
+def test_an_excluded_uri_is_cut_before_what_may_be_secret(value, kept):
+    assert fetcher._field_name(value) == kept
 
 
 def test_the_query_string_of_an_excluded_uri_is_left_out():
@@ -237,7 +249,8 @@ def test_priority_zero_is_left_out_by_the_api_and_comes_first():
 
 @pytest.mark.parametrize("before", [
     rule(5, "allow", expr="request.path.startsWith('/')"), rule(5, "throttle", expr="request.path.startsWith('/')"),
-    rule(5, "allow", ranges=["::/0"]), rule(5, "allow", expr="has(request.headers['host'])"), rule(5, "new_action", ranges=["10.0.0.0/8"]),
+    rule(5, "allow", ranges=["::/0"]), rule(5, "allow"), rule(5, "throttle"),
+    rule(5, "allow", ranges=["0.0.0.0/1", "128.0.0.0/1"]), rule(5, "allow", expr="has(request.headers['host'])"), rule(5, "new_action", ranges=["10.0.0.0/8"]),
 ])
 @pytest.mark.parametrize("waf", [XSS, f"origin.region_code == 'US' && {XSS}"])
 def test_a_rule_before_any_waf_rule_is_reported_for_the_policy_and_the_backend(before, waf):
@@ -251,6 +264,9 @@ def test_a_rule_before_any_waf_rule_is_reported_for_the_policy_and_the_backend(b
 @pytest.mark.parametrize("exclusion, blocks", [
     ({"targetRuleSet": "xss-v33-stable", "requestBodiesToExclude": [{"op": "EQUALS_ANY"}]}, False),
     ({"targetRuleSet": "*", "requestUrisToExclude": [{"op": "EQUALS_ANY"}]}, False),
+    ({"targetRuleSet": "xss-v33-stable", "requestUrisToExclude": [{"op": "STARTS_WITH", "val": "/"}]}, False),
+    ({"requestBodiesToExclude": [{"op": "EQUALS_ANY"}]}, False),
+    ({"targetRuleSet": "xss-v33-stable", "requestUrisToExclude": [{"op": "STARTS_WITH", "val": "/static"}]}, True),
     ({"targetRuleSet": "xss-v33-stable", "targetRuleIds": ["id-1"], "requestBodiesToExclude": [{"op": "EQUALS_ANY"}]}, True),
     ({"targetRuleSet": "xss-v33-stable", "requestCookiesToExclude": [{"op": "EQUALS", "val": "theme"}]}, True),
 ])
@@ -274,7 +290,7 @@ def test_only_a_backend_policy_makes_a_backend_protected(kind):
 def test_a_regional_policy_is_not_taken_for_the_global_one_of_the_same_name():
     summary, _, back = summary_of(WEB, services=[service("r", "regions/us-east4/securityPolicies/web", region="us-east4")])
     assert back[0]["security_policy_found"] is False
-    assert back[0]["waf_blocks"] is None
+    assert (back[0]["waf_blocks"], back[0]["rules_that_skip_the_waf"]) == (None, None)
     assert summary["external_http_backends_with_policy_not_found"] == ["us-east4/r"]
     assert summary["external_http_backends_without_blocking_waf"] == ["us-east4/r"]
 
@@ -400,13 +416,20 @@ def test_a_short_list_fails_the_run(gcp_fake, monkeypatch, tmp_path, answer):  #
 
 @pytest.mark.parametrize("answer", [
     without_rules(WEB), {**WEB, "rules": [None]}, {**WEB, "rules": [rule(1, "allow")]}, {**WEB, "name": None},
-    {**WEB, "name": {}}, {**WEB, "rules": [{**DEFAULT_ALLOW, "priority": "2147483647"}]},
+    {**WEB, "name": {}}, {**WEB, "type": []}, {**WEB, "rules": [{**DEFAULT_ALLOW, "priority": "2147483647"}]},
 ])
 def test_a_policy_that_is_not_whole_fails_the_run(gcp_fake, monkeypatch, tmp_path, answer):  # noqa: F811
     gcp_fake.on(r"/global/securityPolicies/web\?", answer)
     code, evidence, _ = routes(gcp_fake).run_main(fetcher, monkeypatch, tmp_path)
     assert code == 1
     assert evidence["summary"]["total_security_policies"] is None
+
+
+def test_a_regional_policy_answered_without_its_region_is_still_regional(gcp_fake, monkeypatch, tmp_path):  # noqa: F811
+    gcp_fake.on(r"/regions/us-east4/securityPolicies/web\?", {k: v for k, v in REGIONAL.items() if k != "region"})
+    code, evidence, _ = routes(gcp_fake).run_main(fetcher, monkeypatch, tmp_path)
+    assert code == 0
+    assert {(p["scope"], p["name"]) for p in evidence["results"]["security_policies"]} >= {("global", "web"), ("us-east4", "web")}
 
 
 def test_a_backend_without_a_name_fails_the_run(gcp_fake, monkeypatch, tmp_path):  # noqa: F811
