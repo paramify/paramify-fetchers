@@ -18,5 +18,4 @@ paramify
 qualys
 rippling
 servicenow
-sophos
 wiz
