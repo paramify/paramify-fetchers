@@ -206,6 +206,12 @@ schemas and the `paramify` CLI — not the internal code.
   Datadog site and its location. The custom destinations are a second read (`logs_read_config` or `logs_read_data`, both
   in the Datadog Read Only role): **a role without either now fails this run as partial**, with the archive figures kept.
   Every field from 0.2.0 is unchanged.
+- **`datadog_monitors_list` 0.3.0: which monitors can't alert anyone.** Each monitor adds its draft status, whether an
+  active downtime mutes it and until when, where its alerts go (its message, a notification rule or nobody), priority,
+  and created and modified dates. The evidence also lists the active downtimes, notification rules and monitor policies.
+  Muting needs `monitors_downtime`, which the Datadog Read Only role doesn't include: **without it the run still passes**,
+  the mute figures are null and `metadata.not_readable` names the permission. The other new reads use `monitors_read`,
+  as before, and fail the run as partial if they fail. Every field from 0.2.0 is unchanged.
 - **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
   targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
   `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file

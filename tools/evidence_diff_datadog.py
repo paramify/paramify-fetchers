@@ -3,7 +3,7 @@
 Usage (evidence_diff.py does this): python -I tools/evidence_diff_datadog.py <fetcher.py> <scenario>
 No network and no credentials: requests.request and requests.get are replaced before the
 fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor), /api/v1/monitor
-(page/page_size), the page[number] lists (service definitions, security rules, suppressions), the
+(page/page_size) with its downtimes, notification rules and policies, the page[number] lists (service definitions, security rules, suppressions), the
 incidents offset walk and each incident's timeline cells, the signals search (POST, cursor), and
 the single reads of the SIEM fetchers (notification rules, content pack states, webhooks) and the
 log configuration reads (archives, custom destinations, indexes, pipelines) and the log source reads (the integrations
@@ -59,7 +59,18 @@ CONTAINERS = [{"attributes": {"container_id": f"ctr-{i}", "name": f"app-{i}", "h
                               "tags": [f"env:{['prod', 'stage'][i % 2]}", f"kube_namespace:ns{i % 3}", "secret=x"]}}
               for i in range(2345)]
 MONITORS = [{"id": i, "name": f"m{i}", "type": "metric alert", "overall_state": ["OK", "Alert"][i % 9 == 0],
-             "message": "@pagerduty-ops"} for i in range(250)]
+             "message": "@pagerduty-ops" if i % 5 else "no one", "tags": [f"team:t{i % 3}"], "multi": False,
+             "draft_status": "draft" if i % 50 == 7 else "published", "priority": 3, "options": {"renotify_interval": 60},
+             "created": "2026-01-10T00:00:00.000000+00:00", "modified": "2026-06-10T00:00:00.000000+00:00"}
+            for i in range(250)]
+DOWNTIMES = [{"id": f"dt-{i}", "type": "downtime", "attributes": {
+    "status": "active", "scope": ["*", "env:dev"][i % 2], "monitor_identifier": {"monitor_id": i} if i else {
+        "monitor_tags": ["team:t2"]}, "schedule": {"start": "2026-12-01T00:00:00+00:00", "end": None},
+    "created": "2026-12-01T00:00:00+00:00", "modified": "2026-12-01T00:00:00+00:00"}} for i in range(4)]
+MONITOR_RULES = [{"id": "mnr-1", "type": "monitor-notification-rule", "attributes": {
+    "name": "team t1", "filter": {"tags": ["team:t1"]}, "recipients": ["slack-ops"]}}]
+MONITOR_POLICIES = [{"id": "pol-1", "type": "monitor-config-policy", "attributes": {
+    "policy_type": "tag", "policy": {"tag_key": "team", "tag_key_required": True, "valid_tag_values": ["t1"]}}}]
 SERVICES = [{"attributes": {"schema": {"dd-service": f"svc-{i}", "team": [None, "payments"][i % 4 > 0],
                                        "languages": ["python"], "contacts": [{"type": "email"}] if i % 3 else []}}}
             for i in range(250)]
@@ -210,6 +221,13 @@ def fake_datadog(scenario: str, calls: dict):
             page, size = int(params.get("page", 0)), int(params.get("page_size", 100))
             rows = [] if empty else MONITORS
             return failure(page) or records(page, rows[page * size:(page + 1) * size], None)
+        if path == "/api/v2/downtime":
+            rows = [] if empty else DOWNTIMES
+            return failure(0) or records(0, {"data": rows, "meta": {"page": {"total_filtered_count": len(rows)}}})
+        if path == "/api/v2/monitor/notification_rule":
+            return failure(0) or records(0, {"data": [] if empty else MONITOR_RULES})
+        if path == "/api/v2/monitor/policy":
+            return failure(0) or records(0, {"data": [] if empty else MONITOR_POLICIES})
         if path == "/api/v2/services/definitions":
             return numbered(params, [] if empty else SERVICES)
         if path == "/api/v2/security_monitoring/rules":

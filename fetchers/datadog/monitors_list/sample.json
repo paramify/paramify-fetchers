@@ -1,0 +1,240 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_monitors_list",
+  "fetcher_version": "0.3.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data[]",
+      "records": 250,
+      "fields": {
+        "id": 250,
+        "name": 250,
+        "type": 250,
+        "overall_state": 250,
+        "query": 0,
+        "message": 250,
+        "notification_targets": 200,
+        "tags": 250,
+        "thresholds": 0,
+        "notify_no_data": 0,
+        "no_data_timeframe": 0,
+        "priority": 250,
+        "draft_status": 250,
+        "created": 250,
+        "modified": 250,
+        "renotify_interval": 250,
+        "mute_state": 250,
+        "muted_until": 83,
+        "active_downtimes": 85,
+        "alert_target": 250,
+        "escalation_targets": 0,
+        "matching_notification_rules": 83
+      }
+    },
+    {
+      "path": "data[].active_downtimes[]",
+      "records": 86,
+      "fields": {
+        "id": 86,
+        "scope": 86,
+        "end": 0
+      }
+    },
+    {
+      "path": "downtimes[]",
+      "records": 4,
+      "fields": {
+        "id": 4,
+        "monitor_id": 3,
+        "monitor_tags": 1,
+        "scope": 4,
+        "start": 4,
+        "end": 0,
+        "created": 4,
+        "modified": 4
+      }
+    },
+    {
+      "path": "notification_rules[]",
+      "records": 1,
+      "fields": {
+        "id": 1,
+        "name": 1,
+        "filter_tags": 1,
+        "filter_scope": 0,
+        "recipients": 1,
+        "conditional_recipients": 0,
+        "dynamic_recipients": 0,
+        "created": 0,
+        "modified": 0
+      }
+    },
+    {
+      "path": "monitor_policies[]",
+      "records": 1,
+      "fields": {
+        "id": 1,
+        "type": 1,
+        "tag_key": 1,
+        "tag_key_required": 1,
+        "valid_tag_values": 1,
+        "max_downtime_hours": 0
+      }
+    },
+    {
+      "path": "summary.muted_monitors[]",
+      "records": 83,
+      "fields": {
+        "id": 83,
+        "name": 83,
+        "muted_until": 83
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "api_endpoint": "https://api.datadog.example.invalid/api/v1/monitor",
+    "api_endpoints_additional": [
+      "https://api.datadog.example.invalid/api/v2/downtime",
+      "https://api.datadog.example.invalid/api/v2/monitor/notification_rule",
+      "https://api.datadog.example.invalid/api/v2/monitor/policy"
+    ],
+    "record_count": 250,
+    "data": [
+      {
+        "id": 2,
+        "name": "m2",
+        "type": "metric alert",
+        "overall_state": "OK",
+        "query": "",
+        "message": "@pagerduty-ops",
+        "notification_targets": [
+          "pagerduty-ops"
+        ],
+        "tags": [
+          "team:t2"
+        ],
+        "thresholds": null,
+        "notify_no_data": null,
+        "no_data_timeframe": null,
+        "priority": 3,
+        "draft_status": "published",
+        "created": "2026-01-10T00:00:00.000000+00:00",
+        "modified": "2026-06-10T00:00:00.000000+00:00",
+        "renotify_interval": 60,
+        "mute_state": "muted",
+        "muted_until": "no_end",
+        "active_downtimes": [
+          {
+            "id": "dt-0",
+            "scope": "*",
+            "end": null
+          }
+        ],
+        "alert_target": "message",
+        "escalation_targets": [],
+        "matching_notification_rules": []
+      }
+    ],
+    "downtimes": [
+      {
+        "id": "dt-0",
+        "monitor_id": null,
+        "monitor_tags": [
+          "team:t2"
+        ],
+        "scope": "*",
+        "start": "2026-12-01T00:00:00Z",
+        "end": null,
+        "created": "2026-12-01T00:00:00+00:00",
+        "modified": "2026-12-01T00:00:00+00:00"
+      }
+    ],
+    "notification_rules": [
+      {
+        "id": "mnr-1",
+        "name": "team t1",
+        "filter_tags": [
+          "team:t1"
+        ],
+        "filter_scope": null,
+        "recipients": [
+          "slack-ops"
+        ],
+        "conditional_recipients": [],
+        "dynamic_recipients": null,
+        "created": null,
+        "modified": null
+      }
+    ],
+    "monitor_policies": [
+      {
+        "id": "pol-1",
+        "type": "tag",
+        "tag_key": "team",
+        "tag_key_required": true,
+        "valid_tag_values": [
+          "t1"
+        ],
+        "max_downtime_hours": null
+      }
+    ],
+    "summary": {
+      "total_monitors": 250,
+      "monitors_by_status": {
+        "Alert": 28,
+        "OK": 222
+      },
+      "monitors_by_type": {
+        "metric alert": 250
+      },
+      "monitors_in_alert_count": 28,
+      "monitors_by_draft_status": {
+        "published": 245,
+        "draft": 5,
+        "unknown": 0
+      },
+      "downtimes_read": "read",
+      "monitors_by_mute_state": {
+        "muted": 83,
+        "scoped_downtime": 2,
+        "not_muted": 165
+      },
+      "muted_monitors": [
+        {
+          "id": 2,
+          "name": "m2",
+          "muted_until": "no_end"
+        }
+      ],
+      "monitors_muted_without_end": 83,
+      "monitors_by_alert_target": {
+        "message": 200,
+        "notification_rule": 16,
+        "possible_rule": 0,
+        "none": 34
+      },
+      "monitors_without_alert_target": [
+        "m0",
+        "m5",
+        "m15"
+      ],
+      "total_notification_rules": 1,
+      "notification_rules_without_recipients": [],
+      "total_monitor_policies": 1,
+      "monitor_policies_by_type": {
+        "tag": 1,
+        "downtime": 0
+      },
+      "monitors_modified_last_90_days": 0
+    },
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "retrieved_at": "2026-12-28T18:19:40Z"
+  }
+}
