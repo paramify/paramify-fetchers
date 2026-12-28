@@ -5,5 +5,6 @@ description: >-
   validated like any other evidence, and scans the TLS setup of public hosts.
 
 # No secrets and no `auth:` block: the page fetchers read only what a URL serves
-# to an anonymous client, and web_tls_scan declares the email it needs itself. No `requires:` block either: `requests` is a core
-# dependency (pyproject.toml), and HTML is parsed with the standard library.
+# to an anonymous client, and web_tls_scan declares the email it needs itself.
+# No `requires:` block either: `requests` is a core dependency (pyproject.toml),
+# and HTML is parsed with the standard library.
