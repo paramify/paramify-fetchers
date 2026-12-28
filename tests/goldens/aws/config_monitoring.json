@@ -1,0 +1,702 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_config_monitoring_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "configuration_recorders": [],
+     "recorder_status": [],
+     "delivery_channels": [],
+     "summary": {
+      "basic_status": {
+       "recording_enabled": "false",
+       "delivery_channels_configured": "0"
+      },
+      "configuration_details": {
+       "recorder_count": "0",
+       "all_resources_recorded": "false",
+       "global_resources_included": "false"
+      },
+      "status_details": {
+       "last_status": "N/A",
+       "last_error": "NONE"
+      },
+      "delivery_details": {
+       "s3_bucket": "N/A",
+       "sns_topic": "N/A",
+       "delivery_frequency": "N/A"
+      },
+      "health_assessment": {
+       "status": "REQUIRES_ATTENTION",
+       "issues": [
+        "recording_disabled",
+        "no_delivery_channel"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "answers_without_lists": {
+  "exit": 0,
+  "files": {
+   "aws_config_monitoring_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "configuration_recorders": [],
+     "recorder_status": [],
+     "delivery_channels": [],
+     "summary": {
+      "basic_status": {
+       "recording_enabled": "false",
+       "delivery_channels_configured": "0"
+      },
+      "configuration_details": {
+       "recorder_count": "0",
+       "all_resources_recorded": "false",
+       "global_resources_included": "false"
+      },
+      "status_details": {
+       "last_status": "N/A",
+       "last_error": "NONE"
+      },
+      "delivery_details": {
+       "s3_bucket": "N/A",
+       "sns_topic": "N/A",
+       "delivery_frequency": "N/A"
+      },
+      "health_assessment": {
+       "status": "REQUIRES_ATTENTION",
+       "issues": [
+        "recording_disabled",
+        "no_delivery_channel"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_config_monitoring_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "configuration_recorders": [
+      {
+       "name": "default",
+       "roleARN": "arn:role",
+       "recordingGroup": {
+        "allSupported": true,
+        "includeGlobalResourceTypes": true,
+        "resourceTypes": []
+       }
+      },
+      {
+       "name": "default",
+       "roleARN": "arn:role",
+       "recordingGroup": {}
+      }
+     ],
+     "recorder_status": [
+      {
+       "name": "default",
+       "recording": true,
+       "lastStatus": "SUCCESS",
+       "lastStartTime": "2026-01-01T00:00:00.123000+00:00"
+      },
+      {
+       "name": "b",
+       "recording": false
+      }
+     ],
+     "delivery_channels": [
+      {
+       "name": "default",
+       "s3BucketName": "bucket-é",
+       "snsTopicARN": "arn:topic",
+       "configSnapshotDeliveryProperties": {
+        "deliveryFrequency": "Six_Hours"
+       }
+      },
+      {
+       "name": "default",
+       "s3BucketName": "bucket-é"
+      }
+     ],
+     "summary": {
+      "basic_status": {
+       "recording_enabled": "true",
+       "delivery_channels_configured": "2"
+      },
+      "configuration_details": {
+       "recorder_count": "2",
+       "all_resources_recorded": "true",
+       "global_resources_included": "true"
+      },
+      "status_details": {
+       "last_status": "SUCCESS",
+       "last_error": "NONE"
+      },
+      "delivery_details": {
+       "s3_bucket": "bucket-é",
+       "sns_topic": "arn:topic",
+       "delivery_frequency": "Six_Hours"
+      },
+      "health_assessment": {
+       "status": "HEALTHY",
+       "issues": []
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "stopped": {
+  "exit": 0,
+  "files": {
+   "aws_config_monitoring_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "configuration_recorders": [
+      {
+       "name": "default",
+       "roleARN": "arn:role",
+       "recordingGroup": {
+        "allSupported": false,
+        "includeGlobalResourceTypes": false
+       }
+      }
+     ],
+     "recorder_status": [
+      {
+       "name": "default",
+       "recording": false,
+       "lastStatus": "FAILURE",
+       "lastErrorCode": "AccessDenied"
+      },
+      {
+       "name": "default",
+       "recording": true,
+       "lastStatus": "SUCCESS",
+       "lastStartTime": "2026-01-01T00:00:00.123000+00:00"
+      }
+     ],
+     "delivery_channels": [
+      {
+       "name": "default",
+       "s3BucketName": "bucket-é"
+      }
+     ],
+     "summary": {
+      "basic_status": {
+       "recording_enabled": "false",
+       "delivery_channels_configured": "1"
+      },
+      "configuration_details": {
+       "recorder_count": "1",
+       "all_resources_recorded": "false",
+       "global_resources_included": "false"
+      },
+      "status_details": {
+       "last_status": "FAILURE",
+       "last_error": "AccessDenied"
+      },
+      "delivery_details": {
+       "s3_bucket": "bucket-é",
+       "sns_topic": "N/A",
+       "delivery_frequency": "N/A"
+      },
+      "health_assessment": {
+       "status": "REQUIRES_ATTENTION",
+       "issues": [
+        "recording_disabled"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_channel": {
+  "exit": 0,
+  "files": {
+   "aws_config_monitoring_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "configuration_recorders": [
+      {
+       "name": "default",
+       "roleARN": "arn:role",
+       "recordingGroup": {
+        "allSupported": true
+       }
+      }
+     ],
+     "recorder_status": [
+      {
+       "name": "default",
+       "recording": true,
+       "lastStatus": "SUCCESS",
+       "lastStartTime": "2026-01-01T00:00:00.123000+00:00"
+      }
+     ],
+     "delivery_channels": [],
+     "summary": {
+      "basic_status": {
+       "recording_enabled": "true",
+       "delivery_channels_configured": "0"
+      },
+      "configuration_details": {
+       "recorder_count": "1",
+       "all_resources_recorded": "true",
+       "global_resources_included": "false"
+      },
+      "status_details": {
+       "last_status": "SUCCESS",
+       "last_error": "NONE"
+      },
+      "delivery_details": {
+       "s3_bucket": "N/A",
+       "sns_topic": "N/A",
+       "delivery_frequency": "N/A"
+      },
+      "health_assessment": {
+       "status": "REQUIRES_ATTENTION",
+       "issues": [
+        "no_delivery_channel"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bare_and_empty_fields": {
+  "exit": 0,
+  "files": {
+   "aws_config_monitoring_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "configuration_recorders": [
+      {
+       "name": "default"
+      }
+     ],
+     "recorder_status": [
+      {
+       "name": "default",
+       "lastErrorCode": ""
+      }
+     ],
+     "delivery_channels": [
+      {
+       "name": "default",
+       "s3BucketName": "",
+       "snsTopicARN": ""
+      }
+     ],
+     "summary": {
+      "basic_status": {
+       "recording_enabled": "false",
+       "delivery_channels_configured": "1"
+      },
+      "configuration_details": {
+       "recorder_count": "1",
+       "all_resources_recorded": "false",
+       "global_resources_included": "false"
+      },
+      "status_details": {
+       "last_status": "N/A",
+       "last_error": ""
+      },
+      "delivery_details": {
+       "s3_bucket": "",
+       "sns_topic": "",
+       "delivery_frequency": "N/A"
+      },
+      "health_assessment": {
+       "status": "REQUIRES_ATTENTION",
+       "issues": [
+        "recording_disabled"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "status_denied": {
+  "exit": 1,
+  "files": {
+   "aws_config_monitoring_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "configuration_recorders": [
+      {
+       "name": "default",
+       "roleARN": "arn:role",
+       "recordingGroup": {
+        "allSupported": true
+       }
+      }
+     ],
+     "recorder_status": [],
+     "delivery_channels": [
+      {
+       "name": "default",
+       "s3BucketName": "bucket-é"
+      }
+     ],
+     "summary": {
+      "basic_status": {
+       "recording_enabled": "false",
+       "delivery_channels_configured": "1"
+      },
+      "configuration_details": {
+       "recorder_count": "1",
+       "all_resources_recorded": "true",
+       "global_resources_included": "false"
+      },
+      "status_details": {
+       "last_status": "N/A",
+       "last_error": "NONE"
+      },
+      "delivery_details": {
+       "s3_bucket": "bucket-é",
+       "sns_topic": "N/A",
+       "delivery_frequency": "N/A"
+      },
+      "health_assessment": {
+       "status": "REQUIRES_ATTENTION",
+       "issues": [
+        "recording_disabled"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws configservice describe-configuration-recorder-status failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "everything_denied": {
+  "exit": 1,
+  "files": {
+   "aws_config_monitoring_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "configuration_recorders": [],
+     "recorder_status": [],
+     "delivery_channels": [],
+     "summary": {
+      "basic_status": {
+       "recording_enabled": "false",
+       "delivery_channels_configured": "0"
+      },
+      "configuration_details": {
+       "recorder_count": "0",
+       "all_resources_recorded": "false",
+       "global_resources_included": "false"
+      },
+      "status_details": {
+       "last_status": "N/A",
+       "last_error": "NONE"
+      },
+      "delivery_details": {
+       "s3_bucket": "N/A",
+       "sns_topic": "N/A",
+       "delivery_frequency": "N/A"
+      },
+      "health_assessment": {
+       "status": "REQUIRES_ATTENTION",
+       "issues": [
+        "recording_disabled",
+        "no_delivery_channel"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws configservice describe-configuration-recorder-status failed; aws configservice describe-configuration-recorders failed; aws configservice describe-delivery-channels failed"
+  },
+  "requests": [
+   [
+    "config",
+    "describe_configuration_recorder_status",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_configuration_recorders",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "config",
+    "describe_delivery_channels",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

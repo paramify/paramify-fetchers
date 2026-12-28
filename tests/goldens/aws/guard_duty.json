@@ -1,0 +1,986 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [],
+     "detector_details": {},
+     "summary": {
+      "detector_count": "0",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "detectors": {}
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [
+      "d2",
+      "d1",
+      "d3"
+     ],
+     "detector_details": {
+      "d2": {
+       "ServiceRole": "arn:aws:iam::111122223333:role/aws-service-role/guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDuty",
+       "Status": "ENABLED",
+       "CreatedAt": "2026-01-01T00:00:00.000Z",
+       "UpdatedAt": "2026-02-01T00:00:00.000Z",
+       "FindingPublishingFrequency": "SIX_HOURS",
+       "Tags": {
+        "env": "é"
+       },
+       "Features": [
+        {
+         "Name": "RUNTIME_MONITORING",
+         "Status": "DISABLED"
+        }
+       ],
+       "DataSources": {
+        "CloudTrail": {
+         "Status": "ENABLED"
+        },
+        "DNSLogs": {
+         "Status": "ENABLED"
+        },
+        "FlowLogs": {
+         "Status": "DISABLED"
+        },
+        "S3Logs": {
+         "Status": "ENABLED"
+        },
+        "Kubernetes": {
+         "AuditLogs": {
+          "Status": "ENABLED"
+         }
+        }
+       }
+      },
+      "d1": {
+       "ServiceRole": "arn:aws:iam::111122223333:role/aws-service-role/guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDuty",
+       "Status": "ENABLED",
+       "CreatedAt": "2026-01-01T00:00:00.000Z",
+       "UpdatedAt": "2026-02-01T00:00:00.000Z",
+       "FindingPublishingFrequency": "SIX_HOURS",
+       "Tags": {
+        "env": "é"
+       },
+       "Features": [
+        {
+         "Name": "RUNTIME_MONITORING",
+         "Status": "DISABLED"
+        }
+       ],
+       "DataSources": {
+        "CloudTrail": {
+         "Status": "ENABLED"
+        },
+        "DNSLogs": {
+         "Status": "ENABLED"
+        },
+        "FlowLogs": {
+         "Status": "DISABLED"
+        },
+        "S3Logs": {
+         "Status": "ENABLED"
+        }
+       }
+      },
+      "d3": {
+       "ServiceRole": "arn:aws:iam::111122223333:role/aws-service-role/guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDuty",
+       "Status": "ENABLED"
+      }
+     },
+     "summary": {
+      "detector_count": "3",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "data_sources": {
+       "cloudtrail": {
+        "status": "ENABLED"
+       },
+       "dns_logs": {
+        "status": "ENABLED"
+       },
+       "flow_logs": {
+        "status": "DISABLED"
+       },
+       "s3_logs": {
+        "status": "ENABLED"
+       },
+       "kubernetes": {
+        "status": "ENABLED"
+       }
+      },
+      "detectors": {
+       "d2": {
+        "detector_id": "d2",
+        "status": "ENABLED",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-02-01T00:00:00.000Z",
+        "finding_publishing_frequency": "SIX_HOURS",
+        "data_sources": {
+         "cloudtrail": {
+          "status": "ENABLED"
+         },
+         "dns_logs": {
+          "status": "ENABLED"
+         },
+         "flow_logs": {
+          "status": "DISABLED"
+         },
+         "s3_logs": {
+          "status": "ENABLED"
+         },
+         "kubernetes": {
+          "status": "ENABLED"
+         }
+        }
+       },
+       "d1": {
+        "detector_id": "d1",
+        "status": "ENABLED",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-02-01T00:00:00.000Z",
+        "finding_publishing_frequency": "SIX_HOURS",
+        "data_sources": {
+         "cloudtrail": {
+          "status": "ENABLED"
+         },
+         "dns_logs": {
+          "status": "ENABLED"
+         },
+         "flow_logs": {
+          "status": "DISABLED"
+         },
+         "s3_logs": {
+          "status": "ENABLED"
+         },
+         "kubernetes": {
+          "status": "DISABLED"
+         }
+        }
+       },
+       "d3": {
+        "detector_id": "d3",
+        "status": "ENABLED",
+        "created_at": "null",
+        "updated_at": "null",
+        "finding_publishing_frequency": "null",
+        "data_sources": {
+         "cloudtrail": {
+          "status": null
+         },
+         "dns_logs": {
+          "status": null
+         },
+         "flow_logs": {
+          "status": null
+         },
+         "s3_logs": {
+          "status": null
+         },
+         "kubernetes": {
+          "status": "DISABLED"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1"
+    }
+   ],
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d2"
+    }
+   ],
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d3"
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_disabled": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [
+      "d1",
+      "d2"
+     ],
+     "detector_details": {
+      "d1": {
+       "ServiceRole": "arn:aws:iam::111122223333:role/aws-service-role/guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDuty",
+       "Status": "DISABLED",
+       "CreatedAt": "2026-01-01T00:00:00.000Z",
+       "UpdatedAt": "2026-02-01T00:00:00.000Z",
+       "FindingPublishingFrequency": "SIX_HOURS",
+       "Tags": {
+        "env": "é"
+       },
+       "Features": [
+        {
+         "Name": "RUNTIME_MONITORING",
+         "Status": "DISABLED"
+        }
+       ]
+      },
+      "d2": {
+       "ServiceRole": "arn:aws:iam::111122223333:role/aws-service-role/guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDuty",
+       "Status": "ENABLED",
+       "CreatedAt": "2026-01-01T00:00:00.000Z",
+       "UpdatedAt": "2026-02-01T00:00:00.000Z",
+       "FindingPublishingFrequency": "SIX_HOURS",
+       "Tags": {
+        "env": "é"
+       },
+       "Features": [
+        {
+         "Name": "RUNTIME_MONITORING",
+         "Status": "DISABLED"
+        }
+       ],
+       "DataSources": {
+        "CloudTrail": {
+         "Status": "ENABLED"
+        },
+        "DNSLogs": {
+         "Status": "ENABLED"
+        },
+        "FlowLogs": {
+         "Status": "DISABLED"
+        },
+        "S3Logs": {
+         "Status": "ENABLED"
+        },
+        "Kubernetes": {
+         "AuditLogs": {
+          "Status": "ENABLED"
+         }
+        }
+       }
+      }
+     },
+     "summary": {
+      "detector_count": "2",
+      "health_status": "REQUIRES_ATTENTION",
+      "issues": [
+       "detectors_disabled"
+      ],
+      "data_sources": {
+       "cloudtrail": {
+        "status": null
+       },
+       "dns_logs": {
+        "status": null
+       },
+       "flow_logs": {
+        "status": null
+       },
+       "s3_logs": {
+        "status": null
+       },
+       "kubernetes": {
+        "status": "DISABLED"
+       }
+      },
+      "detectors": {
+       "d1": {
+        "detector_id": "d1",
+        "status": "DISABLED",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-02-01T00:00:00.000Z",
+        "finding_publishing_frequency": "SIX_HOURS",
+        "data_sources": {
+         "cloudtrail": {
+          "status": null
+         },
+         "dns_logs": {
+          "status": null
+         },
+         "flow_logs": {
+          "status": null
+         },
+         "s3_logs": {
+          "status": null
+         },
+         "kubernetes": {
+          "status": "DISABLED"
+         }
+        }
+       },
+       "d2": {
+        "detector_id": "d2",
+        "status": "ENABLED",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-02-01T00:00:00.000Z",
+        "finding_publishing_frequency": "SIX_HOURS",
+        "data_sources": {
+         "cloudtrail": {
+          "status": "ENABLED"
+         },
+         "dns_logs": {
+          "status": "ENABLED"
+         },
+         "flow_logs": {
+          "status": "DISABLED"
+         },
+         "s3_logs": {
+          "status": "ENABLED"
+         },
+         "kubernetes": {
+          "status": "ENABLED"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1"
+    }
+   ],
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d2"
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "kubernetes_disabled": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [
+      "d1"
+     ],
+     "detector_details": {
+      "d1": {
+       "ServiceRole": "arn:aws:iam::111122223333:role/aws-service-role/guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDuty",
+       "Status": "ENABLED",
+       "DataSources": {
+        "CloudTrail": {
+         "Status": "ENABLED"
+        },
+        "DNSLogs": {
+         "Status": "ENABLED"
+        },
+        "FlowLogs": {
+         "Status": "DISABLED"
+        },
+        "S3Logs": {
+         "Status": "ENABLED"
+        },
+        "Kubernetes": {
+         "AuditLogs": {
+          "Status": "DISABLED"
+         }
+        }
+       }
+      }
+     },
+     "summary": {
+      "detector_count": "1",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "data_sources": {
+       "cloudtrail": {
+        "status": "ENABLED"
+       },
+       "dns_logs": {
+        "status": "ENABLED"
+       },
+       "flow_logs": {
+        "status": "DISABLED"
+       },
+       "s3_logs": {
+        "status": "ENABLED"
+       },
+       "kubernetes": {
+        "status": "DISABLED"
+       }
+      },
+      "detectors": {
+       "d1": {
+        "detector_id": "d1",
+        "status": "ENABLED",
+        "created_at": "null",
+        "updated_at": "null",
+        "finding_publishing_frequency": "null",
+        "data_sources": {
+         "cloudtrail": {
+          "status": "ENABLED"
+         },
+         "dns_logs": {
+          "status": "ENABLED"
+         },
+         "flow_logs": {
+          "status": "DISABLED"
+         },
+         "s3_logs": {
+          "status": "ENABLED"
+         },
+         "kubernetes": {
+          "status": "DISABLED"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1"
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_subscribed": {
+  "exit": 0,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [],
+     "detector_details": {},
+     "summary": {
+      "detector_count": "0",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "detectors": {}
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [],
+     "detector_details": {},
+     "summary": {
+      "detector_count": "0",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "detectors": {}
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws guardduty list-detectors failed: An error occurred (AccessDenied) when calling the ListDetectors operation: User is not authorized to perform this action"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [],
+     "detector_details": {},
+     "summary": {
+      "detector_count": "0",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "detectors": {}
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws guardduty list-detectors failed: An error occurred (ThrottlingException) when calling the ListDetectors operation: example message"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_detector_denied": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [
+      "d1",
+      "d2"
+     ],
+     "detector_details": {
+      "d2": {
+       "ServiceRole": "arn:aws:iam::111122223333:role/aws-service-role/guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDuty",
+       "Status": "ENABLED",
+       "CreatedAt": "2026-01-01T00:00:00.000Z",
+       "UpdatedAt": "2026-02-01T00:00:00.000Z",
+       "FindingPublishingFrequency": "SIX_HOURS",
+       "Tags": {
+        "env": "é"
+       },
+       "Features": [
+        {
+         "Name": "RUNTIME_MONITORING",
+         "Status": "DISABLED"
+        }
+       ],
+       "DataSources": {
+        "CloudTrail": {
+         "Status": "ENABLED"
+        },
+        "DNSLogs": {
+         "Status": "ENABLED"
+        },
+        "FlowLogs": {
+         "Status": "DISABLED"
+        },
+        "S3Logs": {
+         "Status": "ENABLED"
+        }
+       }
+      }
+     },
+     "summary": {
+      "detector_count": "1",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "data_sources": {
+       "cloudtrail": {
+        "status": "ENABLED"
+       },
+       "dns_logs": {
+        "status": "ENABLED"
+       },
+       "flow_logs": {
+        "status": "DISABLED"
+       },
+       "s3_logs": {
+        "status": "ENABLED"
+       },
+       "kubernetes": {
+        "status": "DISABLED"
+       }
+      },
+      "detectors": {
+       "d2": {
+        "detector_id": "d2",
+        "status": "ENABLED",
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-02-01T00:00:00.000Z",
+        "finding_publishing_frequency": "SIX_HOURS",
+        "data_sources": {
+         "cloudtrail": {
+          "status": "ENABLED"
+         },
+         "dns_logs": {
+          "status": "ENABLED"
+         },
+         "flow_logs": {
+          "status": "DISABLED"
+         },
+         "s3_logs": {
+          "status": "ENABLED"
+         },
+         "kubernetes": {
+          "status": "DISABLED"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws guardduty get-detector (d1) failed"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1"
+    }
+   ],
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d2"
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_detector_denied": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [
+      "d1",
+      "d2",
+      "d3",
+      "d4"
+     ],
+     "detector_details": {},
+     "summary": {
+      "detector_count": "0",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "detectors": {}
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws guardduty get-detector (d1) failed; aws guardduty get-detector (d2) failed; aws guardduty get-detector (d3) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d1"
+    }
+   ],
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d2"
+    }
+   ],
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d3"
+    }
+   ],
+   [
+    "guardduty",
+    "get_detector",
+    "us-gov-west-1",
+    {
+     "DetectorId": "d4"
+    }
+   ],
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "detectors": [],
+     "detector_details": {},
+     "summary": {
+      "detector_count": "0",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "detectors": {}
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "guardduty",
+    "list_detectors",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_guard_duty_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "detectors": [],
+     "detector_details": {},
+     "summary": {
+      "detector_count": "0",
+      "health_status": "HEALTHY",
+      "issues": [],
+      "detectors": {}
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws guardduty list-detectors failed: You must specify a region."
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

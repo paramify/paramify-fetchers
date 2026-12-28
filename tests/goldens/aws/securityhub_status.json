@@ -1,0 +1,406 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_securityhub_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "status": "ACTIVE",
+     "hub": {
+      "HubArn": "arn:aws:securityhub:us-gov-west-1:111122223333:hub/default",
+      "SubscribedAt": "2026-01-01T00:00:00.000Z",
+      "AutoEnableControls": false
+     },
+     "standards": [],
+     "integrations": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "securityhub",
+    "describe_hub",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "get_enabled_standards",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "list_enabled_products_for_import",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_securityhub_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "status": "ACTIVE",
+     "hub": {
+      "HubArn": "arn:aws:securityhub:us-gov-west-1:111122223333:hub/default",
+      "SubscribedAt": "2026-01-01T00:00:00.000Z",
+      "AutoEnableControls": false
+     },
+     "standards": [
+      {
+       "StandardsArn": "arn:aws:securityhub:::standards/nist",
+       "SubscriptionArn": "arn:aws:securityhub:us-gov-west-1:111122223333:subscription/nist",
+       "StandardsStatus": "READY"
+      },
+      {
+       "StandardsArn": "arn:aws:securityhub:::standards/fsbp",
+       "SubscriptionArn": "arn:aws:securityhub:us-gov-west-1:111122223333:subscription/fsbp",
+       "StandardsStatus": "INCOMPLETE"
+      },
+      {
+       "StandardsArn": "arn:aws:securityhub:::standards/cis",
+       "SubscriptionArn": "arn:aws:securityhub:us-gov-west-1:111122223333:subscription/cis",
+       "StandardsStatus": "READY"
+      }
+     ],
+     "integrations": [
+      "arn:aws:securityhub:us-gov-west-1:111122223333:product-subscription/aws/guardduty",
+      "arn:aws:securityhub:us-gov-west-1:111122223333:product-subscription/example/scanner"
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "securityhub",
+    "describe_hub",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "get_enabled_standards",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "list_enabled_products_for_import",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "answers_without_lists": {
+  "exit": 0,
+  "files": {
+   "aws_securityhub_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "status": "ACTIVE",
+     "hub": {
+      "HubArn": "arn:aws:securityhub:us-gov-west-1:111122223333:hub/default",
+      "SubscribedAt": "2026-01-01T00:00:00.000Z",
+      "AutoEnableControls": false
+     },
+     "standards": [],
+     "integrations": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "securityhub",
+    "describe_hub",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "get_enabled_standards",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "list_enabled_products_for_import",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_enabled": {
+  "exit": 0,
+  "files": {
+   "aws_securityhub_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "status": "NOT_AVAILABLE",
+     "hub": {},
+     "standards": [],
+     "integrations": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "securityhub",
+    "describe_hub",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_opted_in": {
+  "exit": 0,
+  "files": {
+   "aws_securityhub_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "status": "NOT_AVAILABLE",
+     "hub": {},
+     "standards": [],
+     "integrations": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "securityhub",
+    "describe_hub",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "hub_denied": {
+  "exit": 1,
+  "files": {
+   "aws_securityhub_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "status": "UNKNOWN",
+     "hub": {},
+     "standards": [],
+     "integrations": []
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws securityhub describe-hub failed: An error occurred (AccessDenied) when calling the DescribeHub operation: User is not authorized to perform this action"
+  },
+  "requests": [
+   [
+    "securityhub",
+    "describe_hub",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "standards_denied": {
+  "exit": 1,
+  "files": {
+   "aws_securityhub_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "status": "ACTIVE",
+     "hub": {
+      "HubArn": "arn:aws:securityhub:us-gov-west-1:111122223333:hub/default",
+      "SubscribedAt": "2026-01-01T00:00:00.000Z",
+      "AutoEnableControls": false
+     },
+     "standards": [],
+     "integrations": [
+      "arn:aws:securityhub:us-gov-west-1:111122223333:product-subscription/a/b"
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws securityhub get-enabled-standards failed"
+  },
+  "requests": [
+   [
+    "securityhub",
+    "describe_hub",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "get_enabled_standards",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "list_enabled_products_for_import",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "products_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_securityhub_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "status": "ACTIVE",
+     "hub": {
+      "HubArn": "arn:aws:securityhub:us-gov-west-1:111122223333:hub/default",
+      "SubscribedAt": "2026-01-01T00:00:00.000Z",
+      "AutoEnableControls": false
+     },
+     "standards": [
+      {
+       "StandardsArn": "arn:aws:securityhub:::standards/nist",
+       "SubscriptionArn": "arn:aws:securityhub:us-gov-west-1:111122223333:subscription/nist",
+       "StandardsStatus": "READY"
+      }
+     ],
+     "integrations": []
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws securityhub list-enabled-products-for-import failed"
+  },
+  "requests": [
+   [
+    "securityhub",
+    "describe_hub",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "get_enabled_standards",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "securityhub",
+    "list_enabled_products_for_import",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

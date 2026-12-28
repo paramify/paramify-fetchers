@@ -1,13 +1,13 @@
 name: aws_securityhub_fsbp_findings
-version: 0.1.1
+version: 0.1.2
 description: Aggregates Security Hub FSBP findings at CRITICAL and HIGH severity into PASSED and FAILED counts per severity, listing the top failing controls and excluding suppressed or resolved findings.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -36,7 +36,7 @@ evidence_set:
   reference_id: EVD-SECURITYHUB-FSBP-FINDINGS
   name: Security Hub FSBP Findings Summary
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/securityhub_fsbp_findings/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/securityhub_fsbp_findings/fetcher.py
 
     Access: Read-only AWS credentials with securityhub:GetFindings and sts:GetCallerIdentity. Security Hub must be enabled in the target region; if it is not, hub_enabled is false and all counts are zero.
 

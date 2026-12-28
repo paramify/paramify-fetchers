@@ -1,0 +1,569 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_securityhub_fsbp_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "hub_enabled": true,
+     "summary": {
+      "critical_failed": 0,
+      "critical_passed": 0,
+      "critical_other": 0,
+      "high_failed": 0,
+      "high_passed": 0,
+      "high_other": 0,
+      "total_failed": 0,
+      "total_passed": 0,
+      "total_findings": 0
+     },
+     "top_failing_controls": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "securityhub",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "ProductName": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "Security Hub"
+       }
+      ],
+      "RecordState": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "ACTIVE"
+       }
+      ],
+      "SeverityLabel": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "CRITICAL"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "HIGH"
+       }
+      ],
+      "WorkflowStatus": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "NEW"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "NOTIFIED"
+       }
+      ]
+     },
+     "MaxResults": 100
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_securityhub_fsbp_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "hub_enabled": true,
+     "summary": {
+      "critical_failed": 2,
+      "critical_passed": 1,
+      "critical_other": 1,
+      "high_failed": 3,
+      "high_passed": 2,
+      "high_other": 2,
+      "total_failed": 6,
+      "total_passed": 4,
+      "total_findings": 13
+     },
+     "top_failing_controls": [
+      {
+       "control_id": "RDS.1",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/RDS.1",
+       "severity": "HIGH",
+       "failed_count": 2
+      },
+      {
+       "control_id": "EC2.4",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/EC2.4",
+       "severity": null,
+       "failed_count": 1
+      },
+      {
+       "control_id": "S3.1",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/S3.1",
+       "severity": "CRITICAL",
+       "failed_count": 1
+      },
+      {
+       "control_id": "S3.9",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/S3.9",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "security-control",
+       "generator_id": "security-control",
+       "severity": "HIGH",
+       "failed_count": 1
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "securityhub",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "ProductName": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "Security Hub"
+       }
+      ],
+      "RecordState": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "ACTIVE"
+       }
+      ],
+      "SeverityLabel": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "CRITICAL"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "HIGH"
+       }
+      ],
+      "WorkflowStatus": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "NEW"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "NOTIFIED"
+       }
+      ]
+     },
+     "MaxResults": 100
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "more_than_20_controls": {
+  "exit": 0,
+  "files": {
+   "aws_securityhub_fsbp_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "hub_enabled": true,
+     "summary": {
+      "critical_failed": 0,
+      "critical_passed": 0,
+      "critical_other": 0,
+      "high_failed": 24,
+      "high_passed": 0,
+      "high_other": 0,
+      "total_failed": 24,
+      "total_passed": 0,
+      "total_findings": 24
+     },
+     "top_failing_controls": [
+      {
+       "control_id": "C.7",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.7",
+       "severity": "HIGH",
+       "failed_count": 2
+      },
+      {
+       "control_id": "C.0",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.0",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.1",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.1",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.10",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.10",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.11",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.11",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.12",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.12",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.13",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.13",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.14",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.14",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.15",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.15",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.16",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.16",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.17",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.17",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.18",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.18",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.19",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.19",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.2",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.2",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.20",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.20",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.21",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.21",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.22",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.22",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.3",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.3",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.4",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.4",
+       "severity": "HIGH",
+       "failed_count": 1
+      },
+      {
+       "control_id": "C.5",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/C.5",
+       "severity": "HIGH",
+       "failed_count": 1
+      }
+     ]
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "securityhub",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "ProductName": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "Security Hub"
+       }
+      ],
+      "RecordState": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "ACTIVE"
+       }
+      ],
+      "SeverityLabel": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "CRITICAL"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "HIGH"
+       }
+      ],
+      "WorkflowStatus": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "NEW"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "NOTIFIED"
+       }
+      ]
+     },
+     "MaxResults": 100
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_enabled": {
+  "exit": 0,
+  "files": {
+   "aws_securityhub_fsbp_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "hub_enabled": false,
+     "summary": {
+      "critical_failed": 0,
+      "critical_passed": 0,
+      "critical_other": 0,
+      "high_failed": 0,
+      "high_passed": 0,
+      "high_other": 0,
+      "total_failed": 0,
+      "total_passed": 0,
+      "total_findings": 0
+     },
+     "top_failing_controls": []
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "securityhub",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "ProductName": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "Security Hub"
+       }
+      ],
+      "RecordState": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "ACTIVE"
+       }
+      ],
+      "SeverityLabel": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "CRITICAL"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "HIGH"
+       }
+      ],
+      "WorkflowStatus": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "NEW"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "NOTIFIED"
+       }
+      ]
+     },
+     "MaxResults": 100
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_securityhub_fsbp_findings_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "hub_enabled": true,
+     "summary": {
+      "critical_failed": 0,
+      "critical_passed": 0,
+      "critical_other": 0,
+      "high_failed": 1,
+      "high_passed": 0,
+      "high_other": 0,
+      "total_failed": 1,
+      "total_passed": 0,
+      "total_findings": 1
+     },
+     "top_failing_controls": [
+      {
+       "control_id": "S3.1",
+       "generator_id": "aws-foundational-security-best-practices/v/1.0.0/S3.1",
+       "severity": "HIGH",
+       "failed_count": 1
+      }
+     ]
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "securityhub",
+    "get_findings",
+    "us-gov-west-1",
+    {
+     "Filters": {
+      "ProductName": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "Security Hub"
+       }
+      ],
+      "RecordState": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "ACTIVE"
+       }
+      ],
+      "SeverityLabel": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "CRITICAL"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "HIGH"
+       }
+      ],
+      "WorkflowStatus": [
+       {
+        "Comparison": "EQUALS",
+        "Value": "NEW"
+       },
+       {
+        "Comparison": "EQUALS",
+        "Value": "NOTIFIED"
+       }
+      ]
+     },
+     "MaxResults": 100
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

@@ -1,0 +1,527 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_macie_data_discovery_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "session": {
+      "status": "ENABLED",
+      "findingPublishingFrequency": "FIFTEEN_MINUTES",
+      "serviceRole": "arn:role",
+      "createdAt": "2026-01-01T00:00:00+00:00",
+      "updatedAt": "2026-02-01T00:00:00.123000+00:00"
+     },
+     "automated_discovery": {
+      "status": "DISABLED"
+     },
+     "classification_jobs": [],
+     "findings_summary": {
+      "countsByGroup": []
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "macie2",
+    "get_automated_discovery_configuration",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "get_finding_statistics",
+    "us-gov-west-1",
+    {
+     "groupBy": "type"
+    }
+   ],
+   [
+    "macie2",
+    "get_macie_session",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "list_classification_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_macie_data_discovery_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "session": {
+      "status": "ENABLED",
+      "findingPublishingFrequency": "FIFTEEN_MINUTES",
+      "serviceRole": "arn:role",
+      "createdAt": "2026-01-01T00:00:00+00:00",
+      "updatedAt": "2026-02-01T00:00:00.123000+00:00"
+     },
+     "automated_discovery": {
+      "status": "ENABLED",
+      "classificationScopeId": "c",
+      "firstEnabledAt": "2026-01-01T00:00:00+00:00"
+     },
+     "classification_jobs": [
+      {
+       "jobId": "j2",
+       "name": "job j2é",
+       "jobStatus": "RUNNING",
+       "jobType": "SCHEDULED",
+       "createdAt": "2026-01-01T00:00:00+00:00"
+      },
+      {
+       "jobId": "j1",
+       "name": null,
+       "jobStatus": null,
+       "jobType": null,
+       "createdAt": null
+      },
+      {
+       "jobId": "j3",
+       "name": "job j3é",
+       "jobStatus": "RUNNING",
+       "jobType": "SCHEDULED",
+       "createdAt": "2026-01-01T00:00:00+00:00"
+      }
+     ],
+     "findings_summary": {
+      "countsByGroup": [
+       {
+        "groupKey": "SensitiveData:S3Object/Personal",
+        "count": 3
+       },
+       {
+        "groupKey": "Policy:IAMUser/S3BucketPublic",
+        "count": 0
+       }
+      ]
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "macie2",
+    "get_automated_discovery_configuration",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "get_finding_statistics",
+    "us-gov-west-1",
+    {
+     "groupBy": "type"
+    }
+   ],
+   [
+    "macie2",
+    "get_macie_session",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "list_classification_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "jobs_answer_without_items": {
+  "exit": 0,
+  "files": {
+   "aws_macie_data_discovery_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "session": {
+      "status": "ENABLED",
+      "findingPublishingFrequency": "FIFTEEN_MINUTES",
+      "serviceRole": "arn:role",
+      "createdAt": "2026-01-01T00:00:00+00:00",
+      "updatedAt": "2026-02-01T00:00:00.123000+00:00"
+     },
+     "automated_discovery": {
+      "status": "ENABLED",
+      "classificationScopeId": "c",
+      "firstEnabledAt": "2026-01-01T00:00:00+00:00"
+     },
+     "classification_jobs": [],
+     "findings_summary": {
+      "countsByGroup": []
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "macie2",
+    "get_automated_discovery_configuration",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "get_finding_statistics",
+    "us-gov-west-1",
+    {
+     "groupBy": "type"
+    }
+   ],
+   [
+    "macie2",
+    "get_macie_session",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "list_classification_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "paused": {
+  "exit": 0,
+  "files": {
+   "aws_macie_data_discovery_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "session": {
+      "status": "PAUSED",
+      "createdAt": "2026-01-01T00:00:00+00:00",
+      "updatedAt": "2026-02-01T00:00:00.123000+00:00"
+     },
+     "automated_discovery": {},
+     "classification_jobs": [],
+     "findings_summary": {}
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "macie2",
+    "get_macie_session",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "session_without_status": {
+  "exit": 0,
+  "files": {
+   "aws_macie_data_discovery_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "session": {
+      "createdAt": "2026-01-01T00:00:00+00:00",
+      "updatedAt": "2026-02-01T00:00:00.123000+00:00"
+     },
+     "automated_discovery": {},
+     "classification_jobs": [],
+     "findings_summary": {}
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "macie2",
+    "get_macie_session",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_enabled": {
+  "exit": 0,
+  "files": {
+   "aws_macie_data_discovery_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "session": {
+      "status": "DISABLED"
+     },
+     "automated_discovery": {},
+     "classification_jobs": [],
+     "findings_summary": {}
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "macie2",
+    "get_macie_session",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "session_denied": {
+  "exit": 1,
+  "files": {
+   "aws_macie_data_discovery_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "session": {},
+     "automated_discovery": {},
+     "classification_jobs": [],
+     "findings_summary": {}
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws macie2 get-macie-session failed: An error occurred (AccessDeniedException) when calling the GetMacieSession operation: example message"
+  },
+  "requests": [
+   [
+    "macie2",
+    "get_macie_session",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "every_other_call_denied": {
+  "exit": 1,
+  "files": {
+   "aws_macie_data_discovery_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "session": {
+      "status": "ENABLED",
+      "findingPublishingFrequency": "FIFTEEN_MINUTES",
+      "serviceRole": "arn:role",
+      "createdAt": "2026-01-01T00:00:00+00:00",
+      "updatedAt": "2026-02-01T00:00:00.123000+00:00"
+     },
+     "automated_discovery": {},
+     "classification_jobs": [],
+     "findings_summary": {}
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "3 AWS API failure(s); first: aws macie2 get-automated-discovery-configuration failed; aws macie2 list-classification-jobs failed; aws macie2 get-finding-statistics failed"
+  },
+  "requests": [
+   [
+    "macie2",
+    "get_automated_discovery_configuration",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "get_finding_statistics",
+    "us-gov-west-1",
+    {
+     "groupBy": "type"
+    }
+   ],
+   [
+    "macie2",
+    "get_macie_session",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "list_classification_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "jobs_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_macie_data_discovery_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "session": {
+      "status": "ENABLED",
+      "findingPublishingFrequency": "FIFTEEN_MINUTES",
+      "serviceRole": "arn:role",
+      "createdAt": "2026-01-01T00:00:00+00:00",
+      "updatedAt": "2026-02-01T00:00:00.123000+00:00"
+     },
+     "automated_discovery": {
+      "status": "ENABLED",
+      "classificationScopeId": "c",
+      "firstEnabledAt": "2026-01-01T00:00:00+00:00"
+     },
+     "classification_jobs": [],
+     "findings_summary": {
+      "countsByGroup": []
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws macie2 list-classification-jobs failed"
+  },
+  "requests": [
+   [
+    "macie2",
+    "get_automated_discovery_configuration",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "get_finding_statistics",
+    "us-gov-west-1",
+    {
+     "groupBy": "type"
+    }
+   ],
+   [
+    "macie2",
+    "get_macie_session",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "macie2",
+    "list_classification_jobs",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
