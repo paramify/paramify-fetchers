@@ -1,6 +1,6 @@
 name: datadog_monitors_list
-version: 0.2.1
-description: Retrieves Datadog monitor configurations to prove persistent alerting is defined for infrastructure and security events.
+version: 0.3.0
+description: Shows each Datadog monitor, what sets it off and whom it alerts, and which monitors are drafts, muted or alert nobody.
 category: datadog
 
 supports_targets: false
@@ -43,8 +43,56 @@ evidence_set:
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — paging and retries; a failed page is never reported as complete
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_records.py — reads records one by one; one that can't be read fails the run and the others stay
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
 
-    Calls GET /api/v1/monitor with pagination. Extracts monitor name, type, overall_state, the full query and message, the @-notification targets in the message, and thresholds, notify_no_data and no_data_timeframe from options. Writes JSON monitor list. A page whose body is null fails the run (status partial_failure after the first page); it is never read as "no monitors".
+    Access: The Datadog Read Only role (monitors_read). Optional: monitors_downtime, which that role doesn't include and which also allows muting monitors; without it, whether a monitor is muted reads as unknown (null), metadata.not_readable names the missing permission, and the run still succeeds.
+
+    Commands Executed:
+    - GET /api/v1/monitor — every monitor with its query, message, thresholds, draft status and older (v1) downtimes
+    - GET /api/v2/downtime — every downtime active now, to find the monitors it silences
+    - GET /api/v2/monitor/notification_rule — the rules that send alerts to someone by tag, for monitors that name nobody
+    - GET /api/v2/monitor/policy — the organization's policies on monitor tags and downtime length
+
+    Output: datadog_monitors_list.json — each monitor with its full query and message, thresholds, who it alerts, whether it is a draft and whether it is muted now and until when, plus the active downtimes, notification rules and policies. Datadog has no on/off switch for a monitor: a draft or a muted monitor is one that alerts nobody. For the downtimes, notification rules and policies, a 0 or an empty list means that Datadog answered and has none; null means that they were not all read. A read that fails or stops part way fails the run, and the figures that depend on it are null; only a refused downtime read (403) does not. A list of downtimes or notification rules that takes more than one page is read until two reads agree, so one that changes meanwhile isn't cut short. The monitors themselves are read once, so a monitor added or deleted during the read can be missed or counted twice. A record that can't be read fails the run too: the others are kept, and the figures that need it are null.
+
+    Summary fields:
+
+    Which monitors exist?
+    - total_monitors — Number of monitors
+    - monitors_by_status — Number of monitors in each state, such as OK, Alert, Warn or No Data; a state with no monitor is left out
+    - monitors_by_type — Number of monitors of each Datadog type, such as query alert or log alert; a type with no monitor is left out
+    - monitors_in_alert_count — Number of monitors whose state is Alert
+    - monitors_modified_last_90_days — Number of monitors edited in the last 90 days, by Datadog's own modified date; null if a monitor has no such date
+
+    Can each monitor alert now?
+    - monitors_by_draft_status — Number of monitors for each draft status:
+      - published (the monitor notifies as configured)
+      - draft (the monitor sends no notifications)
+      - unknown (Datadog didn't return the status)
+    - downtimes_read — Whether the active downtimes could be read: read, not_permitted (the account lacks monitors_downtime) or failed (the list, or one of its downtimes, could not be read)
+    - monitors_by_mute_state — Number of monitors for each mute state now; null if the downtimes were not all read, or a monitor's mute state isn't known:
+      - muted (an active downtime silences the whole monitor)
+      - scoped_downtime (an active downtime names the monitor or its tags, but only for some groups, such as env:dev, so other groups still alert. A downtime for one host often covers every monitor by tag, so this can hold every monitor when only one host is muted)
+      - not_muted (no active downtime names the monitor or its tags)
+    - muted_monitors — List of the muted monitors with id, name and muted_until (no_end when the downtime has no end, unknown when Datadog didn't say); null when monitors_by_mute_state is
+    - monitors_muted_without_end — Number of muted monitors whose downtime has no end; null when monitors_by_mute_state is, or if a downtime doesn't say when it ends
+
+    Does each monitor alert someone?
+    - monitors_by_alert_target — Number of monitors for each place their alerts go; null if the notification rules were not all read, or an alert target isn't known:
+      - message (the message names someone with an @-mention outside its re-notification and recovery blocks)
+      - notification_rule (the message names nobody, and a notification rule that always has a recipient matches the monitor's own tags)
+      - possible_rule (the message names nobody, and a notification rule could match: it depends on the group that fires, on a condition, on a tag owner or on a scope this fetcher doesn't work out)
+      - escalation_only (nobody gets the first alert: someone is named only in the escalation message or a re-notification block, and the monitor is set to re-notify)
+      - none (nobody is named, or only for a re-notification that is not turned on or for a recovery, and no notification rule can match)
+    - monitors_without_alert_target — List of the monitors whose alerts go to nobody (none above); null if the notification rules were not all read, or an alert target isn't known
+    - total_notification_rules — Number of monitor notification rules; null if they were not all read
+    - notification_rules_without_recipients — List of the notification rules that name no recipient; null if they were not all read, or one came without its recipient settings
+
+    What do the organization's policies require?
+    - total_monitor_policies — Number of monitor configuration policies; null if they were not all read
+    - monitor_policies_by_type — Number of monitor configuration policies of each type; null if they were not all read:
+      - tag (monitors must carry a tag, or use one of the allowed values)
+      - downtime (a downtime can't be longer than a set time)

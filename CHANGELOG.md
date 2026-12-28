@@ -10,8 +10,33 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Breaking
+
+- **`datadog_log_archives` 0.3.0 reads the custom log destinations too, and fails without permission to.** The new read
+  needs `logs_read_config` or `logs_read_data`. The Datadog Read Only role has both, so an account with that role needs
+  no change. **Before you upgrade, check an account with a custom role:** with neither permission, the run fails as
+  partial, the custom destination figures are `null` and the archive figures are kept. The evidence now lists each custom
+  destination Datadog forwards logs to, by host. Each archive adds its encryption, how Datadog signs in to the storage
+  (an AWS role or a long-lived access key, for example), storage class and rehydration limit, and the summary names the
+  Datadog site and its location. `message` says in words what Datadog answered, so that no archives and no destinations
+  reads as an answer. It now maps to KSI-SVC-SIN as well. Every field from 0.2.0 is unchanged.
+
 ### Added
 
+- **`datadog_log_sources` 0.1.0: which sources send logs to Datadog, and is any of them quiet?** Lists the installed
+  integrations, and each log source with its indexed log count and the last hour it sent a log (`EVD-DD-LOG-SOURCES`).
+  `lookback_days` (7) sets the window, `quiet_hours` (24) says when a source counts as quiet, and `expected_sources`
+  names the sources to report as missing. An organization with no logs passes with `no_logs_in_window` and a message
+  that the evidence shows no log coverage. A count that timed out or whose pages overlap fails the run and reads null.
+  The counts by hour are a second request: if only that one fails, the run fails, the totals stay and the last-log
+  figures are null. Needs `integrations_read` on top of the Datadog Read Only role. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **`datadog_sensitive_data_scanner` 0.1.0: is sensitive data scanned, and what happens to a match?** Every Sensitive
+  Data Scanner group and rule for logs, APM, RUM and events (`EVD-DD-SENSITIVE-DATA-SCANNER`): on or off, the products it
+  scans, any sampling, and whether a match is redacted, partially redacted, hashed, masked (so it can be shown again)
+  or left readable. A rule counts as active only when its group is on too, and a figure that needs a switch Datadog
+  didn't send is null. Patterns, keywords, suppressed values and replacement text can quote real data, so they are left
+  out. The scanner's groups for code, Agent Observability, AI Guard and cloud storage are not read. Needs
+  `data_scanner_read`, which the Datadog Read Only role doesn't include. Maps to KSI-SVC-SIN.
 - **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
   unresolved and in-progress threats and cloud-detection alerts, and records the age of each. The new `summary` counts
   those awaiting review within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those
@@ -189,6 +214,24 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
+  their type, whether they run (the processor and every pipeline around it are on), and whether they remove an attribute
+  or write fixed text to one. The summary counts and lists both kinds. Parsing rules, sample logs and lookup tables are
+  not copied. A processor that can't be read now fails the run as partial, with the pipelines kept. Every field from
+  0.3.0 is unchanged.
+- **`datadog_log_indexes` 0.4.0: exclusion filters.** Each index lists its exclusion filters with their query, sample
+  rate and whether they are on. The summary counts them and names the indexes with a filter that matches and drops every
+  log. A figure is null if an index comes back without its filters, or a filter without the switch or rate it needs. A
+  filter that can't be read now fails the run as partial, with the indexes kept. Every field from 0.3.0 is unchanged; the
+  evidence set's text now says that `daily_limit_gb` holds log events divided by one billion, not gigabytes.
+- **`datadog_monitors_list` 0.3.0: which monitors can't alert anyone.** Each monitor adds its draft status, whether an
+  active downtime mutes it and until when, where its first alert goes (its message, a notification rule or nobody),
+  priority, and created and modified dates. A monitor that names someone only for a re-notification is `escalation_only`,
+  or `none` when it isn't set to re-notify. The evidence also lists the active downtimes, notification rules and monitor
+  policies. Muting needs `monitors_downtime`, which the Datadog Read Only role doesn't include: **without it the run
+  still passes**, the mute figures are null and `metadata.not_readable` names the permission. The other new reads use
+  `monitors_read`, as before, and fail the run as partial if they fail or a record can't be read. Every field from 0.2.0
+  is unchanged.
 - **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
   targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
   `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file
