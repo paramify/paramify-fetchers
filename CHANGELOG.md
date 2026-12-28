@@ -12,6 +12,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
+  for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
+  and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
+  setup, MFA enforcement and the password policy are always `not_readable`, because Datadog keeps them out of its API.
+  It also lists the organization settings, IP allowlist, domain allowlist and SAML flags, and those changed in the last
+  `changes_days`. Three of its reads need `org_management`, which can also change settings: a refused read fails the
+  run, and `read_org_management: false` skips them and names the gap. Maps to KSI-CNA-IBP.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

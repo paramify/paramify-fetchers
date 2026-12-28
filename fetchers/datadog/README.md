@@ -1,6 +1,6 @@
 # Datadog
 
-Datadog fetchers pull security monitoring, logging, infrastructure, APM, and incident evidence from the Datadog API. The 13 fetchers in this category cover Cloud SIEM detection rules and signals, SIEM operational configuration, log pipelines, indexes, and archives, infrastructure host and container inventory, agent check results, APM service catalog, and incident records with timelines — providing broad coverage across KSIs for monitoring/logging, infrastructure, incident response, and availability.
+Datadog fetchers pull security monitoring, logging, infrastructure, APM, and incident evidence from the Datadog API. They cover Cloud SIEM detection rules and signals, SIEM operational configuration, log pipelines, indexes, and archives, infrastructure host and container inventory, agent check results, APM service catalog, and incident records with timelines — providing broad coverage across KSIs for monitoring/logging, infrastructure, incident response, and availability. A second group covers how the Datadog organization itself is secured: its security settings.
 
 ## Environment variables
 
@@ -12,6 +12,9 @@ Datadog fetchers pull security monitoring, logging, infrastructure, APM, and inc
 | `DATADOG_SIGNALS_LOOKBACK_DAYS` | No | Lookback window for SIEM signals (default: `30`) |
 | `DATADOG_INCIDENTS_LOOKBACK_DAYS` | No | Lookback window for incident records (default: `90`) |
 | `DATADOG_AUDIT_INDEXES` | No | `datadog_log_indexes` config `audit_indexes`: the log indexes that hold audit logs, comma- or space-separated (default: every index) |
+| `DATADOG_READ_ORG_MANAGEMENT` | No | `datadog_org_security_settings` config `read_org_management`: set `false` to skip the reads that need `org_management` (default: `true`) |
+| `DATADOG_MAX_ADMIN_USERS` | No | `datadog_org_security_settings` config `max_admin_users`: the most Datadog Admin Role users your policy allows (default: none, so the count is reported and not judged) |
+| `DATADOG_CHANGES_DAYS` | No | `datadog_org_security_settings` config `changes_days`: how far back "changed recently" looks (default: `30`) |
 
 ## Creating a service account and API credentials
 
@@ -23,7 +26,7 @@ Datadog requires two separate credentials: an **API Key** (identifies the organi
 2. Navigate to **Organization Settings → Service Accounts**.
 3. Click **New Service Account**.
 4. Name it `paramify-evidence-fetchers`.
-5. Assign the **Datadog Read Only** role — all fetchers are read-only.
+5. Assign the **Datadog Read Only** role — all fetchers are read-only. The [organization security fetchers](#organization-security-fetchers) need a second role.
 6. Click **Create**.
 
 ### 2. Generate an application key
@@ -56,6 +59,17 @@ The service account role must include read access to:
 | Incidents | `incident_read` *(only if using Datadog Incident Management)* |
 
 The built-in **Datadog Read Only** role covers all of these. Verify in **Organization Settings → Roles** that the role includes these scopes before running fetchers.
+
+### Organization security fetchers
+
+These read settings that Datadog keeps from the Read Only role. Create a custom role with the permissions below, for the fetchers you run, and give it to the service account beside **Datadog Read Only**.
+
+| Fetcher | Permissions | Which managed role has them |
+|---|---|---|
+| `datadog_org_security_settings` | `user_access_read`, `audit_logs_read`, `org_management` | `audit_logs_read` and `org_management`: Admin only |
+
+- `user_access_read` is in Datadog's API reference but not in its [list of role permissions](https://docs.datadoghq.com/account_management/rbac/permissions/), which doesn't say which managed role has it.
+- `org_management` can also change organization settings. Datadog has no read-only form of it. To run without it, set `read_org_management` to `false`: the SAML flags, the IP allowlist and the domain allowlist then read null and are listed in `summary.settings_not_read`, and the run succeeds. With the setting left on, a refused read fails the run.
 
 ## Wiring into a manifest
 
@@ -151,6 +165,18 @@ paramify manifest set-secret datadog_incident_timelines base_url DATADOG_BASE_UR
 paramify manifest set-secret datadog_incident_timelines incidents_lookback_days DATADOG_INCIDENTS_LOOKBACK_DAYS
 ```
 
+**Organization security**
+
+```bash
+paramify manifest add datadog_org_security_settings
+paramify manifest set-secret datadog_org_security_settings api_key DATADOG_API_KEY
+paramify manifest set-secret datadog_org_security_settings app_key DATADOG_APP_KEY
+paramify manifest set-secret datadog_org_security_settings base_url DATADOG_BASE_URL
+# Optional: judge the number of admins, and skip the reads that need org_management
+paramify manifest set-config datadog_org_security_settings max_admin_users=5
+paramify manifest set-config datadog_org_security_settings read_org_management=false
+```
+
 Use `paramify catalog` to see all available Datadog fetchers.
 
 ## Smoke test
@@ -205,6 +231,7 @@ If `valid` is `false` or you receive a 403, the credentials are invalid or the s
 | `datadog_apm_services` | APM service catalog — language, team, ownership, contact types | `EVD-DD-APM-SERVICES` |
 | `datadog_incidents_list` | Incident records within the lookback window — severity, state, commander, resolution time | `EVD-DD-INCIDENTS-LIST` |
 | `datadog_incident_timelines` | Per-incident timeline entries — cell type, timestamps, author, content | `EVD-DD-INCIDENT-TIMELINES` |
+| `datadog_org_security_settings` | Organization settings, IP and domain allowlists, SAML flags, each beside what Datadog's secure configuration guide says | `EVD-DD-ORG-SECURITY-SETTINGS` |
 
 ## Audit indexes
 
@@ -226,6 +253,7 @@ Code more than one Datadog fetcher runs lives in `_shared/`; each module's docst
 
 - `datadog_client.py`: the base URL and API keys (`get_base_url`, `get_dd_headers`). `agent_hosts`, `containers`, `log_archives`, `log_indexes`, `log_pipelines` and `monitors_list` use it; the other fetchers still carry their own copies, to move when they are next changed.
 - `datadog_paging.py`: paging, 429 retries, and what a failed page means (see the paging note below).
+- `datadog_access.py`: the reads, failure list, settings and dates of the organization security fetchers.
 - `datadog_incidents.py`, `datadog_siem_state.py`: helpers for the incident and SIEM fetchers.
 
 `agent_hosts`, `containers`, `log_archives`, `log_indexes`, `log_pipelines` and `monitors_list` also finish through `fetchers/_lib/fetcher_run.py`, which writes the evidence file and sets the exit code by `fetchers/_lib/failure_rules.py`. Each of those fetchers lists its shared code in its evidence set's instructions (`Shared code:`).
@@ -236,6 +264,7 @@ When you change a Datadog fetcher or this shared code, show what the change does
 
 ## Notes
 
+- `datadog_org_security_settings` compares settings only with [Datadog's secure configuration guide](https://docs.datadoghq.com/account_management/guide/secure-configuration/), one record per recommendation: `meets`, `differs`, `not_judged` (read, but the guide gives no figure to compare it with) or `not_readable`. SSO setup, MFA enforcement and the password policy are always `not_readable`, because Datadog keeps them out of its API. No audit event in the last 24 hours reads `not_judged`, never "off".
 - Datadog GovCloud (`ddog-gov.com`) and commercial (`datadoghq.com`) are separate tenants with separate credentials. The fetchers default to GovCloud. Set `DATADOG_BASE_URL=https://api.datadoghq.com` for commercial tenants.
 - Application keys are scoped to the creating service account. If the service account is deleted, the application key is invalidated immediately. Always use a dedicated service account, not a personal account.
 - Datadog does not enforce API or application key expiration by default. Establish a rotation schedule (90 days is a common baseline) and track it outside the platform.

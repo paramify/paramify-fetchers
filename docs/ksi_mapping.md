@@ -56,7 +56,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ac-17.3`, `cm-2`, `pl-10`
 
-*9 fetchers:* [`aws_config_conformance_packs`](../fetchers/aws/config_conformance_packs), [`aws_securityhub_fsbp_findings`](../fetchers/aws/securityhub_fsbp_findings), [`aws_securityhub_status`](../fetchers/aws/securityhub_status), [`azure_defender_regulatory_compliance`](../fetchers/azure/defender_regulatory_compliance), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_service_health_advisories`](../fetchers/azure/service_health_advisories), [`crowdstrike_zero_trust_assessment`](../fetchers/crowdstrike/zero_trust_assessment), [`gcp_gke_cluster_configuration`](../fetchers/gcp/gke_cluster_configuration), [`sophos_agent_updates`](../fetchers/sophos/agent_updates)
+*10 fetchers:* [`aws_config_conformance_packs`](../fetchers/aws/config_conformance_packs), [`aws_securityhub_fsbp_findings`](../fetchers/aws/securityhub_fsbp_findings), [`aws_securityhub_status`](../fetchers/aws/securityhub_status), [`azure_defender_regulatory_compliance`](../fetchers/azure/defender_regulatory_compliance), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_service_health_advisories`](../fetchers/azure/service_health_advisories), [`crowdstrike_zero_trust_assessment`](../fetchers/crowdstrike/zero_trust_assessment), [`datadog_org_security_settings`](../fetchers/datadog/org_security_settings), [`gcp_gke_cluster_configuration`](../fetchers/gcp/gke_cluster_configuration), [`sophos_agent_updates`](../fetchers/sophos/agent_updates)
 
 #### `KSI-CNA-MAT` — Minimizing Attack Surface
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-389 of 428 fetchers carry a mapping.
+390 of 429 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -694,7 +694,7 @@ python tools/gen_ksi_mapping.py
 | [`crowdstrike_spotlight_vulnerabilities`](../fetchers/crowdstrike/spotlight_vulnerabilities) | `KSI-SVC-EIS` |
 | [`crowdstrike_zero_trust_assessment`](../fetchers/crowdstrike/zero_trust_assessment) | `KSI-CNA-IBP` |
 
-### datadog  (13)
+### datadog  (14)
 
 | Fetcher | Indicators |
 |---|---|
@@ -708,6 +708,7 @@ python tools/gen_ksi_mapping.py
 | [`datadog_log_indexes`](../fetchers/datadog/log_indexes) | `KSI-MLA-LET` |
 | [`datadog_log_pipelines`](../fetchers/datadog/log_pipelines) | `KSI-MLA-LET` |
 | [`datadog_monitors_list`](../fetchers/datadog/monitors_list) | `KSI-MLA-RVL` |
+| [`datadog_org_security_settings`](../fetchers/datadog/org_security_settings) | `KSI-CNA-IBP` |
 | [`datadog_siem_configuration`](../fetchers/datadog/siem_configuration) | `KSI-MLA-OSM` |
 | [`datadog_siem_detection_rules`](../fetchers/datadog/siem_detection_rules) | `KSI-MLA-OSM`, `KSI-MLA-RVL` |
 | [`datadog_siem_signals`](../fetchers/datadog/siem_signals) | `KSI-MLA-RVL` |

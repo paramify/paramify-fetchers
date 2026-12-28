@@ -1,0 +1,165 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_org_security_settings",
+  "fetcher_version": "0.1.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data.recommendations[]",
+      "records": 9,
+      "fields": {
+        "id": 9,
+        "guide_says": 9,
+        "setting": 9,
+        "value": 3,
+        "result": 9,
+        "reason": 9
+      }
+    },
+    {
+      "path": "data.org_configs[]",
+      "records": 2,
+      "fields": {
+        "name": 2,
+        "description": 2,
+        "value_type": 2,
+        "value": 2,
+        "modified_at": 2
+      }
+    },
+    {
+      "path": "data.organizations[]",
+      "records": 1,
+      "fields": {
+        "public_id": 1,
+        "name": 1,
+        "created": 1,
+        "saml_enabled": 1,
+        "saml_required_for_all_users": 1,
+        "saml_idp_initiated_login": 1,
+        "saml_user_autocreation": 1,
+        "saml_user_autocreation_domains": 1,
+        "saml_user_autocreation_role": 1,
+        "saml_idp_metadata_uploaded": 1,
+        "widget_sharing_outside_datadog": 1
+      }
+    },
+    {
+      "path": "data.ip_allowlist.entries[]",
+      "records": 2,
+      "fields": {
+        "cidr_block": 2,
+        "note": 2,
+        "created_at": 2,
+        "modified_at": 2
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "api_endpoint": "https://api.example.invalid/api/v2/org_configs",
+    "api_endpoints_additional": [
+      "https://api.example.invalid/api/v1/org",
+      "https://api.example.invalid/api/v2/ip_allowlist",
+      "https://api.example.invalid/api/v2/domain_allowlist"
+    ],
+    "data": {
+      "guide": {
+        "name": "Datadog Recommended Secure Configuration",
+        "url": "https://docs.datadoghq.com/account_management/guide/secure-configuration/",
+        "read_on": "2026-12-28"
+      },
+      "recommendations": [
+        {
+          "id": "limit_admin_role",
+          "guide_says": "Limit Datadog Admin Role access to a small number of trusted users",
+          "setting": "Number of users with the Datadog Admin Role",
+          "value": 3,
+          "result": "meets",
+          "reason": "max_admin_users is 5"
+        }
+      ],
+      "org_configs": [
+        {
+          "name": "monitor_timezone",
+          "description": "Time zone",
+          "value_type": "string",
+          "value": "UTC",
+          "modified_at": "2025-11-23T18:13:17.000Z"
+        }
+      ],
+      "organizations": [
+        {
+          "public_id": "abc123",
+          "name": "Example Org",
+          "created": "2020-01-01 00:00:00",
+          "saml_enabled": true,
+          "saml_required_for_all_users": false,
+          "saml_idp_initiated_login": false,
+          "saml_user_autocreation": true,
+          "saml_user_autocreation_domains": [
+            "example.com"
+          ],
+          "saml_user_autocreation_role": "ro",
+          "saml_idp_metadata_uploaded": true,
+          "widget_sharing_outside_datadog": false
+        }
+      ],
+      "ip_allowlist": {
+        "enabled": true,
+        "entries": [
+          {
+            "cidr_block": "10.0.0.1/24",
+            "note": "Office",
+            "created_at": "2026-06-11T18:13:17.000Z",
+            "modified_at": "2026-12-26T18:13:17.000Z"
+          }
+        ]
+      },
+      "domain_allowlist": {
+        "enabled": true,
+        "domains": [
+          "@example.com"
+        ]
+      },
+      "settings_not_read": []
+    },
+    "summary": {
+      "recommendations_total": 9,
+      "recommendations_by_result": {
+        "meets": 2,
+        "differs": 0,
+        "not_judged": 1,
+        "not_readable": 6
+      },
+      "recommendations_that_differ": [],
+      "admin_role_users": 3,
+      "max_admin_users": 5,
+      "custom_roles_with_users": 1,
+      "latest_audit_event_at": "2026-12-28T10:00:00.000Z",
+      "ip_allowlist_enabled": true,
+      "ip_allowlist_entries": 2,
+      "ip_allowlist_allows_any_address": false,
+      "domain_allowlist_enabled": true,
+      "domain_allowlist_domains": 1,
+      "organizations_total": 1,
+      "organizations_with_saml_enabled": 1,
+      "organizations_requiring_saml": 0,
+      "organizations_sharing_widgets": 0,
+      "org_configs_total": 2,
+      "changes_days": 30,
+      "org_configs_changed_recently": [
+        "example_setting"
+      ],
+      "ip_allowlist_entries_changed_recently": 1,
+      "settings_not_read": []
+    },
+    "retrieved_at": "2026-12-28T18:13:17Z",
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    }
+  }
+}
