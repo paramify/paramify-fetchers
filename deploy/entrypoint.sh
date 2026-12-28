@@ -47,6 +47,32 @@ esac
 # EC2 instance role) — never static keys; requires AWS_REGION. Uses the aws + jq
 # already in the image. (On ECS/EKS, prefer the orchestrator's native secret
 # injection over this — see deploy/README.md.)
+#
+# A key becomes a variable only if it is a plain name and does not steer how the
+# shell, the dynamic loader or Python starts. Messages show the name (up to an
+# "="), never the value.
+_check_secret_name() {   # <name> <secret id>
+  local LC_ALL=C shown
+  printf -v shown '%q' "${1%%=*}"
+  if ! [[ "$1" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    echo "[entrypoint] ERROR: secret '$2' has the key $shown, which is not a valid variable name (use letters, digits and _)" >&2
+    exit 1
+  fi
+  case "$1" in
+    PATH|IFS|ENV|BASH*|SHELLOPTS|LD_*|GCONV_PATH|PYTHONPATH|PYTHONHOME|PYTHONSTARTUP|PYTHONUSERBASE|\
+    PYTHONPLATLIBDIR|PYTHONPYCACHEPREFIX|PYTHONEXECUTABLE|PYTHONWARNINGS|PYTHONBREAKPOINT) ;;
+    *)
+      # Bash gives its own variables (UID, OPTIND, ...) attributes such as -i or
+      # -r. An assignment to one can fail or evaluate the value as arithmetic.
+      case "$(declare -p "$1" 2>/dev/null)" in
+        ""|"declare -- "*|"declare -x "*) return 0 ;;
+      esac
+      ;;
+  esac
+  echo "[entrypoint] ERROR: secret '$2' sets $shown, which changes how programs run; remove that key (set it on the container if you need it)" >&2
+  exit 1
+}
+
 if [ -n "${PARAMIFY_SECRETS_ID:-}" ] && [ "$_needs_secrets" = 1 ]; then
   if ! command -v aws >/dev/null 2>&1; then
     echo "[entrypoint] ERROR: PARAMIFY_SECRETS_ID is set, but this image has no aws CLI (built with INSTALL_AWS_CLI=false)" >&2
@@ -61,14 +87,23 @@ if [ -n "${PARAMIFY_SECRETS_ID:-}" ] && [ "$_needs_secrets" = 1 ]; then
       echo "[entrypoint] ERROR: cannot read secret '$_sid' (check the container's AWS role + AWS_REGION)" >&2
       exit 1
     fi
-    # @sh shell-quotes each value so it survives spaces/quotes safely.
-    if ! _exports="$(printf '%s' "$_json" | jq -r 'to_entries[] | "export \(.key)=\(.value|@sh)"')"; then
+    # One "<key>:<value>" line per pair, both in base64, so that nothing in them
+    # is read as shell code. jq's own errors can quote a value: don't show them.
+    if ! _pairs="$(printf '%s' "$_json" | jq -r '
+        if type != "object" or any(.[]; type == "object" or type == "array") then error("not flat")
+        else to_entries[] | "\(.key | @base64):\(.value | tostring | @base64)" end' 2>/dev/null)"; then
       echo "[entrypoint] ERROR: secret '$_sid' must be a flat JSON object of key/value pairs" >&2
       exit 1
     fi
-    eval "$_exports"
+    for _pair in $_pairs; do
+      # The final "x" keeps the newlines at the end, which $(...) would drop.
+      _key="$(printf '%s' "${_pair%%:*}" | base64 -d && printf x)"
+      _value="$(printf '%s' "${_pair#*:}" | base64 -d && printf x)"
+      _check_secret_name "${_key%x}" "$_sid"
+      export "${_key%x}=${_value%x}"
+    done
   done
-  unset _sids _sid _json _exports
+  unset _sids _sid _json _pairs _pair _key _value
 fi
 
 case "${1:-}" in
@@ -85,9 +120,12 @@ case "${1:-}" in
       exec supercronic -no-reap /app/deploy/crontab
     fi
     # Debian image: cron does NOT inherit the container's environment. Snapshot
-    # it so each job can restore it via BASH_ENV (see deploy/crontab). NOTE: values containing
-    # single quotes won't survive this simple snapshot — fine for typical tokens.
-    printenv | sed -E "s/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/export \1='\2'/" > /tmp/container-env.sh
+    # it so each job can restore it via BASH_ENV (see deploy/crontab). `export -p`
+    # quotes every value for bash, including quotes and newlines. mktemp makes the
+    # file readable by this user only, and mv replaces the one from an earlier start.
+    _snapshot="$(mktemp /tmp/container-env.XXXXXX)"
+    export -p > "$_snapshot"
+    mv -f "$_snapshot" /tmp/container-env.sh
     crontab /app/deploy/crontab
     echo "[entrypoint] installed crontab:"
     crontab -l | sed 's/^/    /'

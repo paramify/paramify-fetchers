@@ -2,8 +2,9 @@ display_name: Splunk
 description: >-
   Splunk Enterprise logging evidence: index retention and integrity, whether
   indexes and log sources are still receiving data, what is collected, alert
-  rules and their delivery, and who can read log data. One Splunk deployment
-  per target, each with its own management URL and token.
+  rules and their delivery, and who can read log data, with one deployment per
+  target. Also pulls assets, vulnerability findings and other rows out of Splunk,
+  with one search per target.
 
 requires:
   python_packages:
@@ -16,7 +17,8 @@ secrets:
     per_target: true
     description: >-
       Splunk Enterprise authentication token for a collection user with the role in
-      fetchers/splunk/README.md (Settings → Tokens → New Token, once token
+      fetchers/splunk/README.md, or in docs/splunk_data_guide.md for a fetcher that
+      pulls data out of Splunk (Settings → Tokens → New Token, once token
       authentication is on).
 
 config_schema:
