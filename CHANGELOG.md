@@ -16,7 +16,8 @@ schemas and the `paramify` CLI — not the internal code.
   the SSL Labs API v4 (`EVD-SSLLABS-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
   known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
   detected vulnerability and no TLS 1.1 or older. If a host or one of its endpoints cannot be tested, the pass counts are
-  `null` and the run exits 1. Needs an email registered with SSL Labs, not a token, and Qualys's terms of use apply.
+  `null` and the run exits 1. Needs an email registered with SSL Labs, not a token. Each run prints Qualys's terms
+  and service messages before it scans.
   Three validators check that every host passes, that every endpoint was tested and offers no TLS 1.1 or older, and that
   the protocol fields are present. Maps to KSI-SVC-SIN.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL

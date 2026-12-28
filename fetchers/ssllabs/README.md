@@ -13,12 +13,17 @@ Register the email once at `https://api.ssllabs.com/api/v4/register`. See the [S
 
 ## Qualys terms of use
 
-The scan runs on Qualys's servers, not locally. The host names you configure are sent to and shared with Qualys, and the servers you scan are told the IP address of the machine that asked. Use of the API is subject to the [SSL Labs terms of use](https://www.ssllabs.com/about/terms.html). Among other things, they:
+The scan runs on Qualys's servers, not locally. The fetcher sends assessment requests to remote SSL Labs servers, so the host names you configure and the results are shared with Qualys, and the servers you scan are told the IP address of the machine that asked.
 
-- allow scans only of hosts whose owner has given you permission
-- allow commercial use of the API only with Qualys's express permission
+Use of the API is subject to the [SSL Labs terms of use](https://www.ssllabs.com/about/terms.html):
 
-This fetcher is not affiliated with or supported by SSL Labs or Qualys.
+- They allow the API in freely downloadable, non-commercial tools released under an OSI-approved open source license. This repository is free to download under the GPL-3.0, and you run the fetcher yourself, with your own registered email, against your own hosts.
+- They allow scans only of hosts whose owner has given you permission.
+- They don't allow commercial use without Qualys's express permission. Charging for scans, or running them as a service for others, needs that permission.
+
+Each run prints these terms and any message from the SSL Labs service before it submits a scan.
+
+This fetcher is not affiliated with or officially supported by SSL Labs.
 
 ## Wiring into a manifest
 

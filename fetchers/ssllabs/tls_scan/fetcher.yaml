@@ -38,9 +38,10 @@ evidence_set:
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: A public email registered with Qualys SSL Labs API v4 (https://api.ssllabs.com/api/v4/register), sent in the email header. Host names are sent to Qualys, whose servers run the scan. The Qualys terms of use (https://www.ssllabs.com/about/terms.html) allow scans only of hosts whose owner has given permission, and commercial use only with Qualys's express permission.
+    Access: A public email registered with Qualys SSL Labs API v4 (https://api.ssllabs.com/api/v4/register), sent in the email header. Host names are sent to Qualys, whose servers run the scan. The Qualys terms of use (https://www.ssllabs.com/about/terms.html) allow scans only of hosts whose owner has given permission, use in freely downloadable, non-commercial open source tools such as this one, and commercial use only with Qualys's express permission.
 
     Commands Executed:
+    - GET https://api.ssllabs.com/api/v4/info — reads the service messages from SSL Labs, which are printed before any scan starts
     - GET https://api.ssllabs.com/api/v4/analyze?host={host}&publish=off&startNew=on&all=done&ignoreMismatch=on — starts a fresh scan for each configured host
     - GET https://api.ssllabs.com/api/v4/analyze?host={host}&publish=off&all=done&ignoreMismatch=on — polls each host until status is READY or ERROR
 

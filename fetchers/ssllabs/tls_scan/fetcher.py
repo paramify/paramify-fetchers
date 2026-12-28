@@ -20,6 +20,8 @@ from fetcher_status import report_failure  # noqa: E402
 logger = logging.getLogger("ssllabs_tls_scan")
 
 API_V4_URL = "https://api.ssllabs.com/api/v4/analyze"
+API_V4_INFO_URL = "https://api.ssllabs.com/api/v4/info"
+TERMS_URL = "https://www.ssllabs.com/about/terms.html"
 POLL_INTERVAL_SECS = 30
 MAX_POLL_ATTEMPTS = 40  # ~20 minutes max per host
 REQUEST_TIMEOUT_SECS = 30
@@ -184,6 +186,32 @@ def _read_scan(host: str, response: requests.Response) -> Tuple[Dict[str, Any], 
         api_msg = _api_error_messages_from_json(data) or str(data["errors"])
         return {}, _scan_failure(host, api_msg, "APIError", http_status=response.status_code)
     return data, None
+
+
+def show_terms_and_messages(email: str) -> None:
+    """Print what the SSL Labs terms require an open source tool to show before it submits a scan.
+
+    That is the terms, the fact that Qualys runs the scan and receives the data, and every message
+    from the info request. It goes to stdout because the runner shows only stdout while a fetcher runs.
+    """
+    print(
+        f"This fetcher uses the Qualys SSL Labs API. Its terms and conditions apply: {TERMS_URL}\n"
+        "It works by sending assessment requests to remote SSL Labs servers. The host names you scan "
+        "and the results are shared with Qualys.",
+        flush=True,
+    )
+    messages: List[Any] = []
+    try:
+        response = requests.get(API_V4_INFO_URL, headers={"email": email}, timeout=REQUEST_TIMEOUT_SECS)
+        if response.status_code == 200:
+            messages = response.json().get("messages") or []
+        else:
+            logger.warning("could not read the SSL Labs service messages: HTTP %d", response.status_code)
+    except (requests.exceptions.RequestException, ValueError) as e:
+        # A real outage also fails the scans, which record it.
+        logger.warning("could not read the SSL Labs service messages: %s", e)
+    for message in messages:
+        print(f"Message from SSL Labs: {message}", flush=True)
 
 
 def analyze_host(host: str, email: str, deadline: float) -> Dict[str, Any]:
@@ -375,6 +403,7 @@ def worst_grade(grades: List[str]) -> str:
 
 def run_scan(hosts: List[str], email: str) -> Tuple[Dict[str, Any], Optional[str]]:
     deadline = _monotonic() + RUN_BUDGET_SECS
+    show_terms_and_messages(email)
     host_results: List[Dict[str, Any]] = []
     api_failures: List[Dict[str, Any]] = []
     failure_code: Optional[str] = None

@@ -75,6 +75,7 @@ def test_happy_path_and_summary_documented(monkeypatch, tmp_path, assert_summary
     monkeypatch.setattr(mod.time, "sleep", lambda _s: None)
 
     calls = [
+        _resp(200, {"messages": []}),  # info
         _resp(200, {"status": "IN_PROGRESS"}),
         _resp(200, _ready_payload("A+")),
         _resp(200, _ready_payload("A")),
@@ -185,12 +186,14 @@ class _Clock:
         self.now += seconds
 
 
-def _run(monkeypatch, tmp_path, hosts: str, get) -> tuple[int, dict, dict, _Clock]:
+def _run(monkeypatch, tmp_path, hosts: str, get, info=None) -> tuple[int, dict, dict, _Clock]:
     """Run main() against `get(host, start_new)`; returns rc, evidence, reported status and the clock."""
     mod = _load_fetcher()
     clock = _Clock()
 
-    def fake_get(url, params, headers, timeout):
+    def fake_get(url, headers, timeout, params=None):
+        if params is None:
+            return info or _resp(200, {"messages": []})
         result = get(params["host"], "startNew" in params)
         if isinstance(result, Exception):
             raise result
@@ -207,6 +210,30 @@ def _run(monkeypatch, tmp_path, hosts: str, get) -> tuple[int, dict, dict, _Cloc
     rc = mod.main()
     out = json.loads((tmp_path / "ssllabs_tls_scan.json").read_text())
     return rc, out, json.loads(status_file.read_text()) if status_file.exists() else {}, clock
+
+
+def test_terms_and_service_messages_are_shown_before_any_scan(monkeypatch, tmp_path, capsys):
+    shown = []
+
+    def get(host, start_new):
+        shown.append(capsys.readouterr().out)
+        return _resp(200, _ready_payload())
+
+    info = _resp(200, {"messages": ["Maintenance on Sunday", "[Private] Slow down"]})
+    rc, _out, _status, _clock = _run(monkeypatch, tmp_path, "app.example.com", get, info)
+    assert rc == 0
+    assert "https://www.ssllabs.com/about/terms.html" in shown[0]
+    assert "shared with Qualys" in shown[0]
+    assert "Maintenance on Sunday" in shown[0]
+    assert "[Private] Slow down" in shown[0]
+
+
+def test_unreadable_service_messages_do_not_stop_the_scan(monkeypatch, tmp_path):
+    rc, out, _status, _clock = _run(
+        monkeypatch, tmp_path, "app.example.com", lambda *_: _resp(200, _ready_payload()), _resp(503)
+    )
+    assert rc == 0
+    assert out["summary"]["all_hosts_pass"] is True
 
 
 def _untested_endpoint() -> dict:
