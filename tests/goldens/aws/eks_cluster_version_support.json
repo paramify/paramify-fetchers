@@ -1,0 +1,3829 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 9,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 0,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "clusters_past_threshold": [],
+     "reference_source": "api",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 9,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 1,
+     "behind": 3,
+     "past_threshold": 4,
+     "unavailable": 2,
+     "clusters_past_threshold": [
+      "soon",
+      "ended",
+      "dateless",
+      "extended"
+     ],
+     "reference_source": "api",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T12:00:00.250000+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 60,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2026-11-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": -31,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "EXTENDED_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "current"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T11:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 59,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "behind"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "as_aws_sends_it": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 2,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 3,
+     "unavailable": 7,
+     "clusters_past_threshold": [
+      "newest",
+      "zeta",
+      "behind"
+     ],
+     "reference_source": "api",
+     "latest_available_version": null,
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "standard-support",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "standard-support",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "past_threshold"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "standard-support",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "past_threshold"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_calendar": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 0,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 10,
+     "clusters_past_threshold": [],
+     "reference_source": "api",
+     "latest_available_version": null,
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "unavailable"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "unavailable"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "version_listed_twice": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 2,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 1,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 9,
+     "clusters_past_threshold": [],
+     "reference_source": "api",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": 11,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": 11,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": 11,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": 11,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": 11,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": 11,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "current"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": 11,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": 11,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-20T00:00:00+00:00",
+      "days_behind": 11,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "unavailable"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "margin_of_zero": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 9,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 0,
+     "current": 1,
+     "behind": 4,
+     "past_threshold": 3,
+     "unavailable": 2,
+     "clusters_past_threshold": [
+      "ended",
+      "dateless",
+      "extended"
+     ],
+     "reference_source": "api",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T12:00:00.250000+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 60,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2026-11-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": -31,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "EXTENDED_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "current"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T11:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 59,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "behind"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "wide_margin": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 9,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 120,
+     "current": 1,
+     "behind": 0,
+     "past_threshold": 7,
+     "unavailable": 2,
+     "clusters_past_threshold": [
+      "zeta",
+      "behind",
+      "soon",
+      "edge",
+      "ended",
+      "dateless",
+      "extended"
+     ],
+     "reference_source": "api",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T12:00:00.250000+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 60,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2026-11-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": -31,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "EXTENDED_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "current"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T11:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 59,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "past_threshold"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_margin_is_the_default": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 9,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 1,
+     "behind": 3,
+     "past_threshold": 4,
+     "unavailable": 2,
+     "clusters_past_threshold": [
+      "soon",
+      "ended",
+      "dateless",
+      "extended"
+     ],
+     "reference_source": "api",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T12:00:00.250000+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 60,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2026-11-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": -31,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "EXTENDED_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "current"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T11:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 59,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "behind"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bad_margin": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "EKS_MIN_DAYS_BEFORE_EOS must be a whole number, got '60d'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bad_calendar": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "EKS_SUPPORT_CALENDAR must be a JSON object keyed by Kubernetes version"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "calendar_is_a_list": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "EKS_SUPPORT_CALENDAR must be a JSON object keyed by Kubernetes version"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "blank_calendar": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "EKS_SUPPORT_CALENDAR must be a JSON object keyed by Kubernetes version"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "configured_calendar": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "config",
+     "support_calendar_versions": 8,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 1,
+     "behind": 3,
+     "past_threshold": 5,
+     "unavailable": 1,
+     "clusters_past_threshold": [
+      "soon",
+      "ended",
+      "unknown",
+      "dateless",
+      "extended"
+     ],
+     "reference_source": "config",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01",
+      "end_of_extended_support": "2028-03-01",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T07:00:00-05:00",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": 60,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2028-01-01T00:00:00",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00Z",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": 181,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "current"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T20:59:00+09:00",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": 59,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01",
+      "end_of_extended_support": "2028-03-01",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "behind"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "configured_calendar_is_empty": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "config",
+     "support_calendar_versions": 0,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 10,
+     "clusters_past_threshold": [],
+     "reference_source": "config",
+     "latest_available_version": null,
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "unavailable"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "unavailable"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "configured_calendar_not_needed": {
+  "exit": 0,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 9,
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 1,
+     "behind": 3,
+     "past_threshold": 4,
+     "unavailable": 2,
+     "clusters_past_threshold": [
+      "soon",
+      "ended",
+      "dateless",
+      "extended"
+     ],
+     "reference_source": "api",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T12:00:00.250000+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 60,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2026-11-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": -31,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "EXTENDED_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": null,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 181,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "current"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T11:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 59,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-11-01T12:00:01+00:00",
+      "days_behind": 29,
+      "reference_source": "api",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01T00:00:00+00:00",
+      "end_of_extended_support": "2028-06-01T00:00:00+00:00",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "behind"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_calendar": {
+  "exit": 1,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "none",
+     "support_calendar_versions": 0,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:DescribeClusterVersions",
+       "type": "partial_failure",
+       "message": "An error occurred (UnknownOperationException) when calling the DescribeClusterVersions operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 10,
+     "clusters_past_threshold": [],
+     "reference_source": "none",
+     "latest_available_version": null,
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "unavailable"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "zeta",
+      "observed": "1.31",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "none",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": "UPDATING",
+      "status": "unavailable"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "1 AWS API failure(s); first: aws eks describe-cluster-versions failed and no support_calendar is configured"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "api",
+     "support_calendar_versions": 9,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:ListClusters",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the ListClusters operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "clusters": 0,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "clusters_past_threshold": [],
+     "reference_source": "api",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks list-clusters failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_cluster_throttled": {
+  "exit": 1,
+  "files": {
+   "aws_eks_cluster_version_support_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "config",
+     "support_calendar_versions": 8,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:DescribeCluster",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeCluster operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "clusters": 10,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 1,
+     "behind": 2,
+     "past_threshold": 5,
+     "unavailable": 2,
+     "clusters_past_threshold": [
+      "soon",
+      "ended",
+      "unknown",
+      "dateless",
+      "extended"
+     ],
+     "reference_source": "config",
+     "latest_available_version": "1.32",
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": [
+     {
+      "resource": "bare",
+      "observed": null,
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     },
+     {
+      "resource": "behind",
+      "observed": "1.31",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-03-01",
+      "end_of_extended_support": "2028-03-01",
+      "days_until_end_of_standard_support": 89,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "dateless",
+      "observed": "1.29",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "edge",
+      "observed": "1.27",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T07:00:00-05:00",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": 60,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "behind"
+     },
+     {
+      "resource": "ended",
+      "observed": "1.26",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2028-01-01T00:00:00",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "extended",
+      "observed": "1.28",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "newest",
+      "observed": "1.32",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": null,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-06-01T00:00:00Z",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": 181,
+      "platform_version": "eks.12",
+      "cluster_status": "ACTIVE",
+      "status": "current"
+     },
+     {
+      "resource": "soon",
+      "observed": "1.30",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": "STANDARD_SUPPORT",
+      "end_of_standard_support": "2027-01-30T20:59:00+09:00",
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": 59,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "unknown",
+      "observed": "1.99",
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "past_threshold"
+     },
+     {
+      "resource": "zeta",
+      "observed": null,
+      "latest_available": "1.32",
+      "available_since": "2026-10-01",
+      "days_behind": 61,
+      "reference_source": "config",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "support_status": null,
+      "end_of_standard_support": null,
+      "end_of_extended_support": null,
+      "days_until_end_of_standard_support": null,
+      "platform_version": null,
+      "cluster_status": null,
+      "status": "unavailable"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws eks describe-cluster (zeta) failed"
+  },
+  "requests": [
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "bare"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "behind"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "dateless"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "edge"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "ended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "extended"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "newest"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "soon"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "unknown"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster",
+    "us-gov-west-1",
+    {
+     "name": "zeta"
+    }
+   ],
+   [
+    "eks",
+    "describe_cluster_versions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "eks",
+    "list_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_eks_cluster_version_support_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "reference_source": "none",
+     "support_calendar_versions": 0,
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "eks:ListClusters",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "eks:DescribeClusterVersions",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "summary": {
+     "clusters": 0,
+     "min_days_before_end_of_standard_support": 60,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "clusters_past_threshold": [],
+     "reference_source": "none",
+     "latest_available_version": null,
+     "reference_retrieved_at": "2026-12-01T12:00:00Z"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "2 AWS API failure(s); first: aws eks list-clusters failed; aws eks describe-cluster-versions failed and no support_calendar is configured"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

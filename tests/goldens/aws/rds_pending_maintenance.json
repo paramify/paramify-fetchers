@@ -1,0 +1,2838 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 0,
+     "max_minor_versions_behind": 1,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "resources_past_threshold": [],
+     "no_auto_upgrade_target": [],
+     "pending_actions": 0,
+     "resources_with_pending_actions": [],
+     "forced_apply_in_the_past": [],
+     "excluded": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 12,
+     "max_minor_versions_behind": 1,
+     "current": 2,
+     "behind": 1,
+     "past_threshold": 5,
+     "unavailable": 4,
+     "resources_past_threshold": [
+      "z-stale",
+      "two",
+      "also-stale",
+      "member",
+      "c-1"
+     ],
+     "no_auto_upgrade_target": [
+      "z-stale",
+      "also-stale",
+      "member",
+      "c-1"
+     ],
+     "pending_actions": 5,
+     "resources_with_pending_actions": [
+      "z-stale",
+      "newest",
+      "c-1"
+     ],
+     "forced_apply_in_the_past": [
+      "z-stale"
+     ],
+     "excluded": []
+    },
+    "results": [
+     {
+      "resource": "z-stale",
+      "identifier": "z-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "system-update",
+        "description": "OS",
+        "auto_applied_after": "2026-11-01T00:00:00+00:00",
+        "forced_apply": "2026-11-15T00:00:00+00:00",
+        "current_apply": "2026-11-02T00:00:00+00:00",
+        "opt_in_status": "",
+        "forced_apply_in_the_past": true
+       },
+       {
+        "action": "db-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T12:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": "next-maintenance",
+        "forced_apply_in_the_past": false
+       },
+       {
+        "action": "ca-certificate-rotation",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T11:59:59.500000+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": true
+       }
+      ],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "near",
+      "identifier": "near",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.3",
+      "latest_available": "16.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 1,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "two",
+      "identifier": "two",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.2",
+      "latest_available": "16.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 2,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "newest",
+      "identifier": "newest",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.4",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": null,
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": null,
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "last-minor",
+      "identifier": "last-minor",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "15.9",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "odd",
+      "identifier": "odd",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "custom-oracle-ee",
+      "observed": "19.x",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "also-stale",
+      "identifier": "also-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "bare",
+      "identifier": "bare",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "no-version",
+      "identifier": "no-version",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "member",
+      "identifier": "member",
+      "kind": "instance",
+      "cluster_identifier": "c-1",
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "c-1",
+      "identifier": "c-1",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "os-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2027-01-01T00:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "c-bare",
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "aurora-mysql",
+     "EngineVersion": "8.0.mysql_aurora.3.05.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "custom-oracle-ee",
+     "EngineVersion": "19.x"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "15.9"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.3"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.4"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "allowance_of_three": {
+  "exit": 0,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 12,
+     "max_minor_versions_behind": 3,
+     "current": 2,
+     "behind": 6,
+     "past_threshold": 0,
+     "unavailable": 4,
+     "resources_past_threshold": [],
+     "no_auto_upgrade_target": [
+      "z-stale",
+      "also-stale",
+      "member",
+      "c-1"
+     ],
+     "pending_actions": 5,
+     "resources_with_pending_actions": [
+      "z-stale",
+      "newest",
+      "c-1"
+     ],
+     "forced_apply_in_the_past": [
+      "z-stale"
+     ],
+     "excluded": []
+    },
+    "results": [
+     {
+      "resource": "z-stale",
+      "identifier": "z-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "system-update",
+        "description": "OS",
+        "auto_applied_after": "2026-11-01T00:00:00+00:00",
+        "forced_apply": "2026-11-15T00:00:00+00:00",
+        "current_apply": "2026-11-02T00:00:00+00:00",
+        "opt_in_status": "",
+        "forced_apply_in_the_past": true
+       },
+       {
+        "action": "db-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T12:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": "next-maintenance",
+        "forced_apply_in_the_past": false
+       },
+       {
+        "action": "ca-certificate-rotation",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T11:59:59.500000+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": true
+       }
+      ],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "near",
+      "identifier": "near",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.3",
+      "latest_available": "16.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 1,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "two",
+      "identifier": "two",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.2",
+      "latest_available": "16.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 2,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "newest",
+      "identifier": "newest",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.4",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": null,
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": null,
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "last-minor",
+      "identifier": "last-minor",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "15.9",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "odd",
+      "identifier": "odd",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "custom-oracle-ee",
+      "observed": "19.x",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "also-stale",
+      "identifier": "also-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "bare",
+      "identifier": "bare",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "no-version",
+      "identifier": "no-version",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "member",
+      "identifier": "member",
+      "kind": "instance",
+      "cluster_identifier": "c-1",
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "c-1",
+      "identifier": "c-1",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "os-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2027-01-01T00:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "c-bare",
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "aurora-mysql",
+     "EngineVersion": "8.0.mysql_aurora.3.05.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "custom-oracle-ee",
+     "EngineVersion": "19.x"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "15.9"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.3"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.4"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "allowance_of_zero": {
+  "exit": 0,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 12,
+     "max_minor_versions_behind": 0,
+     "current": 2,
+     "behind": 0,
+     "past_threshold": 6,
+     "unavailable": 4,
+     "resources_past_threshold": [
+      "z-stale",
+      "near",
+      "two",
+      "also-stale",
+      "member",
+      "c-1"
+     ],
+     "no_auto_upgrade_target": [
+      "z-stale",
+      "also-stale",
+      "member",
+      "c-1"
+     ],
+     "pending_actions": 5,
+     "resources_with_pending_actions": [
+      "z-stale",
+      "newest",
+      "c-1"
+     ],
+     "forced_apply_in_the_past": [
+      "z-stale"
+     ],
+     "excluded": []
+    },
+    "results": [
+     {
+      "resource": "z-stale",
+      "identifier": "z-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "system-update",
+        "description": "OS",
+        "auto_applied_after": "2026-11-01T00:00:00+00:00",
+        "forced_apply": "2026-11-15T00:00:00+00:00",
+        "current_apply": "2026-11-02T00:00:00+00:00",
+        "opt_in_status": "",
+        "forced_apply_in_the_past": true
+       },
+       {
+        "action": "db-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T12:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": "next-maintenance",
+        "forced_apply_in_the_past": false
+       },
+       {
+        "action": "ca-certificate-rotation",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T11:59:59.500000+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": true
+       }
+      ],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "near",
+      "identifier": "near",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.3",
+      "latest_available": "16.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 1,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "two",
+      "identifier": "two",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.2",
+      "latest_available": "16.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 2,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "newest",
+      "identifier": "newest",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.4",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": null,
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": null,
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "last-minor",
+      "identifier": "last-minor",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "15.9",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "odd",
+      "identifier": "odd",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "custom-oracle-ee",
+      "observed": "19.x",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "also-stale",
+      "identifier": "also-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "bare",
+      "identifier": "bare",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "no-version",
+      "identifier": "no-version",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "member",
+      "identifier": "member",
+      "kind": "instance",
+      "cluster_identifier": "c-1",
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "c-1",
+      "identifier": "c-1",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "os-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2027-01-01T00:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "c-bare",
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "aurora-mysql",
+     "EngineVersion": "8.0.mysql_aurora.3.05.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "custom-oracle-ee",
+     "EngineVersion": "19.x"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "15.9"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.3"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.4"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_allowance_is_the_default": {
+  "exit": 0,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 12,
+     "max_minor_versions_behind": 1,
+     "current": 2,
+     "behind": 1,
+     "past_threshold": 5,
+     "unavailable": 4,
+     "resources_past_threshold": [
+      "z-stale",
+      "two",
+      "also-stale",
+      "member",
+      "c-1"
+     ],
+     "no_auto_upgrade_target": [
+      "z-stale",
+      "also-stale",
+      "member",
+      "c-1"
+     ],
+     "pending_actions": 5,
+     "resources_with_pending_actions": [
+      "z-stale",
+      "newest",
+      "c-1"
+     ],
+     "forced_apply_in_the_past": [
+      "z-stale"
+     ],
+     "excluded": []
+    },
+    "results": [
+     {
+      "resource": "z-stale",
+      "identifier": "z-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "system-update",
+        "description": "OS",
+        "auto_applied_after": "2026-11-01T00:00:00+00:00",
+        "forced_apply": "2026-11-15T00:00:00+00:00",
+        "current_apply": "2026-11-02T00:00:00+00:00",
+        "opt_in_status": "",
+        "forced_apply_in_the_past": true
+       },
+       {
+        "action": "db-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T12:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": "next-maintenance",
+        "forced_apply_in_the_past": false
+       },
+       {
+        "action": "ca-certificate-rotation",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T11:59:59.500000+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": true
+       }
+      ],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "near",
+      "identifier": "near",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.3",
+      "latest_available": "16.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 1,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "two",
+      "identifier": "two",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.2",
+      "latest_available": "16.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 2,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "newest",
+      "identifier": "newest",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.4",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": null,
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": null,
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "last-minor",
+      "identifier": "last-minor",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "15.9",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "odd",
+      "identifier": "odd",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "custom-oracle-ee",
+      "observed": "19.x",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "also-stale",
+      "identifier": "also-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "bare",
+      "identifier": "bare",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "no-version",
+      "identifier": "no-version",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "member",
+      "identifier": "member",
+      "kind": "instance",
+      "cluster_identifier": "c-1",
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "c-1",
+      "identifier": "c-1",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "os-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2027-01-01T00:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "c-bare",
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "aurora-mysql",
+     "EngineVersion": "8.0.mysql_aurora.3.05.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "custom-oracle-ee",
+     "EngineVersion": "19.x"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "15.9"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.3"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.4"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "bad_allowance": {
+  "exit": 1,
+  "files": {},
+  "failure": {
+   "code": "bad_config",
+   "error": "RDS_MAX_MINOR_VERSIONS_BEHIND must be a whole number, got '1.5'"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "excluded": {
+  "exit": 0,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 10,
+     "max_minor_versions_behind": 1,
+     "current": 2,
+     "behind": 1,
+     "past_threshold": 3,
+     "unavailable": 4,
+     "resources_past_threshold": [
+      "two",
+      "also-stale",
+      "member"
+     ],
+     "no_auto_upgrade_target": [
+      "also-stale",
+      "member"
+     ],
+     "pending_actions": 1,
+     "resources_with_pending_actions": [
+      "newest"
+     ],
+     "forced_apply_in_the_past": [],
+     "excluded": [
+      "z-stale",
+      "c-1"
+     ]
+    },
+    "results": [
+     {
+      "resource": "z-stale",
+      "identifier": "z-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "system-update",
+        "description": "OS",
+        "auto_applied_after": "2026-11-01T00:00:00+00:00",
+        "forced_apply": "2026-11-15T00:00:00+00:00",
+        "current_apply": "2026-11-02T00:00:00+00:00",
+        "opt_in_status": "",
+        "forced_apply_in_the_past": true
+       },
+       {
+        "action": "db-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T12:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": "next-maintenance",
+        "forced_apply_in_the_past": false
+       },
+       {
+        "action": "ca-certificate-rotation",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2026-12-01T11:59:59.500000+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": true
+       }
+      ],
+      "status": "past_threshold",
+      "excluded": true
+     },
+     {
+      "resource": "near",
+      "identifier": "near",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.3",
+      "latest_available": "16.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 1,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "two",
+      "identifier": "two",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.2",
+      "latest_available": "16.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 2,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "newest",
+      "identifier": "newest",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.4",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": null,
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": null,
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "last-minor",
+      "identifier": "last-minor",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "15.9",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "odd",
+      "identifier": "odd",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "custom-oracle-ee",
+      "observed": "19.x",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "also-stale",
+      "identifier": "also-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": "16.10",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "bare",
+      "identifier": "bare",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "no-version",
+      "identifier": "no-version",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "member",
+      "identifier": "member",
+      "kind": "instance",
+      "cluster_identifier": "c-1",
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "c-1",
+      "identifier": "c-1",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "os-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2027-01-01T00:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "past_threshold",
+      "excluded": true
+     },
+     {
+      "resource": "c-bare",
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "aurora-mysql",
+     "EngineVersion": "8.0.mysql_aurora.3.05.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "custom-oracle-ee",
+     "EngineVersion": "19.x"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "15.9"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.3"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.4"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_resource_listed_twice_in_pending": {
+  "exit": 0,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 1,
+     "max_minor_versions_behind": 1,
+     "current": 0,
+     "behind": 1,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "resources_past_threshold": [],
+     "no_auto_upgrade_target": [],
+     "pending_actions": 1,
+     "resources_with_pending_actions": [
+      "near"
+     ],
+     "forced_apply_in_the_past": [],
+     "excluded": []
+    },
+    "results": [
+     {
+      "resource": "near",
+      "identifier": "near",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.3",
+      "latest_available": "16.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 1,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [
+       {
+        "action": "second",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": null,
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "behind",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.3"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "instances_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBInstances",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBInstances operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "total": 2,
+     "max_minor_versions_behind": 1,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 1,
+     "unavailable": 1,
+     "resources_past_threshold": [
+      "c-1"
+     ],
+     "no_auto_upgrade_target": [
+      "c-1"
+     ],
+     "pending_actions": 1,
+     "resources_with_pending_actions": [
+      "c-1"
+     ],
+     "forced_apply_in_the_past": [],
+     "excluded": []
+    },
+    "results": [
+     {
+      "resource": "c-1",
+      "identifier": "c-1",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": "8.0.mysql_aurora.3.05.rc",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 3,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [
+       {
+        "action": "os-upgrade",
+        "description": null,
+        "auto_applied_after": null,
+        "forced_apply": "2027-01-01T00:00:00+00:00",
+        "current_apply": null,
+        "opt_in_status": null,
+        "forced_apply_in_the_past": false
+       }
+      ],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "c-bare",
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-instances failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "aurora-mysql",
+     "EngineVersion": "8.0.mysql_aurora.3.05.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBClusters",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBClusters operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "total": 1,
+     "max_minor_versions_behind": 1,
+     "current": 0,
+     "behind": 1,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "resources_past_threshold": [],
+     "no_auto_upgrade_target": [],
+     "pending_actions": 0,
+     "resources_with_pending_actions": [],
+     "forced_apply_in_the_past": [],
+     "excluded": []
+    },
+    "results": [
+     {
+      "resource": "near",
+      "identifier": "near",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.3",
+      "latest_available": "16.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 1,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "behind",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.3"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "versions_and_pending_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_pending_maintenance_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBEngineVersions",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeDBEngineVersions operation: example message"
+      },
+      {
+       "operation": "rds:DescribeDBEngineVersions",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeDBEngineVersions operation: example message"
+      },
+      {
+       "operation": "rds:DescribeDBEngineVersions",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeDBEngineVersions operation: example message"
+      },
+      {
+       "operation": "rds:DescribePendingMaintenanceActions",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribePendingMaintenanceActions operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "total": 12,
+     "max_minor_versions_behind": 1,
+     "current": 2,
+     "behind": 1,
+     "past_threshold": 1,
+     "unavailable": 8,
+     "resources_past_threshold": [
+      "two"
+     ],
+     "no_auto_upgrade_target": [],
+     "pending_actions": 0,
+     "resources_with_pending_actions": [],
+     "forced_apply_in_the_past": [],
+     "excluded": []
+    },
+    "results": [
+     {
+      "resource": "z-stale",
+      "identifier": "z-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "near",
+      "identifier": "near",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.3",
+      "latest_available": "16.4",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 1,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "behind",
+      "excluded": false
+     },
+     {
+      "resource": "two",
+      "identifier": "two",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.2",
+      "latest_available": "16.3",
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 2,
+      "auto_upgrade_target_available": true,
+      "pending_actions": [],
+      "status": "past_threshold",
+      "excluded": false
+     },
+     {
+      "resource": "newest",
+      "identifier": "newest",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.4",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "last-minor",
+      "identifier": "last-minor",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "15.9",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": 0,
+      "auto_upgrade_target_available": false,
+      "pending_actions": [],
+      "status": "current",
+      "excluded": false
+     },
+     {
+      "resource": "odd",
+      "identifier": "odd",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "custom-oracle-ee",
+      "observed": "19.x",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "also-stale",
+      "identifier": "also-stale",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": "16.1",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "bare",
+      "identifier": "bare",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "no-version",
+      "identifier": "no-version",
+      "kind": "instance",
+      "cluster_identifier": null,
+      "engine": "postgres",
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "member",
+      "identifier": "member",
+      "kind": "instance",
+      "cluster_identifier": "c-1",
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "c-1",
+      "identifier": "c-1",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": "aurora-mysql",
+      "observed": "8.0.mysql_aurora.3.05.2",
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     },
+     {
+      "resource": "c-bare",
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "cluster_identifier": null,
+      "engine": null,
+      "observed": null,
+      "latest_available": null,
+      "available_since": null,
+      "days_behind": null,
+      "reference_source": "rds:DescribeDBEngineVersions",
+      "reference_retrieved_at": "2026-12-01T12:00:00Z",
+      "minor_versions_behind": null,
+      "auto_upgrade_target_available": null,
+      "pending_actions": [],
+      "status": "unavailable",
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "4 AWS API failure(s); first: aws rds describe-db-engine-versions (aurora-mysql 8.0.mysql_aurora.3.05.2) failed; aws rds describe-db-engine-versions (custom-oracle-ee 19.x) failed; aws rds describe-db-engine-versions (postgres 16.1) failed(+1 more)"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "aurora-mysql",
+     "EngineVersion": "8.0.mysql_aurora.3.05.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "custom-oracle-ee",
+     "EngineVersion": "19.x"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "15.9"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.1"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.2"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.3"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_engine_versions",
+    "us-gov-west-1",
+    {
+     "Engine": "postgres",
+     "EngineVersion": "16.4"
+    }
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_pending_maintenance_actions",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_rds_pending_maintenance_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBInstances",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "rds:DescribeDBClusters",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "rds:DescribePendingMaintenanceActions",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "summary": {
+     "total": 0,
+     "max_minor_versions_behind": 1,
+     "current": 0,
+     "behind": 0,
+     "past_threshold": 0,
+     "unavailable": 0,
+     "resources_past_threshold": [],
+     "no_auto_upgrade_target": [],
+     "pending_actions": 0,
+     "resources_with_pending_actions": [],
+     "forced_apply_in_the_past": [],
+     "excluded": []
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "3 AWS API failure(s); first: aws rds describe-db-instances failed; aws rds describe-db-clusters failed; aws rds describe-pending-maintenance-actions failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

@@ -1,0 +1,954 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_rds_auto_minor_upgrade_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 0,
+     "auto_minor_upgrade_enabled": 0,
+     "missing_auto_minor_upgrade": [],
+     "auto_minor_upgrade_unknown": [],
+     "missing_maintenance_window": [],
+     "excluded": []
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_rds_auto_minor_upgrade_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 9,
+     "auto_minor_upgrade_enabled": 3,
+     "missing_auto_minor_upgrade": [
+      "b-off",
+      "c-off"
+     ],
+     "auto_minor_upgrade_unknown": [
+      "m-silent",
+      "bare",
+      "c-silent",
+      "c-bare"
+     ],
+     "missing_maintenance_window": [
+      "b-off",
+      "m-silent",
+      "bare",
+      "a-on",
+      "c-on",
+      "c-silent",
+      "c-bare"
+     ],
+     "excluded": []
+    },
+    "results": [
+     {
+      "identifier": "z-on",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": "sun:05:00-sun:06:00",
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "b-off",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": false,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "m-silent",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": "c-off",
+      "excluded": false
+     },
+     {
+      "identifier": "bare",
+      "kind": "instance",
+      "engine": null,
+      "engine_version": null,
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "a-on",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-off",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": false,
+      "preferred_maintenance_window": "sun:05:00-sun:06:00",
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-on",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-silent",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "engine": null,
+      "engine_version": null,
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "excluded": {
+  "exit": 0,
+  "files": {
+   "aws_rds_auto_minor_upgrade_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 6,
+     "auto_minor_upgrade_enabled": 2,
+     "missing_auto_minor_upgrade": [
+      "c-off"
+     ],
+     "auto_minor_upgrade_unknown": [
+      "m-silent",
+      "bare",
+      "c-bare"
+     ],
+     "missing_maintenance_window": [
+      "m-silent",
+      "bare",
+      "a-on",
+      "c-bare"
+     ],
+     "excluded": [
+      "b-off",
+      "c-on",
+      "c-silent"
+     ]
+    },
+    "results": [
+     {
+      "identifier": "z-on",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": "sun:05:00-sun:06:00",
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "b-off",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": false,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": true
+     },
+     {
+      "identifier": "m-silent",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": "c-off",
+      "excluded": false
+     },
+     {
+      "identifier": "bare",
+      "kind": "instance",
+      "engine": null,
+      "engine_version": null,
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "a-on",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-off",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": false,
+      "preferred_maintenance_window": "sun:05:00-sun:06:00",
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-on",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": true
+     },
+     {
+      "identifier": "c-silent",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": true
+     },
+     {
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "engine": null,
+      "engine_version": null,
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "only_separators_excluded": {
+  "exit": 0,
+  "files": {
+   "aws_rds_auto_minor_upgrade_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": false,
+     "api_failures": []
+    },
+    "summary": {
+     "total": 9,
+     "auto_minor_upgrade_enabled": 3,
+     "missing_auto_minor_upgrade": [
+      "b-off",
+      "c-off"
+     ],
+     "auto_minor_upgrade_unknown": [
+      "m-silent",
+      "bare",
+      "c-silent",
+      "c-bare"
+     ],
+     "missing_maintenance_window": [
+      "b-off",
+      "m-silent",
+      "bare",
+      "a-on",
+      "c-on",
+      "c-silent",
+      "c-bare"
+     ],
+     "excluded": []
+    },
+    "results": [
+     {
+      "identifier": "z-on",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": "sun:05:00-sun:06:00",
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "b-off",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": false,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "m-silent",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": "c-off",
+      "excluded": false
+     },
+     {
+      "identifier": "bare",
+      "kind": "instance",
+      "engine": null,
+      "engine_version": null,
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "a-on",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-off",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": false,
+      "preferred_maintenance_window": "sun:05:00-sun:06:00",
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-on",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-silent",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "engine": null,
+      "engine_version": null,
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "instances_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_auto_minor_upgrade_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBInstances",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBInstances operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "total": 4,
+     "auto_minor_upgrade_enabled": 1,
+     "missing_auto_minor_upgrade": [
+      "c-off"
+     ],
+     "auto_minor_upgrade_unknown": [
+      "c-silent",
+      "c-bare"
+     ],
+     "missing_maintenance_window": [
+      "c-on",
+      "c-silent",
+      "c-bare"
+     ],
+     "excluded": []
+    },
+    "results": [
+     {
+      "identifier": "c-off",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": false,
+      "preferred_maintenance_window": "sun:05:00-sun:06:00",
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-on",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-silent",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "engine": null,
+      "engine_version": null,
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-instances failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "clusters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_rds_auto_minor_upgrade_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBClusters",
+       "type": "not_authorized",
+       "message": "An error occurred (AccessDenied) when calling the DescribeDBClusters operation: User is not authorized to perform this action"
+      }
+     ]
+    },
+    "summary": {
+     "total": 5,
+     "auto_minor_upgrade_enabled": 2,
+     "missing_auto_minor_upgrade": [
+      "b-off"
+     ],
+     "auto_minor_upgrade_unknown": [
+      "m-silent",
+      "bare"
+     ],
+     "missing_maintenance_window": [
+      "b-off",
+      "m-silent",
+      "bare",
+      "a-on"
+     ],
+     "excluded": []
+    },
+    "results": [
+     {
+      "identifier": "z-on",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": "sun:05:00-sun:06:00",
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "b-off",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": false,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "m-silent",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": "c-off",
+      "excluded": false
+     },
+     {
+      "identifier": "bare",
+      "kind": "instance",
+      "engine": null,
+      "engine_version": null,
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "a-on",
+      "kind": "instance",
+      "engine": "postgres",
+      "engine_version": "16.4",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_throttled": {
+  "exit": 1,
+  "files": {
+   "aws_rds_auto_minor_upgrade_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBInstances",
+       "type": "rate_limited",
+       "message": "An error occurred (Throttling) when calling the DescribeDBInstances operation: example message"
+      }
+     ]
+    },
+    "summary": {
+     "total": 4,
+     "auto_minor_upgrade_enabled": 1,
+     "missing_auto_minor_upgrade": [
+      "c-off"
+     ],
+     "auto_minor_upgrade_unknown": [
+      "c-silent",
+      "c-bare"
+     ],
+     "missing_maintenance_window": [
+      "c-on",
+      "c-silent",
+      "c-bare"
+     ],
+     "excluded": []
+    },
+    "results": [
+     {
+      "identifier": "c-off",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": false,
+      "preferred_maintenance_window": "sun:05:00-sun:06:00",
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-on",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": true,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-silent",
+      "kind": "cluster",
+      "engine": "aurora-postgresql",
+      "engine_version": "15.5",
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     },
+     {
+      "identifier": "c-bare",
+      "kind": "cluster",
+      "engine": null,
+      "engine_version": null,
+      "auto_minor_version_upgrade": null,
+      "preferred_maintenance_window": null,
+      "cluster_identifier": null,
+      "excluded": false
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws rds describe-db-instances failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "nothing_works": {
+  "exit": 1,
+  "files": {
+   "aws_rds_auto_minor_upgrade_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "sts:GetCallerIdentity",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the GetCallerIdentity operation: example message"
+      },
+      {
+       "operation": "rds:DescribeDBInstances",
+       "type": "auth_failed",
+       "message": "An error occurred (ExpiredToken) when calling the DescribeDBInstances operation: example message"
+      },
+      {
+       "operation": "rds:DescribeDBClusters",
+       "type": "target_unreachable",
+       "message": "Could not connect to the endpoint URL: \"https://rds.us-gov-west-1.amazonaws.com\""
+      }
+     ]
+    },
+    "summary": {
+     "total": 0,
+     "auto_minor_upgrade_enabled": 0,
+     "missing_auto_minor_upgrade": [],
+     "auto_minor_upgrade_unknown": [],
+     "missing_maintenance_window": [],
+     "excluded": []
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "3 AWS API failure(s); first: aws sts get-caller-identity failed; aws rds describe-db-instances failed; aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "rds",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "rds",
+    "describe_db_instances",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_region": {
+  "exit": 1,
+  "files": {
+   "aws_rds_auto_minor_upgrade_ambient.json": {
+    "metadata": {
+     "profile": "",
+     "region": "",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run",
+     "partial_failure": true,
+     "api_failures": [
+      {
+       "operation": "rds:DescribeDBInstances",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      },
+      {
+       "operation": "rds:DescribeDBClusters",
+       "type": "partial_failure",
+       "message": "You must specify a region."
+      }
+     ]
+    },
+    "summary": {
+     "total": 0,
+     "auto_minor_upgrade_enabled": 0,
+     "missing_auto_minor_upgrade": [],
+     "auto_minor_upgrade_unknown": [],
+     "missing_maintenance_window": [],
+     "excluded": []
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "partial_failure",
+   "error": "2 AWS API failure(s); first: aws rds describe-db-instances failed; aws rds describe-db-clusters failed"
+  },
+  "requests": [
+   [
+    "sts",
+    "get_caller_identity",
+    "aws-global",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
