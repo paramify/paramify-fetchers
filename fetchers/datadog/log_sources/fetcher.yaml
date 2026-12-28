@@ -1,0 +1,114 @@
+name: datadog_log_sources
+version: 0.1.0
+description: Lists the integrations installed in a Datadog organization and every log source it indexed in a time window, with log counts and when each source last sent.
+category: datadog
+
+supports_targets: false
+
+config_schema:
+  lookback_days:
+    type: integer
+    required: false
+    default: 7
+    env: DATADOG_LOG_SOURCES_LOOKBACK_DAYS
+    description: >
+      How many days of logs to count, from 1 to 90. A source that sent nothing in
+      this time is not listed. An index that keeps logs for fewer days is counted
+      only for the days it keeps, and is named in indexes_not_fully_counted.
+  quiet_hours:
+    type: integer
+    required: false
+    default: 24
+    env: DATADOG_LOG_SOURCES_QUIET_HOURS
+    description: >
+      A source whose last log is at least this many hours old is listed in
+      quiet_sources. It must be shorter than the lookback window.
+  expected_sources:
+    type: string
+    required: false
+    env: DATADOG_EXPECTED_LOG_SOURCES
+    description: >
+      Log source names that should be sending, comma- or space-separated, as
+      Datadog shows them in the source facet (nginx, cloudtrail). Any that sent
+      nothing in the window are listed in expected_sources_missing. Not set, no
+      source is expected and nothing is judged missing.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: datadog_log_sources.json
+
+secrets:
+- name: api_key
+  env: DATADOG_API_KEY
+  description: >-
+    Datadog API key, which identifies the organization (Organization Settings → API
+    Keys).
+- name: app_key
+  env: DATADOG_APP_KEY
+  description: >-
+    Datadog application key of a service account with the Datadog Read Only role
+    and integrations_read (Organization Settings → Service Accounts → the account →
+    New Key).
+- name: base_url
+  env: DATADOG_BASE_URL
+  required: false
+  description: >-
+    Datadog API base URL. Defaults to https://api.ddog-gov.com (Datadog for Government);
+    set https://api.datadoghq.com for commercial US1, or your site's API host.
+
+ksis:
+  - KSI-MLA-LET
+  - KSI-MLA-OSM
+
+evidence_set:
+  reference_id: EVD-DD-LOG-SOURCES
+  name: Datadog Log Sources
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/log_sources/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — paging and retries; a failed or partial read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_records.py — reads records one by one; one that can't be read fails the run and the others stay
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The Datadog Read Only role (logs_read_data, logs_read_index_data and logs_read_config) plus integrations_read, which that role doesn't include. Datadog names no permission for the integrations list. The account must not be limited by a log restriction query: Datadog leaves out the logs it may not read without saying so.
+
+    Commands Executed:
+    - GET /api/v2/integrations — which integrations are installed, and which of those Datadog labels as able to collect logs
+    - POST /api/v2/logs/analytics/aggregate — how many logs each source sent in the window, in total and by hour
+    - GET /api/v1/logs/config/indexes — how long each index keeps logs, to tell whether the counts cover the whole window
+
+    Output: datadog_log_sources.json — each log source with its log count, the last hour it sent a log and whether it has gone quiet, each installed integration, and each index with how much of the window was counted. No log content is read or kept. The counts are of logs in the indexes' Standard Tier: logs an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted. A count fails the run, and its figures are null, if Datadog didn't finish it or if its pages overlap. If the hourly counts don't add up to the total, or are not an hour apart (which is also how hours without a log look if Datadog leaves them out), the totals stand and when a source last sent a log is null. One source, integration or index that can't be read also fails the run: the others are kept, and the figures that need it are null.
+
+    Summary fields:
+
+    Are logs reaching Datadog?
+    - log_management_state — Whether the window holds any indexed log: logs_in_window (at least one; quiet_sources says which sources have stopped since), or no_logs_in_window when this account read none, which is normal for an organization that doesn't use Log Management and shows no log coverage; null if the logs could not be counted
+    - window_start — Time the window starts, in UTC: lookback_days before its end, moved up to the next whole hour
+    - window_end — Time the window ends, in UTC
+    - total_log_events — Number of indexed logs in the window; null if the logs could not be counted in full
+    - total_sources — Number of sources that sent at least one indexed log in the window; null if the logs could not be counted in full
+    - log_events_without_source — Number of indexed logs that name no source; null if the logs could not be counted in full
+
+    Has any source gone quiet or missing?
+    - quiet_after_hours — Hours without a log after which a source counts as quiet (the quiet_hours setting)
+    - quiet_sources — List of sources that sent logs in the window but none in the last quiet_after_hours hours; null if no source was found, the logs could not be counted in full, or it isn't known when each source last sent one
+    - expected_sources — List of the sources named in the expected_sources setting; empty when it is not set
+    - expected_sources_missing — List of expected sources that sent no indexed log in the window; null if none are configured or the logs could not be counted in full
+
+    Which integrations are installed?
+    - integrations_listed — Number of integrations in Datadog's catalog, installed or not; null if the catalog could not be read
+    - integrations_installed — Number of integrations installed in this organization; null if the catalog could not be read
+    - installed_integrations_able_to_collect_logs — Number of installed integrations that Datadog's catalog labels as able to collect logs, which doesn't show that log collection is turned on; null if the catalog could not be read or an installed one came without its labels
+
+    Do the counts cover every index for the whole window?
+    - total_indexes — Number of log indexes; null if the indexes could not be read
+    - indexes_rate_limited — List of indexes that reached their daily quota, so Datadog is not indexing more logs into them until it resets; null if the indexes could not be read or one doesn't say
+    - indexes_not_fully_counted — List of indexes whose logs are not all in the counts, because they keep logs in the Standard Tier for less than the window or not at all, or don't say how long; null if the indexes could not be read
