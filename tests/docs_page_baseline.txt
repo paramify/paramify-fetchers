@@ -6,7 +6,6 @@ datadog
 istio
 keycloak
 knowbe4
-kubernetes
 loki
 paramify
 rippling
