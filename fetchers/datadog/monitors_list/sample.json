@@ -40,7 +40,7 @@
       "fields": {
         "id": 86,
         "scope": 86,
-        "end": 0
+        "end": 86
       }
     },
     {
@@ -52,7 +52,7 @@
         "monitor_tags": 1,
         "scope": 4,
         "start": 4,
-        "end": 0,
+        "end": 4,
         "created": 4,
         "modified": 4
       }
@@ -68,6 +68,7 @@
         "recipients": 1,
         "conditional_recipients": 0,
         "dynamic_recipients": 0,
+        "names_a_recipient": 1,
         "created": 0,
         "modified": 0
       }
@@ -131,7 +132,7 @@
           {
             "id": "dt-0",
             "scope": "*",
-            "end": null
+            "end": "no_end"
           }
         ],
         "alert_target": "message",
@@ -148,7 +149,7 @@
         ],
         "scope": "*",
         "start": "2026-12-01T00:00:00Z",
-        "end": null,
+        "end": "no_end",
         "created": "2026-12-01T00:00:00+00:00",
         "modified": "2026-12-01T00:00:00+00:00"
       }
@@ -166,6 +167,7 @@
         ],
         "conditional_recipients": [],
         "dynamic_recipients": null,
+        "names_a_recipient": true,
         "created": null,
         "modified": null
       }
@@ -215,6 +217,7 @@
         "message": 200,
         "notification_rule": 16,
         "possible_rule": 0,
+        "escalation_only": 0,
         "none": 34
       },
       "monitors_without_alert_target": [
@@ -235,6 +238,6 @@
       "partial_failure": false,
       "api_failures": []
     },
-    "retrieved_at": "2026-12-28T18:19:40Z"
+    "retrieved_at": "2026-12-28T18:56:09Z"
   }
 }
