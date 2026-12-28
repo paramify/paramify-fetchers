@@ -25,6 +25,7 @@ from datadog_paging import (  # noqa: E402
     walk,
     with_paging_status,
 )
+from datadog_records import OddRecord, in_shape, read_each, switch, text, texts  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_log_sources")
@@ -35,6 +36,7 @@ INDEXES_PATH = "/api/v1/logs/config/indexes"
 
 MAX_SOURCES = 1000  # Datadog: "at most 1000 results can be paged"
 NO_SOURCE = "(no source)"
+COUNT_READ = "Datadog count logs by source"
 LOG_COLLECTION_CATEGORY = "Category::Log Collection"
 HOUR = timedelta(hours=1)
 
@@ -57,41 +59,45 @@ def iso(moment: datetime) -> str:
 
 
 def parse_time(value: Any) -> datetime:
-    moment = datetime.fromisoformat(value) if isinstance(value, str) else None
-    if moment is None:
-        raise ValueError(f"an hourly count has no time: {value!r}")
+    try:
+        moment = datetime.fromisoformat(value)
+    except (TypeError, ValueError) as e:
+        raise OddRecord("an hourly count has no time that can be read") from e
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
 def read_bucket(bucket: Dict[str, Any]) -> Dict[str, Any]:
-    """One source's count and the start of the last hour that has a log."""
-    source = (bucket.get("by") or {}).get("source")
+    """One source's count, the hours that have a log, and the steps between its hourly counts."""
+    source = text((bucket.get("by") or {}).get("source"))
     computes = list((bucket.get("computes") or {}).values())
     total = next((v for v in computes if isinstance(v, (int, float)) and not isinstance(v, bool)), None)
     series = next((v for v in computes if isinstance(v, list)), None)
     if not source or total is None or series is None:
-        raise ValueError("a source came back without its name, its count or its hourly counts")
-    hours = [parse_time(point.get("time")) for point in series if point.get("value")]
-    if total and not hours:
-        raise ValueError(f"source {source} has a count and no hourly counts")
-    return {"source": str(source), "log_events": int(total), "hours": hours}
+        raise OddRecord("a source came back without its name, its count or its hourly counts")
+    points = sorted((parse_time(point.get("time")), point.get("value") or 0) for point in series)
+    if sum(value for _, value in points) != total:
+        raise OddRecord("a source's hourly counts don't add up to its total")
+    times = [moment for moment, _ in points]
+    return {"source": source, "log_events": int(total), "hours": [moment for moment, value in points if value],
+            "steps": {later - earlier for earlier, later in zip(times, times[1:])}}
 
 
 def buckets_in(payload: Any) -> List[Dict[str, Any]]:
-    """The page's buckets. A timed-out query or one with warnings holds partial counts, so it is a failed page."""
+    """The page's buckets. A query that didn't finish, or came with a warning, holds partial counts: a failed page."""
     body = payload if isinstance(payload, dict) else {}
     meta = body.get("meta") or {}
-    if meta.get("status") == "timeout":
-        raise ValueError("the query timed out in Datadog, so its counts are partial")
+    if meta.get("status") != "done":
+        raise ValueError("the query timed out in Datadog, so its counts are partial" if meta.get("status") == "timeout"
+                         else "Datadog didn't say that the query finished, so its counts may be partial")
     warnings = [str(w.get("title") or w.get("code")) for w in meta.get("warnings") or []]
     if warnings:
         raise ValueError("Datadog warned that the counts may be partial: " + "; ".join(warnings))
     return records_at(body.get("data"), "buckets")
 
 
-def fetch_sources(base_url: str, headers: Dict[str, str], start: datetime, end: datetime) -> PagedRecords:
+def fetch_sources(base_url: str, headers: Dict[str, str], start: datetime, end: datetime,
+                  odd: List[Dict[str, Any]]) -> PagedRecords:
     """Every source with an indexed log in the window. Raises PagingError if the first page fails."""
-    operation = "Datadog count logs by source"
     query: Dict[str, Any] = {
         "filter": {"query": "*", "from": iso(start), "to": iso(end), "indexes": ["*"], "storage_tier": "indexes"},
         "compute": [{"aggregation": "count", "type": "total"},
@@ -100,19 +106,31 @@ def fetch_sources(base_url: str, headers: Dict[str, str], start: datetime, end: 
     }
     seen: Set[str] = set()
 
+    def read_page(payload: Any) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        rows = read_each(COUNT_READ, buckets_in(payload), read_bucket, odd)
+        page = [r for r in rows if r is not None]
+        after = ((payload.get("meta") or {}).get("page") or {}).get("after")
+        if after and not rows:
+            raise ValueError("an empty page still offers a next one, so sources may be missing")
+        for record in page:
+            if record["source"] in seen:
+                raise ValueError("a source came back twice, so the pages overlap and its count is split or repeated")
+            seen.add(record["source"])
+        return page, after or None
+
     def fetch(cursor: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
         body = {**query, "page": {"cursor": cursor}} if cursor else query
-        payload = request_json("POST", f"{base_url}{AGGREGATE_PATH}", headers, body=body)
-        new = [r for r in map(read_bucket, buckets_in(payload)) if r["source"] not in seen]
-        seen.update(r["source"] for r in new)
-        after = ((payload.get("meta") or {}).get("page") or {}).get("after")
-        return new, (after if after and new else None)
+        return in_shape(read_page, request_json("POST", f"{base_url}{AGGREGATE_PATH}", headers, body=body))
 
-    sources = walk(operation, fetch, "", lambda cursor: "a later page" if cursor else "the first page")
-    if sources.error is None and len(sources) >= MAX_SOURCES:
-        sources.error = PagingError(
-            operation, "the source limit", 1, list(sources),
-            RuntimeError(f"Datadog lists at most {MAX_SOURCES} sources, so there may be more"))
+    sources = walk(COUNT_READ, fetch, "", lambda cursor: "a later page" if cursor else "the first page")
+    steps = set().union(*(s["steps"] for s in sources))
+    problem = None
+    if len(sources) >= MAX_SOURCES:
+        problem = f"Datadog lists at most {MAX_SOURCES} sources, so there may be more"
+    elif steps and (min(steps) != HOUR or any(step % HOUR for step in steps)):
+        problem = "the counts are not one hour apart, so the last hour a source sent a log can't be told"
+    if sources.error is None and problem:
+        sources.error = PagingError(COUNT_READ, "the whole list", 1, list(sources), RuntimeError(problem))
     return sources
 
 
@@ -129,21 +147,20 @@ def source_record(raw: Dict[str, Any], end: datetime, quiet_hours: int) -> Dict[
     }
 
 
-def read_integrations(payload: Any) -> Tuple[int, List[Dict[str, Any]]]:
-    """How many integrations Datadog lists, and the installed ones."""
+def integration_record(item: Dict[str, Any]) -> Dict[str, Any]:
+    attrs = item.get("attributes") or {}
+    if not isinstance(attrs.get("installed"), bool):
+        raise OddRecord("an integration doesn't say whether it is installed")
+    categories = texts(attrs.get("categories"))
+    return {"id": item.get("id"), "name": attrs.get("title"), "installed": attrs["installed"],
+            "able_to_collect_logs": None if categories is None else LOG_COLLECTION_CATEGORY in categories}
+
+
+def catalog_records(payload: Any) -> List[Dict[str, Any]]:
     listed = records_at(payload, "data")
     if not listed:  # the catalog lists every integration Datadog offers, installed or not
         raise ValueError("the integrations catalog came back empty")
-    installed = []
-    for item in listed:
-        attrs = item.get("attributes") or {}
-        if not isinstance(attrs.get("installed"), bool):
-            raise ValueError(f"integration {item.get('id')} doesn't say whether it is installed")
-        if attrs["installed"]:
-            categories = attrs.get("categories") or []
-            installed.append({"id": item.get("id"), "name": attrs.get("title"),
-                              "collects_logs": LOG_COLLECTION_CATEGORY in categories})
-    return len(listed), installed
+    return listed
 
 
 def index_record(index: Dict[str, Any], lookback_days: int) -> Dict[str, Any]:
@@ -157,7 +174,7 @@ def index_record(index: Dict[str, Any], lookback_days: int) -> Dict[str, Any]:
         "name": index.get("name"),
         "standard_retention_days": standard,
         "counted": counted,
-        "is_rate_limited": index.get("is_rate_limited"),
+        "is_rate_limited": switch(index.get("is_rate_limited")),
     }
 
 
@@ -184,34 +201,49 @@ def get_log_sources() -> Dict[str, Any]:
     expected = name_list(os.environ.get("DATADOG_EXPECTED_LOG_SOURCES"))
     end = datetime.now(timezone.utc).replace(microsecond=0)
     start = end - timedelta(days=lookback_days)
+    # Up to the next whole hour, so the hourly counts line up whether Datadog counts from the window's start or by the clock.
+    start += timedelta(seconds=-(start.minute * 60 + start.second) % 3600)
 
     failed: List[PagingError] = []
+    odd: List[Dict[str, Any]] = []
 
-    def single(operation: str, path: str, read: Callable[[Any], Any]) -> Any:
+    def single(operation: str, path: str, listed_in: Callable[[Any], List[Dict[str, Any]]],
+               read: Callable[[Dict[str, Any]], Dict[str, Any]]) -> Tuple[Optional[List[Dict[str, Any]]], bool]:
+        """The records of one read, and whether that is all of them. None when there is nothing to show."""
         try:
-            return read(request_json("GET", f"{base_url}{path}", headers))
+            items = listed_in(request_json("GET", f"{base_url}{path}", headers))
         except (requests.exceptions.RequestException, ValueError) as e:
             failed.append(PagingError(operation, "single request", 0, [], e))
-            return None
+            return None, False
+        records = [r for r in read_each(operation, items, read, odd) if r is not None]
+        whole = len(records) == len(items)
+        return (records if whole else records or None), whole
 
-    catalog = single("Datadog list integrations", INTEGRATIONS_PATH, read_integrations)
-    raw_indexes = single("Datadog list log indexes", INDEXES_PATH, lambda body: records_at(body, "indexes"))
+    catalog, catalog_whole = single("Datadog list integrations", INTEGRATIONS_PATH, catalog_records, integration_record)
+    indexes, indexes_whole = single("Datadog list log indexes", INDEXES_PATH, lambda body: records_at(body, "indexes"),
+                                    lambda index: index_record(index, lookback_days))
     raw_sources: Optional[PagedRecords] = None
+    odd_sources: List[Dict[str, Any]] = []
     try:
-        raw_sources = fetch_sources(base_url, headers, start, end)
+        raw_sources = fetch_sources(base_url, headers, start, end, odd_sources)
     except PagingError as e:
         failed.append(e)
 
+    installed = None if catalog is None else [
+        {k: v for k, v in i.items() if k != "installed"} for i in catalog if i["installed"]]
     sources = None if raw_sources is None else [source_record(r, end, quiet_hours) for r in raw_sources]
-    indexes = None if raw_indexes is None else [index_record(i, lookback_days) for i in raw_indexes]
-    listed, installed = catalog or (None, None)
-    known = sources if raw_sources is not None and raw_sources.error is None else None
+    counted = raw_sources is not None and raw_sources.error is None and not odd_sources
+    known = sources if counted else None
     total_events = None if known is None else sum(s["log_events"] for s in known)
     named = None if known is None else [s for s in known if s["source"] != NO_SOURCE]
+    all_installed = installed if catalog_whole else None
+    all_indexes = indexes if indexes_whole else None
+    abilities = [i["able_to_collect_logs"] for i in all_installed or []]
+    limits = [i["is_rate_limited"] for i in all_indexes or []]
 
     summary: Dict[str, Any] = {
         "log_management_state": (None if total_events is None
-                                 else "receiving_logs" if total_events else "no_logs_in_window"),
+                                 else "logs_in_window" if total_events else "no_logs_in_window"),
         "window_start": iso(start),
         "window_end": iso(end),
         "total_log_events": total_events,
@@ -224,14 +256,15 @@ def get_log_sources() -> Dict[str, Any]:
         "expected_sources_missing": (
             None if named is None or not expected
             else [n for n in expected if n.casefold() not in {s["source"].casefold() for s in named}]),
-        "integrations_listed": listed,
-        "integrations_installed": None if installed is None else len(installed),
-        "installed_integrations_collecting_logs": (
-            None if installed is None else sum(1 for i in installed if i["collects_logs"])),
-        "total_indexes": None if indexes is None else len(indexes),
-        "indexes_rate_limited": None if indexes is None else [i["name"] for i in indexes if i["is_rate_limited"]],
+        "integrations_listed": len(catalog) if catalog and catalog_whole else None,
+        "integrations_installed": None if all_installed is None else len(all_installed),
+        "installed_integrations_able_to_collect_logs": (
+            None if all_installed is None or None in abilities else sum(abilities)),
+        "total_indexes": None if all_indexes is None else len(all_indexes),
+        "indexes_rate_limited": (
+            None if all_indexes is None or None in limits else [i["name"] for i in all_indexes if i["is_rate_limited"]]),
         "indexes_not_fully_counted": (
-            None if indexes is None else [i["name"] for i in indexes if i["counted"] != "full_window"]),
+            None if all_indexes is None else [i["name"] for i in all_indexes if i["counted"] != "full_window"]),
     }
     result = with_paging_status(
         {
@@ -246,7 +279,7 @@ def get_log_sources() -> Dict[str, Any]:
         },
         raw_sources or [],
         keep_summary=tuple(summary),  # a figure that depends on a failed read is already null
-        other_failures=[e.api_failure() for e in failed],
+        other_failures=[*(e.api_failure() for e in failed), *odd_sources, *odd],
     )
     if len(failed) == 3:
         result.update(status="error", error_code=failed[-1].code or failed[0].code)

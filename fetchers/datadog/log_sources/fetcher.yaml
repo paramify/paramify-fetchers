@@ -73,6 +73,7 @@ evidence_set:
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — paging and retries; a failed or partial read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_records.py — reads records one by one; one that can't be read fails the run and the others stay
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
@@ -80,17 +81,17 @@ evidence_set:
     Access: The Datadog Read Only role (logs_read_data, logs_read_index_data and logs_read_config) plus integrations_read, which that role doesn't include. Datadog names no permission for the integrations list. The account must not be limited by a log restriction query: Datadog leaves out the logs it may not read without saying so.
 
     Commands Executed:
-    - GET /api/v2/integrations — which integrations are installed, and which of those Datadog labels as collecting logs
+    - GET /api/v2/integrations — which integrations are installed, and which of those Datadog labels as able to collect logs
     - POST /api/v2/logs/analytics/aggregate — how many logs each source sent in the window, in total and by hour
     - GET /api/v1/logs/config/indexes — how long each index keeps logs, to tell whether the counts cover the whole window
 
-    Output: datadog_log_sources.json — each log source with its log count, the last hour it sent a log and whether it has gone quiet, each installed integration, and each index with how much of the window was counted. No log content is read or kept. The counts are of logs in the indexes' Standard Tier: logs an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted.
+    Output: datadog_log_sources.json — each log source with its log count, the last hour it sent a log and whether it has gone quiet, each installed integration, and each index with how much of the window was counted. No log content is read or kept. The counts are of logs in the indexes' Standard Tier: logs an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted. A count fails the run, and its figures are null, if Datadog didn't finish it, if its pages overlap, or if its hourly counts don't add up or are not an hour apart. One source, integration or index that can't be read also fails the run: the others are kept, and the figures that need it are null.
 
     Summary fields:
 
     Are logs reaching Datadog?
-    - log_management_state — Whether logs arrived in the window: receiving_logs, or no_logs_in_window when this account read none, which is normal for an organization that doesn't use Log Management and shows no log coverage; null if the logs could not be counted
-    - window_start — Time the window starts, in UTC
+    - log_management_state — Whether the window holds any indexed log: logs_in_window (at least one; quiet_sources says which sources have stopped since), or no_logs_in_window when this account read none, which is normal for an organization that doesn't use Log Management and shows no log coverage; null if the logs could not be counted
+    - window_start — Time the window starts, in UTC: lookback_days before its end, moved up to the next whole hour
     - window_end — Time the window ends, in UTC
     - total_log_events — Number of indexed logs in the window; null if the logs could not be counted in full
     - total_sources — Number of sources that sent at least one indexed log in the window; null if the logs could not be counted in full
@@ -105,9 +106,9 @@ evidence_set:
     Which integrations are installed?
     - integrations_listed — Number of integrations in Datadog's catalog, installed or not; null if the catalog could not be read
     - integrations_installed — Number of integrations installed in this organization; null if the catalog could not be read
-    - installed_integrations_collecting_logs — Number of installed integrations that Datadog's catalog labels as able to collect logs, which doesn't show that log collection is turned on; null if the catalog could not be read
+    - installed_integrations_able_to_collect_logs — Number of installed integrations that Datadog's catalog labels as able to collect logs, which doesn't show that log collection is turned on; null if the catalog could not be read or an installed one came without its labels
 
     Do the counts cover every index for the whole window?
     - total_indexes — Number of log indexes; null if the indexes could not be read
-    - indexes_rate_limited — List of indexes that reached their daily quota, so Datadog is not indexing more logs into them until it resets; null if the indexes could not be read
+    - indexes_rate_limited — List of indexes that reached their daily quota, so Datadog is not indexing more logs into them until it resets; null if the indexes could not be read or one doesn't say
     - indexes_not_fully_counted — List of indexes whose logs are not all in the counts, because they keep logs in the Standard Tier for less than the window or not at all, or don't say how long; null if the indexes could not be read

@@ -24,7 +24,7 @@
       "fields": {
         "id": 10,
         "name": 10,
-        "collects_logs": 10
+        "able_to_collect_logs": 10
       }
     },
     {
@@ -62,7 +62,7 @@
         {
           "id": "int-0",
           "name": "Integration 0",
-          "collects_logs": true
+          "able_to_collect_logs": true
         }
       ],
       "indexes": [
@@ -75,9 +75,9 @@
       ]
     },
     "summary": {
-      "log_management_state": "receiving_logs",
-      "window_start": "2026-12-21T18:09:58Z",
-      "window_end": "2026-12-28T18:09:58Z",
+      "log_management_state": "logs_in_window",
+      "window_start": "2026-12-21T19:00:00Z",
+      "window_end": "2026-12-28T18:56:08Z",
       "total_log_events": 1350,
       "total_sources": 3,
       "log_events_without_source": 0,
@@ -89,14 +89,14 @@
       "expected_sources_missing": null,
       "integrations_listed": 40,
       "integrations_installed": 10,
-      "installed_integrations_collecting_logs": 5,
+      "installed_integrations_able_to_collect_logs": 5,
       "total_indexes": 3,
       "indexes_rate_limited": [],
       "indexes_not_fully_counted": [
         "debug"
       ]
     },
-    "retrieved_at": "2026-12-28T18:09:58Z",
+    "retrieved_at": "2026-12-28T18:56:08Z",
     "metadata": {
       "partial_failure": false,
       "api_failures": []
