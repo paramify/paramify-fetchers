@@ -17,7 +17,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 import ver_common as vc  # noqa: E402
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("paramify_issues_past_sla")
 
@@ -111,46 +111,60 @@ def classify(exc: Exception) -> str:
     return "internal_error"
 
 
-def _reported_total(payload: Dict[str, Any]) -> Optional[int]:
-    meta = payload.get("meta")
-    if not isinstance(meta, dict):
-        meta = {}
-    for value in (payload.get("total"), payload.get("totalCount"), meta.get("total")):
-        if isinstance(value, int) and not isinstance(value, bool):
-            return value
-    return None
+PAGE_LIMIT = 1000
 
 
 def fetch_open_issues(
     env: Dict[str, Any], api_failures: List[Dict[str, Any]]
 ) -> Tuple[List[Dict], Optional[str]]:
-    """Every OPEN issue in the program.
+    """Every OPEN issue in the program, following GET /issues pages.
 
-    The endpoint answers with the whole set in one response (a ~2k-issue program
-    is a single ~1.9 MB body) and documents no paging, so a count that comes back
-    short of the total the response itself reports is recorded as a failed read
-    rather than reported as if it were the whole program.
+    The list is paged: `limit` (max 1000) and `cursor`, with
+    `pagination.hasMore` and `pagination.nextCursor`. A page that says more
+    remain and gives no cursor is a failed read, and the issues already read
+    are kept.
     """
-    try:
-        payload = vc.paramify_get(env["base_url"], env["token"], "/issues", {"projectId": env["project_id"]})
-    except requests.exceptions.RequestException as e:
-        api_failures.append({"query": "all_issues", "type": type(e).__name__, "message": str(e)})
-        return [], classify(e)
-    if not isinstance(payload, dict) or not isinstance(payload.get("issues"), list):
-        api_failures.append({"query": "all_issues", "type": "UnexpectedResponse",
-                             "message": "GET /issues did not return an issues list"})
-        return [], "internal_error"
-
-    issues = [i for i in payload["issues"] if isinstance(i, dict)]
+    issues: List[Dict] = []
+    cursor: Optional[str] = None
+    seen_cursors = set()
     code: Optional[str] = None
-    total = _reported_total(payload)
-    if total is not None and total > len(issues):
-        api_failures.append({
-            "query": "all_issues", "type": "IncompleteResponse",
-            "message": f"GET /issues returned {len(issues)} of the {total} issues it reports for this "
-                       f"program; the endpoint is read in one unpaged call, so these counts are short",
-        })
-        code = "partial_failure"
+    while True:
+        params: Dict[str, Any] = {"projectId": env["project_id"], "limit": PAGE_LIMIT}
+        if cursor:
+            params["cursor"] = cursor
+        try:
+            payload = vc.paramify_get(env["base_url"], env["token"], "/issues", params)
+        except requests.exceptions.RequestException as e:
+            api_failures.append({"query": "all_issues", "type": type(e).__name__, "message": error_text(e)})
+            return [i for i in issues if i.get("status") in vc.OPEN_ISSUE_STATUSES], classify(e)
+        if not isinstance(payload, dict) or not isinstance(payload.get("issues"), list):
+            api_failures.append({"query": "all_issues", "type": "UnexpectedResponse",
+                                 "message": "GET /issues did not return an issues list"})
+            return [i for i in issues if i.get("status") in vc.OPEN_ISSUE_STATUSES], "internal_error"
+
+        page = [i for i in payload["issues"] if isinstance(i, dict)]
+        issues.extend(page)
+        pagination = payload.get("pagination") if isinstance(payload.get("pagination"), dict) else {}
+        if not pagination.get("hasMore"):
+            break
+        next_cursor = pagination.get("nextCursor")
+        if not next_cursor or not isinstance(next_cursor, str):
+            api_failures.append({
+                "query": "all_issues", "type": "IncompleteResponse",
+                "message": "GET /issues reported more pages and gave no nextCursor; "
+                           "these counts are short",
+            })
+            code = "partial_failure"
+            break
+        if next_cursor in seen_cursors:
+            api_failures.append({
+                "query": "all_issues", "type": "IncompleteResponse",
+                "message": "GET /issues repeated a cursor; these counts are short",
+            })
+            code = "partial_failure"
+            break
+        seen_cursors.add(next_cursor)
+        cursor = next_cursor
     return [i for i in issues if i.get("status") in vc.OPEN_ISSUE_STATUSES], code
 
 
@@ -236,20 +250,23 @@ def build_summary(
     past = [r for r in records if r["past_sla"]]
     mismatched = [r for r in records if r["due_date_mismatch"]]
     sources = Counter(r["detected_at_source"] for r in records)
+    # A failed or short read is not a clean zero. Counts stay null so a
+    # validator cannot pass `past_sla == 0` on evidence that was not fully read.
+    unread = bool(api_failures)
     return {
-        "total_open_issues": len(records),
-        "past_sla": len(past),
-        "past_sla_critical_high": sum(1 for r in past if r["sla_bucket"] in ("critical", "high")),
-        "past_sla_by_bucket": _by_bucket(past),
-        "open_by_bucket": _by_bucket(records),
-        "due_date_mismatch": len(mismatched),
-        "due_date_mismatch_by_bucket": _by_bucket(mismatched),
-        "sla_not_determined": sum(1 for r in records if r["sla_due"] is None),
+        "total_open_issues": None if unread else len(records),
+        "past_sla": None if unread else len(past),
+        "past_sla_critical_high": None if unread else sum(1 for r in past if r["sla_bucket"] in ("critical", "high")),
+        "past_sla_by_bucket": None if unread else _by_bucket(past),
+        "open_by_bucket": None if unread else _by_bucket(records),
+        "due_date_mismatch": None if unread else len(mismatched),
+        "due_date_mismatch_by_bucket": None if unread else _by_bucket(mismatched),
+        "sla_not_determined": None if unread else sum(1 for r in records if r["sla_due"] is None),
         "unmapped_levels": sorted(
             {str(r["level"]) if r["level"] else "(unset)" for r in records if r["sla_bucket"] is None}
         ),
-        "accepted_deviation": sum(1 for r in records if r["accepted_deviation"]),
-        "detected_at_sources": {key: sources.get(key, 0) for key in DETECTION_SOURCES},
+        "accepted_deviation": None if unread else sum(1 for r in records if r["accepted_deviation"]),
+        "detected_at_sources": None if unread else {key: sources.get(key, 0) for key in DETECTION_SOURCES},
         "as_of": _iso(env["as_of"]),
         "sla_days": dict(env["sla_days"]),
         "collection": vc.build_collection_status(api_failures),
@@ -299,8 +316,8 @@ def main() -> int:
         json.dump(evidence, f, indent=2)
 
     logger.info(
-        "Evidence saved to %s (%d open; %d past SLA, %d of them critical/high; "
-        "%d due-date mismatch; %d not determined)",
+        "Evidence saved to %s (%s open; %s past SLA, %s of them critical/high; "
+        "%s due-date mismatch; %s not determined)",
         output_path, summary["total_open_issues"], summary["past_sla"],
         summary["past_sla_critical_high"], summary["due_date_mismatch"],
         summary["sla_not_determined"],

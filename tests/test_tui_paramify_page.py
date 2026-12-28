@@ -46,7 +46,7 @@ def _row(name, *, set_id="ev", arts=1, script="in_sync", validators=None, pairs=
           "exists": set_id is not None, "artifact_count": arts}
     if unread:
         es.update(id=None, exists=None, artifact_count=None)
-    return {"name": name, "kind": "evidence", "evidence_set": es,
+    return {"name": name, "label": name, "kind": "evidence", "evidence_set": es,
             "script": script, "validators": _validators() if validators is None else validators,
             "pairs": pairs or [], "ready": ready}
 

@@ -30,12 +30,13 @@ import json
 import os
 import subprocess
 import sys
-import threading
 from http.server import HTTPServer
 from pathlib import Path
 from typing import Any, Iterator
 
 import pytest
+
+from tests.local_http import serving
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FETCHER_ROOT = REPO_ROOT / "fetchers" / "crowdstrike"
@@ -67,15 +68,8 @@ def mock_server() -> Iterator[str]:
     mock = _load_module(MOCK_PATH, "crowdstrike_mock")
 
     # Port 0 lets the OS pick, so parallel runs never collide on 8787.
-    server = HTTPServer(("127.0.0.1", 0), mock.FalconMockHandler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
+    with serving(HTTPServer(("127.0.0.1", 0), mock.FalconMockHandler)) as url:
+        yield url
 
 
 def _run_fetcher(name: str, base_url: str, evidence_dir: Path, **extra: str) -> tuple:

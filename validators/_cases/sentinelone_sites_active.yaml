@@ -1,0 +1,23 @@
+validator: sentinelone_sites_active
+cases:
+  - name: all_sites_active
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_sites":1,"active_sites":1}}}'
+  - name: one_site_inactive
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_sites":2,"active_sites":1}}}'
+  - name: zero_sites_empty_population
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_sites":0,"active_sites":0}}}'
+  - name: key_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_sites":1,"enabled_sites":1}}}'
+  - name: null_counts_failed_read
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_sites":null,"active_sites":null}}}'
+  - name: scaled_10x_compliant
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_sites":10,"active_sites":10}}}'
+  - name: scaled_10x_one_inactive
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"total_sites":10,"active_sites":9}}}'

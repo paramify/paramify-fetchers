@@ -18,7 +18,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
-from framework.paramify.client import ApiError, Client
+from framework.paramify.client import ApiError, Client, path_id
 
 PROCESS = "PROCESS"
 PROCESS_CLOSE = "PROCESS_CLOSE"
@@ -145,7 +145,7 @@ class Pipelines:
         # The spec asks for a URL-encoded filename; safe="" so a slash in a
         # vendor-generated name cannot escape the field.
         body = self._call(f"intake of {filename}", assessment_id, lambda: self._client.post_file(
-            f"/pipelines/{assessment_id}/intake", quote(filename, safe=""), content, artifact_meta,
+            f"/pipelines/{path_id(assessment_id)}/intake", quote(filename, safe=""), content, artifact_meta,
             content_type=content_type, timeout=UPLOAD_TIMEOUT,
         ))
         artifact = body.get("artifact")
@@ -162,25 +162,25 @@ class Pipelines:
     def process(self, assessment_id: str, artifact_ids: List[str], operation: str) -> Dict[str, Any]:
         """Queue one job over exactly these artifacts. Returns the job."""
         return self._call("process", assessment_id, lambda: self._client.post_json(
-            f"/pipelines/{assessment_id}/process",
+            f"/pipelines/{path_id(assessment_id)}/process",
             {"artifactIds": list(artifact_ids), "operation": operation},
         ))
 
     def close(self, assessment_id: str) -> Dict[str, Any]:
         """Queue a close of the pipeline's current cycle. Returns the job."""
         return self._call("close", assessment_id, lambda: self._client.post_json(
-            f"/pipelines/{assessment_id}/close",
+            f"/pipelines/{path_id(assessment_id)}/close",
         ))
 
     def list_cycles(self, assessment_id: str) -> List[Dict[str, Any]]:
         body = self._call("list cycles", assessment_id,
-                          lambda: self._client.get(f"/assessment/{assessment_id}/cycle"))
+                          lambda: self._client.get(f"/assessment/{path_id(assessment_id)}/cycle"))
         cycles = body.get("cycles")
         return cycles if isinstance(cycles, list) else []
 
     def get_job(self, job_id: str) -> Dict[str, Any]:
         return self._call(f"read job {job_id}", None,
-                          lambda: self._client.get(f"/pipeline-jobs/{job_id}"))
+                          lambda: self._client.get(f"/pipeline-jobs/{path_id(job_id)}"))
 
     def list_jobs(self, assessment_id: Optional[str] = None, status: Optional[str] = None,
                   limit: int = 50) -> List[Dict[str, Any]]:
@@ -195,11 +195,11 @@ class Pipelines:
 
     def retry_job(self, job_id: str) -> Dict[str, Any]:
         return self._call(f"retry job {job_id}", None,
-                          lambda: self._client.post_json(f"/pipeline-jobs/{job_id}/retry"))
+                          lambda: self._client.post_json(f"/pipeline-jobs/{path_id(job_id)}/retry"))
 
     def cancel_job(self, job_id: str) -> Dict[str, Any]:
         return self._call(f"cancel job {job_id}", None,
-                          lambda: self._client.post_json(f"/pipeline-jobs/{job_id}/cancel"))
+                          lambda: self._client.post_json(f"/pipeline-jobs/{path_id(job_id)}/cancel"))
 
 
 def job_summary(job: Dict[str, Any]) -> Dict[str, Any]:
@@ -235,19 +235,83 @@ def wait_for_job(
     deciding what happens to someone else's job. A read that fails after the
     client's own retries raises PipelineError.
     """
-    deadline = pipelines.now() + timeout
+    job, timed_out, error = wait_for_jobs(
+        pipelines, [job_id], timeout=timeout,
+        on_status=None if on_status is None else (lambda _id, job: on_status(job)),
+    )[job_id]
+    if error is not None:
+        raise error
+    assert job is not None  # only a failed read leaves no job, and that raised
+    return job, timed_out
+
+
+def wait_for_jobs(
+    pipelines: Pipelines,
+    job_ids: List[str],
+    *,
+    timeout: float = DEFAULT_WAIT_TIMEOUT,
+    on_status: Optional[Callable[[str, Dict[str, Any]], None]] = None,
+    on_done: Optional[Callable[[str, Optional[Dict[str, Any]], bool, Optional[PipelineError]], None]] = None,
+) -> Dict[str, Tuple[Optional[Dict[str, Any]], bool, Optional[PipelineError]]]:
+    """Poll several jobs at once until each finishes, is blocked, or `timeout` passes.
+
+    The same rules as wait_for_job, applied to every job in one poll loop: each
+    round reads every unfinished job, then sleeps once. Waiting on N jobs takes
+    as long as the slowest, not their sum.
+
+    `timeout` applies to each job on its own clock, so a job is not timed out
+    for waiting in the server's queue behind ours. A job's clock starts when it
+    is first seen out of QUEUED, or when every job listed before it has left the
+    wait, whichever is first. The first job's starts with the wait, and no wait
+    lasts longer than one timeout per job.
+
+    Returns {job_id: (last job seen, timed_out, error)}. A read that fails after
+    the client's own retries ends the wait for that job only: it is reported as
+    (None, False, the PipelineError) and the other jobs keep being polled.
+    `on_status(job_id, job)` fires when a job's status changes; `on_done(job_id,
+    job, timed_out, error)` fires as each job leaves the wait, in the order they
+    leave it, so a caller can record each outcome as soon as it is known.
+    """
     delay = _POLL_FIRST
-    last_status = None
-    while True:
-        job = pipelines.get_job(job_id)
-        status = job.get("status")
-        if status != last_status:
-            last_status = status
-            if on_status is not None:
-                on_status(job)
-        if status in TERMINAL or is_blocked(job):
-            return job, False
-        if pipelines.now() + delay > deadline:
-            return job, True
+    pending = list(dict.fromkeys(job_ids))
+    started: Dict[str, float] = {pending[0]: pipelines.now()} if pending else {}
+    last_status: Dict[str, Any] = {}
+    last_job: Dict[str, Dict[str, Any]] = {}
+    results: Dict[str, Tuple[Optional[Dict[str, Any]], bool, Optional[PipelineError]]] = {}
+
+    def finish(job_id, job, timed_out, error) -> None:
+        results[job_id] = (job, timed_out, error)
+        if on_done is not None:
+            on_done(job_id, job, timed_out, error)
+
+    while pending:
+        for job_id in list(pending):
+            try:
+                job = pipelines.get_job(job_id)
+            except PipelineError as e:
+                pending.remove(job_id)
+                finish(job_id, None, False, e)
+                continue
+            last_job[job_id] = job
+            status = job.get("status")
+            if status != last_status.get(job_id):
+                last_status[job_id] = status
+                if on_status is not None:
+                    on_status(job_id, job)
+            if status in TERMINAL or is_blocked(job):
+                pending.remove(job_id)
+                finish(job_id, job, False, None)
+            elif status != JOB_QUEUED:
+                started.setdefault(job_id, pipelines.now())
+        now = pipelines.now()
+        # Timed out: the next poll would come after the job's deadline.
+        for job_id in [j for j in pending if j in started and now + delay > started[j] + timeout]:
+            pending.remove(job_id)
+            finish(job_id, last_job[job_id], True, None)
+        if not pending:
+            break
+        # Nothing of ours is ahead of the first unfinished job any more.
+        started.setdefault(pending[0], now)
         pipelines.sleep(delay)
         delay = min(delay * _POLL_BACKOFF, _POLL_MAX)
+    return results

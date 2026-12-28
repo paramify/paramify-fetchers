@@ -1,5 +1,5 @@
 name: azure_resource_inventory
-version: 0.6.0
+version: 0.6.1
 description: >-
   Lists every resource in the subscription with its details, and how many Defender for Cloud assessments and Azure Policy evaluations cover it and how many fail.
 category: azure
@@ -134,7 +134,7 @@ evidence_set:
   reference_id: EVD-AZURE-RESOURCE-INVENTORY
   name: Azure Resource Inventory
   instructions: |
-    Script: azure/resource_inventory/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/resource_inventory/fetcher.py
 
     Access: Reader on the subscription; Resource Graph returns only the resources the caller can read, so an empty inventory can mean no Reader.
 

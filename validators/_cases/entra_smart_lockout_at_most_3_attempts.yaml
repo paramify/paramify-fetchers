@@ -1,0 +1,29 @@
+validator: entra_smart_lockout_at_most_3_attempts
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"lockout_threshold": 0, "password_settings_source": "directory_setting", "items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "lockout_threshold": 3, "password_settings_source": "directory_setting", "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: compliant_keys_reordered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"password_settings_source": "directory_setting", "lockout_threshold": 0, "items": []}, "summary": {"scope_notes": {"source": "resource_graph", "pages": 1}, "password_settings_source": "directory_setting", "lockout_threshold": 3, "weak_method_enabled": false, "collection_complete": true}}}'
+
+  - name: threshold_10
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"lockout_threshold": 0, "password_settings_source": "directory_setting", "items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "lockout_threshold": 10, "password_settings_source": "directory_setting", "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: threshold_30
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"lockout_threshold": 0, "password_settings_source": "directory_setting", "items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "lockout_threshold": 30, "password_settings_source": "directory_setting", "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: template_default
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"lockout_threshold": 0, "password_settings_source": "template_defaults", "items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "lockout_threshold": 3, "password_settings_source": "template_defaults", "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: unread
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"lockout_threshold": null, "password_settings_source": "directory_setting", "items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "lockout_threshold": null, "password_settings_source": "directory_setting", "scope_notes": {"source": "resource_graph", "pages": 1}}}}'
+
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"metadata": {"api_failures": [], "datetime": "2026-12-01T12:00:00Z", "partial_failure": false, "subscription_id": "00000000-0000-0000-0000-000000000000"}, "results": {"password_settings_source": "directory_setting", "items": []}, "summary": {"collection_complete": true, "weak_method_enabled": false, "lockout_threshold_v2": 3, "password_settings_source": "directory_setting", "scope_notes": {"source": "resource_graph", "pages": 1}}}}'

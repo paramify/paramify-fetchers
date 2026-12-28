@@ -32,16 +32,19 @@ connected to has no resources here and raises no error.
 
 import logging
 import os
+import re
 import sys
 from collections import Counter
+from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
 from wiz_client import (  # type: ignore  # noqa: E402
     WizClient,
+    WizConfigError,
     collect_guarded,
     env_int,
     env_list,
@@ -104,6 +107,76 @@ def resource_filter(types: List[str], account_ids: List[str], project_ids: List[
     if project_ids:
         f["project"] = {"idV2": {"equals": project_ids}}
     return f
+
+
+# resource_inclusions / resource_exclusions use the repo's pattern-list grammar
+# (docs/config_injection_guide.md, as Azure's fields do): tag:<name>=<value>,
+# or tag:<name> for any value; names and values compare without case; a value
+# takes * and ? globs, a name doesn't; double-quote a name or value holding a
+# space, comma, = or :. The runner hands each list over comma-separated.
+INCLUSIONS_ENV = "WIZ_RESOURCE_INCLUSIONS"
+EXCLUSIONS_ENV = "WIZ_RESOURCE_EXCLUSIONS"
+# A run with no space or comma outside double quotes, so tag:"Cost Center"=Shared is one pattern.
+_PATTERN_TOKEN = re.compile(r'(?:"[^"]*"?|[^\s,"])+')
+
+TagKey = Tuple[str, Optional[str]]
+
+
+def parse_tag_patterns(name: str) -> List[Tuple[str, TagKey]]:
+    """(pattern as written, (lowercased name, lowercased value glob or None)) for each tag: pattern.
+
+    Anything else fails the run before Wiz is queried: dropping a malformed
+    inclusion would turn it into no filter and collect resources outside the
+    boundary.
+    """
+    parts: List[str] = []
+    for part in _PATTERN_TOKEN.findall(os.environ.get(name, "")):
+        # "tag: Env=prod" is one pattern, as the framework reads it.
+        if parts and parts[-1].endswith(":"):
+            parts[-1] += part
+        else:
+            parts.append(part)
+    out: List[Tuple[str, TagKey]] = []
+    seen = set()
+    for raw in parts:
+        kind, sep, body = raw.partition(":")
+        key = _tag_key(body) if sep and kind.strip().lower() == "tag" else None
+        if key is None:
+            raise WizConfigError(f"{name}: {raw!r} is not a tag pattern; use tag:<name>=<value> or tag:<name>")
+        if key not in seen:
+            seen.add(key)
+            out.append((raw.strip(), key))
+    return out
+
+
+def _tag_key(body: str) -> Optional[TagKey]:
+    """(name, value glob or None) for Name=Glob, Name or "A name"="a value"; None when malformed."""
+    if body.count('"') % 2:
+        return None
+    at, quoted = -1, False
+    for i, ch in enumerate(body):
+        if ch == '"':
+            quoted = not quoted
+        elif ch == "=" and not quoted:
+            at = i
+            break
+    tag_name = (body if at < 0 else body[:at]).replace('"', "").strip().lower()
+    if not tag_name:
+        return None
+    return tag_name, None if at < 0 else body[at + 1:].replace('"', "").strip().lower()
+
+
+def matching_patterns(node: Dict[str, Any], patterns: List[Tuple[str, TagKey]]) -> List[str]:
+    """The patterns (as written) that one of the resource's own tags matches."""
+    pairs = []
+    for t in _list(node.get("tags")):
+        if isinstance(t, dict):
+            value = t.get("value")
+            pairs.append((str(t.get("key") or "").strip().lower(),
+                          str(value if value is not None else "").strip().lower()))
+    # A tag name is matched exactly, so * in a name matches only a *.
+    return [written for written, (n, glob) in patterns
+            if any(k == n and (glob is None or fnmatchcase(v, glob)) for k, v in pairs)]
 
 
 def env_bool(name: str, default: bool) -> bool:
@@ -180,7 +253,8 @@ def shape(node: Dict[str, Any], env_keys: List[str], owner_keys: List[str], incl
     }
 
 
-def summarize(records: List[Dict[str, Any]], duplicates: int) -> Dict[str, Any]:
+def summarize(records: List[Dict[str, Any]], duplicates: int,
+              tag_scope: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     def count(field: str) -> Dict[str, int]:
         return dict(Counter(r[field] if isinstance(r[field], str) and r[field] else "unknown"
                             for r in records).most_common())
@@ -188,6 +262,7 @@ def summarize(records: List[Dict[str, Any]], duplicates: int) -> Dict[str, Any]:
     return {
         "resource_count": len(records),
         "duplicates_collapsed": duplicates,
+        **(tag_scope or {}),
         "by_asset_type": count("asset_type"),
         "by_cloud_account": count("cloud_account_name"),
         "by_region": count("region"),
@@ -204,6 +279,9 @@ def body(client: WizClient) -> Dict[str, Any]:
     env_keys = raw_list("WIZ_ENVIRONMENT_TAG_KEYS", ["Environment", "env"])
     owner_keys = raw_list("WIZ_OWNER_TAG_KEYS", ["Owner"])
     include_tags = env_bool("WIZ_INVENTORY_INCLUDE_TAGS", False)
+    # Read before any Wiz query, so a malformed pattern fails the run before any resource is read.
+    inclusions = parse_tag_patterns(INCLUSIONS_ENV)
+    exclusions = parse_tag_patterns(EXCLUSIONS_ENV)
 
     nodes = client.paginate("cloudResourcesV2", RESOURCES_QUERY, "cloudResourcesV2",
                             variables={"filterBy": resource_filter(types, account_ids, project_ids)},
@@ -228,8 +306,36 @@ def body(client: WizClient) -> Dict[str, Any]:
         client.api_failures.append({"operation": "cloudResourcesV2", "type": "DuplicateIds",
                                     "message": f"{duplicates} repeated ids for {len(unique)} resources"})
 
-    records = []
+    # Scope by tag here, on the tags already fetched, so the Wiz query stays the
+    # verified one. max_records therefore counts resources before scoping.
+    kept: List[Dict[str, Any]] = []
+    excluded = not_included = 0
+    excluded_by: set = set()
+    included_by: set = set()
     for n in unique.values():
+        # Both lists are checked on every resource, so an inclusion that matches
+        # only excluded resources is not reported as unmatched.
+        out_hits = matching_patterns(n, exclusions)
+        in_hits = matching_patterns(n, inclusions)
+        excluded_by.update(out_hits)
+        included_by.update(in_hits)
+        if out_hits:  # exclusions win
+            excluded += 1
+        elif inclusions and not in_hits:
+            not_included += 1
+        else:
+            kept.append(n)
+    tag_scope = {
+        "excluded_resources": excluded,
+        "not_included_resources": not_included,
+        "resource_exclusion_patterns": [w for w, _ in exclusions],
+        "resource_exclusion_patterns_unmatched": [w for w, _ in exclusions if w not in excluded_by],
+        "resource_inclusion_patterns": [w for w, _ in inclusions],
+        "resource_inclusion_patterns_unmatched": [w for w, _ in inclusions if w not in included_by],
+    }
+
+    records = []
+    for n in kept:
         try:
             records.append(shape(n, env_keys, owner_keys, include_tags))
         except (TypeError, ValueError, AttributeError) as e:
@@ -245,9 +351,13 @@ def body(client: WizClient) -> Dict[str, Any]:
         client=client,
         operations=["cloudResourcesV2"],
         records=records,
-        analysis=summarize(records, duplicates),
-        empty_message="Wiz returned no cloud resources for this filter. Check WIZ_INVENTORY_RESOURCE_TYPES, the "
-                      "account and project filters, and that the service account has read:resources.",
+        analysis=summarize(records, duplicates, tag_scope),
+        empty_message=(
+            f"Wiz returned {len(unique)} cloud resource(s) and resource_inclusions/resource_exclusions left out "
+            "every one. Check the tag names and values against the tags in Wiz."
+            if unique and not kept else
+            "Wiz returned no cloud resources for this filter. Check WIZ_INVENTORY_RESOURCE_TYPES, the "
+            "account and project filters, and that the service account has read:resources."),
         # An inventory pipeline treats the file as the whole estate, so an
         # incomplete collection ships counts but no records.
         include_records=not client.api_failures,

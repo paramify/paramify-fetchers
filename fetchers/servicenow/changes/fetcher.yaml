@@ -41,6 +41,6 @@ evidence_set:
   reference_id: EVD-SERVICENOW-CHANGES
   name: ServiceNow ITSM Change Records
   instructions: >-
-    Script: servicenow/changes/fetcher.py. Calls GET on the changes endpoint of a
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/changes/fetcher.py. Calls GET on the changes endpoint of a
     ServiceNow Scripted REST API with basic auth and writes the JSON
     response. An optional last_run watermark is sent as sysparm_last_run.

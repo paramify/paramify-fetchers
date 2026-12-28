@@ -68,7 +68,7 @@ evidence_set:
   reference_id: EVD-AZURE-ENTRA-GROUPS
   name: Microsoft Entra ID Groups, Members and Owners
   instructions: |
-    Script: azure/entra_groups/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/entra_groups/fetcher.py
 
     Access: Microsoft Graph GroupMember.Read.All, or Directory.Read.All (the Directory Readers role covers it), which also covers every optional permission here but Member.Read.Hidden. Optional: User.Read.All; without it, users come back as an id only, so member_details_readable and owner_details_readable read false and the guest, disabled-user and disabled-owner figures read null. Optional: Member.Read.Hidden; without it, the members of groups with hidden membership read unknown. Optional: Application.Read.All; without it, groups_with_only_disabled_owners reads null when any owner is an app or managed identity. Optional: Organization.Read.All; without it, no tenant name or domain is recorded.
 

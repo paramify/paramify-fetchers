@@ -11,7 +11,8 @@ kind:        inventory
 subject:     falcon_host
 identity:    unique_asset_identifier = the Falcon host ID (device_id), in lowercase
 asset_type:  endpoint, on every record
-population:  every host the device scroll query returns. All or nothing: if a page,
+population:  every host the device scroll query returns, narrowed by host_filter when
+             it is set. All or nothing: if a page,
              a batch or a record fails, the fetcher writes data: [] and
              records_included: false, and exits non-zero.
 permissions: [Hosts: READ]
@@ -72,6 +73,19 @@ The fetcher does not keep the last login user or the email address.
    `paramify preset crowdstrike_host_inventory` prints the values for the
    inventory pipeline.
 
+## Limit the hosts
+
+By default the fetcher lists every host in the Falcon tenant. Set `host_filter` to
+any [Falcon Query Language (FQL)](https://developer.crowdstrike.com/api-reference/falcon-query-language/#using-fql-in-a-filter)
+expression to list only some of them, for example by platform, host type, hostname,
+domain, tag, cloud provider or last seen time. See
+[Limiting the hosts](../README.md#limiting-the-hosts) for examples. The output records the
+expression as `filter` (`null` when it is not set).
+
+The inventory is then complete for the filter only. A host that does not match is
+absent, the same as a host that is gone. If you add or change the filter on a
+pipeline that already has items, check what it does to the items that drop out.
+
 ## Failures
 
 The fetcher writes no records and exits non-zero when one of these occurs:
@@ -80,6 +94,7 @@ The fetcher writes no records and exits non-zero when one of these occurs:
   Hosts scope (`not_authorized`).
 - A page of the scroll query or a batch of the host lookup fails, after the
   shared client retries rate limits and server errors.
+- `host_filter` is not valid FQL or names an unknown property. Falcon answers 400.
 - Falcon answers HTTP 200 with errors in the body.
 - A host ID from the query comes back with no host record.
 - A host record has no `device_id`.

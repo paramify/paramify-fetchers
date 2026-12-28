@@ -1,6 +1,6 @@
 """Splunk fetchers, driven without a Splunk deployment.
 
-Shape tests hold every fetcher to the category's pattern (fetchers/splunk/README.md,
+Shape tests hold every fetcher to the category's pattern (docs/splunk_fetchers_guide.md,
 "Adding a fetcher"). Pure-logic tests pin the rules that decide a verdict. The run
 tests drive each fetcher through the shared run() against FakeSplunk, a stand-in
 for requests.Session serving one small, consistent deployment, and check the ways
@@ -14,12 +14,14 @@ import importlib.util
 import json
 import sys
 import time
+from http.client import RemoteDisconnected
 from pathlib import Path
 from urllib.parse import quote
 
 import pytest
 import requests
 import yaml
+from urllib3.exceptions import MaxRetryError, NewConnectionError, ProtocolError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SPLUNK = REPO_ROOT / "fetchers" / "splunk"
@@ -234,6 +236,63 @@ def test_a_tls_failure_is_not_retried(monkeypatch):
     client, sleeps = _client_with(monkeypatch, [requests.exceptions.SSLError("bad cert")])
     assert client.get("services/server/info") is None
     assert sleeps == [] and client.codes == ["target_unreachable"]
+
+
+def test_requests_time_out_quickly_on_connect_but_not_on_read(monkeypatch):
+    seen = {}
+    client = sc.SplunkClient(BASE, "t")
+    monkeypatch.setattr(client.session, "request", lambda *_a, **k: seen.update(k) or _Resp(200, {"entry": []}))
+    client.get("services/server/info")
+    assert seen["timeout"] == (sc.CONNECT_TIMEOUT_SECONDS, sc.READ_TIMEOUT_SECONDS)
+    assert sc.CONNECT_TIMEOUT_SECONDS < sc.READ_TIMEOUT_SECONDS
+
+
+def _refused():
+    """What requests raises for a refused connection or a name that does not resolve."""
+    reason = NewConnectionError(None, "Failed to establish a new connection: [Errno 61] Connection refused")
+    return requests.exceptions.ConnectionError(MaxRetryError(None, f"{BASE}/services/server/info", reason))
+
+
+def _dropped():
+    """What requests raises when a connection opened and the server then closed it."""
+    return requests.exceptions.ConnectionError(
+        ProtocolError("Connection aborted.", RemoteDisconnected("Remote end closed connection without response")))
+
+
+@pytest.mark.parametrize("failure", [lambda: requests.exceptions.ConnectTimeout("timed out"), _refused],
+                         ids=["timed_out", "refused"])
+def test_an_unreachable_target_is_not_retried_on_every_call(monkeypatch, failure):
+    client, sleeps = _client_with(monkeypatch, [failure() for _ in range(sc.MAX_RETRIES + 1)])
+    assert client.get("services/server/info") is None
+    # The answers are used up: a second attempt would raise StopIteration.
+    assert client.get("services/authentication/current-context") is None
+    assert len(sleeps) == sc.MAX_RETRIES
+    assert client.codes == ["target_unreachable", "target_unreachable"]
+    skipped = client.failures[1]
+    assert skipped["type"] == "Skipped" and skipped["operation"] == "GET services/authentication/current-context"
+    assert skipped["message"].startswith("not attempted: GET services/server/info could not connect (")
+
+
+def test_a_dropped_connection_does_not_mark_the_target_unreachable(monkeypatch):
+    answers = [_dropped() for _ in range(sc.MAX_RETRIES + 1)] + [_Resp(200, {"entry": []})]
+    client, sleeps = _client_with(monkeypatch, answers)
+    assert client.get("services/server/info") is None
+    assert len(sleeps) == sc.MAX_RETRIES and client.unreachable is None
+    assert client.get("services/server/info") == {"entry": []}
+
+
+def test_a_host_that_answered_once_is_not_marked_unreachable(monkeypatch):
+    answers = [_Resp(503, {})] * sc.MAX_RETRIES + [_refused(), _Resp(200, {"entry": []})]
+    client, _ = _client_with(monkeypatch, answers)
+    assert client.get("services/server/info") is None
+    assert client.unreachable is None
+    assert client.get("services/server/info") == {"entry": []}
+
+
+def test_a_tls_failure_does_not_mark_the_target_unreachable(monkeypatch):
+    client, _ = _client_with(monkeypatch, [requests.exceptions.SSLError("bad cert"), _Resp(200, {"entry": []})])
+    assert client.get("services/server/info") is None
+    assert client.get("services/server/info") == {"entry": []}
 
 
 def test_a_ca_bundle_verifies_even_when_verify_ssl_is_off():

@@ -1,5 +1,5 @@
 name: checkov_terraform
-version: 0.2.1
+version: 0.2.2
 description: >
   Runs Checkov IaC security scanning over a Terraform repo. Clones the repo
   (generic git, any host) and scans its .tf files, emitting passed/failed/skipped
@@ -78,9 +78,9 @@ config_schema:
     description: >-
       CSV of check IDs to skip; added to _shared/skip-checks.default.txt
       unless use_default_skip_checks is false. Skipped checks do not appear in
-      checkov's results; the CLI list is recorded in metadata.skip_checks. Checkov may also read
-      discovered repository, working-directory or home configuration; retain those
-      configurations with the source revision when reviewing exclusions.
+      checkov's results; the CLI list is recorded in metadata.skip_checks. A .checkov.yaml
+      or .checkov.yml in the scanned repo is ignored. Checkov may still read one in the
+      collector's home directory; retain it when reviewing exclusions.
   use_default_skip_checks:
     type: boolean
     default: true
@@ -135,4 +135,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CHECKOV-TERRAFORM
   name: Checkov Terraform IaC Scan
-  instructions: 'Script: checkov/terraform/fetcher.sh. Shallow-clones the target repo and runs the checkov CLI (--framework terraform) over its .tf files, merging default + configured skip-checks/skip-resources, and records passed/failed/skipped checks with repo+commit provenance. metadata records the branch actually scanned (branch_fallback when the requested branch could not be cloned), the CLI skip-check list and the skip-resource patterns; failed checks on skipped resources are moved to skipped_checks, not dropped.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/checkov/terraform/fetcher.sh. Shallow-clones the target repo and runs the checkov CLI (--framework terraform) over its .tf files, merging default + configured skip-checks/skip-resources, and records passed/failed/skipped checks with repo+commit provenance. metadata records the branch actually scanned (branch_fallback when the requested branch could not be cloned), the CLI skip-check list and the skip-resource patterns; failed checks on skipped resources are moved to skipped_checks, not dropped.'

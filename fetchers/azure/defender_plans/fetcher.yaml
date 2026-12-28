@@ -1,5 +1,5 @@
 name: azure_defender_plans
-version: 0.3.1
+version: 0.3.2
 description: >-
   Shows which Defender for Cloud plans are switched on for the subscription, how much of it each covers, which extensions run, and who Defender for Cloud notifies.
 category: azure
@@ -42,7 +42,7 @@ evidence_set:
   reference_id: EVD-AZURE-DEFENDER
   name: Microsoft Defender for Cloud Plans
   instructions: |
-    Script: azure/defender_plans/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/azure/defender_plans/fetcher.py
 
     Access: Reader or Security Reader on the subscription.
 

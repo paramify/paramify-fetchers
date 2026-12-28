@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0",
+  "metadata": {
+    "exit_code": 0,
+    "status": "success",
+    "collected_at": "2026-12-11T16:59:00+00:00"
+  },
+  "payload": {
+    "environment": "staging",
+    "cloud": "AzureUSGovernment",
+    "cluster_uid": "00000000-0000-4000-8000-000000000001",
+    "github_run_id": "123",
+    "github_run_attempt": "1",
+    "github_revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "source_receipt": "run.json",
+    "artifact_name": "admitted-pod-security-123-1.json",
+    "job_uid": "job-uid",
+    "pod_uid": "pod-uid",
+    "runtime_image": "example.invalid/collector@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "manifest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "approved_release": {
+      "revision": "dddddddddddddddddddddddddddddddddddddddd",
+      "run_id": "444",
+      "run_attempt": "2",
+      "artifact_id": "555",
+      "receipt_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "package_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "approved_pod_settings": {
+      "service_account": "evidence-collector-key-vault-preflight",
+      "hostNetwork": false,
+      "hostPID": false,
+      "hostIPC": false,
+      "security_context": {
+        "runAsNonRoot": true,
+        "runAsUser": 1000,
+        "runAsGroup": 1000,
+        "fsGroup": 1000,
+        "seccompProfile": {
+          "type": "RuntimeDefault"
+        }
+      },
+      "containers": [
+        {
+          "type": "containers",
+          "name": "paramify",
+          "image": "example.invalid/collector@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "security_context": {
+            "allowPrivilegeEscalation": false,
+            "readOnlyRootFilesystem": true,
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            }
+          },
+          "mounts": [
+            {
+              "name": "evidence",
+              "mountPath": "/evidence",
+              "readOnly": false
+            }
+          ]
+        }
+      ]
+    },
+    "admitted_pod_settings": {
+      "service_account": "evidence-collector-key-vault-preflight",
+      "hostNetwork": false,
+      "hostPID": false,
+      "hostIPC": false,
+      "security_context": {
+        "runAsNonRoot": true,
+        "runAsUser": 1000,
+        "runAsGroup": 1000,
+        "fsGroup": 1000,
+        "seccompProfile": {
+          "type": "RuntimeDefault"
+        }
+      },
+      "containers": [
+        {
+          "type": "containers",
+          "name": "paramify",
+          "image": "example.invalid/collector@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "security_context": {
+            "allowPrivilegeEscalation": false,
+            "readOnlyRootFilesystem": true,
+            "capabilities": {
+              "drop": [
+                "ALL"
+              ]
+            }
+          },
+          "mounts": [
+            {
+              "name": "evidence",
+              "mountPath": "/evidence",
+              "readOnly": false
+            }
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "pod_security_comparison": {
+        "format": "admitted_pod_security_v1",
+        "approved_sha256": "0be978726a13dfbd340cc0b7f5c417dd1f6ce8c0b9de167e1e41db5015a8613a",
+        "admitted_sha256": "0be978726a13dfbd340cc0b7f5c417dd1f6ce8c0b9de167e1e41db5015a8613a"
+      }
+    }
+  }
+}

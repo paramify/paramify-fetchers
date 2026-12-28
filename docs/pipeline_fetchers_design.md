@@ -231,9 +231,10 @@ approval it was created with. The pipeline runs only when the batch is
 - **Registry:** `paramify validate` and the registry tests refuse a validator
   whose `evidence_sets` names the evidence set of a pipeline fetcher. The
   validator sync skips pipeline sets.
-- **Workspace:** `--plan` reads the `validators` list of the evidence set, which
-  the routing read already returns. A validator attached in the app refuses the
-  entry, with the fix: "remove it in the app; its batches will never approve".
+- **Workspace:** a validator attached in the app does not refuse the upload.
+  The new batch takes the entry's `approval`. The default, `SUBMISSION`,
+  approves on submit, so the pipeline runs. `SUBMISSION_WITH_PASSING_VALIDATORS`
+  holds the batch until those validators pass.
 
 ### What the uploader cannot see
 
@@ -256,7 +257,7 @@ Inventory pipeline for EVD-SOPHOS-INVENTORY  (attach it to this set, not a new o
   Unique ID         unique_asset_identifier   (scheme: sophos-endpoint-id)
   Parent component  derive from asset_type. Values in the last run:
                       endpoint 412 · server 37
-  Evidence set      approval must be automatic; attach no validators
+  Evidence set      approval must be automatic
   Linked fetchers   none in the catalog use sophos-endpoint-id
 ```
 
@@ -272,7 +273,6 @@ need a run. Later, `--apply` will create the preset through the API.
 delivery
   deliver sophos_endpoint_inventory: 1 file → EVD-SOPHOS-INVENTORY, new batch (approved on submit) → pipeline runs
   warn    github_repository_inventory: the new batch approves MANUAL; the inventory pipeline waits for someone to approve it
-  refuse  acme_inventory: EVD-ACME-INVENTORY has 1 validator (VAL-…); its batches will never approve. Remove it in the app.
 ```
 
 Result lines for a pipeline entry:

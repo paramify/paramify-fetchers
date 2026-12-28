@@ -57,7 +57,7 @@ azure-mgmt-resource-deployments>=2.0.0,<3
 
 # Storage, networking, Defender for Cloud.
 azure-mgmt-storage>=25.1.0,<26
-azure-mgmt-network>=31.0.1,<34
+azure-mgmt-network>=31.0.1,<35
 # Front Door WAF policies (Microsoft.Network/FrontDoorWebApplicationFirewallPolicies).
 # 2.0.0 moved every field under `properties`; the fetchers read that shape.
 azure-mgmt-frontdoor>=2.0.0,<3
@@ -74,7 +74,7 @@ azure-mgmt-authorization>=4.0.0,<5
 msgraph-sdk>=1.61.0,<2
 microsoft-kiota-http>=1.16.0,<2
 # Reads the subject and expiry of the CAs trusted for certificate sign-in.
-cryptography>=42.0.0,<51
+cryptography>=42.0.0,<52
 # kubernetes and istio: the Kubernetes API client (kubeconfig, kubelogin and in-cluster auth). Pinned to one patch
 # release; raise the cap only to a release that is at least two weeks old. Keep in step with pyproject's
 # [kubernetes] extra.
@@ -94,7 +94,7 @@ azure-mgmt-msi>=7.1.0,<8
 azure-mgmt-apimanagement>=5.0.0,<6
 # Container workloads and the data tier.
 azure-mgmt-appcontainers>=5.1.0,<6
-azure-mgmt-containerinstance>=10.1.0,<12
+azure-mgmt-containerinstance>=10.1.0,<13
 azure-mgmt-mongocluster>=1.2.0,<2
 azure-mgmt-kusto>=4.0.0,<5
 azure-mgmt-eventhub>=12.0.0,<13
@@ -102,7 +102,7 @@ azure-mgmt-eventhub>=12.0.0,<13
 # Compute and containers.
 azure-mgmt-compute>=38.2.0,<40
 azure-mgmt-containerservice>=41.5.0,<42
-azure-mgmt-containerregistry>=15.0.0,<16
+azure-mgmt-containerregistry>=15.0.0,<17
 
 # Key management, monitoring, backup. The <7 on monitor is load-bearing, not
 # cosmetic: 7.0.0 ships no diagnostic_settings operations and no Diagnostic*
@@ -110,6 +110,7 @@ azure-mgmt-containerregistry>=15.0.0,<16
 azure-mgmt-keyvault>=14.0.1,<15
 azure-keyvault-keys>=4.11.1,<5
 azure-keyvault-certificates>=4.11.3,<5
+azure-keyvault-secrets>=4.11.1,<5
 azure-mgmt-monitor>=6.0.2,<7
 # Log Analytics workspaces: retention, access mode, table retention, data exports.
 azure-mgmt-loganalytics>=14.0.0,<15

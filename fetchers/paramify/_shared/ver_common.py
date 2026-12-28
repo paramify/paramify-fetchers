@@ -24,11 +24,16 @@ Env reads (interim v0.x: fetchers read env directly; the runner sets these):
 import logging
 import os
 import re
+import sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
+from fetcher_status import error_text  # noqa: E402
 
 logger = logging.getLogger("paramify_ver_common")
 
@@ -132,7 +137,7 @@ def get_env(name: str) -> str:
 def resolve_common_env() -> Dict[str, str]:
     """Resolve the env every VER fetcher needs. Token falls back to the upload
     token name. Raises RuntimeError naming the first missing required var."""
-    token = os.environ.get("PARAMIFY_API_TOKEN") or os.environ.get("PARAMIFY_UPLOAD_API_TOKEN")
+    token = (os.environ.get("PARAMIFY_API_TOKEN") or os.environ.get("PARAMIFY_UPLOAD_API_TOKEN") or "").strip()
     if not token:
         raise RuntimeError("Missing required env var: PARAMIFY_API_TOKEN (or PARAMIFY_UPLOAD_API_TOKEN)")
     now = current_timestamp()
@@ -222,7 +227,7 @@ def fetch_all_issues(
     try:
         payload = paramify_get(base_url, token, "/issues", {"projectId": project_id})
     except requests.exceptions.RequestException as e:
-        api_failures.append({"query": "all_issues", "type": type(e).__name__, "message": str(e)})
+        api_failures.append({"query": "all_issues", "type": type(e).__name__, "message": error_text(e)})
         return []
     issues = payload.get("issues", []) if isinstance(payload, dict) else []
 
@@ -254,7 +259,7 @@ def fetch_kev_issue_ids(
     try:
         payload = paramify_get(base_url, token, "/issues", {"projectId": project_id, "kev": "true"})
     except requests.exceptions.RequestException as e:
-        api_failures.append({"query": "kev_issues", "type": type(e).__name__, "message": str(e)})
+        api_failures.append({"query": "kev_issues", "type": type(e).__name__, "message": error_text(e)})
         return None
     if not isinstance(payload, dict) or not isinstance(payload.get("issues"), list):
         api_failures.append({"query": "kev_issues", "type": "UnexpectedResponse",

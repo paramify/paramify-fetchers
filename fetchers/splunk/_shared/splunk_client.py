@@ -45,11 +45,16 @@ import requests
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("splunk")
 
-TIMEOUT_SECONDS = 120
+# (connect, read). A host that does not answer within seconds is not going to,
+# e.g. a Splunk Cloud management port this address is not allow-listed for;
+# a search can take minutes to return its first byte. The connect timeout also
+# covers the TLS handshake, which a busy Splunk can take over 10 seconds to finish.
+CONNECT_TIMEOUT_SECONDS = 30
+READ_TIMEOUT_SECONDS = 120
 RETRY_STATUS = {429, 500, 502, 503, 504}
 MAX_RETRIES = 4
 MAX_BACKOFF_SECONDS = 30
@@ -154,6 +159,9 @@ class SplunkClient:
         self.codes: List[str] = []
         self.info: Dict[str, Any] = {}  # services/server/info, read by run()
         self.user: Dict[str, Any] = {}  # the token's user and capabilities, read by run()
+        # Set once every attempt of one call failed to open a connection (timed out, refused, or the name did not
+        # resolve). A connection that opened and then dropped does not set it.
+        self.unreachable: Optional[str] = None
 
     def fail(self, operation: str, type_: str, message: str, code: str) -> None:
         self.failures.append({"operation": operation, "type": type_, "message": message})
@@ -163,19 +171,33 @@ class SplunkClient:
         return self.codes[0] if len(set(self.codes)) == 1 else "partial_failure"
 
     def _send(self, method: str, path: str, operation: str, **kwargs: Any) -> Optional[requests.Response]:
-        """One request. 429, 5xx and connections that fail to open are retried with backoff; TLS errors are not."""
+        """One request. 429, 5xx and connection errors are retried with backoff; TLS errors are not.
+
+        Once every attempt of one call has failed to open a connection, later requests fail at once
+        without another attempt, so a host that cannot be reached costs one call's retries, not every
+        call's. A connection that opened and then dropped does not count: the host is up.
+        """
+        if self.unreachable:
+            self.fail(operation, "Skipped", f"not attempted: {self.unreachable}", "target_unreachable")
+            return None
         url = f"{self.base_url}/{path.lstrip('/')}"
+        never_opened = True  # every attempt so far failed to open a connection
         for attempt in range(MAX_RETRIES + 1):
             try:
-                resp = self.session.request(method, url, timeout=TIMEOUT_SECONDS, **kwargs)
+                resp = self.session.request(method, url, timeout=(CONNECT_TIMEOUT_SECONDS, READ_TIMEOUT_SECONDS),
+                                            **kwargs)
             except requests.exceptions.RequestException as exc:
                 retryable = (isinstance(exc, requests.exceptions.ConnectionError)
                              and not isinstance(exc, requests.exceptions.SSLError))
+                never_opened = never_opened and _failed_to_open(exc)
                 if retryable and attempt < MAX_RETRIES:
                     time.sleep(_backoff(None, attempt))
                     continue
-                self.fail(operation, type(exc).__name__, str(exc), "target_unreachable")
+                if retryable and never_opened:
+                    self.unreachable = f"{operation} could not connect ({type(exc).__name__})"
+                self.fail(operation, type(exc).__name__, error_text(exc), "target_unreachable")
                 return None
+            never_opened = False
             if resp.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
                 time.sleep(_backoff(resp, attempt))
                 continue
@@ -186,10 +208,13 @@ class SplunkClient:
             return None
         return resp
 
-    def _json(self, method: str, path: str, operation: str, **kwargs: Any) -> Optional[dict]:
+    def _json(self, method: str, path: str, operation: str, empty_ok: bool = False, **kwargs: Any) -> Optional[dict]:
+        """The JSON body. With `empty_ok`, a 204 is {}; without it, an empty body is a failure."""
         resp = self._send(method, path, operation, **kwargs)
         if resp is None:
             return None
+        if empty_ok and resp.status_code == 204:
+            return {}
         try:
             return resp.json()
         except ValueError:
@@ -298,6 +323,20 @@ class SplunkClient:
         return entries
 
 
+def _failed_to_open(exc: requests.exceptions.RequestException) -> bool:
+    """Whether no connection was opened: a connect timeout, a refused connection or a name that did not resolve.
+
+    requests raises ConnectionError for a dropped or reset connection too; only these mean the host is not there.
+    """
+    if isinstance(exc, requests.exceptions.ConnectTimeout):
+        return True
+    if (not isinstance(exc, requests.exceptions.ConnectionError)
+            or isinstance(exc, (requests.exceptions.SSLError, requests.exceptions.ProxyError))):
+        return False
+    cause = exc.args[0] if exc.args else None
+    return isinstance(getattr(cause, "reason", cause), requests.packages.urllib3.exceptions.NewConnectionError)
+
+
 def _backoff(resp: Optional[requests.Response], attempt: int) -> float:
     """Retry-After when the server sends one, else exponential; capped either way."""
     retry_after = resp.headers.get("Retry-After") if resp is not None else None
@@ -318,9 +357,20 @@ def _message_text(resp: requests.Response) -> str:
 
 # --- the entry point --------------------------------------------------------------
 
+def write_json(path: Path, evidence: Dict[str, Any], client: SplunkClient) -> Optional[Path]:
+    """The evidence file: everything collected, and any failure, as JSON."""
+    path = path.with_name(f"{path.name}.json")
+    path.write_text(json.dumps(evidence, indent=2))
+    return path
+
+
 def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[dict]],
-        capabilities: Iterable[str], config: Optional[Config] = None) -> int:
-    """Run one fetcher against the target in the environment and write its evidence. Returns the exit code."""
+        capabilities: Iterable[str], config: Optional[Config] = None,
+        write: Callable[[Path, Dict[str, Any], SplunkClient], Optional[Path]] = write_json) -> int:
+    """Run one fetcher against the target in the environment and write its evidence. Returns the exit code.
+
+    `write` gets the output path without its suffix, and returns the file it wrote, or None for none.
+    """
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     load_dotenv()
@@ -340,7 +390,7 @@ def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[di
             result = collect(client, settings) or {}
     except Exception as exc:  # noqa: BLE001 - an unexpected response must still leave evidence and a reason
         logger.exception("collection failed")
-        client.fail("collect", type(exc).__name__, str(exc), "internal_error")
+        client.fail("collect", type(exc).__name__, error_text(exc), "internal_error")
         result = {}
 
     evidence = {
@@ -360,9 +410,10 @@ def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[di
     }
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     output_dir.mkdir(parents=True, exist_ok=True)
-    path = output_dir / f"{name}_{re.sub(r'[^a-zA-Z0-9_-]', '_', target['name']) or 'unknown'}.json"
-    path.write_text(json.dumps(evidence, indent=2))
-    logger.info("Evidence saved to %s", path)
+    stem = f"{name}_{re.sub(r'[^a-zA-Z0-9_-]', '_', target['name']) or 'unknown'}"
+    path = write(output_dir / stem, evidence, client)
+    if path:
+        logger.info("Evidence saved to %s", path)
 
     if client.failures:
         reason = "; ".join(f"{f['operation']}: {f['message']}" for f in client.failures)
@@ -372,13 +423,13 @@ def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[di
 
 
 def _target_from_env() -> Dict[str, Any]:
-    missing = [v for v in ("SPLUNK_BASE_URL", "SPLUNK_TOKEN") if not os.environ.get(v)]
+    missing = [v for v in ("SPLUNK_BASE_URL", "SPLUNK_TOKEN") if not os.environ.get(v, "").strip()]
     if missing:
         raise ValueError(f"missing required env var(s): {', '.join(missing)}")
     return {
         "name": os.environ.get("SPLUNK_TARGET_NAME") or os.environ["SPLUNK_BASE_URL"],
         "base_url": os.environ["SPLUNK_BASE_URL"],
-        "token": os.environ["SPLUNK_TOKEN"],
+        "token": os.environ["SPLUNK_TOKEN"].strip(),
         "verify_ssl": as_bool(os.environ.get("SPLUNK_VERIFY_SSL") or "true") is not False,
         "ca_bundle": os.environ.get("SPLUNK_CA_BUNDLE", "").strip() or None,
     }

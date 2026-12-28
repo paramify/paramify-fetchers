@@ -1054,9 +1054,39 @@ def test_manual_approval_on_a_new_set_warns(tmp_path):
     assert any("approves MANUAL" in w for w in a.warnings)
 
 
-def test_set_with_validators_refuses(tmp_path):
+def test_set_with_validators_delivers(tmp_path):
     a = plan_one(entry(tmp_path, pipeline=INV, no_request="evidence"), observed(ev_with_channel(validators=("VAL-1",))))
-    assert a.verb == "refuse" and "VAL-1" in a.summary and "never approve" in a.summary
+    assert a.verb == "deliver" and "never approve" not in a.summary
+
+
+def test_set_with_validators_says_the_pipeline_waits_for_them(tmp_path):
+    a = plan_one(entry(tmp_path, pipeline=INV, no_request="evidence"),
+                 observed(ev_with_channel(validators=("VAL-1", "VAL-2"))))
+    assert a.summary.endswith("(approved when its validators pass) → pipeline runs only if they pass")
+    assert ("EVD-12 has 2 validator(s) (VAL-1, VAL-2); the new batch approves only when they pass, "
+            "and validators can FAIL on a large pipeline file") in a.warnings
+
+
+def test_set_with_validators_approved_on_submit_warns_they_may_fail(tmp_path):
+    a = plan_one(entry(tmp_path, pipeline=INV, no_request="evidence", approval="SUBMISSION"),
+                 observed(ev_with_channel(validators=("VAL-1",))))
+    assert a.verb == "deliver" and a.summary.endswith("(approved on submit) → pipeline runs")
+    assert ("EVD-12 has 1 validator(s) (VAL-1); they can FAIL on a large pipeline file, "
+            "and a FAIL counts against the solution capability") in a.warnings
+
+
+def test_resumed_batch_on_a_set_with_validators_uses_the_batch_approval(tmp_path):
+    arts = [artifact("a.json", bid="bt-12")]
+    obs = observed(ev_with_channel(validators=("VAL-1",)), requests=(), current=(), found=arts,
+                   batches=[batch(ar=None)], artifacts={"bt-12": arts})
+    a = plan_one(entry(tmp_path, pipeline=INV, no_request="evidence"), obs)  # entry waits; BCH-12 approves on submit
+    assert a.summary.endswith("→ pipeline runs")
+    assert any(w.startswith("EVD-12 has 1 validator(s) (VAL-1); they can FAIL") for w in a.warnings)
+
+
+def test_set_without_validators_has_no_validator_warning(tmp_path):
+    a = plan_one(entry(tmp_path, pipeline=INV, no_request="evidence"), observed(ev_with_channel()))
+    assert not any("validator(s)" in w for w in a.warnings)
 
 
 def test_incomplete_inventory_on_a_set_with_validators_is_noop(tmp_path):
@@ -1135,12 +1165,13 @@ def test_already_delivered_pipeline_run_with_a_new_validator_is_noop(tmp_path):
     assert a.verb == "noop" and a.summary == "already delivered in BCH-12"
 
 
-def test_open_pipeline_batch_on_a_set_with_a_new_validator_still_refuses(tmp_path):
+def test_open_pipeline_batch_on_a_set_with_validators_resumes(tmp_path):
     arts = [artifact("a.json", bid="bt-12")]
     obs = observed(ev_with_channel(validators=("VAL-1",)), requests=(), current=(), found=arts,
                    batches=[batch(ar=None)], artifacts={"bt-12": arts})
     a = plan_one(entry(tmp_path, pipeline=INV, no_request="evidence"), obs)
-    assert a.verb == "refuse" and "VAL-1" in a.summary
+    assert a.verb == "deliver" and a.payload["resume_batch_id"] == "bt-12"
+    assert [f["original_file_name"] for f in a.payload["files"]] == ["b.json"]
 
 
 # ---- the line: Paramify approves a batch only after every earlier one -------

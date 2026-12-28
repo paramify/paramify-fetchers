@@ -43,10 +43,14 @@ DEPENDENT_REASONS = {"environment_matched", "subnet_matched", "virtual_network_m
 
 
 class TaggedOutsideRgOut:
-    """Every resource carries Boundary=FedRAMP except those in rg-out; the index holds every id it is asked about."""
+    """Every resource carries Boundary=FedRAMP except those in rg-out; the index holds every id it is asked about, and
+    rows a fetcher seeds it with change nothing."""
 
     def __init__(self, loader=None):
         self.failures = []
+
+    def seed(self, subscription_id, rows):
+        pass
 
     def entries(self, subscription_id):
         return {}

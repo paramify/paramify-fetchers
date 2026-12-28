@@ -177,7 +177,7 @@ def grid_cells(row: dict, online: bool, errors: dict | None = None, results: dic
     validators = row["validators"]
     if not online:
         return [
-            row["name"], _dim("—"), _dim("—"),
+            row["label"], _dim("—"), _dim("—"),
             _dim(f"{len(validators)} in registry" if validators else "none"),
             _dim("—"), _dim("—"), _dim("·"),
         ]
@@ -214,7 +214,7 @@ def grid_cells(row: dict, online: bool, errors: dict | None = None, results: dic
     else:
         arts_cell = Text(str(arts), style=palette.OK) if arts else _dim("0")
     return [
-        row["name"], set_cell, script_cell, validators_cell, caps_cell, arts_cell,
+        row["label"], set_cell, script_cell, validators_cell, caps_cell, arts_cell,
         palette.pill("READY", "ok") if row["ready"] else _dim("·"),
     ]
 
@@ -617,7 +617,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
         return [
             r for r in rows
             if not (self._hide_ready and r["ready"])
-            and (not text or text in r["name"].lower() or text in r["evidence_set"]["reference_id"].lower())
+            and (not text or text in r["label"].lower() or text in r["evidence_set"]["reference_id"].lower())
         ]
 
     def _draw_grid(self) -> None:
@@ -628,7 +628,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
             return
         rows = status["fetchers"]
         online = self._online()
-        self._rows = {r["name"]: r for r in rows}
+        self._rows = {r["label"]: r for r in rows}
         keep = self._cursor_key()
         shown = self._shown(rows)
         target = self._landing(keep, rows, shown)
@@ -640,7 +640,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
             grid.clear()
             for row in shown:
                 grid.add_row(*grid_cells(row, online, status["errors"],
-                                         self._results.get(row["evidence_set"]["id"])), key=row["name"])
+                                         self._results.get(row["evidence_set"]["id"])), key=row["label"])
             if target is not None:
                 grid.move_cursor(row=grid.get_row_index(target))
         empty = not rows
@@ -661,12 +661,12 @@ class ParamifyPage(ParamifyWriter, Vertical):
     def _landing(keep: str | None, rows: list, shown: list) -> str | None:
         """Where the cursor goes after a redraw: the same fetcher when it is still
         shown, else the next shown one in manifest order, else the last."""
-        names = [r["name"] for r in shown]
+        names = [r["label"] for r in shown]
         if not names:
             return None
         if keep in names:
             return keep
-        order = [r["name"] for r in rows]
+        order = [r["label"] for r in rows]
         if keep in order:
             after = order[order.index(keep):]
             return next((n for n in after if n in names), names[-1])
@@ -813,7 +813,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
             names = {v["key"]: v["name"] for v in row["validators"]}
             for (cap_id, function), keys in _pair_groups(row).items():
                 validators = [names.get(k or "", "(not in the registry)") for k in keys]
-                out.setdefault(cap_id, []).append((row["name"], function, validators))
+                out.setdefault(cap_id, []).append((row["label"], function, validators))
         return out
 
     @staticmethod
@@ -944,7 +944,7 @@ class ParamifyPage(ParamifyWriter, Vertical):
                              if arts else _dim("none yet"))
         else:
             info.add_row("evidence set", Text(es["reference_id"]))
-        body: list = [Text(row["name"], style="bold"), Text(""), info, Text("")]
+        body: list = [Text(row["label"], style="bold"), Text(""), info, Text("")]
         validators = row["validators"]
         if validators:
             table = Table.grid(padding=(0, 1))
@@ -1046,9 +1046,9 @@ class ParamifyPage(ParamifyWriter, Vertical):
         status = self._status or {}
         grid = self.query_one("#pf-grid", DataTable)
         for row in status.get("fetchers") or []:
-            if row["evidence_set"]["id"] == message.set_id and row["name"] in grid.rows:
+            if row["evidence_set"]["id"] == message.set_id and row["label"] in grid.rows:
                 cells = grid_cells(row, self._online(), status.get("errors"), message.results)
-                grid.update_cell(row["name"], grid.ordered_columns[3].key, cells[3], update_width=True)
+                grid.update_cell(row["label"], grid.ordered_columns[3].key, cells[3], update_width=True)
         row = self._rows.get(self._cursor_key() or "")
         if row is not None and row["evidence_set"]["id"] == message.set_id:
             self.query_one("#pf-set", Static).update(self._set_info(row, self._online()))

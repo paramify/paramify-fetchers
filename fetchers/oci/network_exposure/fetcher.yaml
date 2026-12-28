@@ -60,7 +60,7 @@ evidence_set:
   reference_id: EVD-OCI-NETWORK-EXPOSURE
   name: Network Traffic Rules and Internet Reachability
   instructions: |
-    Script: oci/network_exposure/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/oci/network_exposure/fetcher.py
 
     Access: inspect and read all-resources in the compartments in scope. A route table, gateway or flow log in a compartment outside the scope reads as unknown, so point the target at a common parent.
 

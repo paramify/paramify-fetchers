@@ -1,0 +1,25 @@
+key: wiz_attack_surface_remediation_tracking_present
+name: Wiz Attack Surface Remediation Ageing Tracked
+type: AUTOMATED
+role: integrity
+statement: >
+  The analysis block carries open_past_window_by_severity, the field that records how many
+  open Attack Surface Management findings have outlived the remediation window for their
+  severity. Its partner, wiz_attack_surface_no_findings_past_remediation_window, concludes
+  compliance from that field holding no non-zero count -- and an absent field produces no
+  non-zero count just as reliably as a clean estate does. This asserts the field was there
+  to read, so a passing zero means "none are overdue" rather than "none were counted". It
+  does NOT assert posture: it passes just as happily on a tenant with ten overdue CRITICALs.
+  It fails when the key is renamed or restructured upstream, and when its value is null.
+regex: '"open_past_window_by_severity":\s*\{'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  # Form C. The structural key one level up from the violation the partner counts. Matching
+  # the opening brace rather than the bare key is deliberate: it fails on a null value,
+  # which is the other way the partner's zero stops meaning anything.
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WIZ-ATTACK-SURFACE

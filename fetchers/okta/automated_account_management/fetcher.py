@@ -20,7 +20,7 @@ sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 
 from fetcher_status import report_failure  # noqa: E402
-from okta_iam_core import OktaIAMEvidenceFetcher  # type: ignore
+from okta_iam_core import BadConfig, OktaIAMEvidenceFetcher  # type: ignore
 
 logger = logging.getLogger("okta_automated_account_management")
 
@@ -39,8 +39,12 @@ def main() -> int:
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    fetcher = OktaIAMEvidenceFetcher(skip_compatibility_check=skip_check)
-    evidence = fetcher.collect_automated_account_management()
+    try:
+        fetcher = OktaIAMEvidenceFetcher(skip_compatibility_check=skip_check)
+        evidence = fetcher.collect_automated_account_management()
+    except BadConfig as error:  # a setting it can't use: stop before any call
+        report_failure(str(error), "bad_config")
+        return 1
 
     output_path = output_dir / "okta_automated_account_management.json"
     with open(output_path, "w") as f:

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Lists CloudTrail trails and captures per-trail configuration, logging status, and a summary.
+# Lists CloudTrail trails and captures per-trail configuration, logging status, event selectors, and a summary.
 # Output: $EVIDENCE_DIR/aws_cloudtrail_configuration.json
 # Optional env (else the AWS CLI ambient identity/region): AWS_PROFILE, AWS_DEFAULT_REGION
 # Required tools: aws, jq
@@ -22,14 +22,58 @@ _TARGET_ID="$(aws_target_id "$REGION")"
 OUTPUT_JSON="$OUTPUT_DIR/aws_cloudtrail_configuration_${_TARGET_ID}.json"
 _FETCHER_TMP_JSON="$(mktemp -t aws_cloudtrail_configuration.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_cloudtrail_configuration_fail.XXXXXX)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
+_API_FAILURES="$(mktemp -t aws_cloudtrail_configuration_apifail.XXXXXX)"
+_CALL_ERR="$(mktemp -t aws_cloudtrail_configuration_err.XXXXXX)"
+_SELECTORS="$(mktemp -t aws_cloudtrail_configuration_selectors.XXXXXX)"
+_TRAIL_LIST="$(mktemp -t aws_cloudtrail_configuration_trail_list.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_API_FAILURES" "$_CALL_ERR" "$_SELECTORS" "$_AWS_ERR_LOG" "$_TRAIL_LIST"' EXIT
 
-log_info() { printf '%s INFO aws_cloudtrail_configuration %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_cloudtrail_configuration %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+# record_failure <operation> <label> -- log a failed call for aws_finish, and for
+# metadata.api_failures with the error text the call left in $_CALL_ERR.
+record_failure() {
+    local msg
+    echo "$2" >> "$_FAILURE_LOG"
+    msg="$(tr '\n\r\t' '   ' < "$_CALL_ERR" | tr -s ' ' | cut -c1-500)"
+    jq -cn --arg op "$1" --arg type "$(aws_classify_code "$_CALL_ERR")" --arg msg "${msg:-$2}" \
+        '{operation: $op, type: $type, message: $msg}' >> "$_API_FAILURES"
+}
 
-CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
+# One record per trail from its get-event-selectors response. `null` in, all null out: the selectors were not read.
+# A basic selector records the events that match it, and a trail records the events of all its selectors, so a
+# ReadOnly and a WriteOnly selector together record All management events.
+_SELECTOR_RECORD='
+def values_of($field; $op): [.FieldSelectors[]? | select(.Field == $field) | .[$op][]?];
+def read_write: values_of("readOnly"; "Equals") | unique
+    | if . == ["true"] then "ReadOnly" elif . == ["false"] then "WriteOnly" else "All" end;
+def is_category($name): values_of("eventCategory"; "Equals") | index($name) != null;
+. as $response
+| {trail_name: $name, trail_arn: $arn} + (
+    if $response == null then {
+        event_selectors: null, advanced_event_selectors: null, management_read_write_type: null,
+        excluded_management_event_sources: null, data_event_resource_types: null}
+    else
+        ($response.EventSelectors // []) as $basic
+        | ($response.AdvancedEventSelectors // []) as $advanced
+        | [$basic[] | select(.IncludeManagementEvents != false)] as $basic_management
+        | [$advanced[] | select(is_category("Management"))] as $advanced_management
+        | ([$basic_management[] | .ReadWriteType // "All"] + [$advanced_management[] | read_write] | unique) as $types
+        | {
+            event_selectors: $basic,
+            advanced_event_selectors: $advanced,
+            management_read_write_type:
+                (if $types == [] then "None" elif ($types | length) == 1 then $types[0] else "All" end),
+            excluded_management_event_sources:
+                ([$basic_management[].ExcludeManagementEventSources[]?]
+                 + [$advanced_management[] | values_of("eventSource"; "NotEquals")[]] | unique),
+            data_event_resource_types:
+                ([$basic[].DataResources[]?.Type]
+                 + [$advanced[] | select(is_category("Data")) | values_of("resources.type"; "Equals")[]] | unique)
+        }
+    end)'
+
+CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>"$_CALL_ERR")
 if [ $? -ne 0 ]; then
-    echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
+    record_failure "sts:GetCallerIdentity" "aws sts get-caller-identity failed"
     CALLER_IDENTITY='{"Account":"unknown","Arn":"unknown"}'
 fi
 ACCOUNT_ID=$(echo "$CALLER_IDENTITY" | jq -r '.Account // "unknown"')
@@ -45,10 +89,12 @@ jq -n \
 # --- per-script data collection (ported from upstream) ---
 
 # 1. Get all trails
-trails=$(aws cloudtrail list-trails --query 'Trails[*].[Name,TrailARN]' --output json 2>/dev/null)
+trails=$(aws cloudtrail list-trails --query 'Trails[*].[Name,TrailARN]' --output json 2>"$_CALL_ERR")
 ec=$?
+trails_listed=true
 if [ $ec -ne 0 ]; then
-    echo "aws cloudtrail list-trails failed (exit=$ec)" >> "$_FAILURE_LOG"
+    record_failure "cloudtrail:ListTrails" "aws cloudtrail list-trails failed (exit=$ec)"
+    trails_listed=false
     trails="[]"
 fi
 # An account with no trails is valid evidence (recorded as no_trails_configured below).
@@ -64,23 +110,36 @@ summary_json='{"trails":{}}'
 
 # Process each trail if any exist
 if [ "$(echo "$trails" | jq 'length')" -gt 0 ]; then
+    echo "$trails" | jq -c '.[]' > "$_TRAIL_LIST"
     while read -r trail; do
         trail_name=$(echo "$trail" | jq -r '.[0]')
         trail_arn=$(echo "$trail" | jq -r '.[1]')
 
-        # Get trail details
-        trail_details=$(aws cloudtrail get-trail --name "$trail_name" --output json 2>/dev/null)
+        # list-trails returns the trails of every region. By name, these calls find
+        # a trail only in its home region; by ARN, from any region, and from a
+        # member account for an organization trail.
+        selectors=$(aws cloudtrail get-event-selectors --trail-name "$trail_arn" --output json 2>"$_CALL_ERR")
+        ec=$?
+        if [ $ec -ne 0 ] || ! printf '%s' "$selectors" | jq -e 'type == "object"' >/dev/null 2>&1; then
+            record_failure "cloudtrail:GetEventSelectors" "aws cloudtrail get-event-selectors failed for $trail_name (exit=$ec)"
+            selectors=null
+        fi
+        selector_record=$(printf '%s' "$selectors" | jq -c --arg name "$trail_name" --arg arn "$trail_arn" "$_SELECTOR_RECORD")
+        printf '%s\n' "$selector_record" >> "$_SELECTORS"
+        read_write_type=$(printf '%s' "$selector_record" | jq -r '.management_read_write_type // "Unknown"')
+
+        trail_details=$(aws cloudtrail get-trail --name "$trail_arn" --output json 2>"$_CALL_ERR")
         ec=$?
         if [ $ec -ne 0 ] || [ -z "$trail_details" ] || ! echo "$trail_details" | jq . >/dev/null 2>&1; then
-            echo "aws cloudtrail get-trail failed for $trail_name (exit=$ec)" >> "$_FAILURE_LOG"
+            record_failure "cloudtrail:GetTrail" "aws cloudtrail get-trail failed for $trail_name (exit=$ec)"
             continue
         fi
 
         # Get trail status
-        trail_status=$(aws cloudtrail get-trail-status --name "$trail_name" --output json 2>/dev/null)
+        trail_status=$(aws cloudtrail get-trail-status --name "$trail_arn" --output json 2>"$_CALL_ERR")
         ec=$?
         if [ $ec -ne 0 ] || [ -z "$trail_status" ] || ! echo "$trail_status" | jq . >/dev/null 2>&1; then
-            echo "aws cloudtrail get-trail-status failed for $trail_name (exit=$ec)" >> "$_FAILURE_LOG"
+            record_failure "cloudtrail:GetTrailStatus" "aws cloudtrail get-trail-status failed for $trail_name (exit=$ec)"
             continue
         fi
 
@@ -95,11 +154,6 @@ if [ "$(echo "$trails" | jq 'length')" -gt 0 ]; then
         kms_key_id=$(echo "$trail_info" | jq -r '.KmsKeyId // "N/A"')
         is_organization_trail=$(echo "$trail_info" | jq -r '.IsOrganizationTrail // false')
         log_file_validation_enabled=$(echo "$trail_info" | jq -r '.LogFileValidationEnabled // false')
-
-        # Get management events configuration
-        has_management_events=$(echo "$trail_info" | jq -r '.HasCustomEventSelectors // false')
-        event_selectors=$(echo "$trail_info" | jq '.EventSelectors // []')
-        read_write_type=$(echo "$event_selectors" | jq -r '.[0].ReadWriteType // "All"')
 
         # Add trail details to JSON
         jq --arg name "$trail_name" \
@@ -142,7 +196,7 @@ if [ "$(echo "$trails" | jq 'length')" -gt 0 ]; then
 
         # Add trail summary to summary_json
         summary_json=$(echo "$summary_json" | jq --arg name "$trail_name" --argjson trailsum "$trail_summary" '.trails[$name] = $trailsum')
-    done < <(echo "$trails" | jq -c '.[]')
+    done < "$_TRAIL_LIST"
 fi
 
 # After processing all trails, create overall summary
@@ -208,7 +262,13 @@ else
         }')
 fi
 
-# Update JSON with combined summary
-jq --argjson summary "$summary_json" '.results.summary = $summary' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
+# Update JSON with the combined summary, the event selectors and the failed calls. Selectors are read from a file:
+# one trail can hold 250 data resource ARNs, too many for the command line.
+jq --argjson summary "$summary_json" --argjson listed "$trails_listed" \
+   --slurpfile selectors "$_SELECTORS" --slurpfile failures "$_API_FAILURES" '
+    .metadata.partial_failure = ($failures | length > 0)
+    | .metadata.api_failures = $failures
+    | .results.trail_event_selectors = (if $listed then $selectors else null end)
+    | .results.summary = $summary' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 
 aws_finish

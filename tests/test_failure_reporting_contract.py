@@ -61,9 +61,10 @@ _PY_REPORT_NAMES = ("report_failure", "write_status")
 # already covers `aws_report_failures`, which contains it;
 # `aws_report_target_misconfigured` does not contain it, and its two call
 # sites in aws/iam_role_detail read as silent exits without this alternative.
+# `aws_report_render_failed` is the same case, for a failed jq render.
 # Match on the bare verb so a sibling helper in another category's _shared/
 # is covered the day it is written.
-_SH_REPORT = re.compile(r"report_failure|report_target_misconfigured|FETCHER_STATUS_FILE")
+_SH_REPORT = re.compile(r"report_failure|report_target_misconfigured|report_render_failed|FETCHER_STATUS_FILE")
 
 # Justified exceptions. Keep this list SHORT and cite the line that does the
 # reporting — a growing allowlist means the rule isn't working.
@@ -308,6 +309,11 @@ def test_bash_wrapper_that_reports_counts_as_reporting():
         '    log_error "IAM_ROLE is not set"\n'
         '    exit 1\nfi\n'
     ), "a wrapper that only logs must still NOT count as reporting"
+    assert silent_bash_exits(
+        'jq -n "{}" > "$_RENDER" || {\n'
+        '    aws_report_render_failed "could not render $OUTPUT_JSON"\n'
+        '    exit 1\n}\n'
+    ) == []
 
 
 def test_bash_checker_ignores_exit_mentioned_in_a_comment():

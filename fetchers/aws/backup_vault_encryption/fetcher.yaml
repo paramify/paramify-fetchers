@@ -36,7 +36,7 @@ evidence_set:
   reference_id: EVD-AWS-BACKUP-VAULT-ENC
   name: AWS Backup Vault Encryption
   instructions: |
-    Script: aws/backup_vault_encryption/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/backup_vault_encryption/fetcher.sh
 
     Access: AWSBackupOperatorAccess or equivalent read-only permissions on the target account.
 

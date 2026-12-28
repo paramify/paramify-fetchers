@@ -33,7 +33,6 @@ HTTP_TIMEOUT = 60
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 MAX_RETRIES = 4
 MAX_RETRY_WAIT = 120
-REPO_ROOT = Path(__file__).resolve().parents[3]
 _ADO_CODE = re.compile(r"\b((?:TF|VS)\d{5,6})\b")
 # Answers ADO gives instead of a 403 when the caller may not see the thing: "not found", or TFVC's 500 TF14098.
 _PERMISSION_MASKING_CODES = {"VS800075", "TF401019", "TF200016", "TF14098"}
@@ -338,14 +337,12 @@ def collecting_identity(client: DevOpsClient, collector: DevOpsCollector) -> Opt
 
 def _start() -> Path:
     from dotenv import load_dotenv  # lazy
+    from fetcher_run import dotenv_path, log_level
 
-    logging.basicConfig(
-        level=os.environ.get("LOG_LEVEL", "INFO"),
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    # .env before logging, so its LOG_LEVEL applies: the nearest at or above the script, else the working directory's.
+    load_dotenv(dotenv_path() or Path.cwd() / ".env")
+    logging.basicConfig(level=log_level(), format="%(asctime)s %(levelname)s %(name)s %(message)s")
     logging.getLogger("urllib3").setLevel(logging.WARNING)
-    load_dotenv(Path.cwd() / ".env")
-    load_dotenv(REPO_ROOT / ".env")
     return Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
 
 

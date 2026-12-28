@@ -81,7 +81,7 @@ evidence_set:
   reference_id: EVD-GITHUB-REPOSITORY-INVENTORY
   name: GitHub Repository Inventory
   instructions: >-
-    Script: github/repository_inventory/fetcher.py. Lists the organization's repositories (checked against
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/github/repository_inventory/fetcher.py. Lists the organization's repositories (checked against
     the organization's own count) and its custom property values; one record
     per repository, keyed by its numeric-id API URL. Archived repositories
     are always included and the repositories allowlist is ignored (both

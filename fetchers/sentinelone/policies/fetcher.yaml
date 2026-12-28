@@ -1,0 +1,80 @@
+name: sentinelone_policies
+version: 0.1.0
+description: Shows whether the SentinelOne policy on every group blocks and quarantines threats with its detection engines on, and whether agents upgrade automatically.
+category: sentinelone
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800
+
+output:
+  type: json
+  path: sentinelone_policies.json
+
+secrets:
+- name: api_token
+  env: SENTINELONE_API_TOKEN
+  description: >-
+    API token of a SentinelOne service user with the Viewer role at Account scope
+    (Settings → Users → Service Users → Generate API Token).
+- name: api_url
+  env: SENTINELONE_API_URL
+  description: >-
+    SentinelOne console base URL, no trailing slash (e.g.
+    https://your-instance.s1gov.net).
+
+ksis:
+  - KSI-CNA-EIS
+
+evidence_set:
+  reference_id: EVD-S1-POLICY
+  name: SentinelOne Policies
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sentinelone/policies/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The Viewer role at Account scope in SentinelOne.
+
+    Commands Executed:
+    - GET /web/api/v2.1/sites — every site, and the accounts they belong to
+    - GET /web/api/v2.1/groups — every group; an agent gets the policy of its group
+    - GET /web/api/v2.1/agents — each agent's group, operating system, version and protection mode
+    - GET /web/api/v2.1/accounts/{id}/policy — the protection policy (per account)
+    - GET /web/api/v2.1/sites/{id}/policy — the protection policy (per site)
+    - GET /web/api/v2.1/groups/{id}/policy — the protection policy in force (per group)
+    - GET /web/api/v2.1/upgrade-policy/policies — the automatic agent upgrade policies (per account, site and group, for each operating system in use)
+
+    Output: sentinelone_policies.json — the protection and upgrade policies of each account, site and group, with the protections each group lacks.
+
+    Summary fields:
+
+    What do the policies apply to?
+    - total_groups — Number of groups; null if any call failed
+    - total_agents — Number of agents; null if any call failed
+
+    Are threats blocked and quarantined, not only detected?
+    - groups_blocking_malicious — Number of groups whose policy has mitigationMode protect, so malicious threats are blocked; null if any call failed
+    - groups_blocking_suspicious — Number of groups whose policy has mitigationModeSuspicious protect, so suspicious threats are blocked; null if any call failed
+    - groups_quarantining — Number of groups whose policy's automatic action is quarantine, remediate or rollback, each of which includes quarantine; null if any call failed
+    - agents_detect_only — Number of agents that report a mode other than protect for malicious or suspicious threats; null if any call failed
+
+    Are the detection engines and tamper protection on?
+    - groups_static_ai_on — Number of groups with the Static AI engines on (preExecution and preExecutionSuspicious); null if any call failed
+    - groups_behavioral_ai_on — Number of groups with the Behavioral AI engines on (executables, dataFiles, exploits and lateralMovement); null if any call failed
+    - groups_tamper_protection_on — Number of groups with agent tamper protection on; null if any call failed
+
+    Are file changes recorded?
+    - groups_recording_file_changes — Number of groups whose policy records file creation, modification, deletion and rename, which file integrity rules need; null if any call failed
+
+    Which groups fall short?
+    - groups_missing_a_protection — Number of groups that fail at least one of the group checks above; null if any call failed
+    - agents_missing_a_protection — Number of agents in groups that fail at least one of the group checks above; null if any call failed
+
+    Do agents upgrade automatically?
+    - agents_with_automatic_upgrade — Number of agents covered by an active upgrade policy for all endpoints of their operating system, set on their group or inherited from its site or account; null if any call failed
+    - agents_without_automatic_upgrade — Number of agents with no such policy, including any covered only by a tag; null if any call failed

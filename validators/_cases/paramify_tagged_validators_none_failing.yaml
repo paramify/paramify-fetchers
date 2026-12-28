@@ -1,0 +1,41 @@
+validator: paramify_tagged_validators_none_failing
+cases:
+  - name: every_tagged_result_passes
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"validator_id":"00000000-0000-4000-8000-000000000001","result":"PASS","stale":false}],"summary":{"decided_results":4,"failing_results":0,"pairs_checked":5,"stale_results":1,"tag_status":"found","tagged_validators":4,"undetermined_results":1}}}'
+
+  - name: one_tagged_result_fails
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"validator_id":"00000000-0000-4000-8000-000000000001","result":"FAIL","stale":false}],"summary":{"decided_results":4,"failing_results":1,"pairs_checked":5,"stale_results":0,"tag_status":"found","tagged_validators":4,"undetermined_results":1}}}'
+
+  - name: one_tagged_result_errors
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"decided_results":2,"failing_results":1,"pairs_checked":2,"tag_status":"found","tagged_validators":2}}}'
+
+  - name: tag_not_configured_is_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1},"payload":{"results":null,"summary":{"decided_results":null,"failing_results":null,"pairs_checked":null,"tag_status":"not_configured","tagged_validators":null}}}'
+
+  - name: no_tagged_validators_is_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"results":[],"summary":{"decided_results":0,"failing_results":null,"pairs_checked":0,"tag_status":"found","tagged_validators":0}}}'
+
+  - name: summary_key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"decided_results":4,"failing_result_count":2,"pairs_checked":5,"tag_status":"found","tagged_validators":4}}}'
+
+  - name: ten_times_larger_all_passing
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"decided_results":40,"failing_results":0,"pairs_checked":50,"stale_results":10,"tag_status":"found","tagged_validators":40,"undetermined_results":10}}}'
+
+  - name: ten_times_larger_one_failing
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"decided_results":40,"failing_results":1,"pairs_checked":50,"stale_results":10,"tag_status":"found","tagged_validators":40,"undetermined_results":10}}}'
+
+  - name: ten_failing_is_not_zero
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"decided_results":40,"failing_results":10,"pairs_checked":50,"tag_status":"found","tagged_validators":40}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"failed","error":"GET /custom-tags returned HTTP 403"},"payload":{"metadata":{"partial_failure":true},"results":null,"summary":{"failing_results":null,"tag_status":"unread"}}}'

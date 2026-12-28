@@ -19,6 +19,14 @@
 # BASH_SOURCE[0] is this file, so the path holds whatever the caller's cwd is.
 source "$(dirname "${BASH_SOURCE[0]}")/../../_lib/status.sh"
 
+# log_info / log_error <message> -- timestamped lines on stderr, named after the
+# fetcher. Defined here, not per fetcher: aws_finish calls log_info, so a fetcher
+# that forgot to define it exited 127 on every successful run. The name comes
+# from $0 (the sourcing fetcher.sh), the same "aws_<name>" report_failure uses.
+_AWS_LOG_NAME="${FETCHER:-$(_fetcher_label "$0")}"
+log_info()  { printf '%s INFO %s %s\n'  "$(date -u +'%Y-%m-%d %H:%M:%S')" "$_AWS_LOG_NAME" "$*" >&2; }
+log_error() { printf '%s ERROR %s %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$_AWS_LOG_NAME" "$*" >&2; }
+
 # Recorded in evidence metadata only (the CLI reads the env itself). Empty is a
 # valid value = ambient.
 PROFILE="${AWS_PROFILE:-}"
@@ -151,6 +159,15 @@ aws_classify_code() {
 # real cause.
 aws_report_target_misconfigured() {
     FETCHER="${FETCHER:-$(_fetcher_label "$0")}" report_failure "$1" bad_config
+}
+
+# aws_report_render_failed <reason> -- the AWS calls worked, but the evidence
+# could not be built from their responses (jq failed). That is a fault in the
+# fetcher, not in AWS or the target, so the code is internal_error. A fetcher
+# renders to a temp file and calls this when jq fails; without it the run
+# leaves a truncated file and aws_finish still logs success.
+aws_report_render_failed() {
+    FETCHER="${FETCHER:-$(_fetcher_label "$0")}" report_failure "$1" internal_error
 }
 
 # aws_report_failures <count> <label-reasons> -- report a partial collection to

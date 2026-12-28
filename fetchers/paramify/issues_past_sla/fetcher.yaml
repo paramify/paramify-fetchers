@@ -91,12 +91,12 @@ evidence_set:
   reference_id: EVD-PARAMIFY-ISSUES-PAST-SLA
   name: Paramify Issues Past Remediation SLA
   instructions: |
-    Script: paramify/issues_past_sla/fetcher.py
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/paramify/issues_past_sla/fetcher.py
 
     Access: Paramify REST API bearer token with read scope on the program's issues and deviations. Read-only; the fetcher makes no write call.
 
     Commands Executed:
-    - GET /issues?projectId=(program) — every issue in the program, each with its status, risk level, stored due date, deviations and observations
+    - GET /issues?projectId=(program)&limit=1000 — every page of issues in the program, each with its status, risk level, stored due date, deviations and observations
 
     Output: paramify_issues_past_sla_<program>.json — one row per open issue holding its POA&M id, risk level, type, detection date and which field that date came from, the SLA days for its level, the SLA due date computed from the two, the stored due date and its source, whether a deviation has been accepted, whether it is past SLA and by how many days, and whether the stored due date sits past the SLA due date. An issue whose level is not in the level map, or that carries no usable detection date, records a null SLA due date and a null past_sla rather than a passing one, and the run reports how many such issues there were.
 

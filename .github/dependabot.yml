@@ -14,6 +14,8 @@ version: 2
 
 updates:
   # --- Python: pyproject.toml + requirements.txt --------------------------------
+  # Requirements files one directory down are read too: this entry also keeps the
+  # versions and hashes in tools/release-requirements.txt current.
   - package-ecosystem: pip
     directory: "/"
     schedule:

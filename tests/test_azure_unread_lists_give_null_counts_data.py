@@ -47,10 +47,19 @@ def _collector():
     return sys.modules["azure_common"].Collector(logging.getLogger("test"))
 
 
+def _lifecycle(m, monkeypatch):
+    """The module that runs m's main(): m itself, or azure_rest for a fetcher on run_subscription. No .env, no real credential."""
+    monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
+    if not hasattr(m, "run_subscription"):
+        monkeypatch.setattr(m, "credential", lambda: object())
+        return m
+    monkeypatch.setattr(sys.modules["azure_rest"], "pinned_credential", lambda sub: object())
+    return sys.modules["azure_rest"]
+
+
 def _run(module, monkeypatch, tmp_path, filename):
-    monkeypatch.setattr(module, "load_dotenv", lambda: None)
-    monkeypatch.setattr(module, "resolve_subscription", lambda c: {"subscription_id": "s1", "subscription_source": "env"})
-    monkeypatch.setattr(module, "credential", lambda: object())
+    monkeypatch.setattr(_lifecycle(module, monkeypatch), "resolve_subscription",
+                        lambda c: {"subscription_id": "s1", "subscription_source": "env"})
     monkeypatch.setattr(module, "provider_registration_status", lambda *a: "registered")
     monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
     monkeypatch.delenv(ENV, raising=False)

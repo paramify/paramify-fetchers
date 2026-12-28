@@ -7,6 +7,7 @@ direction: anything that is not plainly fetcher work runs everything.
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import re
 from pathlib import Path
@@ -109,7 +110,7 @@ def test_shared_fetcher_code_runs_both_sdk_jobs(path):
 def test_every_file_the_tui_job_runs_is_outside_the_fetcher_scope():
     """The tui job is the only one that runs these, and the fetchers scope drops a textual row."""
     workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text()
-    named = set(re.findall(r"tests/test_[\w*]+\.py", workflow.split("\n  tui:\n")[1].split("\n  secrets:\n")[0]))
+    named = set(re.findall(r"tests/test_[\w*]+\.py", workflow.split("\n  tui:\n")[1].split("\n  install:\n")[0]))
     assert "tests/test_tui_*.py" in named
     for pattern in named:
         for path in REPO_ROOT.glob(pattern):
@@ -118,9 +119,9 @@ def test_every_file_the_tui_job_runs_is_outside_the_fetcher_scope():
 
 
 def test_every_sdk_test_file_turns_its_job_on():
-    """A change to a test the azure-sdk or oci job runs must run that job."""
+    """A change to a test the sdk job's azure or oci side runs must turn that side on."""
     workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text()
-    azure_job = workflow.split("\n  azure-sdk:\n")[1].split("\n  oci-sdk:\n")[0]
+    azure_job = workflow.split("\n  sdk:\n")[1].split("- name: assert the oci extra")[0]
     for rel in re.findall(r"tests/test_\w+\.py", azure_job):
         assert ci_plan.plan("pull_request", [rel])["azure"] == "true", rel
     for path in REPO_ROOT.glob("tests/test_oci_*.py"):
@@ -138,3 +139,36 @@ def test_release_branch_turns_on_release_check():
 def test_other_branches_skip_release_check(head_ref):
     assert ci_plan.plan("pull_request", FETCHER_PR, head_ref)["release"] == "false"
     assert ci_plan.plan("push", None, head_ref)["release"] == "false"
+
+
+def _needs_azure_sdk(path) -> bool:
+    """True if the module imports, importorskips or find_specs an azure or msgraph package."""
+    sdk = ("azure", "msgraph")
+    source = path.read_text(encoding="utf-8")
+    if "azure" not in source and "msgraph" not in source:  # parsing every module took 3s
+        return False
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import) and any(a.name.split(".")[0] in sdk for a in node.names):
+            return True
+        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0 and node.module.split(".")[0] in sdk:
+            return True
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr in ("importorskip", "find_spec", "import_module")
+                and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)
+                and node.args[0].value.split(".")[0] in sdk):
+            return True
+    return False
+
+
+def test_every_module_that_needs_the_azure_sdk_runs_in_the_sdk_job():
+    """The test job has no azure extra, so such a module skips there; the sdk job's list is the only place it runs.
+
+    Six modules were once in no list: 25 tests that skipped in `test` and ran nowhere.
+    """
+    workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    azure_step = workflow.split("- name: pytest (azure SDK surface and read boundaries)")[1].split("- name: assert the oci extra")[0]
+    listed = set(re.findall(r"tests/test_\w+\.py", azure_step))
+    needing = {p.relative_to(REPO_ROOT).as_posix() for p in REPO_ROOT.glob("tests/test_*.py")
+               if not p.name.startswith("test_oci_") and _needs_azure_sdk(p)}
+    assert needing, "the check found no module that needs the azure SDK"
+    assert sorted(needing - listed) == []

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Inventories IAM users (groups, access keys, MFA devices, login profile) and
-# IAM groups (attached policies) for access-review evidence.
+# Inventories IAM users (groups, access keys, MFA devices, login profile, and the
+# policies and permissions boundary set on the user itself) and IAM groups
+# (attached and inline policies) for access-review evidence.
 # Output: $EVIDENCE_DIR/aws_iam_users_groups.json
 # Optional env (else the AWS CLI ambient identity/region): AWS_PROFILE, AWS_DEFAULT_REGION
 # Required tools: aws, jq
@@ -27,9 +28,6 @@ _FETCHER_TMP_JSON="$(mktemp -t aws_iam_users_groups.XXXXXX.json)"
 _FAILURE_LOG="$(mktemp -t aws_iam_users_groups_fail.XXXXXX)"
 trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG"' EXIT
 
-log_info() { printf '%s INFO aws_iam_users_groups %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-log_error() { printf '%s ERROR aws_iam_users_groups %s\n' "$(date -u +'%Y-%m-%d %H:%M:%S')" "$*" >&2; }
-
 CALLER_IDENTITY=$(aws sts get-caller-identity --output json 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "aws sts get-caller-identity failed" >> "$_FAILURE_LOG"
@@ -51,7 +49,8 @@ _USERS_JSON="$(mktemp -t aws_iam_users_groups_users.XXXXXX.json)"
 _GROUPS_JSON="$(mktemp -t aws_iam_users_groups_groups.XXXXXX.json)"
 _GAAD_JSON="$(mktemp -t aws_iam_users_groups_gaad.XXXXXX.json)"
 _PER_USER_JSON="$(mktemp -t aws_iam_users_groups_per_user.XXXXXX.json)"
-trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_USERS_JSON" "$_GROUPS_JSON" "$_GAAD_JSON" "$_PER_USER_JSON"' EXIT
+_USER_NAMES="$(mktemp -t aws_iam_users_groups_user_names.XXXXXX)"
+trap 'rm -f "$_FETCHER_TMP_JSON" "$_FAILURE_LOG" "$_AWS_ERR_LOG" "$_USERS_JSON" "$_GROUPS_JSON" "$_GAAD_JSON" "$_PER_USER_JSON" "$_USER_NAMES"' EXIT
 
 # Get all IAM users. list-users carries every field get-user was read for.
 log_info "Retrieving IAM users"
@@ -73,14 +72,17 @@ if [ $groups_ec -ne 0 ]; then
     echo '[]' > "$_GROUPS_JSON"
 fi
 
-# Each user's group memberships and each group's attached policies, in one
-# paginated call instead of list-groups-for-user per user and get-group +
-# list-attached-group-policies per group. Needs iam:GetAccountAuthorizationDetails
-# (in ReadOnlyAccess and SecurityAudit). On failure both fall back to [], the
-# default the per-item calls used.
+# Each user's group memberships, own policies and permissions boundary, and each
+# group's policies, in one paginated call instead of several per user
+# and per group. The CLI returns each policy document decoded, as a JSON object.
+# Needs iam:GetAccountAuthorizationDetails
+# (in ReadOnlyAccess and SecurityAudit). On failure the memberships and the
+# group's attached policies fall back to [], the default the per-item calls used.
+# The user's own policies and the group's inline policies are null instead: []
+# means there are none.
 if [ "$(jq 'length' "$_USERS_JSON")" -gt 0 ] || [ "$(jq 'length' "$_GROUPS_JSON")" -gt 0 ]; then
     if ! aws iam get-account-authorization-details --filter User Group \
-            --query '{Users:UserDetailList[*].{UserName:UserName,GroupList:GroupList},Groups:GroupDetailList[*].{GroupName:GroupName,AttachedManagedPolicies:AttachedManagedPolicies}}' \
+            --query '{Users:UserDetailList[*].{UserName:UserName,GroupList:GroupList,AttachedManagedPolicies:AttachedManagedPolicies,UserPolicyList:UserPolicyList,PermissionsBoundary:PermissionsBoundary},Groups:GroupDetailList[*].{GroupName:GroupName,AttachedManagedPolicies:AttachedManagedPolicies,GroupPolicyList:GroupPolicyList}}' \
             --output json > "$_GAAD_JSON" 2>/dev/null; then
         echo "aws iam get-account-authorization-details (users, groups) failed" >> "$_FAILURE_LOG"
         echo '{}' > "$_GAAD_JSON"
@@ -93,6 +95,7 @@ fi
 # current (the credential report can be four hours old), so they stay one call
 # each per user. Their raw responses are appended in a fixed order and joined
 # in one jq pass below -- no jq process or output rewrite per user.
+jq -r '.[].UserName' "$_USERS_JSON" > "$_USER_NAMES"
 while read -r username; do
     [ -z "$username" ] && continue
 
@@ -116,26 +119,37 @@ while read -r username; do
     fi
 
     printf '%s\n%s\n%s\n' "$access_keys" "$mfa_devices" "$has_login_profile" >> "$_PER_USER_JSON"
-done < <(jq -r '.[].UserName' "$_USERS_JSON")
+done < "$_USER_NAMES"
 
 jq --slurpfile users "$_USERS_JSON" --slurpfile groups "$_GROUPS_JSON" --slurpfile gaad "$_GAAD_JSON" --slurpfile per_user "$_PER_USER_JSON" '
-    (reduce ($gaad[0].Users // [])[] as $u ({}; .[$u.UserName] = [($u.GroupList // [])[]])) as $user_groups
-    | (reduce ($gaad[0].Groups // [])[] as $g ({}; .[$g.GroupName] = [($g.AttachedManagedPolicies // [])[] | [.PolicyName, .PolicyArn]])) as $group_policies
+    (reduce ($gaad[0].Users // [])[] as $u ({}; .[$u.UserName] = $u)) as $user_details
+    | (reduce ($gaad[0].Groups // [])[] as $g ({}; .[$g.GroupName] = $g)) as $group_details
     | .results.users += [range(0; $users[0] | length) as $i | $users[0][$i]
+        | $user_details[.UserName] as $d
         | {
             "UserName": .UserName,
             "CreateDate": .CreateDate,
             "PasswordLastUsed": .PasswordLastUsed,
-            "Groups": ($user_groups[.UserName] // []),
+            "Groups": ($d.GroupList // []),
             "AccessKeys": $per_user[3 * $i],
             "MFADevices": $per_user[3 * $i + 1],
-            "HasLoginProfile": $per_user[3 * $i + 2]
+            "HasLoginProfile": $per_user[3 * $i + 2],
+            "AttachedPolicies": (if $d == null then null
+                else [($d.AttachedManagedPolicies // [])[] | [.PolicyName, .PolicyArn]] end),
+            "InlinePolicies": (if $d == null then null
+                else [($d.UserPolicyList // [])[] | {PolicyName, PolicyDocument}] end),
+            "HasPermissionsBoundary": (if $d == null then null else $d.PermissionsBoundary != null end),
+            "PermissionsBoundary": (if $d.PermissionsBoundary == null then null
+                else {"PolicyArn": $d.PermissionsBoundary.PermissionsBoundaryArn} end)
         }]
     | .results.groups += [$groups[0][]
+        | $group_details[.GroupName] as $d
         | {
             "GroupName": .GroupName,
             "CreateDate": .CreateDate,
-            "Policies": ($group_policies[.GroupName] // [])
+            "Policies": [($d.AttachedManagedPolicies // [])[] | [.PolicyName, .PolicyArn]],
+            "InlinePolicies": (if $d == null then null
+                else [($d.GroupPolicyList // [])[] | {PolicyName, PolicyDocument}] end)
         }]
 ' "$OUTPUT_JSON" > "$_FETCHER_TMP_JSON" && mv "$_FETCHER_TMP_JSON" "$OUTPUT_JSON"
 

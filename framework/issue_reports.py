@@ -31,9 +31,11 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
-from framework.contract import ConfigField, Fetcher, InvocationResult
+from framework.code_stamp import CodeStamp, unknown
+from framework.contract import ConfigField, Fetcher, InvocationResult, TargetField
+from framework.run_files import write_text_atomic
 
 logger = logging.getLogger("framework.issue_reports")
 
@@ -89,6 +91,8 @@ CLOSE_AFTER_RUN = "after_run"
 CLOSE_NEVER = "never"
 CLOSE_CYCLE_VALUES = (CLOSE_AFTER_RUN, CLOSE_NEVER)
 
+_NO_STAMP = unknown("the caller passed no code stamp")
+
 
 def reserved_config_schema() -> Dict[str, ConfigField]:
     """The config fields the framework adds to every issue-report fetcher."""
@@ -129,6 +133,36 @@ def reserved_config_schema() -> Dict[str, ConfigField]:
     }
 
 
+# The settings a target can carry itself, over its entry's.
+ASSESSMENT_FIELDS = (ASSESSMENT_ID_FIELD, ASSESSMENT_NAME_FIELD, CLOSE_CYCLE_FIELD)
+
+
+def reserved_target_schema() -> Dict[str, TargetField]:
+    """The target fields the framework adds to every issue-report fetcher that has targets:
+    the same three settings, for a target whose report goes to its own assessment. No `env`,
+    for the reason the config fields have none."""
+    return {
+        name: TargetField(name=name, type="string", required=False,
+                          description=f"This target's own {name}. Not set: the entry's. {f.description}")
+        for name, f in reserved_config_schema().items()
+    }
+
+
+def assessment_for(target: Optional[Mapping[str, Any]], entry: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+    """Where one target's report goes, and whether its cycle closes: each value the target
+    sets, else the entry's. The entry's name is never put on a target's own assessment."""
+    own = {n: v for n in ASSESSMENT_FIELDS if (v := (target or {}).get(n)) not in (None, "")}
+    merged = {n: (entry or {}).get(n) for n in ASSESSMENT_FIELDS}
+    if ASSESSMENT_ID_FIELD in own:
+        merged[ASSESSMENT_NAME_FIELD] = None
+    return {**merged, **own}
+
+
+def target_label(target: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """What names a target in a title or a message: its first value that is not an assessment setting."""
+    return next((str(v) for n, v in (target or {}).items() if v and n not in ASSESSMENT_FIELDS), None)
+
+
 def reports_dir(run_dir: Path) -> Path:
     return Path(run_dir) / ISSUE_REPORTS_DIR
 
@@ -157,12 +191,8 @@ def _title(fetcher: Fetcher, result: InvocationResult, filename: str) -> str:
     anyway, so a fetcher that declares no title still produces something readable.
     """
     base = (fetcher.issue_report.title if fetcher.issue_report else None) or filename
-    target = result.target or {}
-    if target:
-        suffix = next((str(v) for v in target.values() if v), None)
-        if suffix:
-            return f"{base} - {suffix}"
-    return base
+    suffix = target_label(result.target)
+    return f"{base} - {suffix}" if suffix else base
 
 
 def build_record(
@@ -172,6 +202,7 @@ def build_record(
     run_id: str,
     run_dir: Path,
     assessment: Optional[Dict[str, Any]] = None,
+    code: Optional[CodeStamp] = None,
 ) -> dict:
     """One sidecar record. Mirrors envelope.build_metadata field for field, so a
     reader who knows the envelope can read this without a second reference."""
@@ -206,6 +237,7 @@ def build_record(
             record["error"] = error
         if result.error_code:
             record["error_code"] = result.error_code
+    record.update((code or _NO_STAMP).fields())
     return record
 
 
@@ -215,6 +247,7 @@ def record_outputs(
     run_id: str,
     run_dir: Path,
     assessment: Optional[Dict[str, Any]] = None,
+    code: Optional[CodeStamp] = None,
 ) -> List[dict]:
     """Append this invocation, and any reports it wrote, to the run's sidecar.
 
@@ -237,7 +270,7 @@ def record_outputs(
         if name.startswith(prefix) and Path(name).name not in RESERVED_NAMES
     ]
     added = [
-        build_record(name, result, fetcher, run_id, run_dir, assessment) for name in names
+        build_record(name, result, fetcher, run_id, run_dir, assessment, code) for name in names
     ]
     invocation = _invocation(
         result.fetcher_name,
@@ -248,7 +281,21 @@ def record_outputs(
         assessment=assessment,
         error=result.error if result.exit_code != 0 else None,
     )
-    if not _write_index(run_dir, run_id, added, invocation):
+    # A target whose assessment could not be read (its variable was unset) failed for an
+    # assessment nobody can name. It may be one a sibling target reports to, so no cycle closes.
+    aid = invocation[ASSESSMENT_ID_FIELD]
+    unread = isinstance(aid, str) and aid.strip().startswith("${")
+    if unread:
+        invocation[ASSESSMENT_ID_FIELD] = None
+    # A report this invocation wrote over holds its rows, not those of the target that recorded it.
+    lost = [name[len(prefix):] for name in result.overwritten if name.startswith(prefix)]
+    cannot_close = None
+    if unread:
+        cannot_close = (f"target {target_label(result.target)} of {result.fetcher_name} did not run, and its "
+                        f"{ASSESSMENT_ID_FIELD} {aid} could not be read")
+    elif lost:
+        cannot_close = f"{result.fetcher_name} overwrote {', '.join(lost)}, a report from earlier in this run"
+    if not _write_index(run_dir, run_id, added, invocation, cannot_close, lost):
         return []
     return added
 
@@ -298,30 +345,16 @@ def _invocation(
 
 
 def _atomic_write_json(path: Path, data: Any) -> None:
-    """Write `data` to `path` so a reader (or a crash) never sees a half-written file.
-
-    Temp file in the same directory (same filesystem, so os.replace is atomic),
-    flushed to disk, then renamed over the target. A killed run leaves either the
-    old index or the new one, never a truncated one.
-    """
+    """Write `data` to `path` atomically. A killed run leaves either the old index
+    or the new one, never a truncated one."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    try:
-        with tmp.open("w") as fh:
-            fh.write(json.dumps(data, indent=2, default=str))
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            tmp.unlink()
-        except OSError:
-            pass
-        raise
+    write_text_atomic(path, json.dumps(data, indent=2, default=str))
 
 
-def _write_index(run_dir: Path, run_id: str, added: List[dict], invocation: dict) -> bool:
-    """Read-modify-write the sidecar with this invocation and its reports.
+def _write_index(run_dir: Path, run_id: str, added: List[dict], invocation: dict,
+                 cannot_close: Optional[str] = None, lost: Iterable[str] = ()) -> bool:
+    """Read-modify-write the sidecar with this invocation and its reports, less the
+    earlier records of the files in `lost`.
 
     An existing sidecar that cannot be parsed is NOT silently replaced: starting
     fresh would drop the earlier invocations, and a run whose failed targets were
@@ -356,8 +389,13 @@ def _write_index(run_dir: Path, run_id: str, added: List[dict], invocation: dict
             logger.error("issue_reports: %s; the cycle will not be closed", reason)
             index[CANNOT_CLOSE_FIELD] = reason
 
+    if cannot_close:
+        index.setdefault(CANNOT_CLOSE_FIELD, cannot_close)
     index["schema_version"] = SIDECAR_SCHEMA_VERSION
-    index["reports"] = list(index.get("reports") or []) + added
+    # Without case: on macOS and Windows, Prod.csv and prod.csv are one file.
+    gone = {name.casefold() for name in lost}
+    index["reports"] = [r for r in index.get("reports") or []
+                        if str(r.get("file")).casefold() not in gone] + added
     index["invocations"] = list(index.get("invocations") or []) + [invocation]
     try:
         _atomic_write_json(path, index)

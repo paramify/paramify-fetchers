@@ -197,6 +197,7 @@ def _update(run: _Run, root: Path, *, to: Optional[str], expect: Optional[str], 
         run.fail(f"{target['label']} has moved since the plan was made (it is at {target['sha'][:7]} now, "
                  f"not {expect[:7]}). Look at the new plan before applying it")
     if located["up_to_date"]:
+        up.stamp_code(root)  # after a git pull by hand, too
         run.doc["ok"] = True
         if run.json:
             _emit(run.doc, 0)

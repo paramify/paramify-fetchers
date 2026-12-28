@@ -107,7 +107,7 @@ evidence_set:
   reference_id: EVD-GITHUB-WORKFLOW-RUNS
   name: GitHub Workflow Runs
   instructions: >-
-    Script: github/workflow_runs/fetcher.py. Per repository, every GitHub
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/github/workflow_runs/fetcher.py. Per repository, every GitHub
     Actions workflow run created in the window: workflow file, trigger event,
     branch and head repository, commit, actor and triggering actor (null on
     scheduled runs, which no person starts), attempt, status and conclusion,

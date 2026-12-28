@@ -49,6 +49,7 @@ from azure_common import (  # noqa: E402
     Collector,
     arm_client_kwargs,
     arm_id_key,
+    bad_read_scope_exit,
     basename,
     build_payload,
     classify_failure_code,
@@ -57,6 +58,7 @@ from azure_common import (  # noqa: E402
     failure_reason,
     model_attr,
     provider_registration_status,
+    read_scope_ok,
     resolve_subscription,
     resource_group_from_id,
     sanitize_for_filename,
@@ -1341,6 +1343,8 @@ def main() -> int:
         ),
     }
 
+    if not read_scope_ok(collector):
+        return bad_read_scope_exit(collector, output_dir, "azure_policy_compliance")
     sub = resolve_subscription(collector)
     subscription_id = sub["subscription_id"]
     cred = collector.guard("azure.identity.DefaultAzureCredential", credential)

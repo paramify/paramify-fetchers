@@ -25,6 +25,7 @@ never a count.
 from __future__ import annotations
 
 import importlib.util
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -58,7 +59,11 @@ def findings(signing_key, tmp_path_factory):
     names = ["cloud_guard_posture", "iam_users_credentials", "iam_password_policy",
              "object_storage_buckets", "block_volume_encryption", "compute_instances",
              "network_exposure"]
-    evidence = {name: _evidence(name, signing_key, tmp_path) for name in names}
+    # Each fetcher is its own subprocess with its own evidence directory, and most of a run is
+    # importing the SDK, so start them all at once rather than one after another.
+    with ThreadPoolExecutor(max_workers=len(names)) as pool:
+        futures = {name: pool.submit(_evidence, name, signing_key, tmp_path) for name in names}
+        evidence = {name: future.result() for name, future in futures.items()}
     problems = evidence["cloud_guard_posture"]["results"]["problems"]
     assert problems, "the Cloud Guard cassette holds no problems — re-record"
     return evidence, problems

@@ -55,8 +55,10 @@ class FakeParamifyAPI:
     """GET /issues, and nothing else: an unexpected call fails loudly rather than
     returning an empty body a fetcher could mistake for a clean program."""
 
-    def __init__(self, payload: Any, status_code: int = 200, exc: Optional[Exception] = None) -> None:
+    def __init__(self, payload: Any, status_code: int = 200, exc: Optional[Exception] = None,
+                 pages: Optional[List[Any]] = None) -> None:
         self.payload, self.status_code, self.exc = payload, status_code, exc
+        self.pages = pages
         self.calls: List[Dict[str, Any]] = []
 
     def get(self, url, headers=None, params=None, timeout=None):  # noqa: ANN001
@@ -65,6 +67,10 @@ class FakeParamifyAPI:
             raise self.exc
         if not url.endswith("/issues"):
             raise AssertionError(f"unexpected call: {url}")
+        if self.pages is not None:
+            cursor = (params or {}).get("cursor")
+            index = 0 if not cursor else int(cursor)
+            return FakeResponse(self.pages[index], self.status_code)
         return FakeResponse(self.payload, self.status_code)
 
 
@@ -85,7 +91,7 @@ class Run:
 
 
 def run_fetcher(fetcher, tmp_path, monkeypatch, issues=None, *, payload=None, status_code=200,
-                exc=None, env=None, program="Example Program") -> Run:
+                exc=None, env=None, program="Example Program", pages=None) -> Run:
     tmp_path.mkdir(parents=True, exist_ok=True)
     monkeypatch.chdir(tmp_path)
     # find_dotenv() walks up from the fetcher's own file, so without this the repo's
@@ -104,7 +110,7 @@ def run_fetcher(fetcher, tmp_path, monkeypatch, issues=None, *, payload=None, st
     monkeypatch.setenv("FETCHER_STATUS_FILE", str(status_file))
     for name, value in (env or {}).items():
         monkeypatch.setenv(name, value)
-    api = FakeParamifyAPI(payload if payload is not None else {"issues": issues or []}, status_code, exc)
+    api = FakeParamifyAPI(payload if payload is not None else {"issues": issues or []}, status_code, exc, pages)
     monkeypatch.setattr(requests, "get", api.get)
     return Run(fetcher.main(), evidence_dir, status_file, api)
 
@@ -303,7 +309,10 @@ def test_an_unauthorized_read_fails_the_run_and_names_the_code(fetcher, tmp_path
     assert "could not read the issues" in run.status["error"]
     assert run.evidence is not None, "a failed run still writes its evidence file"
     assert run.summary["collection"]["status"] == "failed"
-    assert run.summary["total_open_issues"] == 0
+    assert run.summary["total_open_issues"] is None
+    assert run.summary["past_sla"] is None
+    assert run.summary["past_sla_critical_high"] is None
+    assert run.summary["sla_not_determined"] is None
     assert run.evidence["metadata"]["partial_failure"] is True
 
 
@@ -323,10 +332,13 @@ def test_an_unreachable_api_is_target_unreachable(fetcher, tmp_path, monkeypatch
 
 def test_a_short_read_is_a_failure_not_a_clean_count(fetcher, tmp_path, monkeypatch):
     run = run_fetcher(fetcher, tmp_path, monkeypatch,
-                      payload={"issues": [issue("V-19", "LOW")], "total": 97})
+                      payload={"issues": [issue("V-19", "LOW")],
+                               "pagination": {"hasMore": True}})
     assert run.rc == 1 and run.status["code"] == "partial_failure"
-    assert "1 of the 97 issues" in run.summary["collection"]["apiFailures"][0]["message"]
-    assert run.summary["total_open_issues"] == 1, "what was read is still reported, flagged as short"
+    assert "nextCursor" in run.summary["collection"]["apiFailures"][0]["message"]
+    assert len(run.evidence["issues"]) == 1, "what was read is still kept"
+    assert run.summary["total_open_issues"] is None
+    assert run.summary["past_sla"] is None
 
 
 def test_a_body_that_is_not_an_issues_list_fails(fetcher, tmp_path, monkeypatch):
@@ -357,7 +369,7 @@ def test_a_missing_token_is_bad_config(fetcher, tmp_path, monkeypatch):
 
 def test_the_read_is_scoped_to_the_target_program(fetcher, tmp_path, monkeypatch):
     run = run_fetcher(fetcher, tmp_path, monkeypatch, [])
-    assert run.api.calls[0]["params"] == {"projectId": PROJECT_ID}
+    assert run.api.calls[0]["params"] == {"projectId": PROJECT_ID, "limit": 1000}
     assert run.api.calls[0]["headers"]["Authorization"] == "Bearer fake-token"
 
 
@@ -366,6 +378,28 @@ def test_a_program_with_nothing_open_is_empty_not_failed(fetcher, tmp_path, monk
     assert run.rc == 0 and run.evidence["issues"] == []
     assert run.summary["collection"]["status"] == "success"
     assert run.status is None
+
+
+def test_a_second_page_is_read(fetcher, tmp_path, monkeypatch):
+    run = run_fetcher(fetcher, tmp_path, monkeypatch, pages=[
+        {"issues": [issue("V-30", "LOW")], "pagination": {"hasMore": True, "nextCursor": "1"}},
+        {"issues": [issue("V-31", "HIGH", created="2026-01-01T00:00:00Z")],
+         "pagination": {"hasMore": False, "nextCursor": None}},
+    ])
+    assert run.rc == 0
+    assert {row["poam_id"] for row in run.evidence["issues"]} == {"V-30", "V-31"}
+    assert run.summary["total_open_issues"] == 2
+    assert run.api.calls[1]["params"]["cursor"] == "1"
+
+
+def test_has_more_without_a_cursor_is_a_short_read(fetcher, tmp_path, monkeypatch):
+    run = run_fetcher(fetcher, tmp_path, monkeypatch, payload={
+        "issues": [issue("V-32", "LOW")],
+        "pagination": {"hasMore": True},
+    })
+    assert run.rc == 1 and run.status["code"] == "partial_failure"
+    assert len(run.evidence["issues"]) == 1
+    assert run.summary["past_sla"] is None
 
 
 def test_summary_fields_match_the_instructions(fetcher, tmp_path, monkeypatch, assert_summary_documented):

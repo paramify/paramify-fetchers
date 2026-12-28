@@ -21,6 +21,6 @@ evidence_set:
   reference_id: EVD-DEMO-POLICY-CHECK
   name: Demo — Synthetic Policy Check
   instructions: >
-    Script: demo/policy_check/fetcher.py. Reads demo_hello's evidence from the
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/comparators/demo/policy_check/fetcher.py. Reads demo_hello's evidence from the
     same run and gives each policy a verdict. Calls no API. For trying
     comparators only.

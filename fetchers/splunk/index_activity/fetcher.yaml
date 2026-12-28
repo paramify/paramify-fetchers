@@ -1,5 +1,5 @@
 name: splunk_index_activity
-version: 0.1.0
+version: 0.1.1
 description: >-
   Every index on a Splunk deployment, whether it holds data, and whether it is
   still receiving any.
@@ -51,7 +51,7 @@ evidence_set:
   reference_id: EVD-SPLUNK-INDEX-ACTIVITY
   name: Splunk Index Activity
   instructions: >-
-    Script: splunk/index_activity/fetcher.py. Every index, event and metric, with whether it holds data and when it last
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/splunk/index_activity/fetcher.py. Every index, event and metric, with whether it holds data and when it last
     received any (`last_received`). Event indexes use index time; metric
     indexes, which have none, use the newest data point. `stale` is true when an
     index holds no data, or its last data is more than `max_silence_minutes`
