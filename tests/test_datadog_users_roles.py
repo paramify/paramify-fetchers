@@ -273,11 +273,15 @@ def test_a_list_that_is_never_empty_is_a_failed_read_when_it_is(collect, route):
     assert (code, evidence["summary"]["privileged_users"]) == (1, None)
 
 
-def test_the_default_rule_covers_deleting_and_keeping_data(collect):
-    names = ["rum_delete_data", "logs_write_archives", "governance_console_write", "api_keys_read"]
-    roles = [role(n, n, n) for n in names]
-    _, evidence, _ = collect({ROLES: roles, PERMISSIONS: {"data": [permission(n, n) for n in names]}})
-    assert evidence["summary"]["privileged_roles"] == names[:3]
+@pytest.mark.parametrize("name, privileged", [
+    ("rum_delete_data", True), ("logs_write_archives", True), ("governance_console_write", True),
+    ("workload_identity_federation_write", True), ("security_monitoring_filters_write", True),
+    ("error_tracking_settings_write", True), ("error_tracking_exclusion_filters_write", True),
+    ("api_keys_read", False),
+])
+def test_what_the_default_rule_covers(collect, name, privileged):
+    _, evidence, _ = collect({ROLES: [role("r", "Custom", name)], PERMISSIONS: {"data": [permission(name, name)]}})
+    assert evidence["summary"]["privileged_roles"] == (["Custom"] if privileged else [])
 
 
 def test_a_role_with_no_id_on_an_account_is_not_dropped(collect):

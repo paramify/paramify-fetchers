@@ -24,14 +24,17 @@ config_schema:
       The Datadog permission names that make a role privileged,
       comma-separated, in place of the default: user_access_manage,
       service_account_write, org_management, org_connections_write,
-      governance_console_write, org_app_keys_write, api_keys_write,
-      api_keys_delete, audit_logs_write, data_scanner_write,
+      governance_console_write, workload_identity_federation_write,
+      org_app_keys_write, api_keys_write, api_keys_delete, audit_logs_write,
+      security_monitoring_filters_write, data_scanner_write,
       data_scanner_unmask, billing_edit, logs_delete_data, rum_delete_data,
       logs_write_archives, logs_write_forwarding_rules, flex_logs_config_write,
       apm_retention_filter_write, apm_service_ingest_write,
-      rum_extend_retention and ci_ingestion_control_write. api_keys_read, which
-      shows the value of every API key, is not on it, because Datadog's Standard
-      Role has it. Add it if your policy treats it as privileged.
+      rum_extend_retention, ci_ingestion_control_write,
+      error_tracking_settings_write and error_tracking_exclusion_filters_write.
+      api_keys_read, which shows the value of every API key, is not on it,
+      because Datadog's Standard Role has it. Add it if your policy treats it as
+      privileged.
   user_inactive_days:
     type: integer
     required: false

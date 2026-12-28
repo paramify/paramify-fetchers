@@ -45,13 +45,16 @@ LIST_MAPPINGS = "Datadog list SAML role mappings"
 
 # The permissions behind the sensitive actions Datadog's secure configuration guide names: managing people, sign-in and
 # keys, turning off the audit trail, unmasking data, billing, deleting data, and changing its retention or ingestion.
+# Also changing which logs the security detections read.
 # Left out: api_keys_read shows every API key's value, but Datadog's Standard Role has it, so it would mark everyone.
 PRIVILEGED_PERMISSIONS = (
     "user_access_manage", "service_account_write", "org_management", "org_connections_write", "governance_console_write",
-    "org_app_keys_write", "api_keys_write", "api_keys_delete", "audit_logs_write",
+    "workload_identity_federation_write", "org_app_keys_write", "api_keys_write", "api_keys_delete", "audit_logs_write",
+    "security_monitoring_filters_write",
     "data_scanner_write", "data_scanner_unmask", "billing_edit",
     "logs_delete_data", "rum_delete_data", "logs_write_archives", "logs_write_forwarding_rules", "flex_logs_config_write",
     "apm_retention_filter_write", "apm_service_ingest_write", "rum_extend_retention", "ci_ingestion_control_write",
+    "error_tracking_settings_write", "error_tracking_exclusion_filters_write",
 )
 
 
