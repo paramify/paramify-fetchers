@@ -12,7 +12,8 @@ Use [`gitlab_incidents`](../incidents/README.md) for incidents and their reviews
 ## Access
 
 - **Token scope:** `read_api`
-- **Project role:** Reporter or higher
+- **Project role:** Reporter or higher. GitLab leaves confidential issues out of the list for a role below Planner, and
+  security defects are often confidential. The fetcher reads the token's role, and a lower one fails the run.
 
 All calls work on the GitLab Free tier. See [the category README](../README.md) to make a project access token.
 
@@ -22,7 +23,7 @@ All calls work on the GitLab Free tier. See [the category README](../README.md) 
 |---|---|---|---|
 | `project_id` | `GITLAB_PROJECT_ID` | (required) | Project path, for example `group/example-project`. One project for each target. |
 | `url` | `GITLAB_URL` | (required) | GitLab instance URL. |
-| `labels` | `GITLAB_ISSUE_LABELS` | (required) | Comma-separated labels, one for each kind of issue. Each label must exist in the project or its groups. |
+| `labels` | `GITLAB_ISSUE_LABELS` | (required) | Comma-separated labels, one for each kind of issue. Each label must exist in the project or its groups, with the same upper and lower case letters. |
 | `approval_label` | `GITLAB_ISSUE_APPROVAL_LABEL` | (none) | The label that records an approval. When it is not set, the approval fields are `null`. |
 | `severity_label_prefix` | `GITLAB_ISSUE_SEVERITY_LABEL_PREFIX` | (none) | The start of a severity label, for example `severity::`. |
 | `days_allowed_by_severity` | `GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY` | (none) | For example `critical=15,high=30`. Needs `severity_label_prefix`. |
@@ -40,7 +41,7 @@ paramify manifest add-target gitlab_issue_records \
   url=https://gitlab.example.com \
   labels=security-defect,directive,maintenance,unsupported-component \
   severity_label_prefix=severity:: \
-  days_allowed_by_severity=critical=15,high=30,medium=90 \
+  days_allowed_by_severity=critical=15,high=30,medium=90,low=180 \
   --secret api_token=GITLAB_TOKEN
 ```
 
@@ -51,21 +52,30 @@ The day counts here are examples. Set the ones that the organization's own polic
 `due_by` is the earlier of two days: the issue's own due date, and the day it was created plus the days its severity
 allows. `due_by_source` says which one it was. A due date later than the severity's window does not extend the window.
 Days are in UTC, and an issue closed on its `due_by` day is on time. An issue with neither has `due_by: null` and counts
-in `without_due_by`.
+in `without_due_by`. With several severity labels, the one that allows the fewest days counts.
+
+An issue whose severity is missing or is not in `days_allowed_by_severity` has no window, so only its own due date
+counts, and a far due date would keep it out of `open_past_due`. It counts in `without_severity_window`.
 
 - `closed_late`: `true` for an issue closed after `due_by`; `null` for an open issue or one with no `due_by`.
 - `past_due`: `true` for an open issue whose `due_by` has passed; `null` for a closed issue or one with no `due_by`.
 
-GitLab keeps only the current due date in the issue. The evidence does not show whether it was moved.
+The due date and the severity are the current ones. The evidence does not show whether a due date was moved. For the
+severity, `severity_changes` lists each label added or removed, and `severity_lowered` marks an issue that lost a label
+with fewer days than its severity now.
 
 ## Reading the summary
 
 - **Use `by_kind`.** Each configured label has its own counts there. An approval label that only maintenance issues need
   makes `closed_without_approval` high for security defects, so check `by_kind.maintenance.closed_without_approval`.
+- **Check what has no deadline.** `open_past_due: 0` says nothing about an issue in `without_due_by`. Where each issue
+  must have a severity, check `without_severity_window` too.
 - **Require `truncated: false`.** The cut keeps the most recently updated issues, and an overdue issue that nobody
   touched is the first to be left out.
 - **A count of zero can mean no issues.** Check `total`, or `kinds_with_no_issues`, beside a count.
-- **A closed issue is not a verified fix.** `closing_merge_requests` and `linked_issues` show what closed it.
+- **A closed issue is not a verified fix.** `closed_as_moved_or_duplicate` counts closes that mean no work was done here.
+  `closed_without_merged_merge_request` counts closes with no code change, which is normal for maintenance.
+  `missing_sections` counts the closed issues without a section such as `Work done`.
 
 ## What is not kept
 

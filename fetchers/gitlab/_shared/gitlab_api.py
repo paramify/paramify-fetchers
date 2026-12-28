@@ -290,22 +290,26 @@ class IssueReader:
         return self._read_pages(f"{self.project_url}/issues/{iid}/{resource}", f"list issue {resource}",
                                 f"#{iid}", resource)
 
-    def missing_labels(self, names: List[str]) -> Optional[List[str]]:
-        """The names in `names` that no label of the project or its groups has, without regard to case. None, with a
-        ledger entry, when the labels can't be read."""
+    def missing_labels(self, names: List[str], exact: bool = False) -> Optional[List[str]]:
+        """The names in `names` that no label of the project or its groups has, without regard to case unless `exact`.
+        None, with a ledger entry, when the labels can't be read."""
         labels = self._read_pages(f"{self.project_url}/labels", "list labels", "project", "labels",
                                   {"include_ancestor_groups": "true"})
         if labels is None:
             return None
-        return [name for name in dict.fromkeys(names) if not has_label([label.get("name") for label in labels], name)]
+        existing = [label.get("name") for label in labels]
+        return [name for name in dict.fromkeys(names)
+                if not (name in existing if exact else has_label(existing, name))]
 
-    def check_labels(self, names: List[str]) -> None:
+    def check_labels(self, names: List[str], exact: bool = False) -> None:
         """Records a LabelNotFound failure for each configured label that does not exist. A misspelt label matches no
-        issue, and then its count is 0 with no other sign of the mistake."""
-        missing = self.missing_labels(names) if names else []
+        issue, and then its count is 0 with no other sign of the mistake. Use `exact` for a label that the issues list
+        is filtered by: GitLab compares that one with regard to case."""
+        missing = self.missing_labels(names, exact) if names else []
         for name in missing or []:
             self.fail("check labels", "LabelNotFound",
-                      f"no label named {name!r} in the project or its groups; check the spelling")
+                      f"no label named {name!r} in the project or its groups; check the spelling"
+                      + (" and the upper and lower case letters" if exact else ""))
 
     def _read_pages(
         self, url: str, operation: str, ref: str, resource: str, params: Optional[Dict[str, Any]] = None

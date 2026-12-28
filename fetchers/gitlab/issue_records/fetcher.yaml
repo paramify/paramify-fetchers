@@ -26,7 +26,8 @@ target_schema:
       "security-defect,directive,maintenance,unsupported-component". An issue
       with one or more of these labels is read, and the summary counts each
       label on its own. A label that does not exist in the project or its
-      groups is recorded as a LabelNotFound failure, and the run exits 1.
+      groups is recorded as a LabelNotFound failure, and the run exits 1. Write
+      each with the same upper and lower case letters as in GitLab.
   approval_label:
     type: string
     required: false
@@ -40,8 +41,10 @@ target_schema:
     required: false
     env: GITLAB_ISSUE_SEVERITY_LABEL_PREFIX
     description: >-
-      The start of a severity label, e.g. "severity::". The rest of the first
-      label with this start is the severity.
+      The start of a severity label, e.g. "severity::". The rest of the label is
+      the severity. With several such labels, the one that allows the fewest
+      days counts. With none, the issue's own severity field is used, which
+      GitLab fills in only for an incident.
   days_allowed_by_severity:
     type: string
     required: false
@@ -50,7 +53,9 @@ target_schema:
       How many days after it was created an issue of each severity must be
       closed, e.g. "critical=15,high=30,medium=90". Needs
       severity_label_prefix. The issue is due on the earlier of this day and its
-      own due date. When unset, only the issue's own due date counts.
+      own due date. An issue whose severity is not in this list counts in
+      summary.without_severity_window. When unset, only the issue's own due date
+      counts.
   days_back:
     type: integer
     required: false
@@ -115,16 +120,17 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fedramp_scn.py — the Markdown helpers that the section reader uses
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: A project access token with the read_api scope and the Reporter role on the project. All calls work on the Free tier. A linked issue in a project that the token cannot read is not in the list that GitLab returns.
+    Access: A project access token with the read_api scope and the Reporter role on the project. All calls work on the Free tier. GitLab leaves confidential issues out of the list for a role below Planner, so a lower role is a RoleTooLow failure and the run exits 1. A linked issue in a project that the token cannot read is not in the list that GitLab returns.
 
     Commands Executed:
     - GET /projects/:id/issues — the issues with a configured label, two calls for each label: those updated in the period, and every open one whatever its date
+    - GET /projects/:id — the token's own role on the project, to know if the list holds the confidential issues
     - GET /projects/:id/labels (include_ancestor_groups) — the labels of the project and its groups, to find a configured label that does not exist
-    - GET /projects/:id/issues/:iid/resource_label_events — who added or removed each label, and when (per issue, only when approval_label is set)
+    - GET /projects/:id/issues/:iid/resource_label_events — who added or removed each label, and when (per issue, only when approval_label or days_allowed_by_severity is set)
     - GET /projects/:id/issues/:iid/links — the linked issues, with their project, state and labels (per issue)
     - GET /projects/:id/issues/:iid/closed_by — the merge requests that close the issue (per issue)
 
-    Output: gitlab_issue_records_<project>.json — each tracked issue with its state, author, assignees, dates, who closed it, labels, kinds, severity, the day it is due by and the source of that day, approval date and approver, linked issues, closing merge requests and the configured description sections, and a summary. due_by is the earlier of the issue's own due date and the days its severity allows after it was created, so a later due date does not extend the severity's window. An issue closed on that day is on time. Days are in UTC. The due date is the one on the issue at collection time; the evidence does not show earlier values. An issue's findings list closed_late, open_past_due, closed_without_approval, approved_after_close or self_approved; its unknown list names each check or list that could not be read. A list that could not be read is null, the run fails, and metadata.api_failures gives the reason. If the issues list could not be read, the records and the summary are null. A closed issue shows that somebody closed it, not that the work was verified; the closing merge requests and linked issues are listed for that. A confidential issue has a null title, linked issues have no title, and the text of comments is not kept, only note_count. Of the description, only the configured sections are kept.
+    Output: gitlab_issue_records_<project>.json — each tracked issue with its state, author, assignees, dates, who closed it, labels, kinds, severity, the day it is due by and the source of that day, approval date and approver, linked issues, closing merge requests and the configured description sections, and a summary. due_by is the earlier of the issue's own due date and the days its severity allows after it was created, so a later due date does not extend the severity's window. An issue closed on that day is on time. Days are in UTC. The due date and the severity are the ones on the issue at collection time. GitLab keeps no earlier due date that this fetcher reads; severity_changes lists each severity label added or removed, and severity_lowered marks an issue that lost a label with fewer days than its severity now. An issue's findings list closed_late, open_past_due, severity_lowered, closed_as_moved_or_duplicate, closed_without_merged_merge_request, closed_without_approval, approved_after_close or self_approved; its unknown list names each check or list that could not be read. A list that could not be read is null, the run fails, and metadata.api_failures gives the reason. If the issues list could not be read, the records and the summary are null. A closed issue shows that somebody closed it, not that the work was verified; the closing merge requests and linked issues are listed for that. A confidential issue has a null title, linked issues have no title, and the text of comments is not kept, only note_count. Of the description, only the configured sections are kept, for a confidential issue too.
 
     Summary fields:
 
@@ -132,16 +138,25 @@ evidence_set:
     - total — Number of issues that have one or more configured labels, each counted once: every open one, and the closed ones updated in the period
     - open — Number of tracked issues whose state is opened
     - closed — Number of tracked issues whose state is closed
-    - by_kind — The counts total, open, closed, open_past_due, closed_late, without_due_by, closed_without_approval, approved_after_close and median_days_to_close, for each configured label on its own; an issue with two configured labels counts under each
-    - kinds_with_no_issues — The configured labels that exist but that no tracked issue has
+    - by_kind — Every count of this summary except by_kind, kinds_with_no_issues, confidential_issues_visible and truncated, for each configured label on its own; an issue with two configured labels counts under each
+    - kinds_with_no_issues — The configured labels that no issue in this evidence has; with truncated true, an issue that was left out can have one
+    - confidential_issues_visible — True if the token's role shows every confidential issue; false if it is too low and they are missing from every count; null if GitLab did not say what the role is
     - truncated — True if more issues matched than max_results, so every count covers only the most recently updated ones and an old overdue issue can be missing; false if all matching issues were read
 
     Was each issue closed in time?
     - open_past_due — Number of open issues whose due_by day has passed
     - closed_late — Number of closed issues that were closed after their due_by day; null if the close date of a closed issue could not be read
     - without_due_by — Number of issues with no due date and no severity window, so neither count above can include them
+    - without_severity_window — Number of issues whose severity is missing or is not in days_allowed_by_severity, so only their own due date, if any, counts; null if days_allowed_by_severity is not set
+    - severity_lowered — Number of issues that lost a severity label with fewer days allowed than their severity now; null if days_allowed_by_severity is not set, or if the label events of an issue could not be read
     - median_days_to_close — Median of days from created to closed, for the closed issues; null if no issue is closed
+
+    What closed each issue, and what was recorded?
+    - closed_as_moved_or_duplicate — Number of closed issues that were moved to another project or marked as a duplicate, so their close does not mean that the work is done
+    - closed_without_merged_merge_request — Number of closed issues that no merged merge request closes; normal for work that changes no code; null if the closing merge requests of a closed issue could not be read
+    - missing_sections — For each configured section heading, the number of closed issues where it is absent or holds only a placeholder
 
     Was each closed issue approved before it was closed?
     - closed_without_approval — Number of closed issues that did not have the approval label at the close, and did not get it after the close; null if approval_label is not set, or if the approval of a closed issue is unknown
     - approved_after_close — Number of closed issues that did not have the approval label at the close, and have it now from an add after the close; null if approval_label is not set, or if the approval of a closed issue is unknown
+    - self_approved — Number of issues, open or closed, whose approval was added by the issue's author; null if approval_label is not set, or if the approval of an issue or its approver is unknown

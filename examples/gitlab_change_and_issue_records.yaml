@@ -23,7 +23,7 @@ run:
           labels: security-defect,directive,maintenance,unsupported-component
           approval_label: approved
           severity_label_prefix: "severity::"
-          days_allowed_by_severity: critical=15,high=30,medium=90
+          days_allowed_by_severity: critical=15,high=30,medium=90,low=180
           section_headings: Work done,Decision
           secrets:
             api_token: ${env:GITLAB_TOKEN}

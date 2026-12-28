@@ -50,11 +50,13 @@ class FakeGitLab:
 
     def get(self, url, headers=None, params=None, timeout=None):
         assert headers == {"PRIVATE-TOKEN": "fake"}
-        path = unquote(urlparse(url).path).split(f"/api/v4/projects/{PROJECT}/", 1)[1]
+        path = unquote(urlparse(url).path).split(f"/api/v4/projects/{PROJECT}", 1)[1].lstrip("/") or "project"
         params = params or {}
         self.calls.append((path, dict(params)))
         if path in self.routes:
             route = self.routes[path]
+        elif path == "project":
+            route = {"permissions": {"project_access": {"access_level": 20}, "group_access": None}}
         elif path == "labels":
             route = [{"id": n, "name": name} for n, name in enumerate(LABELS)]
         elif path == "issues":
@@ -153,10 +155,11 @@ def test_due_dates_and_counts_by_kind(run, assert_summary_documented):
     records = by_iid(evidence)
     assert sorted(records) == [1, 2, 3, 4, 5, 6]
     assert (records[1]["due_by"], records[1]["due_by_source"]) == (day(10), "severity_window")
-    assert records[1]["severity"] == "high" and records[1]["findings"] == ["closed_late"]
-    assert records[2]["closed_late"] is False and records[2]["past_due"] is None and records[2]["findings"] == []
+    assert records[1]["severity"] == "high" and "closed_late" in records[1]["findings"]
+    assert records[2]["closed_late"] is False and records[2]["past_due"] is None
+    assert "closed_late" not in records[2]["findings"]
     assert records[3]["past_due"] is True and records[3]["closed_late"] is None
-    assert records[4]["due_by_source"] == "due_date" and records[4]["findings"] == ["closed_late"]
+    assert records[4]["due_by_source"] == "due_date" and "closed_late" in records[4]["findings"]
     assert records[5]["past_due"] is False and records[5]["findings"] == []
     assert (records[6]["due_by"], records[6]["past_due"], records[6]["closed_late"]) == (None, None, None)
     summary = evidence["summary"]
@@ -164,10 +167,18 @@ def test_due_dates_and_counts_by_kind(run, assert_summary_documented):
     assert (summary["open_past_due"], summary["closed_late"], summary["without_due_by"]) == (1, 2, 1)
     assert summary["by_kind"]["directive"] == {
         "total": 2, "open": 1, "closed": 1, "open_past_due": 0, "closed_late": 1, "without_due_by": 0,
-        "closed_without_approval": None, "approved_after_close": None, "median_days_to_close": 20.0}
+        "without_severity_window": 2, "severity_lowered": 0, "closed_as_moved_or_duplicate": 0,
+        "closed_without_merged_merge_request": 1, "missing_sections": {}, "closed_without_approval": None,
+        "approved_after_close": None, "self_approved": None, "median_days_to_close": 20.0}
     assert summary["kinds_with_no_issues"] == ["maintenance"] and summary["truncated"] is False
     assert_summary_documented("gitlab/issue_records", summary)
-    assert fake.count("/resource_label_events") == 0  # no approval label, so nothing to date
+    assert summary["without_severity_window"] == 3 and summary["confidential_issues_visible"] is True
+
+
+def test_label_events_are_read_only_when_something_needs_them(run):
+    fake = FakeGitLab([issue(1, ["directive"])])
+    run(fake)
+    assert fake.count("/resource_label_events") == 0
 
 
 def test_an_open_issue_nobody_touched_is_still_read(run):
@@ -227,12 +238,13 @@ def test_approvals_are_counted_for_each_kind(run):
     code, evidence, _ = run(fake, {**ENV, "GITLAB_ISSUE_APPROVAL_LABEL": "approved"})
     assert code == 0
     records = by_iid(evidence)
-    assert records[1]["approved_by"] == "example-approver" and records[1]["findings"] == []
-    assert records[2]["findings"] == ["closed_without_approval"]
-    assert records[4]["findings"] == ["approved_after_close"]
-    assert records[5]["self_approved"] is True and records[5]["findings"] == ["self_approved"]
+    assert records[1]["approved_by"] == "example-approver" and "self_approved" not in records[1]["findings"]
+    assert "closed_without_approval" in records[2]["findings"]
+    assert "approved_after_close" in records[4]["findings"]
+    assert records[5]["self_approved"] is True and "self_approved" in records[5]["findings"]
     maintenance = evidence["summary"]["by_kind"]["maintenance"]
     assert (maintenance["closed_without_approval"], maintenance["approved_after_close"]) == (1, 1)
+    assert maintenance["self_approved"] == 1
     assert evidence["summary"]["closed_without_approval"] == 2  # the defect counts here too, so by_kind is the one to use
 
 
@@ -309,6 +321,8 @@ def test_unread_links_are_null_and_fail_the_run(run):
     ({**WINDOWS, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY": "high"}, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY"),
     ({**WINDOWS, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY": "high=0"}, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY"),
     ({**WINDOWS, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY": "high=3,HIGH=9"}, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY"),
+    ({**WINDOWS, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY": "high=99999999999"}, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY"),
+    ({**WINDOWS, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY": "high=\u00b2"}, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY"),
     ({**ENV, "GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY": "high=3"}, "GITLAB_ISSUE_SEVERITY_LABEL_PREFIX"),
     ({**ENV, "GITLAB_ISSUE_DAYS_BACK": "-1"}, "GITLAB_ISSUE_DAYS_BACK"),
 ])
@@ -317,3 +331,86 @@ def test_unusable_settings_are_bad_config(run, tmp_path, env, named):
     code, evidence, _ = run(fake, env)
     assert code == 1 and evidence is None and fake.calls == []
     assert status_file(tmp_path)["code"] == "bad_config" and named in status_file(tmp_path)["error"]
+
+
+@pytest.mark.parametrize("labels", [["security-defect", "severity::moderate"], ["security-defect"]])
+def test_a_severity_without_a_window_is_unknown_even_with_a_far_due_date(run, labels):
+    # Without this, a due date next year makes an old defect read as on time.
+    _, evidence, _ = run(FakeGitLab([issue(1, labels, created=200, due_date=day(-300))]), WINDOWS)
+    record = by_iid(evidence)[1]
+    assert record["severity_window_found"] is False and "severity_window_not_found" in record["unknown"]
+    assert evidence["summary"]["by_kind"]["security-defect"]["without_severity_window"] == 1
+
+
+def test_a_label_in_another_case_fails_the_run(run):
+    # GitLab's filter compares case, so this label would match nothing and every count would be 0.
+    code, evidence, _ = run(FakeGitLab([issue(1, ["directive"], created=300, due_date=day(200))]),
+                            {"GITLAB_ISSUE_LABELS": "Directive"})
+    assert code == 1 and evidence["metadata"]["api_failures"][0]["type"] == "LabelNotFound"
+
+
+@pytest.mark.parametrize("permissions, visible, code", [
+    ({"project_access": {"access_level": 10}, "group_access": None}, False, 1),   # Guest
+    ({"project_access": {"access_level": 10}, "group_access": {"access_level": 40}}, True, 0),
+    ({"project_access": {"access_level": 15}, "group_access": None}, True, 0),    # Planner
+    ({"project_access": None, "group_access": None}, None, 0),
+])
+def test_a_role_that_hides_confidential_issues_fails_the_run(run, permissions, visible, code):
+    exit_code, evidence, _ = run(FakeGitLab([issue(1, ["directive"])], {"project": {"permissions": permissions}}))
+    assert exit_code == code and evidence["summary"]["confidential_issues_visible"] is visible
+
+
+def test_an_unread_role_is_null_and_fails_the_run(run):
+    code, evidence, _ = run(FakeGitLab([issue(1, ["directive"])], {"project": (500, {"message": "boom"})}))
+    assert code == 1 and evidence["summary"]["confidential_issues_visible"] is None and evidence["summary"]["total"] == 1
+
+
+def test_moved_and_duplicate_closes_are_not_plain_closes(run):
+    moved, duplicate, done = (issue(n, ["security-defect"], closed=5) for n in (1, 2, 3))
+    moved["moved_to_id"] = 555
+    duplicate["_links"] = {"closed_as_duplicate_of": f"{BASE}/api/v4/projects/1/issues/9"}
+    done["moved_to_id"], done["_links"] = None, {"closed_as_duplicate_of": None}
+    merged = {"iid": 12, "state": "merged", "merged_at": ago(5), "web_url": f"{BASE}/{PROJECT}/-/merge_requests/12"}
+    _, evidence, _ = run(FakeGitLab([moved, duplicate, done], {
+        "issues/3/closed_by": [merged], "issues/2/closed_by": [{**merged, "state": "opened", "merged_at": None}]}))
+    records = by_iid(evidence)
+    assert records[1]["moved"] is True and records[2]["duplicate"] is True and records[3]["findings"] == []
+    assert evidence["summary"]["closed_as_moved_or_duplicate"] == 2
+    assert evidence["summary"]["closed_without_merged_merge_request"] == 2
+
+
+def test_the_strictest_of_several_severity_labels_counts(run):
+    _, evidence, _ = run(FakeGitLab([issue(1, ["security-defect", "severity::high", "severity::critical"], created=20)]),
+                         WINDOWS)
+    assert by_iid(evidence)[1]["severity"] == "critical" and by_iid(evidence)[1]["past_due"] is True
+
+
+def test_a_lowered_severity_is_reported(run):
+    items = [issue(1, ["security-defect", "severity::high"], created=20), issue(2, ["security-defect", "severity::critical"])]
+    fake = FakeGitLab(items, {
+        "issues/1/resource_label_events": [event("severity::critical", "add", ago(20)),
+                                           event("severity::critical", "remove", ago(1)),
+                                           event("severity::high", "add", ago(1))],
+        "issues/2/resource_label_events": [event("severity::high", "remove", ago(1)),
+                                           event("severity::critical", "add", ago(1))]})
+    _, evidence, _ = run(fake, WINDOWS)
+    records = by_iid(evidence)
+    assert "severity_lowered" in records[1]["findings"] and "severity_lowered" not in records[2]["findings"]
+    assert [e["action"] for e in records[1]["severity_changes"]] == ["add", "remove", "add"]
+    assert evidence["summary"]["severity_lowered"] == 1
+
+
+def test_an_approval_by_an_unnamed_user_is_not_known_to_be_independent(run):
+    deleted = {**event("approved", "add", ago(10)), "user": None}
+    _, evidence, _ = run(FakeGitLab([issue(1, ["maintenance", "approved"], closed=5)],
+                                    {"issues/1/resource_label_events": [deleted]}),
+                         {**ENV, "GITLAB_ISSUE_APPROVAL_LABEL": "approved"})
+    assert by_iid(evidence)[1]["self_approved"] is None and evidence["summary"]["self_approved"] is None
+
+
+def test_closed_issues_without_a_required_section_are_counted(run):
+    items = [issue(1, ["maintenance"], closed=5, description="## Work done\nPatched.\n"),
+             issue(2, ["maintenance"], closed=5, description="## Work done\nTBD\n"),
+             issue(3, ["maintenance"], closed=5), issue(4, ["maintenance"])]
+    _, evidence, _ = run(FakeGitLab(items), {**ENV, "GITLAB_ISSUE_SECTION_HEADINGS": "Work done"})
+    assert evidence["summary"]["by_kind"]["maintenance"]["missing_sections"] == {"Work done": 2}
