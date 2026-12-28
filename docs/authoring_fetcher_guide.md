@@ -124,8 +124,19 @@ run of other characters than letters and digits to one hyphen. In `name`, the
 runner uses the value as written. `{a|b}` uses the first of the fields that has
 a value.
 
-The loader refuses the fetcher if `supports_targets` is not `true`, if the
-fetcher feeds a pipeline (a pipeline reads one set), if a placeholder is not a
+Two targets that give the same set are refused by `paramify validate` and
+`paramify run`. Write `output.path` with the target field too, as
+`servicenow_scripted_rest_<name>.json`, and they also refuse two targets that
+give the same file. The fetcher must build that name the same way: each character
+other than A-Z, a-z, 0-9, `_` and `-` becomes `_`.
+
+An inventory fetcher can do this too. Paramify archives assets separately in each
+set, so one pipeline can be attached to the sets of all the targets. An
+issue-report fetcher has no evidence set. There, a target can have its own
+[assessment](pipelines_guide.md#one-assessment-for-each-target).
+
+The loader refuses the fetcher if `supports_targets` is not `true`, if it is an
+issue-report fetcher, if a placeholder is not a
 `target_schema` field, or if a `reference_id` placeholder has no required field.
 The runner refuses a target that cannot fill the set. A field in the set must
 have its value written in the manifest, not read from `${env:VAR}`, so that every

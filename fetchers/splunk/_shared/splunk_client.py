@@ -45,7 +45,7 @@ import requests
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("splunk")
 
@@ -174,7 +174,7 @@ class SplunkClient:
                 if retryable and attempt < MAX_RETRIES:
                     time.sleep(_backoff(None, attempt))
                     continue
-                self.fail(operation, type(exc).__name__, str(exc), "target_unreachable")
+                self.fail(operation, type(exc).__name__, error_text(exc), "target_unreachable")
                 return None
             if resp.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
                 time.sleep(_backoff(resp, attempt))
@@ -186,10 +186,13 @@ class SplunkClient:
             return None
         return resp
 
-    def _json(self, method: str, path: str, operation: str, **kwargs: Any) -> Optional[dict]:
+    def _json(self, method: str, path: str, operation: str, empty_ok: bool = False, **kwargs: Any) -> Optional[dict]:
+        """The JSON body. With `empty_ok`, a 204 is {}; without it, an empty body is a failure."""
         resp = self._send(method, path, operation, **kwargs)
         if resp is None:
             return None
+        if empty_ok and resp.status_code == 204:
+            return {}
         try:
             return resp.json()
         except ValueError:
@@ -318,9 +321,20 @@ def _message_text(resp: requests.Response) -> str:
 
 # --- the entry point --------------------------------------------------------------
 
+def write_json(path: Path, evidence: Dict[str, Any], client: SplunkClient) -> Optional[Path]:
+    """The evidence file: everything collected, and any failure, as JSON."""
+    path = path.with_name(f"{path.name}.json")
+    path.write_text(json.dumps(evidence, indent=2))
+    return path
+
+
 def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[dict]],
-        capabilities: Iterable[str], config: Optional[Config] = None) -> int:
-    """Run one fetcher against the target in the environment and write its evidence. Returns the exit code."""
+        capabilities: Iterable[str], config: Optional[Config] = None,
+        write: Callable[[Path, Dict[str, Any], SplunkClient], Optional[Path]] = write_json) -> int:
+    """Run one fetcher against the target in the environment and write its evidence. Returns the exit code.
+
+    `write` gets the output path without its suffix, and returns the file it wrote, or None for none.
+    """
     logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     load_dotenv()
@@ -340,7 +354,7 @@ def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[di
             result = collect(client, settings) or {}
     except Exception as exc:  # noqa: BLE001 - an unexpected response must still leave evidence and a reason
         logger.exception("collection failed")
-        client.fail("collect", type(exc).__name__, str(exc), "internal_error")
+        client.fail("collect", type(exc).__name__, error_text(exc), "internal_error")
         result = {}
 
     evidence = {
@@ -360,9 +374,10 @@ def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[di
     }
     output_dir = Path(os.environ.get("EVIDENCE_DIR", "./evidence"))
     output_dir.mkdir(parents=True, exist_ok=True)
-    path = output_dir / f"{name}_{re.sub(r'[^a-zA-Z0-9_-]', '_', target['name']) or 'unknown'}.json"
-    path.write_text(json.dumps(evidence, indent=2))
-    logger.info("Evidence saved to %s", path)
+    stem = f"{name}_{re.sub(r'[^a-zA-Z0-9_-]', '_', target['name']) or 'unknown'}"
+    path = write(output_dir / stem, evidence, client)
+    if path:
+        logger.info("Evidence saved to %s", path)
 
     if client.failures:
         reason = "; ".join(f"{f['operation']}: {f['message']}" for f in client.failures)
@@ -372,13 +387,13 @@ def run(name: str, collect: Callable[[SplunkClient, Dict[str, int]], Optional[di
 
 
 def _target_from_env() -> Dict[str, Any]:
-    missing = [v for v in ("SPLUNK_BASE_URL", "SPLUNK_TOKEN") if not os.environ.get(v)]
+    missing = [v for v in ("SPLUNK_BASE_URL", "SPLUNK_TOKEN") if not os.environ.get(v, "").strip()]
     if missing:
         raise ValueError(f"missing required env var(s): {', '.join(missing)}")
     return {
         "name": os.environ.get("SPLUNK_TARGET_NAME") or os.environ["SPLUNK_BASE_URL"],
         "base_url": os.environ["SPLUNK_BASE_URL"],
-        "token": os.environ["SPLUNK_TOKEN"],
+        "token": os.environ["SPLUNK_TOKEN"].strip(),
         "verify_ssl": as_bool(os.environ.get("SPLUNK_VERIFY_SSL") or "true") is not False,
         "ca_bundle": os.environ.get("SPLUNK_CA_BUNDLE", "").strip() or None,
     }

@@ -683,6 +683,25 @@ def test_corrupt_intake_log_refuses_rather_than_re_uploading(tmp_path):
         run_upload(run_dir, FakeClient())
 
 
+def test_the_intake_log_is_never_written_through_a_link(tmp_path):
+    run_dir = make_run(tmp_path, [{"name": "scan.csv"}])
+    outside = tmp_path / "outside.json"
+    outside.write_text('{"keep": true}')
+    log = run_dir / "issue-reports" / "_intake_log.json"
+    log.symlink_to(outside)
+    assert run_upload(run_dir, FakeClient())["uploaded"] == 1
+    assert outside.read_text() == '{"keep": true}'
+    assert not log.is_symlink() and len(read_log(run_dir)["uploaded"]) == 1
+
+
+def test_a_run_directory_reached_through_a_link_keeps_its_intake_log(tmp_path):
+    run_dir = make_run(tmp_path, [{"name": "scan.csv"}])
+    latest = tmp_path / "latest"
+    latest.symlink_to(run_dir, target_is_directory=True)
+    assert run_upload(latest, FakeClient())["uploaded"] == 1
+    assert run_upload(run_dir, FakeClient())["skipped_duplicate"] == 1
+
+
 # --------------------------------------------------------------------------- #
 # Failure handling
 # --------------------------------------------------------------------------- #
