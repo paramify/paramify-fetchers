@@ -643,6 +643,7 @@ def test_a_service_the_code_cannot_normalize_fails_the_run_and_still_writes_evid
 
 def test_the_instructions_say_what_is_not_read():
     import yaml
+
     from tests.gcp_fake import GCP
 
     text = yaml.safe_load((GCP / "cloud_run_services" / "fetcher.yaml").read_text())["evidence_set"]["instructions"]

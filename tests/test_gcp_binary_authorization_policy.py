@@ -291,6 +291,7 @@ def test_a_policy_the_code_cannot_normalize_fails_the_run_and_still_writes_evide
 
 def test_the_instructions_say_which_cloud_run_services_the_policy_covers():
     import yaml
+
     from tests.gcp_fake import GCP
 
     text = yaml.safe_load((GCP / "binary_authorization_policy" / "fetcher.yaml").read_text())["evidence_set"]["instructions"]
