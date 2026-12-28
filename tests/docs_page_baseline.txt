@@ -10,7 +10,6 @@ keycloak
 knowbe4
 kubernetes
 loki
-openscap
 paramify
 qualys
 rippling
