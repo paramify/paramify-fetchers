@@ -38,6 +38,7 @@ permissions:
 [GitLab](../fetchers/gitlab/README.md) ·
 [Kubernetes (EKS)](../fetchers/k8s/README.md) ·
 [Kubernetes (any cluster)](../fetchers/kubernetes/README.md) ·
+[Istio](../fetchers/istio/README.md) ·
 [Rippling](../fetchers/rippling/README.md) ·
 [Paramify](../fetchers/paramify/README.md) ·
 [Checkov](../fetchers/checkov/README.md) ·

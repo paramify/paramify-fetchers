@@ -3,7 +3,6 @@
 alertmanager
 cornerstone
 datadog
-istio
 keycloak
 knowbe4
 loki
