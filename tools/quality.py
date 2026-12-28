@@ -171,7 +171,8 @@ def main(argv: list[str] | None = None) -> int:
     metrics = measure(REPO)
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else recorded(metrics)
     if args.command == "update":
-        BASELINE.write_text(json.dumps(tightened(metrics, baseline), indent=2) + "\n")
+        baseline = tightened(metrics, baseline)
+        BASELINE.write_text(json.dumps(baseline, indent=2) + "\n")
         print(f"Wrote {BASELINE.relative_to(REPO)}.")
 
     found = problems(metrics, baseline)
