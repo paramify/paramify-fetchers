@@ -57,6 +57,24 @@ class EnvPlan:
 
 
 _PLACEHOLDER = re.compile(r"^\s*#\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
+_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+class EnvNameError(ValueError):
+    """A variable name that could not be written to a .env as one assignment."""
+
+
+def _checked_name(name: Any, where: str = "") -> str:
+    """`name` when it is a variable name, else EnvNameError saying `where` it came from."""
+    if isinstance(name, str) and _NAME.fullmatch(name):
+        return name
+    raise EnvNameError(f"{where + ': ' if where else ''}{name!r} is not a valid environment variable name "
+                       "(use letters, digits and _, not starting with a digit)")
+
+
+def _one_line(text: Optional[str]) -> str:
+    """`text` on one line: line breaks, control characters and runs of whitespace become single spaces."""
+    return " ".join("".join(c if c.isprintable() else " " for c in text or "").split())
 
 
 def assigned(text: str) -> Dict[str, str]:
@@ -70,7 +88,7 @@ def assigned_empty(text: str) -> List[str]:
 
 
 def _first_sentence(text: Optional[str]) -> str:
-    flat = " ".join((text or "").split())
+    flat = _one_line(text)
     for m in re.finditer(r"[.!?](?=\s|$)", flat):
         if not re.search(r"(?:^|[\s(])(?:e\.g|i\.e|etc|vs|approx)\.$", flat[:m.end()], re.I):
             return flat[:m.end()]
@@ -78,7 +96,7 @@ def _first_sentence(text: Optional[str]) -> str:
 
 
 def _note(description: Optional[str], fallback: str, required: bool, default: Optional[str]) -> str:
-    what = (_first_sentence(description) or fallback).rstrip(".")
+    what = (_first_sentence(description) or _one_line(fallback)).rstrip(".")
     m = re.match(r"(?i)optional[:,]?\s+(.+)", what)
     if m:
         what = m.group(1)[0].upper() + m.group(1)[1:]
@@ -138,7 +156,8 @@ def env_groups(
     field's own `env` name is not here: the runner sets it for the fetcher, and
     nothing reads it from the shell. Paramify comes first; names seen twice
     appear once, and one place that requires a variable makes it required.
-    Unknown fetcher names are skipped (validation reports them).
+    Unknown fetcher names are skipped (validation reports them). Raises
+    EnvNameError for a passthrough name that is not a variable name.
     """
     run = manifest.get("run") or {}
     parsed = manifest_loader.parse_manifest({"run": {
@@ -165,7 +184,7 @@ def env_groups(
         g = by_cat.get(cat)
         if g is None:
             g = by_cat[cat] = EnvGroup(
-                (spec.display_name if spec and spec.display_name else cat),
+                _one_line(spec.display_name if spec and spec.display_name else cat),
                 _first_sentence(spec.description if spec else None),
             )
         var = EnvVar(name, note or _note(description, fallback, required, None), required, fetchers=[who])
@@ -225,7 +244,9 @@ def env_groups(
             add(cat, env, fdef.description if fdef else None, f"{field_name.replace('_', ' ')} for {where}", required,
                 entry.use)
 
-        passthrough = set(spec.passthrough_env if spec else []) | set(platform_cfg.passthrough_env if platform_cfg else [])
+        passthrough = set(spec.passthrough_env if spec else [])
+        passthrough |= {_checked_name(env, f"platforms.{pcat}.auth.passthrough_env")
+                        for env in (platform_cfg.passthrough_env if platform_cfg else [])}
         passthrough -= {fdef.env for fdef in merged.schema.values() if fdef.type == patterns.TYPE and fdef.env}
         for env in sorted(passthrough):
             add(cat, env, None, f"Passed through to the {cat} fetchers when set", False, entry.use)
@@ -235,21 +256,26 @@ def env_groups(
 
 
 def _var_line(v: EnvVar) -> str:
+    name = _checked_name(v.name)
     if v.required:
-        return f"{v.name}="
+        return f"{name}="
     # Commented: an empty AWS_ACCESS_KEY_ID would hide the ambient credential chain, and a
     # default written out would freeze today's default over a later one.
-    return f"# {v.name}={v.default or ''}"
+    return f"# {name}={_one_line(v.default)}"
+
+
+def _header(g: EnvGroup, suffix: str = "") -> str:
+    return f"# --- {_one_line(g.title)}{suffix} ---"
 
 
 def _block(g: EnvGroup, vars_: Sequence[EnvVar], header: bool = True) -> List[str]:
     lines: List[str] = []
     if header:
-        lines.append(f"# --- {g.title} ---")
+        lines.append(_header(g))
         if g.about:
-            lines.append(f"# {g.about}")
+            lines.append(f"# {_one_line(g.about)}")
     for v in vars_:
-        lines.append(f"# {v.note}")
+        lines.append(f"# {_one_line(v.note)}")
         lines.append(_var_line(v))
     return lines
 
@@ -272,16 +298,16 @@ def _is_last_section(existing: str, title: str) -> bool:
     """True when `title`'s section is the last one in the file, so lines
     appended at the end already sit under it."""
     secs = _sections(existing)
-    return bool(secs) and secs[-1] == title
+    return bool(secs) and secs[-1] == _one_line(title)
 
 
 def _continued(g: EnvGroup, vars_: Sequence[EnvVar], existing: str) -> List[str]:
     """New variables for a group that has a section earlier in the file: a
     continuation header, so they do not land under whichever section is last.
     A group the file has never had gets its ordinary header."""
-    if g.title not in _sections(existing):
+    if _one_line(g.title) not in _sections(existing):
         return _block(g, vars_)
-    return [f"# --- {g.title} (continued) ---", *_block(g, vars_, header=False)]
+    return [_header(g, " (continued)"), *_block(g, vars_, header=False)]
 
 
 def plan(existing: str, groups: Sequence[EnvGroup], environ: Optional[Mapping[str, str]] = None) -> EnvPlan:

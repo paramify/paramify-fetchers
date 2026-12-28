@@ -1,0 +1,24 @@
+key: ses_identities_all_dkim_success
+name: SES Email Identities All DKIM Successful
+type: AUTOMATED
+role: configuration
+statement: >-
+  Asserts that payload.summary.identities is at least 1 and equals
+  payload.summary.dkim_status_success, meaning every SES identity the collector
+  listed has DKIM status SUCCESS. Substantiates KSI-SVC-SIN for outbound mail
+  signing. Email-address identities count too: one on a domain that is not set
+  up for DKIM in SES reports NOT_STARTED and fails this check. Does not assert the DKIM key length, custom MAIL FROM, identity
+  verification, or that the collection run succeeded.
+
+regex: '"identities":\s*(?<identities>[1-9][0-9]*)[\s\S]*?"dkim_status_success":\s*(?<dkim_status_success>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }
+
+evidence_sets:
+  - EVD-SES-EMAIL-IDENTITIES

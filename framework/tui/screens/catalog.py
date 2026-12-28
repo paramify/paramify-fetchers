@@ -106,7 +106,7 @@ class CatalogPanel(FilterListNav, Horizontal):
                 f"{kinds.heading(kind)}  ({count})", data=(kind, count), expand=True
             )
             for category, fetchers in groups:
-                cat_node = kind_node.add(f"{category}  ({len(fetchers)})", expand=bool(flt))
+                cat_node = kind_node.add(Text(f"{category}  ({len(fetchers)})"), expand=bool(flt))
                 for fetcher in fetchers:
                     cat_node.add_leaf(self._leaf_label(fetcher), data=fetcher)
             total += count
