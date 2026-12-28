@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("gitlab_project_settings")
 
@@ -63,7 +63,7 @@ def current_timestamp() -> str:
 
 
 def get_env(name: str) -> str:
-    value = os.environ.get(name, "")
+    value = os.environ.get(name, "").strip()
     if not value:
         raise RuntimeError(f"Missing required env var: {name}")
     return value
@@ -148,7 +148,7 @@ class Client:
             except (requests.exceptions.RequestException, ValueError) as e:
                 # requests' JSONDecodeError is a RequestException and a ValueError: it is a bad answer, not the network.
                 network = isinstance(e, requests.exceptions.RequestException) and not isinstance(e, ValueError)
-                message = str(e) if quote_body or network else "the answer is not JSON"
+                message = error_text(e) if quote_body or network else "the answer is not JSON"
                 self.fail(operation, type(e).__name__, message, "target_unreachable" if network else "partial_failure")
                 return None
             if not paged:
