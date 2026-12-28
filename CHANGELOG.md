@@ -200,6 +200,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Significant change descriptions are read in linear time, and a malformed package URI no longer ends the run.** The
+  Markdown parser shared by `github_significant_change_notifications` 0.2.2, `gitlab_significant_change_notifications`
+  0.1.3, `gitlab_merge_request_summary`, `gitlab_incidents` and `gitlab_access_tickets` could take minutes on a
+  description with a very long line or a long run of blank lines. No length limit is added and the output is the same.
+  A Certification Package Overview URI that cannot be parsed is now a validation error on its own notification, so the
+  other notifications are still collected.
 - **`knowbe4_security_awareness_training`, `knowbe4_developer_specific_training`, `knowbe4_high_risk_training` and
   `knowbe4_module_based_summary` 0.1.2 pace and retry their API calls.** The four run back to back and had no pacing or
   retry, so one failed call ended paging early, kept a partial enrollment list and failed the run. They now request 500
