@@ -9,6 +9,9 @@ caller's push_screen callback maps onto framework.api mutators.
   ConfirmModal     -> bool
   PreviewModal     -> None (read-only YAML view)
   EnvironmentModal -> None (which variables a run reads have a value; never the values)
+
+Titles, subtitles and option labels are wrapped in Text: they carry manifest values
+and workspace names, and Textual would read a "[" in a plain str as console markup.
 """
 
 from __future__ import annotations
@@ -68,9 +71,9 @@ class FormModal(ButtonRowNav, ModalScreen[dict]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="modal-card"):
-            yield Label(self._title, id="modal-title")
+            yield Label(Text(self._title), id="modal-title")
             if self._subtitle:
-                yield Label(self._subtitle, id="modal-subtitle")
+                yield Label(Text(self._subtitle), id="modal-subtitle")
             with VerticalScroll(id="modal-body"):
                 any_fields = False
                 shown = [g for g, fields in self._groups.items() if fields]
@@ -137,9 +140,9 @@ class PickerModal(FilterListNav, ModalScreen[str]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="modal-card"):
-            yield Label(self._title, id="modal-title")
+            yield Label(Text(self._title), id="modal-title")
             if self._subtitle:
-                yield Label(self._subtitle, id="modal-subtitle")
+                yield Label(Text(self._subtitle), id="modal-subtitle")
             if self._notice:
                 # Plain text: it can carry an API error body, and a "[" there is not markup.
                 yield Static(Text(self._notice), id="picker-notice")
@@ -165,7 +168,7 @@ class PickerModal(FilterListNav, ModalScreen[str]):
         flt = flt.strip().lower()
         matches = [(oid, label) for oid, label in self._options if not flt or flt in label.lower()]
         if matches:
-            ol.add_options([Option(label, id=oid) for oid, label in matches])
+            ol.add_options([Option(Text(label), id=oid) for oid, label in matches])
         else:
             ol.add_option(Option("no matches", disabled=True))
 
@@ -238,9 +241,9 @@ class TargetsModal(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="modal-card", classes="wide"):
-            yield Label(self._title, id="modal-title")
+            yield Label(Text(self._title), id="modal-title")
             if self._subtitle:
-                yield Label(self._subtitle, id="modal-subtitle")
+                yield Label(Text(self._subtitle), id="modal-subtitle")
             yield DataTable(id="targets-table", cursor_type="row", zebra_stripes=True)
             yield Static("", id="targets-count")
             yield Static("a add    e edit    x remove    esc done", id="targets-keys")
@@ -360,8 +363,8 @@ class ReportModal(ButtonRowNav, ModalScreen[bool]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="modal-card", classes="wide"):
-            yield Label(self._title, id="modal-title")
-            yield Label(self._subtitle, id="modal-subtitle")
+            yield Label(Text(self._title), id="modal-title")
+            yield Label(Text(self._subtitle), id="modal-subtitle")
             with VerticalScroll(id="modal-body"):
                 yield Static(self._report, id="preview-text", markup=False)
             yield Label(Text(self._question), id="report-question")
@@ -393,7 +396,7 @@ class PreviewModal(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="modal-card", classes="wide"):
-            yield Label(self._title, id="modal-title")
+            yield Label(Text(self._title), id="modal-title")
             with VerticalScroll(id="modal-body"):
                 # markup off: YAML / evidence JSON contains '[' which would
                 # otherwise be parsed as console-markup tags.
