@@ -34,7 +34,7 @@ The uploader authenticates with `PARAMIFY_UPLOAD_API_TOKEN`. To create one:
 | Find programs by name (`paramify programs`) | View Programs |
 | Send scan reports and manage their jobs (`paramify issues`, the TUI's Pipelines tab) | View Pipelines, Queue Pipeline Processing, View Pipeline Jobs, Retry and Cancel Pipeline Jobs |
 
-The fetchers do not read or write Paramify issues, so they do not need View Issues or Write Issues.
+You do not need View Issues or Write Issues to upload. The [Paramify fetchers](../../fetchers/paramify/README.md#create-access) read issues, so make a different, read-only key for them.
 
 ```bash
 export PARAMIFY_UPLOAD_API_TOKEN=<paste key here>
