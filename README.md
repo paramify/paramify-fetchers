@@ -264,3 +264,20 @@ reference page.
 ## License
 
 This project uses the GNU General Public License v3.0. See [`LICENSE`](LICENSE).
+
+## Third-party terms of service
+
+The fetchers connect to services that other companies operate, such as the ones
+under [Supported services](#supported-services). Your use of each service, and of
+its API, is subject to the terms of that service. This applies if you use the
+TUI, the CLI or an automated run.
+
+You are responsible for these items:
+
+- Read and obey the terms of service, the API terms and the usage limits of each
+  service that you connect to.
+- Make sure that you have permission to access the accounts and to collect the
+  data.
+
+Paramify does not check this for you. This notice does not change the
+[license](LICENSE) of this project.
