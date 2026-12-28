@@ -53,7 +53,7 @@ evidence_set:
     Commands Executed:
     - GET /api/v1/logs/config/pipelines — every log pipeline and its processors, in order
 
-    Output: datadog_log_pipelines.json — each pipeline with its filter, whether it is on, and each of its processors (nested ones too) with its type, whether it runs, and whether it can take a value out of a log. Parsing rules, sample logs and lookup tables are left out, because they can hold real log text. Two other places that mask log data are not in this evidence: Sensitive Data Scanner (see the Datadog Sensitive Data Scanner evidence) and masking rules in the Datadog Agent. A response without its pipeline list fails the run. A processor that can't be read fails it too: the pipelines are kept, and the figures about processors are null.
+    Output: datadog_log_pipelines.json — each pipeline with its filter, whether it is on, and each of its processors (nested ones too) with its type, whether it runs, and whether it can take a value out of a log. Parsing rules, sample logs and lookup tables are left out, because they can hold real log text. On masking, this evidence stands on its own for one question: do the pipelines remove an attribute, or write fixed text over one, and is that on? Each processor acts only on the attribute it names. If every count is 0, no pipeline does either; it doesn't mean that nothing is masked, because values can also be masked by the Datadog Agent before they are sent, or by Sensitive Data Scanner, and this evidence reads neither. It doesn't show whether the logs hold sensitive data. A response without its pipeline list fails the run. A processor that can't be read fails it too: the pipelines are kept, and the figures about processors are null.
 
     Summary fields:
 

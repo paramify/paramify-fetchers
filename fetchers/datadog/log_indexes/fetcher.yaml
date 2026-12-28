@@ -65,7 +65,7 @@ evidence_set:
     Commands Executed:
     - GET /api/v1/logs/config/indexes — every log index with its retention, filter, daily limit and exclusion filters
 
-    Output: datadog_log_indexes.json — each index with how long it keeps logs, which logs it takes, and each exclusion filter in order with its query, whether it is on, and the share of matching logs it drops (sample_rate: 1 is all of them, 0.9 is 90%). A log that an exclusion filter drops is not searchable in Datadog, but can still reach an archive. A response without its index list fails the run. An exclusion filter that can't be read fails it too: the indexes are kept, and the figures about exclusion filters are null.
+    Output: datadog_log_indexes.json — each index with how long it keeps logs, which logs it takes, and each exclusion filter in order with its query, whether it is on, and the share of matching logs it drops (sample_rate: 1 is all of them, 0.9 is 90%). A log that an exclusion filter drops is not searchable in Datadog, but still passes through Live Tail and can still reach an archive. An exclusion filter drops whole logs: it doesn't mask or remove a value inside a log, so it is not evidence of masking. What pipelines remove or overwrite is in the Datadog Log Pipelines evidence. A response without its index list fails the run. An exclusion filter that can't be read fails it too: the indexes are kept, and the figures about exclusion filters are null.
 
     Summary fields:
 
