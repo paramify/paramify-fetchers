@@ -1,0 +1,132 @@
+name: gcp_sensitive_data_protection_configuration
+version: 0.1.0
+status: beta
+description: >-
+  Shows the Sensitive Data Protection scheduled scans, the data stores and
+  information types they cover, when they last ran, and how many findings of
+  each information type recent scans reported.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 900
+
+output:
+  type: json
+  path: gcp_sensitive_data_protection_configuration.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+config_schema:
+  locations:
+    type: string
+    required: false
+    env: GCP_DLP_LOCATIONS
+    description: >
+      Comma-separated Sensitive Data Protection locations to read, such as
+      global,us,us-east4. Optional — omit to read every location Google
+      documents for the service. The API has no call that lists its locations,
+      so set this to read a location added since, or to read fewer.
+  job_lookback_days:
+    type: integer
+    required: false
+    default: 90
+    env: GCP_DLP_JOB_LOOKBACK_DAYS
+    description: How many days of inspection jobs to read, counted back from the run.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-PIY-GIV
+  - KSI-SVC-EIS
+
+evidence_set:
+  reference_id: EVD-GCP-SENSITIVE-DATA-PROTECTION-CONFIG
+  name: Sensitive Data Protection Configuration
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/sensitive_data_protection_configuration/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the list calls, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The dlp.jobTriggers.list (which also covers discovery configurations), dlp.connections.list, dlp.jobs.list, dlp.tableDataProfiles.list, dlp.fileStoreProfiles.list and dlp.inspectTemplates.get permissions on the project, which the DLP Viewer role (roles/dlp.viewer) holds. Optional: dlp.inspectTemplates.get on another project or the organization, for a scan that names a template kept there; without it, that template is listed as not readable and its information types are missing from info_types_scanned.
+
+    Commands Executed:
+    - dlp projects.locations.jobTriggers.list — the job triggers: status, schedule, the data store each inspects, its information types, last run and errors (per location)
+    - dlp projects.locations.discoveryConfigs.list — the discovery configurations: status, the kinds of data store they profile, last run and errors (per location)
+    - dlp projects.locations.connections.list — the connections discovery uses to reach Cloud SQL instances, with their state (per location)
+    - dlp projects.locations.dlpJobs.list — the inspection jobs of the look-back window, newest first, with the number of findings for each information type (per location)
+    - dlp projects.locations.tableDataProfiles.list — the profiles discovery wrote for BigQuery and Cloud SQL tables, with the information types seen in each (per location)
+    - dlp projects.locations.fileStoreDataProfiles.list — the profiles discovery wrote for Cloud Storage buckets, with the information types seen in each (per location)
+    - dlp projects.locations.inspectTemplates.get — the information types of each inspection template a scan names (per template; projects.inspectTemplates.get, organizations.locations.inspectTemplates.get or organizations.inspectTemplates.get when the name has that form)
+
+    Output: gcp_sensitive_data_protection_configuration_<project>.json — the locations read; each job trigger and discovery configuration with its status, schedule, targets, information types, last run time and errors; each inspection template they name; each Cloud SQL connection with its state and instance; each inspection job of the look-back window with its target, state, times and number of findings for each information type; and each data profile with the data store it describes, where that store is and the information types seen in it. Only information type names and counts are written, never the data a scan matched, and the word lists and patterns of custom information types are left out.
+
+    Summary fields:
+
+    Could Sensitive Data Protection be read?
+    - dlp_api_readable — True if every list was read in every location; false if the DLP API is not enabled on the project (the call is then listed under metadata.skipped_calls) or a call failed, in which case the results are empty
+    - locations_read — Number of locations read; results.locations names them
+
+    Are scheduled scans set up, and are they healthy?
+    - total_job_triggers — Number of job triggers in the project
+    - scheduled_job_triggers — Number of job triggers that run on a schedule; the others are started by hand, for hybrid jobs
+    - total_discovery_configs — Number of discovery configurations in the project; one set on the organization or a folder is not listed here
+    - scheduled_scans — Number of scheduled scans: scheduled_job_triggers plus total_discovery_configs
+    - healthy_scheduled_scans — Number of scheduled scans that are active (a job trigger with status HEALTHY or a discovery configuration with status RUNNING) and have no error recorded
+    - paused_scheduled_scans — Number of scheduled scans with status PAUSED, which Google also sets after repeated errors
+    - cancelled_scheduled_scans — Number of scheduled job triggers with status CANCELLED
+    - scheduled_scans_with_errors — Number of scheduled scans with at least one error recorded since they were last changed, whatever their status
+
+    When did the scans last run?
+    - scheduled_scans_never_run — Number of scheduled scans with no last run time
+    - most_recent_scan_run_time — Time of the latest run among the scheduled scans, taken from their last run times; null if none has run
+    - most_recent_job_end_time — Time the most recent inspection job in state DONE finished, among the jobs read; null if none
+
+    What do the scans cover?
+    - data_store_types_covered — List of the kinds of data store that active scheduled scans target, each once: cloud_storage, bigquery, datastore, hybrid, cloud_sql, secrets, other_cloud, vertex_dataset or unknown; a discovery target marked disabled is left out
+    - info_types_scanned — List of the information type names that active scheduled scans ask for, in the scan itself or in an inspection template that was read, each once; a scan that names none uses Google's default set, which is not listed
+    - cloud_sql_connections — Number of connections that let discovery reach a Cloud SQL instance, which it needs before it can profile one
+    - available_cloud_sql_connections — Number of those connections in state AVAILABLE; the others miss credentials or are in error
+    - inspect_templates_read — Number of inspection templates named by a scan that were read
+    - inspect_templates_not_readable — Number of inspection templates named by a scan that no longer exist or sit outside the project where they could not be read
+
+    What did recent inspection jobs find?
+    - job_lookback_days — Number of days before the run that the inspection jobs were read for
+    - jobs_read — Number of inspection jobs created in the look-back window that were read
+    - job_cap_reached — True if a location had more jobs to read after its newest 200, so older jobs of the window may be missing; false if every job in the window was read
+    - jobs_done — Number of jobs read in state DONE
+    - jobs_failed — Number of jobs read in state FAILED
+    - jobs_canceled — Number of jobs read in state CANCELED
+    - jobs_in_progress — Number of jobs read in state PENDING, RUNNING or ACTIVE
+    - total_findings — Number of findings the jobs read reported, added up over every information type
+    - findings_by_info_type — Number of findings the jobs read reported for each information type name
+    - findings_by_storage_target — Number of findings the jobs read reported for each data store they inspected, named as the trigger names it (a bucket path, a BigQuery table or a Datastore kind; unknown when a job names none); a data store with no finding is left out
+
+    What did discovery find, and where?
+    - data_profiles_read — Number of table and file store data profiles read
+    - profile_cap_reached — True if a location had more table or file store profiles to read after its 500 most recently generated, so older ones are missing; false if every profile was read
+    - data_profiles_with_errors — Number of data profiles whose last generation ended with an error status
+    - high_sensitivity_data_profiles — Number of data profiles with sensitivity SENSITIVITY_HIGH
+    - most_recent_profile_time — Time the most recently generated data profile was generated; null if none
+    - data_profiles_by_info_type — Number of data profiles that list each information type name
+    - data_profiles_by_data_location — Number of data profiles for each location of the profiled data store, such as us-east4 (unknown when the profile names none)
