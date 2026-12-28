@@ -7,10 +7,11 @@ statement: >-
   every host passed the SSL Labs TLS baseline (hosts_passing equals
   total_hosts): every IP endpoint achieved grade A-, A, or A+ with zero
   detected TLS vulnerabilities (Heartbleed, POODLE, BEAST, FREAK, DROWN,
-  OpenSSL CCS, LuckyMinus20) and no TLS 1.0, SSL 3.0, or SSL 2.0 support.
-  Substantiates Customer Traffic Encryption (SC-06-05-06-03) and KSI-SVC-SIN.
-  Does not explicitly check TLS 1.1 (covered by
-  ssllabs_tls_no_insecure_protocols), RC4 support, or certificate expiry
+  OpenSSL CCS, LuckyMinus20) and no TLS 1.1, TLS 1.0, SSL 3.0, or SSL 2.0
+  support. A vulnerability test that SSL Labs could not complete is recorded as
+  null and does not count as detected, so it does not fail the host. An
+  endpoint that could not be tested at all makes the counts null, which fails.
+  Substantiates KSI-SVC-SIN. Does not check RC4 support or certificate expiry
   horizon.
 
 regex: '"total_hosts":\s*(?<total_hosts>[1-9][0-9]*)[\s\S]*?"hosts_passing":\s*(?<hosts_passing>[1-9][0-9]*)'

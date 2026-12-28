@@ -11,6 +11,15 @@
 
 Register the email once at `https://api.ssllabs.com/api/v4/register`. See the [SSL Labs API documentation](https://github.com/ssllabs/ssllabs-scan/blob/master/ssllabs-api-docs-v4.md).
 
+## Qualys terms of use
+
+The scan runs on Qualys's servers, not locally. The host names you configure are sent to and shared with Qualys, and the servers you scan are told the IP address of the machine that asked. Use of the API is subject to the [SSL Labs terms of use](https://www.ssllabs.com/about/terms.html). Among other things, they:
+
+- allow scans only of hosts whose owner has given you permission
+- allow commercial use of the API only with Qualys's express permission
+
+This fetcher is not affiliated with or supported by SSL Labs or Qualys.
+
 ## Wiring into a manifest
 
 ```bash
@@ -22,5 +31,6 @@ paramify manifest set-config ssllabs_tls_scan hosts "app.example.com,proxy.examp
 ## Notes
 
 - Qualys runs the scan from the internet, so a host must be publicly reachable. Results are requested with `publish=off`.
-- Each run starts a fresh scan. Hosts are scanned one at a time, a scan is polled for up to about 20 minutes, and the fetcher times out after 30 minutes in total. Split a long host list.
-- If any host cannot be scanned, the run fails and the pass counts are `null`.
+- Each run starts a fresh scan. Hosts are scanned one at a time, and a scan is polled for up to about 20 minutes. The whole run stops scanning after about 28 minutes, just before the 30-minute timeout, and records every host it did not finish as a timeout. Split a long host list.
+- If any host cannot be scanned, or SSL Labs cannot test one of its endpoints (an unreachable IPv6 address, for example), the run fails and the pass counts are `null`. The endpoint's `status_message` says why.
+- `null` for a protocol or vulnerability means it was not established, never that it is absent. An inconclusive vulnerability test does not fail a host.

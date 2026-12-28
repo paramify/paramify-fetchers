@@ -22,14 +22,31 @@ logger = logging.getLogger("ssllabs_tls_scan")
 API_V4_URL = "https://api.ssllabs.com/api/v4/analyze"
 POLL_INTERVAL_SECS = 30
 MAX_POLL_ATTEMPTS = 40  # ~20 minutes max per host
+REQUEST_TIMEOUT_SECS = 30
+# runtime.timeout is 1800 s, and the runner kills the fetcher there with no evidence written. Stop
+# scanning early enough for a last slow request (connect, then read) and the evidence write.
+RUN_BUDGET_SECS = 1710
+# A fresh scan takes at least about a minute, so don't start one with less time than this left.
+MIN_SCAN_SECS = 60
 INITIAL_REQUEST_CAPACITY_RETRIES = 3
 INITIAL_REQUEST_BACKOFF_SECS = (45, 90, 180)
 
+_monotonic = time.monotonic
+
+# forwardSecrecy is a bitmask; the highest bit set is the strongest support seen.
 FORWARD_SECRECY_LABELS = {
+    0: "No",
     1: "With some browsers (WEAK)",
     2: "With modern browsers",
     4: "Yes (with most browsers) ROBUST",
 }
+
+# SSL Labs reports these tests as numbers. Every value not listed (0 unknown, -1 test failed,
+# -2 TLS not supported, -3 timeout) is inconclusive and recorded as null.
+POODLE_TLS_RESULTS = {1: False, 2: True}
+# 2 is "possibly vulnerable, but not exploitable", which still counts as a finding.
+OPENSSL_CCS_RESULTS = {1: False, 2: True, 3: True}
+LUCKY_MINUS20_RESULTS = {1: False, 2: True}
 
 # Lower rank is stronger; overall_grade picks the weakest endpoint grade.
 GRADE_RANK = {
@@ -110,7 +127,71 @@ def _failure_code_for_status(http_status: Optional[int], status: str) -> str:
     return "partial_failure"
 
 
-def analyze_host(host: str, email: str) -> Dict[str, Any]:
+def _scan_failure(
+    host: str,
+    message: str,
+    error_type: str,
+    *,
+    status: str = "error",
+    http_status: Optional[int] = None,
+    code: Optional[str] = None,
+) -> Dict[str, Any]:
+    return {
+        "status": status,
+        "host": host,
+        "message": message,
+        "error_type": error_type,
+        "code": code or _failure_code_for_status(http_status, status),
+    }
+
+
+def _network_failure(host: str, exc: requests.exceptions.RequestException) -> Dict[str, Any]:
+    unreachable = isinstance(exc, (requests.exceptions.ConnectionError, requests.exceptions.Timeout))
+    return _scan_failure(
+        host, str(exc), type(exc).__name__, code="target_unreachable" if unreachable else None
+    )
+
+
+def _http_failure(host: str, response: requests.Response) -> Dict[str, Any]:
+    return _scan_failure(
+        host,
+        describe_ssl_labs_http_error(response.status_code, response),
+        "HTTPError",
+        http_status=response.status_code,
+    )
+
+
+def _scan_timeout(host: str, message: str, last_poll_failure: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """A scan that never finished, with the reason its last poll failed, if it did."""
+    if last_poll_failure:
+        message = f"{message}; the last poll failed: {last_poll_failure['message']}"
+    code = last_poll_failure["code"] if last_poll_failure else None
+    return _scan_failure(host, message, "TimeoutError", status="timeout", code=code)
+
+
+def _read_scan(host: str, response: requests.Response) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+    """The Host object in a response, or the failure it reports."""
+    try:
+        data = response.json()
+    except (json.JSONDecodeError, ValueError) as e:
+        return {}, _scan_failure(
+            host,
+            f"Invalid JSON from SSL Labs (HTTP {response.status_code}): {e}",
+            type(e).__name__,
+            http_status=response.status_code,
+        )
+    if "errors" in data:
+        api_msg = _api_error_messages_from_json(data) or str(data["errors"])
+        return {}, _scan_failure(host, api_msg, "APIError", http_status=response.status_code)
+    return data, None
+
+
+def analyze_host(host: str, email: str, deadline: float) -> Dict[str, Any]:
+    if _monotonic() + MIN_SCAN_SECS > deadline:
+        return _scan_failure(
+            host, "Not scanned: the time limit for the run was reached", "TimeoutError", status="timeout"
+        )
+
     headers = {"email": email}
     params = {
         "host": host,
@@ -123,188 +204,167 @@ def analyze_host(host: str, email: str) -> Dict[str, Any]:
     response: Optional[requests.Response] = None
     for attempt in range(INITIAL_REQUEST_CAPACITY_RETRIES + 1):
         try:
-            response = requests.get(API_V4_URL, params=params, headers=headers, timeout=30)
+            response = requests.get(API_V4_URL, params=params, headers=headers, timeout=REQUEST_TIMEOUT_SECS)
         except requests.exceptions.RequestException as e:
-            return {"status": "error", "host": host, "message": str(e), "error_type": type(e).__name__}
+            failure = _network_failure(host, e)
+            reason = type(e).__name__
+        else:
+            if response.status_code in (200, 400):
+                break
+            failure = _http_failure(host, response)
+            if response.status_code not in (429, 529, 503):
+                return failure
+            reason = f"HTTP {response.status_code}"
 
-        if response.status_code in (200, 400):
-            break
-
-        if response.status_code in (429, 529, 503) and attempt < INITIAL_REQUEST_CAPACITY_RETRIES:
-            wait = INITIAL_REQUEST_BACKOFF_SECS[min(attempt, len(INITIAL_REQUEST_BACKOFF_SECS) - 1)]
-            logger.warning(
-                "%s: temporary SSL Labs API limit (HTTP %d); waiting %ds before retry %d/%d",
-                host,
-                response.status_code,
-                wait,
-                attempt + 1,
-                INITIAL_REQUEST_CAPACITY_RETRIES,
-            )
-            time.sleep(wait)
-            continue
-
-        msg = describe_ssl_labs_http_error(response.status_code, response)
-        return {
-            "status": "error",
-            "host": host,
-            "message": msg,
-            "http_status": response.status_code,
-            "error_type": "HTTPError",
-        }
+        if attempt == INITIAL_REQUEST_CAPACITY_RETRIES:
+            return failure
+        wait = INITIAL_REQUEST_BACKOFF_SECS[min(attempt, len(INITIAL_REQUEST_BACKOFF_SECS) - 1)]
+        if _monotonic() + wait > deadline:
+            return failure
+        logger.warning(
+            "%s: could not start the scan (%s); waiting %ds before retry %d/%d",
+            host,
+            reason,
+            wait,
+            attempt + 1,
+            INITIAL_REQUEST_CAPACITY_RETRIES,
+        )
+        time.sleep(wait)
 
     assert response is not None
-    try:
-        data = response.json()
-    except (json.JSONDecodeError, ValueError) as e:
-        return {
-            "status": "error",
-            "host": host,
-            "message": f"Invalid JSON from SSL Labs (HTTP {response.status_code}): {e}",
-            "http_status": response.status_code,
-            "error_type": type(e).__name__,
-        }
-
-    if "errors" in data:
-        api_msg = _api_error_messages_from_json(data) or str(data["errors"])
-        return {
-            "status": "error",
-            "host": host,
-            "message": api_msg,
-            "http_status": response.status_code,
-            "error_type": "APIError",
-        }
+    data, read_failure = _read_scan(host, response)
+    if read_failure:
+        return read_failure
 
     params.pop("startNew")
     attempts = 0
+    last_poll_failure: Optional[Dict[str, Any]] = None
     while data.get("status") not in ("READY", "ERROR") and attempts < MAX_POLL_ATTEMPTS:
+        if _monotonic() + POLL_INTERVAL_SECS > deadline:
+            return _scan_timeout(
+                host, "Scan did not complete before the time limit for the run", last_poll_failure
+            )
         time.sleep(POLL_INTERVAL_SECS)
         attempts += 1
 
+        # The scan keeps running at Qualys whatever happens to one poll, so try again at the next one.
         try:
-            response = requests.get(API_V4_URL, params=params, headers=headers, timeout=30)
+            response = requests.get(API_V4_URL, params=params, headers=headers, timeout=REQUEST_TIMEOUT_SECS)
         except requests.exceptions.RequestException as e:
-            return {"status": "error", "host": host, "message": str(e), "error_type": type(e).__name__}
+            last_poll_failure = _network_failure(host, e)
+            logger.warning("%s: poll failed (%s); trying again at the next poll", host, type(e).__name__)
+            continue
 
         if response.status_code in (429, 529, 503):
-            logger.warning("%s: poll hit HTTP %d; waiting %ds", host, response.status_code, POLL_INTERVAL_SECS)
-            time.sleep(POLL_INTERVAL_SECS)
+            last_poll_failure = _http_failure(host, response)
+            logger.warning("%s: poll hit HTTP %d; trying again at the next poll", host, response.status_code)
             continue
 
         if response.status_code != 200:
-            msg = describe_ssl_labs_http_error(response.status_code, response)
-            return {
-                "status": "error",
-                "host": host,
-                "message": msg,
-                "http_status": response.status_code,
-                "error_type": "HTTPError",
-            }
+            return _http_failure(host, response)
 
-        try:
-            data = response.json()
-        except (json.JSONDecodeError, ValueError) as e:
-            return {
-                "status": "error",
-                "host": host,
-                "message": f"Invalid JSON during poll (HTTP {response.status_code}): {e}",
-                "http_status": response.status_code,
-                "error_type": type(e).__name__,
-            }
-
-        if "errors" in data:
-            api_msg = _api_error_messages_from_json(data) or str(data["errors"])
-            return {
-                "status": "error",
-                "host": host,
-                "message": api_msg,
-                "http_status": response.status_code,
-                "error_type": "APIError",
-            }
+        data, read_failure = _read_scan(host, response)
+        if read_failure:
+            return read_failure
+        last_poll_failure = None
 
     if data.get("status") == "ERROR":
-        return {
-            "status": "error",
-            "host": host,
-            "message": data.get("statusMessage") or "SSL Labs reported scan ERROR",
-            "error_type": "ScanError",
-        }
+        return _scan_failure(host, data.get("statusMessage") or "SSL Labs reported scan ERROR", "ScanError")
 
     if data.get("status") != "READY":
-        return {
-            "status": "timeout",
-            "host": host,
-            "message": "Scan did not complete in time",
-            "error_type": "TimeoutError",
-        }
+        return _scan_timeout(host, "Scan did not complete in time", last_poll_failure)
 
     return data
 
 
-def summarize_endpoint(ep: Dict[str, Any]) -> Dict[str, Any]:
-    details = ep.get("details") or {}
+def forward_secrecy_label(value: Optional[int]) -> Optional[str]:
+    if value is None:
+        return None
+    return FORWARD_SECRECY_LABELS[max((bit for bit in (1, 2, 4) if value & bit), default=0)]
+
+
+def endpoint_tested(ep: Dict[str, Any]) -> bool:
+    """Whether SSL Labs finished testing this endpoint. A host can be READY while one endpoint is not."""
+    return ep.get("statusMessage") == "Ready" and bool((ep.get("details") or {}).get("protocols"))
+
+
+def summarize_endpoint(ep: Dict[str, Any], certs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """One endpoint's results. A value SSL Labs did not establish is null, never false."""
+    tested = endpoint_tested(ep)
+    details = (ep.get("details") or {}) if tested else {}
     supported_protocols = {
         f"{p['name']} {p['version']}"
         for p in details.get("protocols", [])
         if isinstance(p, dict) and p.get("name") and p.get("version")
     }
-    fs_val = details.get("forwardSecrecy", 0)
+
+    def offers(protocol: str) -> Optional[bool]:
+        return protocol in supported_protocols if tested else None
+
+    drown = details.get("drownVulnerable")
+    if not drown and details.get("drownErrors"):
+        drown = None
 
     return {
         "ip": ep.get("ipAddress"),
+        "status_message": ep.get("statusMessage"),
+        "tested": tested,
         "grade": ep.get("grade"),
-        "has_warnings": ep.get("hasWarnings", False),
-        "forward_secrecy": FORWARD_SECRECY_LABELS.get(fs_val, str(fs_val)),
+        "has_warnings": ep.get("hasWarnings") if tested else None,
+        "cert_expiry": cert_expiry_date(details, certs),
+        "forward_secrecy": forward_secrecy_label(details.get("forwardSecrecy")),
         "vulnerabilities": {
-            "heartbleed": details.get("heartbleed", False),
-            "poodle_ssl": details.get("poodle", False),
-            "poodle_tls": details.get("poodleTls", 1) != 1,
-            "beast": details.get("vulnBeast", False),
-            "freak": details.get("freak", False),
-            "drown": details.get("drownVulnerable", False),
-            "open_ssl_ccs": details.get("openSslCcs", 1) != 1,
-            "lucky_minus20": details.get("openSSLLuckyMinus20", 1) != 1,
+            "heartbleed": details.get("heartbleed"),
+            "poodle_ssl": details.get("poodle"),
+            "poodle_tls": POODLE_TLS_RESULTS.get(details.get("poodleTls")),
+            "beast": details.get("vulnBeast"),
+            "freak": details.get("freak"),
+            "drown": drown,
+            "open_ssl_ccs": OPENSSL_CCS_RESULTS.get(details.get("openSslCcs")),
+            "lucky_minus20": LUCKY_MINUS20_RESULTS.get(details.get("openSSLLuckyMinus20")),
         },
         "rc4": {
-            "supports_rc4": details.get("supportsRc4", False),
-            "rc4_with_modern": details.get("rc4WithModern", False),
-            "rc4_only": details.get("rc4Only", False),
+            "supports_rc4": details.get("supportsRc4"),
+            "rc4_with_modern": details.get("rc4WithModern"),
+            "rc4_only": details.get("rc4Only"),
         },
         "protocols": {
-            "tls_1_3": "TLS 1.3" in supported_protocols,
-            "tls_1_2": "TLS 1.2" in supported_protocols,
-            "tls_1_1_insecure": "TLS 1.1" in supported_protocols,
-            "tls_1_0_insecure": "TLS 1.0" in supported_protocols,
-            "ssl_3_0_insecure": "SSL 3.0" in supported_protocols,
-            "ssl_2_0_insecure": "SSL 2.0" in supported_protocols,
+            "tls_1_3": offers("TLS 1.3"),
+            "tls_1_2": offers("TLS 1.2"),
+            "tls_1_1_insecure": offers("TLS 1.1"),
+            "tls_1_0_insecure": offers("TLS 1.0"),
+            "ssl_3_0_insecure": offers("SSL 3.0"),
+            "ssl_2_0_insecure": offers("SSL 2.0"),
         },
     }
 
 
-def cert_expiry_date(data: Dict[str, Any]) -> Optional[str]:
-    certs = data.get("certs") or []
-    if not certs:
+def cert_expiry_date(details: Dict[str, Any], certs: List[Dict[str, Any]]) -> Optional[str]:
+    """The earliest expiry among the server certificates an endpoint presents.
+
+    An endpoint has one chain per certificate (RSA and ECDSA, say), each listed server certificate
+    first. A noSni chain is only served to clients that don't name the host, so it is left out.
+    """
+    not_after = {c.get("id"): c.get("notAfter") for c in certs}
+    leaf_ids = [
+        chain["certIds"][0]
+        for chain in details.get("certChains") or []
+        if chain.get("certIds") and not chain.get("noSni")
+    ]
+    expiries = [not_after[i] for i in leaf_ids if not_after.get(i)]
+    if not expiries:
         return None
-    not_after = certs[0].get("notAfter")
-    if not not_after:
-        return None
-    # SSL Labs returns 13-digit epoch milliseconds.
-    return datetime.fromtimestamp(float(str(not_after)[:10]), timezone.utc).strftime("%Y-%m-%d")
+    # SSL Labs returns epoch milliseconds.
+    return datetime.fromtimestamp(min(expiries) / 1000, timezone.utc).strftime("%Y-%m-%d")
 
 
 def endpoint_passes(ep_summary: Dict[str, Any]) -> bool:
-    if ep_summary.get("grade", "?") not in ("A", "A+", "A-"):
+    """The baseline for a tested endpoint. An inconclusive (null) vulnerability test is not a finding."""
+    if ep_summary["grade"] not in ("A", "A+", "A-"):
         return False
-    vulns = ep_summary.get("vulnerabilities", {})
-    if any(vulns.values()):
+    if any(ep_summary["vulnerabilities"].values()):
         return False
-    protocols = ep_summary.get("protocols", {})
-    if (
-        protocols.get("tls_1_0_insecure")
-        or protocols.get("ssl_3_0_insecure")
-        or protocols.get("ssl_2_0_insecure")
-    ):
-        return False
-    return True
+    return not any(offered for name, offered in ep_summary["protocols"].items() if name.endswith("_insecure"))
 
 
 def worst_grade(grades: List[str]) -> str:
@@ -314,6 +374,7 @@ def worst_grade(grades: List[str]) -> str:
 
 
 def run_scan(hosts: List[str], email: str) -> Tuple[Dict[str, Any], Optional[str]]:
+    deadline = _monotonic() + RUN_BUDGET_SECS
     host_results: List[Dict[str, Any]] = []
     api_failures: List[Dict[str, Any]] = []
     failure_code: Optional[str] = None
@@ -321,7 +382,7 @@ def run_scan(hosts: List[str], email: str) -> Tuple[Dict[str, Any], Optional[str
     hosts_failing = 0
 
     for host in hosts:
-        raw = analyze_host(host, email)
+        raw = analyze_host(host, email, deadline)
 
         if raw.get("status") in ("error", "timeout"):
             msg = raw.get("message") or "Unknown SSL Labs error"
@@ -333,31 +394,38 @@ def run_scan(hosts: List[str], email: str) -> Tuple[Dict[str, Any], Optional[str
                 }
             )
             if failure_code is None:
-                failure_code = _failure_code_for_status(raw.get("http_status"), raw["status"])
+                failure_code = raw["code"]
             host_results.append({"host": host, "status": raw["status"], "message": msg})
             continue
 
-        expiry = cert_expiry_date(raw)
-        endpoints = [summarize_endpoint(ep) for ep in raw.get("endpoints", [])]
-        grades = [ep["grade"] for ep in endpoints if ep.get("grade")]
-        overall_grade = worst_grade(grades)
-        host_pass = bool(endpoints) and all(endpoint_passes(ep) for ep in endpoints)
+        certs = raw.get("certs") or []
+        endpoints = [summarize_endpoint(ep, certs) for ep in raw.get("endpoints") or []]
+        tested = [ep for ep in endpoints if ep["tested"]]
+        untested = [ep for ep in endpoints if not ep["tested"]]
+        result: Dict[str, Any] = {
+            "host": host,
+            "status": "success",
+            "pass": all(endpoint_passes(ep) for ep in tested),
+            "overall_grade": worst_grade([ep["grade"] for ep in tested if ep["grade"]]),
+            "cert_expiry": min((ep["cert_expiry"] for ep in tested if ep["cert_expiry"]), default=None),
+            "endpoints": endpoints,
+        }
+        host_results.append(result)
 
-        if host_pass:
+        if untested or not endpoints:
+            msg = "; ".join(
+                f"endpoint {ep['ip']} was not tested: {ep['status_message'] or 'no details returned'}"
+                for ep in untested
+            ) or "SSL Labs returned no endpoints"
+            api_failures.append({"operation": f"analyze {host}", "type": "EndpointNotTested", "message": msg})
+            failure_code = failure_code or "partial_failure"
+            # A tested endpoint that fails settles the host. Otherwise the result is unknown.
+            result.update(status="incomplete", message=msg, overall_grade=None)
+            result["pass"] = None if result["pass"] else False
+        elif result["pass"]:
             hosts_passing += 1
         else:
             hosts_failing += 1
-
-        host_results.append(
-            {
-                "host": host,
-                "status": "success",
-                "pass": host_pass,
-                "overall_grade": overall_grade,
-                "cert_expiry": expiry,
-                "endpoints": endpoints,
-            }
-        )
 
     partial_failure = bool(api_failures)
     all_pass = (not partial_failure) and (hosts_failing == 0) and (hosts_passing == len(hosts))
@@ -382,10 +450,11 @@ def run_scan(hosts: List[str], email: str) -> Tuple[Dict[str, Any], Optional[str
         "hosts_scanned": len(hosts),
         "results": host_results,
         "analysis": {
-            "all_hosts_pass": all_pass,
+            "all_hosts_pass": summary["all_hosts_pass"],
             "grades": {r["host"]: r.get("overall_grade") for r in host_results},
             "cert_expiries": {r["host"]: r.get("cert_expiry") for r in host_results},
-            "failing_hosts": [r["host"] for r in host_results if not r.get("pass", False)],
+            "failing_hosts": [r["host"] for r in host_results if r.get("pass") is False],
+            "error_hosts": [r["host"] for r in host_results if r["status"] != "success"],
         },
         "summary": summary,
         "metadata": {

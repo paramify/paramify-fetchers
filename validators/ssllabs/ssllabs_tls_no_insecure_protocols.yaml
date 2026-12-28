@@ -3,17 +3,16 @@ name: SSL Labs No Deprecated TLS or SSL Protocols Enabled
 type: AUTOMATED
 role: configuration
 statement: >-
-  Asserts that no scanned endpoint in ssllabs_tls_scan reports support for
-  deprecated protocols TLS 1.1, TLS 1.0, SSL 3.0, or SSL 2.0
-  (*_insecure: true). Enforces the TLS 1.2+ minimum policy in support of
-  Customer Traffic Encryption (SC-06-05-06-03) and KSI-SVC-SIN, closing the
-  TLS 1.1 gap not evaluated by hosts_passing alone. Because zero matches is the
-  pass condition, this validator relies on its integrity partner
-  ssllabs_tls_protocol_fields_present to fail if the protocol keys are renamed
-  or omitted upstream. Does not assert cipher strength, RC4, or certificate
-  grade.
+  Asserts that no endpoint in ssllabs_tls_scan reports support for deprecated
+  protocols TLS 1.1, TLS 1.0, SSL 3.0, or SSL 2.0 (*_insecure: true), and that
+  none has an unknown result for them (*_insecure: null, written when SSL Labs
+  could not test the endpoint). Enforces the TLS 1.2+ minimum policy in support
+  of KSI-SVC-SIN. Because zero matches is the pass condition, this validator
+  relies on its integrity partner ssllabs_tls_protocol_fields_present to fail
+  if the protocol keys are renamed or omitted upstream. Does not assert cipher
+  strength, RC4, or certificate grade.
 
-regex: '"(?:tls_1_1|tls_1_0|ssl_3_0|ssl_2_0)_insecure":\s*true'
+regex: '"(?:tls_1_1|tls_1_0|ssl_3_0|ssl_2_0)_insecure":\s*(?:true|null)'
 rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

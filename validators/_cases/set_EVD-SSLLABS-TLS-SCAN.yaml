@@ -12,3 +12,6 @@ cases:
   - name: scaled_10x_all_pass
     expect: PASS
     artifact: '{"metadata":{"exit_code":0},"payload":{"results":[{"host":"a.example.com","endpoints":[{"protocols":{"tls_1_1_insecure":false,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}},{"protocols":{"tls_1_1_insecure":false,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}}]}],"summary":{"total_hosts":10,"hosts_scanned_ok":10,"hosts_passing":10,"hosts_failing":0,"hosts_with_errors":0,"all_hosts_pass":true}}}'
+  - name: one_endpoint_untested_fails_set
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1},"payload":{"results":[{"host":"app.example.com","endpoints":[{"protocols":{"tls_1_1_insecure":false,"tls_1_0_insecure":false,"ssl_3_0_insecure":false,"ssl_2_0_insecure":false}},{"protocols":{"tls_1_1_insecure":null,"tls_1_0_insecure":null,"ssl_3_0_insecure":null,"ssl_2_0_insecure":null}}]}],"summary":{"total_hosts":1,"hosts_scanned_ok":null,"hosts_passing":null,"hosts_failing":null,"hosts_with_errors":1,"all_hosts_pass":null}}}'

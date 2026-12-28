@@ -26,6 +26,9 @@ config_schema:
       Comma-separated list of public hostnames to scan via Qualys SSL Labs API
       v4 (e.g. app.example.com,proxy.example.com).
 
+ksis:
+  - KSI-SVC-SIN
+
 evidence_set:
   reference_id: EVD-SSLLABS-TLS-SCAN
   name: SSL Labs TLS Scan
@@ -35,20 +38,20 @@ evidence_set:
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: A public email registered with Qualys SSL Labs API v4 (https://api.ssllabs.com/api/v4/register), sent in the email header.
+    Access: A public email registered with Qualys SSL Labs API v4 (https://api.ssllabs.com/api/v4/register), sent in the email header. Host names are sent to Qualys, whose servers run the scan. The Qualys terms of use (https://www.ssllabs.com/about/terms.html) allow scans only of hosts whose owner has given permission, and commercial use only with Qualys's express permission.
 
     Commands Executed:
     - GET https://api.ssllabs.com/api/v4/analyze?host={host}&publish=off&startNew=on&all=done&ignoreMismatch=on — starts a fresh scan for each configured host
     - GET https://api.ssllabs.com/api/v4/analyze?host={host}&publish=off&all=done&ignoreMismatch=on — polls each host until status is READY or ERROR
 
-    Output: ssllabs_tls_scan.json — per-host TLS grade, certificate expiry, protocol support, forward secrecy, RC4 status, and known vulnerability checks across every configured host.
+    Output: ssllabs_tls_scan.json — per-host TLS grade, certificate expiry, protocol support, forward secrecy, RC4 status, and known vulnerability checks across every configured host. A value is null when SSL Labs could not test the endpoint or the test was inconclusive. The run stops scanning after about 28 minutes and records each remaining host as a timeout.
 
     Summary fields:
 
     How many configured hosts completed scanning and met the TLS baseline?
     - total_hosts — Number of configured hosts requested for scanning
-    - hosts_scanned_ok — Number of hosts whose SSL Labs scan completed with status READY; null if any host failed at the API or timed out
-    - hosts_passing — Number of scanned hosts where every endpoint achieved grade A-, A, or A+ with no detected vulnerabilities and no TLS 1.0, SSL 3.0, or SSL 2.0 support; null if any host failed at the API or timed out
-    - hosts_failing — Number of scanned hosts that failed the TLS grade, protocol, or vulnerability baseline; null if any host failed at the API or timed out
-    - hosts_with_errors — Number of hosts that failed due to an SSL Labs API error, network error, or scan timeout
-    - all_hosts_pass — Whether every configured host completed scanning and passed the TLS baseline; null if any host failed at the API or timed out
+    - hosts_scanned_ok — Number of hosts whose SSL Labs scan completed with every endpoint tested; null if any host has an error
+    - hosts_passing — Number of scanned hosts where every endpoint achieved grade A-, A, or A+ with no detected vulnerabilities and no TLS 1.1, TLS 1.0, SSL 3.0, or SSL 2.0 support (an inconclusive vulnerability test is recorded as null and does not fail the host); null if any host has an error
+    - hosts_failing — Number of scanned hosts that failed the TLS grade, protocol, or vulnerability baseline; null if any host has an error
+    - hosts_with_errors — Number of hosts that failed due to an SSL Labs API error, network error, scan timeout, or an endpoint that SSL Labs could not test
+    - all_hosts_pass — Whether every configured host completed scanning and passed the TLS baseline; null if any host has an error
