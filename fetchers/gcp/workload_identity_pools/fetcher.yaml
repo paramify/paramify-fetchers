@@ -1,0 +1,85 @@
+name: gcp_workload_identity_pools
+version: 0.1.0
+status: beta
+description: >-
+  Lists each workload identity pool and its identity providers with their
+  issuer, allowed audiences, attribute mapping and attribute condition, and
+  names the providers that accept any token from their issuer.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_workload_identity_pools.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-IAM-SNU
+
+evidence_set:
+  reference_id: EVD-GCP-WORKLOAD-IDENTITY-POOLS
+  name: Workload Identity Pools and Providers
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/workload_identity_pools/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the list calls, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The iam.workloadIdentityPools.list and iam.workloadIdentityPoolProviders.list permissions on the project, which the IAM Workload Identity Pool Viewer role (roles/iam.workloadIdentityPoolViewer) holds.
+
+    Commands Executed:
+    - iam projects.locations.workloadIdentityPools.list — every workload identity pool in the project that is not deleted
+    - iam projects.locations.workloadIdentityPools.providers.list — the providers of a pool that are not deleted, with their issuer and attribute condition (per pool, except a trust domain pool, which can hold none)
+
+    Output: gcp_workload_identity_pools_<project>.json — each pool with its mode, state and whether it is disabled, and each provider with its type, issuer, allowed audiences, attribute mapping, attribute condition text and the token claims the condition reads; uploaded signing keys, SAML metadata and certificates are flagged or counted, not copied, and which service accounts a pool's identities can impersonate is in the IAM service accounts evidence (principalSet members).
+
+    Summary fields:
+
+    Could the pools be read?
+    - workload_identity_api_readable — True if every pool and provider list was read; false if the IAM API is not enabled on the project (the call is then listed under metadata.skipped_calls) or a call failed
+
+    Which pools and providers exist?
+    - total_pools — Number of workload identity pools that are not deleted
+    - disabled_pools — Number of pools that are disabled, so none of their providers can exchange tokens
+    - total_providers — Number of providers that are not deleted, in every pool
+    - usable_providers — Number of providers that can exchange tokens: the provider is not disabled and its pool is not disabled
+    - providers_by_type — Number of providers for each type:
+      - oidc (trusts tokens from an OpenID Connect issuer, such as GitLab or GitHub)
+      - aws (trusts an Amazon Web Services account)
+      - saml (trusts a SAML 2.0 identity provider)
+      - x509 (trusts client certificates from a certificate authority)
+      - unknown (none of the four types is set on the provider)
+    - issuers — List of the issuer URIs of the OpenID Connect providers, each once
+
+    Does each provider limit which identities it accepts?
+    - providers_with_attribute_condition — Number of usable providers that set an attribute condition, an expression every token must satisfy
+    - providers_without_attribute_condition — List of usable providers, as pool/provider, with no attribute condition, so any valid token from the issuer is accepted
+    - all_usable_providers_have_attribute_condition — True if every usable provider sets an attribute condition; false if any does not; null if there is no usable provider or the lists were not read
+    - multi_tenant_providers — Number of usable providers whose issuer is shared by every customer of that service: gitlab.com, token.actions.githubusercontent.com or app.terraform.io
+    - multi_tenant_providers_without_tenant_condition — List of usable providers on a shared issuer, as pool/provider, whose attribute condition is missing or reads no claim that names the tenant: for GitLab namespace_id, namespace_path, project_id, project_path or sub; for GitHub repository, repository_id, repository_owner, repository_owner_id or sub; for HCP Terraform terraform_organization_id, terraform_organization_name, terraform_workspace_id, terraform_full_workspace or sub. A claim counts when the condition reads it directly or through an attribute the mapping fills from it. The check is that the claim is read, not what it is compared with
+    - gitlab_providers — Number of usable providers whose issuer host is gitlab.com or contains gitlab
+    - gitlab_providers_with_scoped_condition — Number of usable GitLab providers whose attribute condition reads namespace_id, namespace_path, project_id, project_path or sub, directly or through a mapped attribute
