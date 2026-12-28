@@ -1,0 +1,115 @@
+name: gcp_cloud_functions_configuration
+version: 0.1.0
+status: beta
+description: >-
+  Lists each Cloud Function with its runtime, base image patching policy, last
+  deploy time, ingress and VPC egress settings, service account and who can
+  invoke it.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_cloud_functions_configuration.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-SVC-EIS
+  - KSI-CNA-RNT
+
+evidence_set:
+  reference_id: EVD-GCP-CLOUD-FUNCTIONS-CONFIG
+  name: Cloud Functions Configuration
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_functions_configuration/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the list call, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The cloudfunctions.functions.list and cloudfunctions.functions.getIamPolicy permissions on the project, which the Cloud Functions Viewer role (roles/cloudfunctions.viewer) holds. For 2nd gen functions also run.services.get and run.services.getIamPolicy, which the Cloud Run Viewer role (roles/run.viewer) holds.
+
+    Commands Executed:
+    - cloudfunctions projects.locations.functions.list — every 1st gen and 2nd gen function in all locations, with its build and service settings
+    - cloudfunctions projects.locations.functions.getIamPolicy — who holds a role on the function itself (per function)
+    - run projects.locations.services.get — whether the IAM invoker check is disabled on the Cloud Run service a 2nd gen function runs on (per 2nd gen function)
+    - run projects.locations.services.getIamPolicy — who can invoke the Cloud Run service a 2nd gen function runs on (per 2nd gen function)
+
+    Output: gcp_cloud_functions_configuration_<project>.json — each function with its generation, state, runtime, base image update policy, last update time and days since, ingress setting, VPC egress setting, service account, the Cloud Run service it runs on, environment variable names (never their values), the bindings of its IAM policy and of its Cloud Run service's IAM policy, and whether it can be invoked without authentication.
+
+    Summary fields:
+
+    Could the functions be read?
+    - cloud_functions_api_readable — True if the function list was read in full; false if the Cloud Functions API is not enabled on the project (the call is then listed under metadata.skipped_calls), the call failed or a location could not be reached, and then no function is written
+
+    Which functions exist?
+    - total_functions — Number of functions in the project, in all locations
+    - functions_by_environment — Number of functions for each generation:
+      - ENVIRONMENT_UNSPECIFIED (the API reported no generation)
+      - GEN_1 (1st gen, run by Cloud Functions itself)
+      - GEN_2 (2nd gen, run on a Cloud Run service)
+    - regions_in_use — List of the regions that hold at least one function
+    - cloud_run_services_of_functions — List of the Cloud Run services that functions run on, as full resource names; the same services appear in the Cloud Run services evidence, so count each workload once
+    - functions_not_active — Number of functions whose state is not ACTIVE
+
+    How are the functions kept patched?
+    - runtimes_in_use — List of the runtimes the functions use, each once
+    - functions_by_update_policy — Number of functions for each base image update policy:
+      - automatic (Google applies security patches to the runtime without a redeploy)
+      - not_reported (the API named neither policy)
+      - on_deploy (security patches are applied only when the function is redeployed)
+    - functions_without_automatic_updates — Number of functions whose update policy is on_deploy or not_reported
+    - least_recent_update_time — Last update time of the function that was updated longest ago; null if there is no function with an update time
+    - days_since_least_recent_update — Days since the function that was updated longest ago was last updated, in whole days at collection time; null if there is no function with an update time
+    - max_days_since_update_without_automatic_updates — Days since the last update of the function that was updated longest ago among those whose update policy is on_deploy or not_reported, in whole days at collection time; null if there is none
+
+    Can anyone invoke a function without signing in?
+    - functions_allowing_unauthenticated — Number of functions that can be invoked without authentication: for a 1st gen function, its own IAM policy grants any role to allUsers or allAuthenticatedUsers; for a 2nd gen function, its Cloud Run service has the IAM invoker check disabled or that service's own IAM policy grants any role to allUsers or allAuthenticatedUsers; grants inherited from the project, folder or organization are not read here
+    - unauthenticated_functions — List of the functions that can be invoked without authentication, each as region/name
+    - functions_with_non_service_account_invokers — Number of functions with an invoker that is not a service account, such as a user, a group, a domain or allUsers; an invoker is a member with the Cloud Functions Invoker role (roles/cloudfunctions.invoker) on a 1st gen function, or with the Cloud Run Invoker or Cloud Run Service Invoker role (roles/run.invoker, roles/run.servicesInvoker) on the Cloud Run service of a 2nd gen function
+    - functions_with_unknown_invoker_access — Number of functions where allows_unauthenticated is null because the policy or the Cloud Run service that decides could not be read, or a 2nd gen function names no Cloud Run service
+
+    Which network paths can reach a function?
+    - functions_by_ingress — Number of functions for each ingress setting:
+      - ALLOW_ALL (reachable from the internet)
+      - ALLOW_INTERNAL_AND_GCLB (reachable from internal sources and through a Cloud Load Balancer)
+      - ALLOW_INTERNAL_ONLY (reachable from internal sources only)
+      - INGRESS_SETTINGS_UNSPECIFIED (no setting reported; Google applies ALLOW_ALL when none is set)
+    - functions_with_ingress_all — Number of functions whose ingress setting is ALLOW_ALL or is not set
+    - ingress_all_functions — List of the functions whose ingress setting is ALLOW_ALL or is not set, each as region/name
+
+    Does all outbound traffic go through the VPC?
+    - functions_routing_all_egress_through_vpc — Number of functions that have a VPC connector with the egress setting ALL_TRAFFIC, or a direct VPC network with the egress setting VPC_EGRESS_ALL_TRAFFIC
+    - functions_not_routing_all_egress_through_vpc — Number of functions with no VPC connector and no direct VPC network, or with an egress setting that sends only private ranges through the VPC, so traffic to public addresses does not pass through the VPC
+    - egress_not_through_vpc_functions — List of the functions that do not route all outbound traffic through the VPC, each as region/name
+    - functions_without_vpc_access — Number of functions with no VPC connector and no direct VPC network
+
+    Which identity does a function run as?
+    - functions_using_default_service_account — Number of functions that name no service account, or name the Compute Engine or App Engine default service account
+    - service_accounts_in_use — List of the service account emails the functions name, each once
+
+    Which functions use a customer-managed key?
+    - cmek_functions — Number of functions that name a Cloud KMS key
