@@ -23,6 +23,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`paramify_authentication_activity` and `paramify_trust_center_deliverables`, each with a validator.** The first
+  reads the workspace's audit log over `lookback_days` (30 by default): every sign-in, and every change to the
+  authentication, Okta, SAML, SCIM and general workspace settings, with who made it. Its validator
+  `paramify_sign_ins_and_auth_changes_attributed` requires every entry to name who acted, and fails on a log with no
+  sign-in. It shows activity, not the current settings, which the Paramify API doesn't return. The second asks for each
+  Document Robot deliverable of a program and records which are published to its Trust Center, with size and SHA-256.
+  Its validator `paramify_trust_center_expected_deliverables_published` requires every type named in
+  `expected_deliverables` to be published. `paramify programs target` now adds its targets too, and
+  `collection_succeeded` covers both evidence sets.
 - **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
   DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
   target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`

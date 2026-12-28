@@ -155,3 +155,30 @@ tagged validator fails and ignore the untagged ones.
   response that reports more pages is walked with `page` and `pageSize`, as the
   uploader walks `/evidence`; a cursor-style marker fails the run rather than
   reporting part of the workspace.
+
+## Sign-ins and authentication changes
+
+`paramify_authentication_activity` (evidence set `EVD-PARAMIFY-AUTHENTICATION-ACTIVITY`) reads `GET /audit-logs`
+for the last `lookback_days` (`PARAMIFY_AUTH_LOOKBACK_DAYS`, 30 by default). It takes no targets.
+
+- **Activity, not settings.** The API has no endpoint for the settings themselves, so the evidence can't show the
+  current session timeout, allowed sign-in methods or IP restrictions.
+- **Changes under `WORKSPACE`** can be authentication changes or other workspace settings, and the log doesn't say
+  which. They are listed and counted apart from the four authentication areas.
+- **Old and new values** are kept only for `AUTHENTICATION_SETTINGS`. Okta, SAML, SCIM and workspace settings can hold
+  credentials, so only the number of values is recorded.
+- **No sign-in in the window** makes `unattributed_entries` null, so the validator fails rather than passing on an
+  empty log. Raise `lookback_days` for a workspace people rarely open.
+
+## Trust Center deliverables
+
+`paramify_trust_center_deliverables` (evidence set `EVD-PARAMIFY-TRUST-CENTER-DELIVERABLES`) runs once per program and
+asks for each Document Robot deliverable with `GET /trust-center/deliverables/{programId}/{deliverableType}`.
+
+- **`expected_deliverables`** (`PARAMIFY_EXPECTED_DELIVERABLES`, required) names the types the validator requires, such
+  as `cpo,ocr,vdr`. The other types are still checked and recorded.
+- **Files are hashed, not kept.** Each run downloads every published deliverable.
+- **Not covered:** files and links added by hand, whether a deliverable is public or restricted, access requests, and
+  publish dates. The API doesn't return them.
+- **The program is read first.** An unknown program would also answer 404 to every deliverable, which would read as
+  nothing published.
