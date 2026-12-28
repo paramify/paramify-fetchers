@@ -6,9 +6,9 @@ no environment: a target's set is named by values written in the manifest.
 """
 
 import os
-from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Tuple
+from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Tuple
 
-from framework.contract import EvidenceSet, Fetcher, TargetInstance
+from framework.contract import EvidenceSet, Fetcher, ManifestEntry, TargetInstance
 from framework.runner.manifest_loader import parse_targets
 from framework.secret_resolver import (
     env_var_name,
@@ -51,6 +51,43 @@ def resolved_target(fetcher: Fetcher, target: TargetInstance, secret_vars: Froze
         problems.append(f"the target can't name its evidence set {es.reference_id}: each field it names "
                         "needs a value written in the manifest (not a ${env:} reference)")
     return TargetInstance(values=values, secrets=target.secrets), problems
+
+
+def target_collisions(entries: Iterable[Tuple[str, ManifestEntry]], fetchers: Mapping[str, Fetcher],
+                      secret_vars: FrozenSet[str] = frozenset(),
+                      environ: Optional[Mapping[str, str]] = None) -> Dict[Tuple[str, int], str]:
+    """Why each target that shares a destination with another one can't run, by (entry key, target index).
+
+    Two target names can differ and still give one file name or one evidence set: `prod.eu` and `prod eu`.
+    One file would hold the other target's rows, and the second upload to one inventory set archives the
+    first target's assets. Nothing says which target is the right one, so every one of them is refused.
+    File names are compared without case, as macOS and Windows store them. A target whose values can't be
+    read is left out: resolved_target reports it."""
+    used: Dict[Tuple[str, str], List[Tuple[str, int]]] = {}
+    shown: Dict[Tuple[str, str], str] = {}
+    for key, entry in entries:
+        fetcher = fetchers.get(entry.use)
+        if fetcher is None or not fetcher.supports_targets:
+            continue
+        for i, written in enumerate(entry.targets):
+            target, problems = resolved_target(fetcher, written, secret_vars, environ)
+            if problems:
+                continue
+            es = fetcher.evidence_set_for(target.values) if fetcher.per_target_sets else None
+            for what, value in (("output file", fetcher.output_file_for(target.values)),
+                                ("evidence set", es.reference_id if es else None)):
+                if value:
+                    slot = (what, value.casefold())
+                    shown.setdefault(slot, value)
+                    used.setdefault(slot, []).append((key, i))
+    out: Dict[Tuple[str, int], str] = {}
+    for slot, where in used.items():
+        for at in where if len(where) > 1 else ():
+            others = ", ".join(f"{k} target[{i}]" for k, i in where if (k, i) != at)
+            reason = f"has the same {slot[0]} ({shown[slot]}) as {others}"
+            out[at] = f"{out[at]}, and {reason}" if at in out else reason
+    return {at: f"{reason}; give each target a name that differs in its letters or digits"
+            for at, reason in out.items()}
 
 
 def entry_evidence_sets(entry: Mapping[str, Any], fetcher: Fetcher) -> List[EvidenceSet]:
