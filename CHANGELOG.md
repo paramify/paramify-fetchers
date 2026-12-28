@@ -12,6 +12,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_s3_export` 0.1.0: the newest file under an S3 prefix, as evidence.** For a tool that the runner can't
+  reach but that writes exports to a bucket on a schedule. Each target is one prefix with its own evidence set,
+  `EVD-S3-EXPORT-{name}`, in the same way as `servicenow_scripted_rest`. The evidence holds the file (JSON as JSON,
+  JSON Lines and CSV as records, anything else as text), its key, last-modified time, size and SHA-256, and
+  `summary.age_hours`, so a validator can fail when the exports stop arriving. No matching file, a file over
+  `max_mb` (default 25) and a file that doesn't read as its format each fail the run with `bad_config` instead of
+  writing empty evidence. Example manifest: `examples/aws_s3_export_run.yaml`.
+
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

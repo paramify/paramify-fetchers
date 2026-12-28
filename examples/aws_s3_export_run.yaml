@@ -1,0 +1,27 @@
+# Exports read from S3: each target is one prefix with its own evidence set.
+# See fetchers/aws/s3_export/README.md for the IAM policy.
+#
+# The fetcher uses the AWS credential chain: a role where the runner is
+# deployed, or a profile per target.
+
+run:
+  output_dir: ./evidence
+
+  fetchers:
+    - use: aws_s3_export
+      targets:
+        - name: scanner-accept-risk-rules      # EVD-S3-EXPORT-SCANNER-ACCEPT-RISK-RULES
+          title: Scanner Accept Risk Rules
+          bucket: ${env:EXPORT_BUCKET}
+          prefix: scanner/accept-risk-rules/
+          pattern: "*.json"
+        - name: scanner-scan-list              # EVD-S3-EXPORT-SCANNER-SCAN-LIST
+          title: Scanner Scan List
+          bucket: ${env:EXPORT_BUCKET}
+          prefix: scanner/scans/
+          pattern: "*.json"
+        - name: endpoint-agents                # EVD-S3-EXPORT-ENDPOINT-AGENTS
+          title: Endpoint Agents
+          bucket: ${env:EXPORT_BUCKET}
+          prefix: endpoint-protection/computers/
+          max_mb: 50

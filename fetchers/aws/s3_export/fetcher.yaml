@@ -1,0 +1,113 @@
+name: aws_s3_export
+version: 0.1.0
+description: Shows the newest file under one S3 prefix, with its content, where it came from and how many hours ago it arrived.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: aws_s3_export_<name>.json
+  aggregation: per_target
+
+target_schema:
+  # One target per export. The target's name is the evidence set's identity.
+  name:
+    type: string
+    required: true
+    env: S3_EXPORT_NAME
+    description: >-
+      Short, permanent name for this export, for example tenable-sc-scans. It
+      sets the evidence set (EVD-S3-EXPORT-TENABLE-SC-SCANS) and the evidence
+      file name. A changed name sends the evidence to a new evidence set. Two
+      targets must have different names. Write it in the manifest, not as
+      ${env:VAR}.
+  bucket:
+    type: string
+    required: true
+    env: S3_EXPORT_BUCKET
+    description: >-
+      Name of the bucket the export is written to, without s3:// or a folder.
+  prefix:
+    type: string
+    required: true
+    env: S3_EXPORT_PREFIX
+    description: >-
+      Key prefix of the export's folder, for example tenable-sc/scans/. The
+      fetcher takes the newest object under it, by last-modified time.
+  title:
+    type: string
+    required: false
+    env: S3_EXPORT_TITLE
+    description: >-
+      Display name of the evidence set after "S3 Export ", for example
+      Tenable.sc Scans. Defaults to the name. Used only when the set is
+      created. Write it in the manifest, not as ${env:VAR}.
+  pattern:
+    type: string
+    required: false
+    env: S3_EXPORT_PATTERN
+    description: >-
+      Shell-style pattern the file name must match, for example *.json, when
+      the prefix holds more than one kind of file. Omit to take any file.
+  format:
+    type: string
+    required: false
+    env: S3_EXPORT_FORMAT
+    description: >-
+      How to read the file: json, jsonl, csv or text. Defaults to auto, which
+      reads .json, .jsonl, .ndjson and .csv by their extension and everything
+      else as text.
+  max_mb:
+    type: integer
+    required: false
+    env: S3_EXPORT_MAX_MB
+    description: >-
+      Largest file to read, in megabytes. Defaults to 25. A larger file fails
+      the run rather than being cut off.
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region of the bucket.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+evidence_set:
+  reference_id: EVD-S3-EXPORT-{name}
+  name: S3 Export {title|name}
+  instructions: |-
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/s3_export/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides whether the result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: s3:ListBucket on the bucket, limited to the export's prefix, and s3:GetObject on the objects under it.
+
+    Commands Executed:
+    - S3 ListObjectsV2 — list the objects under the prefix, to find the newest file that matches the pattern
+    - S3 GetObject — read that file
+
+    Output: aws_s3_export_<name>.json — the newest file's content (JSON as JSON, CSV as a list of rows, anything else as text) with its bucket, key, last-modified time, size and SHA-256, in the target's own evidence set EVD-S3-EXPORT-<name>.
+
+    Summary fields:
+
+    Is the export arriving?
+    - matching_objects — Number of objects under the prefix whose file name matches the pattern
+    - age_hours — Hours since the newest file was last modified, when the fetcher ran
+
+    What does the file hold?
+    - format — How the file was read: json, jsonl, csv or text
+    - record_count — Number of records in the file: rows for csv, lines for jsonl, items for a JSON list; null for text or a JSON object
+    - columns — List of the CSV file's column names; null for other formats
