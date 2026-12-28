@@ -8,8 +8,10 @@ before a destroyed version is really gone, and who holds IAM on the key and on i
 ring. The data-at-rest evidence sets report which resources use a customer-managed
 key; this reports whether the key itself is managed properly — `allUsers` on a key
 or ring being the critical one, since it makes the CMEK on every resource
-referencing that key decorative. No key material is read: cryptoKeys.list and
-getIamPolicy return metadata and policy only.
+referencing that key decorative. Also every version of each key with its state and
+times, so rotation and the retirement of old versions can be read. No key material
+is read: cryptoKeys.list, cryptoKeyVersions.list and getIamPolicy return metadata
+and policy only.
 
 Ported from Prowler's GCP KMS service (Apache-2.0).
 """
@@ -60,6 +62,23 @@ _EXTERNAL_PROTECTION_LEVELS = frozenset({"EXTERNAL", "EXTERNAL_VPC"})
 
 # Prowler's iam_role_kms_enforce_separation_of_duties role split, evaluated per
 # key: whoever administers a key should not also be able to use it.
+# How many versions of one key are written out: the newest. Every version is still
+# read and counted, so the per-key counts cover the ones left out.
+KEY_VERSION_LIST_LIMIT = 100
+
+_ENABLED_STATE = "ENABLED"
+# States in which a version can no longer be used: Google's own description of each.
+# DISABLED and DESTROY_SCHEDULED still hold key material and can be brought back.
+_RETIRED_VERSION_STATES = frozenset(
+    {
+        "DISABLED",
+        "DESTROY_SCHEDULED",
+        "DESTROYED",
+        "PENDING_EXTERNAL_DESTRUCTION",
+        "EXTERNAL_DESTRUCTION_FAILED",
+    }
+)
+
 _KMS_ADMIN_ROLES = frozenset({"roles/cloudkms.admin"})
 _KMS_USE_ROLES = frozenset(
     {
@@ -176,8 +195,114 @@ def iam_summary(bindings: list[dict] | None) -> dict:
     }
 
 
-def crypto_key_record(key: dict, bindings: list[dict] | None, now: datetime) -> dict:
-    """Normalize one crypto key into an evidence record."""
+def _version_number(version_id) -> int:
+    """Version ids are whole numbers counting up from 1; anything else sorts first."""
+    try:
+        return int(version_id)
+    except (TypeError, ValueError):
+        return -1
+
+
+def key_version_record(version: dict, primary_name) -> dict:
+    """Normalize one key version. `primary_name` is the resource name of the key's primary version, if it has one."""
+    name = dig_any(version, "name")
+    state = str(dig_any(version, "state") or "") or None
+    key_name = (name or "").rsplit("/cryptoKeyVersions/", 1)[0] or None
+    failure = (
+        dig_any(version, "generation_failure_reason")
+        or dig_any(version, "import_failure_reason")
+        or dig_any(version, "external_destruction_failure_reason")
+    )
+    return {
+        "name": name,
+        "version_id": basename(name),
+        "crypto_key": key_name,
+        "key_id": resource_segment(name, "cryptoKeys"),
+        "key_ring": resource_segment(name, "keyRings"),
+        "location": resource_segment(name, "locations"),
+        "is_primary": bool(name) and name == primary_name,
+        "state": state,
+        "enabled": state == _ENABLED_STATE,
+        "retired": state in _RETIRED_VERSION_STATES,
+        "algorithm": str(dig_any(version, "algorithm") or "") or None,
+        "protection_level": str(dig_any(version, "protection_level") or "") or None,
+        "create_time": dig_any(version, "create_time") or None,
+        "generate_time": dig_any(version, "generate_time") or None,
+        # Set while the version is DESTROY_SCHEDULED: when its key material will be destroyed.
+        "destroy_time": dig_any(version, "destroy_time") or None,
+        # Set once the version is DESTROYED: when its key material was destroyed.
+        "destroy_event_time": dig_any(version, "destroy_event_time") or None,
+        "import_job": dig_any(version, "import_job") or None,
+        "import_time": dig_any(version, "import_time") or None,
+        "failure_reason": failure or None,
+    }
+
+
+def _by_number(version: dict) -> tuple:
+    return (_version_number(version["version_id"]), version["version_id"] or "")
+
+
+def listed_versions(versions: list[dict]) -> list[dict]:
+    """The versions written to the evidence: the KEY_VERSION_LIST_LIMIT newest of one key, oldest first.
+
+    Cloud KMS numbers a key's versions in the order it creates them, so the newest are the highest numbers.
+    """
+    return sorted(sorted(versions, key=_by_number, reverse=True)[:KEY_VERSION_LIST_LIMIT], key=_by_number)
+
+
+def key_version_facts(versions, has_primary: bool, now: datetime | None = None) -> dict:
+    """The per-key version fields, counted over every version read. `versions` is None when the list was not read.
+
+    The "non-primary" fields are None for a key with no primary version (asymmetric and MAC
+    keys): there the caller names a version itself, so no version is "old" by position.
+    """
+    if versions is None:
+        return {
+            "versions_readable": False,
+            "version_count": None,
+            "versions_listed": None,
+            "versions_truncated": None,
+            "versions_by_state": None,
+            "enabled_version_count": None,
+            "non_primary_version_count": None,
+            "non_primary_enabled_version_count": None,
+            "oldest_enabled_non_primary_version_id": None,
+            "oldest_enabled_non_primary_version_create_time": None,
+            "oldest_enabled_non_primary_version_age_days": None,
+            "non_primary_versions_all_retired": None,
+        }
+    states: dict[str, int] = {}
+    for version in versions:
+        state = version["state"] or "UNKNOWN"
+        states[state] = states.get(state, 0) + 1
+    old = [v for v in versions if not v["is_primary"]] if has_primary else None
+    old_enabled = sorted((v for v in old or [] if v["enabled"]), key=_by_number)
+    oldest = old_enabled[0] if old_enabled else None
+    oldest_created_at = parse_timestamp(oldest["create_time"]) if oldest else None
+    return {
+        "versions_readable": True,
+        "version_count": len(versions),
+        "versions_listed": min(len(versions), KEY_VERSION_LIST_LIMIT),
+        "versions_truncated": len(versions) > KEY_VERSION_LIST_LIMIT,
+        "versions_by_state": dict(sorted(states.items())),
+        "enabled_version_count": states.get(_ENABLED_STATE, 0),
+        "non_primary_version_count": len(old) if old is not None else None,
+        "non_primary_enabled_version_count": len(old_enabled) if old is not None else None,
+        "oldest_enabled_non_primary_version_id": oldest["version_id"] if oldest else None,
+        "oldest_enabled_non_primary_version_create_time": oldest["create_time"] if oldest else None,
+        # Whole days since that version was created; None when there is none or its time is unreadable.
+        "oldest_enabled_non_primary_version_age_days": (
+            max((now - oldest_created_at).days, 0) if oldest_created_at and now else None
+        ),
+        # True only when the key has old versions and none of them can still be used.
+        "non_primary_versions_all_retired": (bool(old) and all(v["retired"] for v in old)) if old is not None else None,
+    }
+
+
+def crypto_key_record(
+    key: dict, bindings: list[dict] | None, now: datetime, versions: list[dict] | None = None
+) -> dict:
+    """Normalize one crypto key into an evidence record. `versions` are its key_version_record()s, None when not read."""
     name = dig_any(key, "name")
     purpose = dig_any(key, "purpose") or None
     rotation_period = dig_any(key, "rotation_period")
@@ -189,6 +314,8 @@ def crypto_key_record(key: dict, bindings: list[dict] | None, now: datetime) -> 
     template_protection = dig_any(key, "version_template", "protection_level") or None
     primary = dig_any(key, "primary") or {}
     destroy_duration = dig_any(key, "destroy_scheduled_duration")
+    primary_created_at = parse_timestamp(dig_any(primary, "create_time"))
+    primary_age_days = max((now - primary_created_at).days, 0) if primary_created_at else None
 
     rotation_within = rotation_days is not None and rotation_days <= _MAX_ROTATION_DAYS
     next_within = days_until is not None and abs(days_until) <= _MAX_ROTATION_DAYS
@@ -221,12 +348,19 @@ def crypto_key_record(key: dict, bindings: list[dict] | None, now: datetime) -> 
         "primary_algorithm": dig_any(primary, "algorithm") or None,
         "primary_generate_time": dig_any(primary, "generate_time") or None,
         "primary_version_enabled": (dig_any(primary, "state") or None) == "ENABLED",
+        # How long ago the primary version was created: what a rotation that really runs keeps low.
+        "primary_create_time": dig_any(primary, "create_time") or None,
+        "primary_version_age_days": primary_age_days,
+        "primary_version_within_max_days": (
+            primary_age_days <= _MAX_ROTATION_DAYS if primary_age_days is not None else None
+        ),
         # How long a destroyed version can still be restored. 24h is the API floor.
         "destroy_scheduled_duration": duration_text(destroy_duration),
         "destroy_scheduled_days": duration_days(destroy_duration),
         "import_only": bool(dig_any(key, "import_only")),
         "crypto_key_backend": dig_any(key, "crypto_key_backend") or None,
     }
+    record.update(key_version_facts(versions, has_primary=bool(dig_any(primary, "name")), now=now))
     record.update(iam_summary(bindings))
     return record
 
@@ -247,7 +381,11 @@ def key_ring_record(ring: dict, keys: list[dict], bindings: list[dict] | None) -
 
 
 def summarize(
-    rings: list[dict], keys: list[dict], locations: list[str], api_readable: bool = True
+    rings: list[dict],
+    keys: list[dict],
+    locations: list[str],
+    api_readable: bool = True,
+    versions: list[dict] | None = None,
 ) -> dict:
     purposes: dict[str, int] = {}
     protection: dict[str, int] = {}
@@ -267,6 +405,19 @@ def summarize(
     ]
     destroy_days = [
         k["destroy_scheduled_days"] for k in keys if k["destroy_scheduled_days"] is not None
+    ]
+    versions_read = [k for k in keys if k.get("versions_readable")]
+    version_states: dict[str, int] = {}
+    for key in versions_read:
+        for state, count in key["versions_by_state"].items():
+            version_states[state] = version_states.get(state, 0) + count
+    old_enabled_ages = [
+        k["oldest_enabled_non_primary_version_age_days"]
+        for k in versions_read
+        if k["oldest_enabled_non_primary_version_age_days"] is not None
+    ]
+    primary_ages = [
+        k["primary_version_age_days"] for k in eligible if k.get("primary_version_age_days") is not None
     ]
 
     return {
@@ -312,6 +463,31 @@ def summarize(
         "keys_violating_separation_of_duties": sum(
             1 for k in keys if k["separation_of_duties_violated"]
         ),
+        # --- key versions: counted over every version of the keys whose versions were read ---
+        "keys_with_versions_read": len(versions_read),
+        # Above 0 means the version counts below do not cover every key.
+        "keys_with_versions_unread": len(keys) - len(versions_read),
+        "total_key_versions": sum(k["version_count"] for k in versions_read),
+        "key_version_list_limit_per_key": KEY_VERSION_LIST_LIMIT,
+        "key_versions_listed": len(versions or []),
+        "keys_with_truncated_version_list": sum(1 for k in versions_read if k["versions_truncated"]),
+        "key_versions_by_state": dict(sorted(version_states.items())),
+        "keys_with_multiple_enabled_versions": sum(
+            1 for k in versions_read if k["enabled_version_count"] > 1
+        ),
+        "keys_with_enabled_non_primary_versions": sum(
+            1 for k in versions_read if k["non_primary_enabled_version_count"]
+        ),
+        "keys_with_all_non_primary_versions_retired": sum(
+            1 for k in versions_read if k["non_primary_versions_all_retired"]
+        ),
+        "oldest_enabled_non_primary_version_age_days": max(old_enabled_ages) if old_enabled_ages else None,
+        # Rotation that happened, beside the rotation that is configured: keys that can
+        # rotate on a schedule whose primary version is older than the interval.
+        "keys_with_primary_version_older_than_max_days": sum(
+            1 for k in eligible if k.get("primary_version_within_max_days") is False
+        ),
+        "oldest_primary_version_age_days": max(primary_ages) if primary_ages else None,
     }
 
 
@@ -363,16 +539,17 @@ def collect_locations(project, creds, collector: Collector) -> tuple[list[str], 
 
 def collect_key_rings(
     project, creds, collector: Collector, locations: list[str], now: datetime
-) -> tuple[list[dict], list[dict]]:
-    """Key rings and crypto keys across every location, with their IAM policies."""
+) -> tuple[list[dict], list[dict], list[dict]]:
+    """Key rings, crypto keys and key versions across every location, with the IAM policies."""
     from google.cloud import kms
 
     client = collector.guard("cloudkms.client", lambda: _client(creds))
     if client is None:
-        return [], []
+        return [], [], []
 
     ring_records: list[dict] = []
     key_records: list[dict] = []
+    version_records: list[dict] = []
 
     for location in locations:
         parent = f"projects/{project}/locations/{location}"
@@ -414,10 +591,24 @@ def collect_key_rings(
                         client.get_iam_policy(request={"resource": key_name})
                     )
 
+                # Every version, in the default view: no attestation, no key material.
+                def _versions(key_name=key_name, primary_name=dig_any(raw_key, "primary", "name")):
+                    return [
+                        key_version_record(
+                            kms.CryptoKeyVersion.to_dict(v, use_integers_for_enums=False), primary_name
+                        )
+                        for v in client.list_crypto_key_versions(parent=key_name)
+                    ]
+
                 key_bindings = collector.guard(
                     f"cloudkms.cryptoKeys.getIamPolicy ({key_name})", _key_policy, default=[]
                 )
-                ring_keys.append(crypto_key_record(raw_key, key_bindings, now))
+                # None when the list failed: the key's version counts are then None, not 0.
+                key_versions = collector.guard(
+                    f"cloudkms.cryptoKeyVersions.list ({key_name})", _versions, default=None
+                )
+                ring_keys.append(crypto_key_record(raw_key, key_bindings, now, key_versions))
+                version_records += listed_versions(key_versions or [])
 
             key_records += ring_keys
             ring_records.append(key_ring_record(ring, ring_keys, ring_bindings))
@@ -426,7 +617,10 @@ def collect_key_rings(
     key_records.sort(
         key=lambda k: (k["location"] or "", k["key_ring"] or "", k["key_id"] or "")
     )
-    return ring_records, key_records
+    version_records.sort(
+        key=lambda v: (v["location"] or "", v["key_ring"] or "", v["key_id"] or "", *_by_number(v))
+    )
+    return ring_records, key_records, version_records
 
 
 def main() -> int:
@@ -447,11 +641,12 @@ def main() -> int:
     locations: list[str] = []
     rings: list[dict] = []
     keys: list[dict] = []
+    versions: list[dict] = []
     api_readable = False
     if project and creds is not None:
         locations, api_readable = collect_locations(project, creds, collector)
         if locations:
-            rings, keys = collect_key_rings(project, creds, collector, locations, now)
+            rings, keys, versions = collect_key_rings(project, creds, collector, locations, now)
     elif not project:
         collector.record(
             "resolve_project",
@@ -466,8 +661,9 @@ def main() -> int:
             "locations": locations,
             "key_rings": rings,
             "crypto_keys": keys,
+            "crypto_key_versions": versions,
         },
-        summary=summarize(rings, keys, locations, api_readable=api_readable),
+        summary=summarize(rings, keys, locations, api_readable=api_readable, versions=versions),
     )
 
     filename = f"gcp_kms_key_configuration_{sanitize_for_filename(project or 'unknown')}.json"
