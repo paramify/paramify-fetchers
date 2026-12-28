@@ -1,0 +1,157 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_audit_trail",
+  "fetcher_version": "0.1.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data.event_types[]",
+      "records": 9,
+      "fields": {
+        "category": 9,
+        "event": 9,
+        "action": 9,
+        "asset_type": 9,
+        "count": 9,
+        "actors": 9,
+        "first_at": 9,
+        "last_at": 9
+      }
+    },
+    {
+      "path": "data.audit_trail_setting_changes[]",
+      "records": 1,
+      "fields": {
+        "id": 1,
+        "at": 1,
+        "event": 1,
+        "action": 1,
+        "asset_type": 1,
+        "asset_id": 1,
+        "asset_name": 1,
+        "actor_type": 1,
+        "actor": 1,
+        "actor_id": 1,
+        "client_ip": 1,
+        "status": 1,
+        "category": 1
+      }
+    },
+    {
+      "path": "data.events[]",
+      "records": 10,
+      "fields": {
+        "id": 10,
+        "at": 10,
+        "event": 10,
+        "action": 10,
+        "asset_type": 10,
+        "asset_id": 10,
+        "asset_name": 10,
+        "actor_type": 10,
+        "actor": 10,
+        "actor_id": 10,
+        "client_ip": 10,
+        "status": 10,
+        "category": 10
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "api_endpoint": "https://api.example.invalid/api/v2/audit/events/search",
+    "data": {
+      "queries": [
+        "@evt.name:(\"Authentication\" OR \"Access Management\" OR \"Teams Management\" OR \"OAuth\" OR \"Organization Management\" OR \"Audit Trail\" OR \"Governance\" OR \"Integration\" OR \"Log Management\" OR \"Sensitive Data Scanner\" OR \"Monitor\" OR \"Cloud Security Platform\" OR \"Security Notification\") -@action:accessed user1@example.com:logs_query",
+        "@evt.name:\"Sensitive Data Scanner\" @example-1.com:redacted_value"
+      ],
+      "event_types": [
+        {
+          "category": "sign_ins",
+          "event": "Authentication",
+          "action": "login",
+          "asset_type": "user",
+          "count": 2,
+          "actors": 2,
+          "first_at": "2026-12-19T18:21:50.000Z",
+          "last_at": "2026-12-27T18:21:50.000Z"
+        }
+      ],
+      "audit_trail_setting_changes": [
+        {
+          "id": "e5",
+          "at": "2026-12-23T18:21:50.000Z",
+          "event": "Organization Management",
+          "action": "modified",
+          "asset_type": "audit_logs_settings",
+          "asset_id": "id-e5",
+          "asset_name": "asset e5",
+          "actor_type": "USER",
+          "actor": "user2@example.com",
+          "actor_id": "u-ada",
+          "client_ip": "10.0.0.1",
+          "status": "info",
+          "category": "organization"
+        }
+      ],
+      "events": [
+        {
+          "id": "e2",
+          "at": "2026-12-27T18:21:50.000Z",
+          "event": "Authentication",
+          "action": "login",
+          "asset_type": "user",
+          "asset_id": "id-e2",
+          "asset_name": "asset e2",
+          "actor_type": "USER",
+          "actor": "user3@example.com",
+          "actor_id": "u-ada",
+          "client_ip": "10.0.0.1",
+          "status": "info",
+          "category": "sign_ins"
+        }
+      ]
+    },
+    "summary": {
+      "audit_trail_recording": true,
+      "latest_event_at": "2026-12-28T18:07:26.000Z",
+      "hours_since_latest_event": 0.2,
+      "audit_trail_setting_changes": 1,
+      "lookback_days": 30,
+      "window": {
+        "from": "2026-11-28T18:21:50Z",
+        "to": "2026-12-28T18:21:50Z"
+      },
+      "events_total": 10,
+      "events_by_category": {
+        "sign_ins": 2,
+        "keys_and_tokens": 2,
+        "people_and_access": 1,
+        "organization": 1,
+        "configuration": 2,
+        "redacted_value_views": 1,
+        "security_notifications": 1
+      },
+      "event_names_searched": [
+        "Authentication",
+        "Access Management",
+        "Teams Management"
+      ],
+      "event_names_with_no_events": [
+        "Teams Management",
+        "OAuth",
+        "Audit Trail"
+      ],
+      "actors_total": 2,
+      "events_listed": 10,
+      "events_not_listed": 0
+    },
+    "retrieved_at": "2026-12-28T18:21:50Z",
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    }
+  }
+}

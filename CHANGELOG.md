@@ -30,6 +30,12 @@ schemas and the `paramify` CLI — not the internal code.
   is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
   name. `approved_privileged_users` lists who may be privileged; without it, privileged accounts are listed and not
   judged. A permission with no name leaves its role unknown. Maps to KSI-IAM-ELP.
+- **`datadog_audit_trail` 0.1.0: is Datadog's Audit Trail recording, and what did it record?** Sign-ins and changes to
+  access, keys, the organization and its configuration in the last `audit_lookback_days` (30), counted by event type
+  and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,
+  request or old and new values. No event never reads as "off": `audit_trail_recording` is true or null. A search that
+  stops early, or that Datadog marks as timed out or partial, gives null counts and fails the run. It needs
+  `audit_logs_read`. Maps to KSI-CMT-LMC and KSI-MLA-LET.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which

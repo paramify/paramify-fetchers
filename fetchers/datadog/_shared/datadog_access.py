@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 import requests
 from datadog_paging import (
@@ -184,6 +184,36 @@ class Reads:
         if unique.error is not None:
             self._record(unique.error)
         return unique
+
+    def search(self, operation: str, path: str, body: Dict[str, Any], page_size: int,
+               keep: Callable[[Dict[str, Any]], Dict[str, Any]]) -> Optional[PagedRecords]:
+        """Every event of a cursor search, cut down by `keep` as it is read; None when the first page failed.
+
+        A page that Datadog marks as timed out or possibly partial is a failed page."""
+        pages = {"read": 0}
+
+        def fetch(cursor: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+            page = {"limit": page_size, **({"cursor": cursor} if cursor else {})}
+            payload = request_json("POST", f"{self.base_url}{path}", self.headers, body={**body, "page": page})
+            data = records_at(payload, "data")
+            meta = payload.get("meta") or {}
+            if meta.get("status") == "timeout" or meta.get("warnings"):
+                raise ValueError("Datadog marked this page as timed out or possibly partial")
+            after = (meta.get("page") or {}).get("after")
+            if after and after == cursor:
+                raise ValueError("Datadog returned the same cursor twice")
+            pages["read"] += 1
+            return [keep(event) for event in data], (after if after and data else None)
+
+        try:
+            records = walk(operation, fetch, "", lambda _cursor: f"page {pages['read']}")
+        except PagingError as exc:
+            self._record(exc)
+            return None
+        self.answered += 1
+        if records.error is not None:
+            self._record(records.error)
+        return records
 
     def finish(self, result: Dict[str, Any]) -> Dict[str, Any]:
         """Set the status from the ledger. The caller has already set the figures it can't know to null."""
