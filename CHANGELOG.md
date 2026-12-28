@@ -169,6 +169,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`knowbe4_security_awareness_training`, `knowbe4_developer_specific_training`, `knowbe4_high_risk_training` and
+  `knowbe4_module_based_summary` 0.1.2 pace and retry their API calls.** The four run back to back and had no pacing or
+  retry, so one failed call ended paging early, kept a partial enrollment list and failed the run. They now request 500
+  rows per page, wait 250 ms before each call, retry 408, 429, 5xx and connection failures, and name the failed endpoint
+  and status. Campaign lists are read with `exclude_percentages=true`, because KnowBe4 otherwise returns at most 10
+  campaigns per call. This removes `completion_percentage` from the campaigns listed in `developer_campaigns` and
+  `role_specific_campaigns`; a validator that reads it needs updating.
 - **`okta_least_privilege` 0.3.1 writes the same evidence on every run.** The admins found in the System Log (admin
   actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
   differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
