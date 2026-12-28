@@ -110,7 +110,10 @@ class FakeAws:
         region = client.meta.region_name
         asked = {k: v for k, v in params.items() if k not in tokens}
         if not page:
-            self.calls.append([service, operation, region, asked])
+            # The key that signs is recorded when it is not the one every case has. null: no key.
+            credentials = client._request_signer._credentials
+            key = credentials.access_key if credentials else None
+            self.calls.append([service, operation, region, asked] + ([key] if key != "testing" else []))
 
         for rule in self.rules:
             if ((rule["service"], rule["operation"]) == (service, operation) and rule["region"] in ("", region)

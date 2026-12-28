@@ -8,12 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 TRUST = {"Version": "2012-10-17", "Statement": [
     {"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}]}

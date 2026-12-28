@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 OP = ("iam", "get_account_password_policy")
 FULL = {"MinimumPasswordLength": 14, "RequireSymbols": True, "RequireNumbers": True, "RequireUppercaseCharacters": True,
@@ -16,3 +16,4 @@ CASES = {
     "no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken"), on(*OP, error="NoSuchEntity")),
     "no_region": case(on(*OP, {"PasswordPolicy": FULL}), region=""),
 }
+CASES |= ambient_cases(CASES["no_region"])

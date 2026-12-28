@@ -15,10 +15,8 @@ from types import SimpleNamespace
 
 import pytest
 
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 ACCOUNT = "111122223333"
 WEST = "us-gov-west-1"

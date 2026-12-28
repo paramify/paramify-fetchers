@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 STATE, PROTECTIONS, ATTACKS = ("shield", "get_subscription_state"), ("shield", "list_protections"), ("shield", "list_attacks")
 ACTIVE = on(*STATE, {"SubscriptionState": "ACTIVE"})
@@ -59,3 +59,4 @@ CASES = {
     "lookback_not_a_number": lookback("1.5"),
     "bad_lookback_and_no_identity": case(on("sts", "get_caller_identity", error="AccessDenied"), env={"SHIELD_ATTACK_LOOKBACK_DAYS": "x"}),
 }
+CASES |= ambient_cases(CASES["no_region"])

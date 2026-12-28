@@ -3,10 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_cases.emr_encryption_status import CASES  # noqa: E402
+from tests import aws_parity
+from tests.aws_cases.emr_encryption_status import CASES
 
 
 @pytest.mark.parametrize("name, calls", [

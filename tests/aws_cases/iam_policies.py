@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 LIST, DETAILS = ("iam", "list_policies"), ("iam", "get_account_authorization_details")
 PREFIX = "arn:aws-us-gov:iam::111122223333:policy/"
@@ -52,3 +52,4 @@ CASES = {
     "details_second_page_fails": case(on(*LIST, listed(A)), on(*DETAILS, DETAIL_PAGES[0], error="Throttling", on_page=1)),
     "no_region": case(on(*LIST, listed(A)), on(*DETAILS, *DETAIL_PAGES), region=""),
 }
+CASES |= ambient_cases(CASES["no_region"])

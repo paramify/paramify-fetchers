@@ -36,7 +36,7 @@ import botocore.client
 
 from tests.aws_fake import FakeAws, on
 
-__all__ = ["on", "case", "NOW"]
+__all__ = ["on", "case", "ambient_cases", "NOW"]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 GOLDENS = REPO_ROOT / "tests" / "goldens" / "aws"
@@ -58,13 +58,39 @@ esac
 
 
 def case(*rules: dict, env: dict[str, str] | None = None, region: str = "us-gov-west-1",
-         same_requests: bool = True) -> dict:
+         same_requests: bool = True, config: str = "") -> dict:
     """One case. Set same_requests=False, with a comment saying why, when the Python
-    fetcher is meant to ask AWS differently (it reads one list the bash read twice)."""
+    fetcher is meant to ask AWS differently (it reads one list the bash read twice).
+    `config` is the text of the AWS config file."""
     environ = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing"}
     if region:
         environ["AWS_DEFAULT_REGION"] = region
-    return {"rules": list(rules), "env": environ | (env or {}), "same_requests": same_requests}
+    return {"rules": list(rules), "env": environ | (env or {}), "same_requests": same_requests, "config": config}
+
+
+#: A profile with its own key beside static keys, and one with only a region.
+_PROFILES = """[profile audit]
+aws_access_key_id = key-of-the-profile
+aws_secret_access_key = testing
+region = eu-west-1
+[profile place]
+region = eu-west-1
+"""
+
+
+def ambient_cases(like: dict) -> dict[str, dict]:
+    """The AWS of the case `like`, with the identity and region taken from the
+    environment instead of a target."""
+    def ambient(**extra: str) -> dict:
+        env = {k: v for k, v in like["env"].items() if k != "AWS_DEFAULT_REGION"}
+        return like | {"env": env | extra, "config": _PROFILES}
+
+    return {
+        "aws_region_only": ambient(AWS_REGION="us-gov-west-1"),
+        "profile_only": ambient(AWS_PROFILE="audit", AWS_ACCESS_KEY_ID="", AWS_SECRET_ACCESS_KEY=""),
+        "profile_and_keys": ambient(AWS_PROFILE="audit"),
+        "region_profile_and_keys": ambient(AWS_PROFILE="place"),
+    }
 
 
 def cases(fetcher: str) -> dict[str, dict]:
@@ -113,10 +139,14 @@ def _outcome(code: int, evidence: Path, status: Path, calls: list, unexpected: l
             "unexpected": sorted(set(unexpected)), "stderr": stderr[-3000:]}
 
 
-def _environ(env: dict[str, str], tmp: Path) -> dict[str, str]:
+def _environ(spec: dict, tmp: Path) -> dict[str, str]:
     keep = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")}
-    missing = str(tmp / "no-aws-config")
-    return keep | {"AWS_CONFIG_FILE": missing, "AWS_SHARED_CREDENTIALS_FILE": missing,
+    config = tmp / "aws-config"
+    if spec["config"]:
+        config.write_text(spec["config"])
+    # An empty key is no key: a case can drop the ones every case has.
+    env = {k: v for k, v in spec["env"].items() if v or k not in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")}
+    return keep | {"AWS_CONFIG_FILE": str(config), "AWS_SHARED_CREDENTIALS_FILE": str(tmp / "no-credentials"),
                    "AWS_EC2_METADATA_DISABLED": "true", "EVIDENCE_DIR": str(tmp / "evidence"),
                    "FETCHER_STATUS_FILE": str(tmp / "status.json")} | env
 
@@ -128,7 +158,7 @@ def run_python(fetcher: str, spec: dict, tmp: Path) -> dict[str, Any]:
     root, modules, path = logging.getLogger(), set(sys.modules), list(sys.path)
     handlers, level = list(root.handlers), root.level
     code = 0
-    with mock.patch.dict(os.environ, _environ(spec["env"], tmp), clear=True), \
+    with mock.patch.dict(os.environ, _environ(spec, tmp), clear=True), \
             mock.patch.object(botocore.client.BaseClient, "_make_api_call", lambda c, n, p: fake.answer(c, n, p)), \
             mock.patch.object(sys, "argv", [str(entry)]), contextlib.chdir(tmp), contextlib.redirect_stderr(stderr):
         root.handlers = []
@@ -170,7 +200,7 @@ def run_bash(tree: Path, fetcher: str, spec: dict, tmp: Path) -> dict[str, Any]:
     (tmp / "rules.json").write_text(json.dumps(spec["rules"]))
     log = tmp / "calls.log"
     log.touch()
-    env = _environ(spec["env"], tmp) | {"PATH": f"{bin_dir}:{os.environ['PATH']}",
+    env = _environ(spec, tmp) | {"PATH": f"{bin_dir}:{os.environ['PATH']}",
                                         "FAKE_AWS_RULES": str(tmp / "rules.json"), "FAKE_AWS_CALLS": str(log)}
     proc = subprocess.run(["bash", str(tree / fetcher / "fetcher.sh")], cwd=tmp, env=env,
                           capture_output=True, text=True, timeout=300)
@@ -178,6 +208,13 @@ def run_bash(tree: Path, fetcher: str, spec: dict, tmp: Path) -> dict[str, Any]:
     return _outcome(proc.returncode, tmp / "evidence", tmp / "status.json",
                     [c for entry in logged for c in entry["calls"]],
                     [c for entry in logged for c in entry["unexpected"]], proc.stderr)
+
+
+def dump_golden(recorded: dict[str, Any]) -> str:
+    """One line for each case: a recording changes as a whole, and the files stay short."""
+    lines = (f"{json.dumps(name)}: {json.dumps(result, ensure_ascii=False, separators=(',', ':'))}"
+             for name, result in recorded.items())
+    return "{\n" + ",\n".join(lines) + "\n}\n"
 
 
 def golden(fetcher: str) -> dict[str, Any]:
@@ -217,7 +254,7 @@ def record(fetchers: list[str]) -> None:
                 for line in stderr.splitlines():
                     if re.search(r"jq: |line \d+:|fake aws|Traceback|Error: ", line) and "aws: [ERROR]" not in line:
                         print("   stderr:", line)
-            (GOLDENS / f"{fetcher}.json").write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+            (GOLDENS / f"{fetcher}.json").write_text(dump_golden(out))
 
 
 def check(fetchers: list[str]) -> int:

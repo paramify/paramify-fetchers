@@ -4,12 +4,8 @@ The bash version wrote an empty list for the whole region and passed.
 """
 from __future__ import annotations
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 
 def test_an_acl_without_entries_does_not_lose_the_others(tmp_path):

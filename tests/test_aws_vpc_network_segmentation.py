@@ -12,10 +12,8 @@ from types import SimpleNamespace
 
 import pytest
 
-pytest.importorskip("boto3")
-
-from tests import aws_fake, aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_fake, aws_parity
+from tests.aws_fake import on
 
 DENIED = "UnauthorizedOperation"
 NEW = ["RouteTables", "InternetGateways", "NatGateways", "SubnetRouteTables"]

@@ -1,12 +1,8 @@
 """aws_iam_policies keeps the use of a policy as a boundary apart from its attachments."""
 from __future__ import annotations
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 
 def _entity(key: str, name: str, attached: list[str] | None, boundary: str | None = None) -> dict:

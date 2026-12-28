@@ -11,10 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("boto3")
-
-from tests import aws_fake, aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_fake, aws_parity
+from tests.aws_fake import on
 
 INSTANCE = "arn:aws:sso:::instance/ssoins-1111111111111111"
 PERMISSION_SET = "arn:aws:sso:::permissionSet/ssoins-1111111111111111/ps-2222222222222222"

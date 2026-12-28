@@ -10,12 +10,8 @@ counted apart, because a lookup that failed is not a bucket that passed.
 """
 from __future__ import annotations
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 NO_BPA = {"error": "NoSuchPublicAccessBlockConfiguration", "message": "The public access block configuration was not found"}
 NO_POLICY = {"error": "NoSuchBucketPolicy", "message": "The bucket policy does not exist"}

@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 LIST = ("route53", "list_health_checks")
 
@@ -37,3 +37,4 @@ CASES = {
     # us-east-1 is then used and recorded.
     "no_region": case(on(*LIST, {"HealthChecks": []}), region=""),
 }
+CASES |= ambient_cases(CASES["no_region"])

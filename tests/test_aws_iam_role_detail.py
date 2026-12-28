@@ -15,12 +15,8 @@ import re
 from datetime import timedelta
 from pathlib import Path
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 ACCOUNT = "111111111111"
 ROLE_ARN = f"arn:aws-us-gov:iam::{ACCOUNT}:role/example-Role"

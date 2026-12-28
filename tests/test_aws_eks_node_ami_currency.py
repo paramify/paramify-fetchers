@@ -15,12 +15,8 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 FETCHER = "eks_node_ami_currency"
 BR_FIPS = "/aws/service/bottlerocket/aws-k8s-1.32-fips/x86_64/latest/image_version"

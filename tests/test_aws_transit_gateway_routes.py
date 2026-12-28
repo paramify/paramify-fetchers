@@ -7,14 +7,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
+import botocore.client
 
-pytest.importorskip("boto3")
-
-import botocore.client  # noqa: E402
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 SPOKE_RTB = "tgw-rtb-spoke"
 INSPECTION_RTB = "tgw-rtb-inspection"

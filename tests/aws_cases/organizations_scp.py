@@ -1,6 +1,6 @@
 import json
 
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 (ORG, ROOTS, LIST, POLICY, TARGETS, PARENTS, ACCOUNTS, ACCOUNTS_UNDER, UNITS_UNDER, ATTACHED) = (("organizations", op) for op in (
     "describe_organization", "list_roots", "list_policies", "describe_policy", "list_targets_for_policy", "list_parents",
@@ -123,3 +123,4 @@ CASES = {
                                    parent("ou-8", "r-root", "ROOT")),
     "effective_organization_denied": effective(MANAGEMENT, on(*ORG, error="AccessDeniedException"), *READ[1:], *WALK),
 }
+CASES |= ambient_cases(CASES["no_region"])

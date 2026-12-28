@@ -13,10 +13,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import FakeAws, on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import FakeAws, on
 
 REGION = "us-gov-west-1"
 CLUSTERS, BACKUPS = ("cloudhsmv2", "describe_clusters"), ("cloudhsmv2", "describe_backups")

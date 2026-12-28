@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 OP = ("efs", "describe_file_systems")
 
@@ -23,3 +23,4 @@ CASES = {
     "profile_name_in_file": case(on(*OP, {"FileSystems": []}), region="eu-west-1"),
     "no_region": case(region=""),
 }
+CASES |= ambient_cases(CASES["populated"])

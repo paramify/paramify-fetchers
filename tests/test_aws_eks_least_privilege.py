@@ -15,10 +15,8 @@ from urllib.parse import quote
 
 import pytest
 
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 ACCOUNT = "111122223333"
 ISSUER_HOST = "oidc.eks.us-gov-west-1.amazonaws.com/id/EXAMPLE0000000000000000000000001"

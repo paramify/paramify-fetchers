@@ -12,12 +12,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 FETCHER = "rds_engine_version_history"
 

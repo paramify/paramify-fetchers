@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 LIST, DETAILS = ("iam", "list_roles"), ("iam", "get_account_authorization_details")
 POLICY = on("iam", "get_account_password_policy", {"PasswordPolicy": {"MinimumPasswordLength": 14, "ExpirePasswords": False}})
@@ -38,3 +38,4 @@ CASES = {
     "policy_denied": case(on(*LIST, {"Roles": []}), on(*DETAILS, error="Throttling"),
                           on("iam", "get_account_password_policy", error="AccessDenied")),
 }
+CASES |= ambient_cases(CASES["no_region"])

@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 ROLE, POLICY, VERSION = ("iam", "get_role"), ("iam", "get_policy"), ("iam", "get_policy_version")
 ATTACHED, INLINE, INLINE_ONE = ("iam", "list_attached_role_policies"), ("iam", "list_role_policies"), ("iam", "get_role_policy")
@@ -84,3 +84,4 @@ CASES = {
                                     version(BOUNDARY_ARN, error="AccessDenied"), env=APP),
     "no_region": case(role(), attached([]), inline([]), env=APP, region=""),
 }
+CASES |= ambient_cases(CASES["no_region"])

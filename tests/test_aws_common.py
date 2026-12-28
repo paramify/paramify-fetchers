@@ -9,14 +9,12 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
+import botocore.client
 import pytest
+import yaml
+from packaging.requirements import Requirement
 
-pytest.importorskip("boto3")
-
-import botocore.client  # noqa: E402
-from packaging.requirements import Requirement  # noqa: E402
-
-from tests.aws_fake import FakeAws, on  # noqa: E402
+from tests.aws_fake import FakeAws, on
 
 SHARED = Path(__file__).resolve().parent.parent / "fetchers" / "aws" / "_shared"
 
@@ -211,6 +209,50 @@ def test_a_default_region_can_depend_on_the_env_file(aws, monkeypatch):
     aws.run_fetcher("aws_x", lambda run: seen.append(run.region), results=[],
                     default_region=lambda: "us-gov-west-1" if loaded else "too early")
     assert seen == ["us-gov-west-1"]
+
+
+KEYS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN")
+
+
+@pytest.mark.parametrize("ambient, in_file, kept", [
+    ({"AWS_PROFILE": "audit"}, {}, False),
+    ({}, {}, True),
+    ({}, {"AWS_PROFILE": "audit"}, True),
+    ({"AWS_PROFILE": ""}, {}, True),
+])
+def test_the_env_file_does_not_bring_back_keys_a_profile_replaced(aws, monkeypatch, tmp_path, ambient, in_file, kept):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED", raising=False)
+    for name in KEYS:
+        monkeypatch.delenv(name, raising=False)
+    for name, value in ambient.items():
+        monkeypatch.setenv(name, value)
+    path = tmp_path / ".env"
+    path.write_text("".join(f"{k}={v}\n" for k, v in {**dict.fromkeys(KEYS, "from-file"), "OTHER": "x", **in_file}.items()))
+    with monkeypatch.context() as patch:
+        patch.setattr(aws.os, "environ", dict(aws.os.environ))
+        aws.load_env_file(path)
+        found = {name: aws.os.environ.get(name) for name in (*KEYS, "OTHER")}
+    assert found == {**dict.fromkeys(KEYS, "from-file" if kept else None), "OTHER": "x"}
+
+
+def test_keys_already_in_the_environment_stay_beside_a_profile(aws, monkeypatch, tmp_path):
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED", raising=False)
+    monkeypatch.setenv("AWS_PROFILE", "audit")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "ambient")
+    (tmp_path / ".env").write_text("AWS_ACCESS_KEY_ID=from-file\n")
+    aws.load_env_file(tmp_path / ".env")
+    assert aws.os.environ["AWS_ACCESS_KEY_ID"] == "ambient"
+
+
+def test_the_static_keys_are_the_ones_the_runner_removes(aws):
+    category = yaml.safe_load((SHARED.parents[1] / "_categories" / "aws.yaml").read_text())
+    assert list(aws._STATIC_KEYS) == category["auth"]["credential_env"]
+
+
+def test_ci_runs_the_aws_tests():
+    """The `test` job installs only dev and tui. Without boto3 there, no parity case runs."""
+    extras = tomllib.loads((SHARED.parents[2] / "pyproject.toml").read_text())["project"]["optional-dependencies"]
+    assert set(extras["aws"]) <= set(extras["dev"])
 
 
 def test_a_call_without_a_region_is_named_as_iam_names_it(aws, monkeypatch, tmp_path):

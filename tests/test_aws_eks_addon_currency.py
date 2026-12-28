@@ -8,12 +8,8 @@ current add-on into a finding and a stale one into a pass.
 """
 from __future__ import annotations
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 FETCHER = "eks_addon_currency"
 

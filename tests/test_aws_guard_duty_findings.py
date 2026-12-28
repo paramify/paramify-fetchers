@@ -5,12 +5,8 @@ empty evidence file.
 """
 from __future__ import annotations
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 
 def test_a_lookback_that_is_not_octal_is_read_as_decimal(tmp_path):

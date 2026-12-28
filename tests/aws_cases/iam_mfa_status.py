@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 SUMMARY, VIRTUAL = ("iam", "get_account_summary"), ("iam", "list_virtual_mfa_devices")
 USERS, DEVICES = ("iam", "list_users"), ("iam", "list_mfa_devices")
@@ -45,3 +45,4 @@ CASES = {
                        on(*VIRTUAL, error="ExpiredToken"), on(*USERS, error="ExpiredToken")),
     "no_region": case(OFF, on(*VIRTUAL, virtual()), NO_USERS, region=""),
 }
+CASES |= ambient_cases(CASES["no_region"])

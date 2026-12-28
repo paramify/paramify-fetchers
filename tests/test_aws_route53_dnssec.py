@@ -16,14 +16,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import botocore.client
 import pytest
 
-pytest.importorskip("boto3")
-
-import botocore.client  # noqa: E402
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import FakeAws, on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import FakeAws, on
 
 LIST, GET = ("route53", "list_hosted_zones"), ("route53", "get_dnssec")
 KMS_ARN = "arn:aws-us-gov:kms:us-gov-west-1:111111111111:key/example-key"

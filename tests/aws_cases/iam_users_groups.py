@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 USERS, GROUPS, DETAILS = ("iam", "list_users"), ("iam", "list_groups"), ("iam", "get_account_authorization_details")
 KEYS, DEVICES, LOGIN = ("iam", "list_access_keys"), ("iam", "list_mfa_devices"), ("iam", "get_login_profile")
@@ -66,3 +66,4 @@ CASES = {
                                  on(*LOGIN, error="AccessDenied"), *NONE),
     "no_region": case(NO_USERS, NO_GROUPS, region=""),
 }
+CASES |= ambient_cases(CASES["no_region"])

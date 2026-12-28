@@ -8,12 +8,8 @@ run with a classified code rather than reporting an empty, healthy account.
 """
 from __future__ import annotations
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 FETCHER = "rds_auto_minor_upgrade"
 

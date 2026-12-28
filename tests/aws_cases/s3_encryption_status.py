@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 LIST, ENCRYPTION = ("s3", "list_buckets"), ("s3", "get_bucket_encryption")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
@@ -37,3 +37,4 @@ CASES = {
     "no_identity": case(on("sts", "get_caller_identity", error="Throttling"), on(*LIST, buckets("b")),
                         on(*ENCRYPTION, error="AccessDenied")),
 }
+CASES |= ambient_cases(CASES["no_region"])

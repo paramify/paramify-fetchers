@@ -6,12 +6,8 @@ fake AWS that answers as the API does.
 """
 from __future__ import annotations
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_fake, aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_fake, aws_parity
+from tests.aws_fake import on
 
 FIPS = "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04"
 TLS13 = "ELBSecurityPolicy-TLS13-1-2-2021-06"

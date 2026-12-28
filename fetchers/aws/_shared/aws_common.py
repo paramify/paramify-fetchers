@@ -45,6 +45,9 @@ from fetcher_status import report_failure  # noqa: E402
 #: The first try plus four retries, for throttling and transient 5xx answers.
 RETRIES = {"mode": "standard", "total_max_attempts": 5}
 
+#: Kept equal to credential_env in fetchers/_categories/aws.yaml.
+_STATIC_KEYS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN")
+
 # Most specific first, over the text of every failed call: an expired credential
 # is not reported as a partial failure because a later call was also denied.
 # Kept equal to aws_classify_code in aws.sh while both exist.
@@ -172,10 +175,12 @@ class Run:
 
             if self._session is None:
                 # The target's region arrives as AWS_DEFAULT_REGION: an ambient
-                # AWS_REGION must not override it.
+                # AWS_REGION must not override it, but it does override the fetcher's default.
+                # botocore reads AWS_PROFILE by itself. Passed as profile_name it would
+                # also hide static keys, which the AWS CLI prefers to the variable.
                 self._session = boto3.Session(
-                    profile_name=self.profile or None,
-                    region_name=self.region or os.environ.get("AWS_REGION") or None)
+                    region_name=os.environ.get("AWS_DEFAULT_REGION") or os.environ.get("AWS_REGION")
+                    or self.region or None)
             self._clients[service, region] = self._session.client(
                 service, region_name=region, config=Config(retries=dict(RETRIES)))
         return self._clients[service, region]
@@ -232,6 +237,15 @@ class Run:
         return f"{len(self.failures)} AWS API failure(s); first: {'; '.join(self.failures[:3])}{more}{detail}"
 
 
+def load_env_file(path: Path) -> None:
+    """Load .env. A profile set before it, as a target's is, keeps out the static keys the
+    file has: they would sign in its place, and the runner removed them for that reason."""
+    absent = [key for key in _STATIC_KEYS if key not in os.environ] if os.environ.get("AWS_PROFILE") else []
+    load_dotenv(path)
+    for key in absent:
+        os.environ.pop(key, None)
+
+
 def write_json(path: Path, payload: Any) -> None:
     """Write whole or not at all: a reader never sees half a file."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -260,7 +274,7 @@ def run_fetcher(name: str, collect: Callable[[Run], None], *, results: Any,
     """
     env_file = dotenv_path()
     if env_file:
-        load_dotenv(env_file)
+        load_env_file(env_file)
     logging.basicConfig(level=log_level(), format="%(asctime)s %(levelname)s %(name)s %(message)s")
     for noisy in ("boto3", "botocore", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

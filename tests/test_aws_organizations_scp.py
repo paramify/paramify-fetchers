@@ -14,12 +14,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 # The parameter that carries the id, for the calls made per policy, account or level.
 ID_PARAMETER = {"describe_policy": "PolicyId", "list_targets_for_policy": "PolicyId", "list_parents": "ChildId",

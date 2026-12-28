@@ -1,4 +1,4 @@
-from tests.aws_parity import case, on
+from tests.aws_parity import ambient_cases, case, on
 
 LIST, DNSSEC = ("route53", "list_hosted_zones"), ("route53", "get_dnssec")
 
@@ -42,5 +42,5 @@ CASES = {
                                  on(*DNSSEC, error="Throttling", when={"HostedZoneId": "Z2"}), on(*DNSSEC, error="AccessDenied")),
     "no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken"), ONE, dnssec("Z1", SIGNING)),
     "no_region": case(ONE, dnssec("Z1", SIGNING), region=""),
-    "aws_region_only": case(ONE, dnssec("Z1", SIGNING), region="", env={"AWS_REGION": "us-gov-west-1"}),
 }
+CASES |= ambient_cases(CASES["no_region"])

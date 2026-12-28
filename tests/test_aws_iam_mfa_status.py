@@ -1,12 +1,8 @@
 """aws_iam_mfa_status tells a FIDO security key from the other MFA devices."""
 from __future__ import annotations
 
-import pytest
-
-pytest.importorskip("boto3")
-
-from tests import aws_parity  # noqa: E402
-from tests.aws_fake import on  # noqa: E402
+from tests import aws_parity
+from tests.aws_fake import on
 
 
 def test_iam_mfa_status_tells_security_keys_from_virtual_devices(tmp_path):
