@@ -1,12 +1,15 @@
 name: gcp_cloud_storage_encryption_status
-version: 0.1.0
+version: 0.2.0
 description: >
   For each Cloud Storage bucket in the project, reports whether the default
   encryption uses a customer-managed key (CMEK) or the Google-managed key, the
   KMS key name where set, plus data-protection posture (uniform bucket-level
   access, versioning, retention policy, public-access prevention). Cloud Storage
   is always encrypted at rest by default, so the evidence that varies is CMEK vs
-  Google-managed, not "encrypted: true/false".
+  Google-managed, not "encrypted: true/false". Also reports whether each
+  bucket's retention policy is locked and since when, its lifecycle rules (each
+  action with every condition), soft delete retention, default event-based hold
+  and object retention mode.
 category: gcp
 
 supports_targets: true
@@ -47,4 +50,16 @@ evidence_set:
   name: Cloud Storage Encryption
   instructions: >
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/cloud_storage_encryption_status/fetcher.py. Google Cloud client library call: storage
-    buckets.list(). One evidence file per project.
+    buckets.list(), which returns each bucket's whole configuration, so no
+    call is made per bucket. retention_policy_locked is true only when the
+    bucket has a retention policy and it is locked; it is false both for an
+    unlocked policy and for no policy, so read it with has_retention_policy.
+    Each lifecycle rule has its action type (Delete, SetStorageClass or
+    AbortIncompleteMultipartUpload), target storage class and every condition,
+    null where a condition is not set. has_delete_lifecycle_rule is true when
+    any rule's action is Delete, whatever its conditions;
+    delete_rule_age_days lists the age condition of each Delete rule that has
+    one, and minimum_delete_age_days is the smallest. soft_delete_retention_seconds
+    is 0 when soft delete is off and null when the bucket reports no soft
+    delete policy. Permission needed: storage.buckets.list. One evidence file
+    per project.
