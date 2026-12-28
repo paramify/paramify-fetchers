@@ -10,13 +10,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 
 from gitlab_api import (  # noqa: E402
     IssueReader,
-    add_in_place,
+    approval,
     env_int,
     env_list,
     has_label,
     issue_record,
     median_days,
-    parse_datetime,
     run_issue_fetcher,
     state_counts,
 )
@@ -47,35 +46,6 @@ def read_settings() -> Settings:
         section_headings=env_list("GITLAB_ACCESS_SECTION_HEADINGS"),
         section_max_chars=env_int("GITLAB_ACCESS_SECTION_MAX_CHARS", 2000),
     )
-
-
-def approval(
-    events: Optional[List[Dict[str, Any]]], closed_at: Optional[str], label: str, labels_now: List[str]
-) -> Tuple[Dict[str, Any], Optional[str]]:
-    """The approval fields and, when the approval is unknown, the reason. The add and remove events of the approval
-    label are replayed in order. The approval is the add event that was in place at the close, or now for an open
-    ticket. When the label was not in place at the close, approved_before_close is false, and approved_at is the add
-    after the close that is in place now, or null. approved_before_close is null for an open ticket. All are null
-    when no approval label is set or the label events could not be read."""
-    nulls = {"approved_at": None, "approved_by": None, "approved_before_close": None}
-    if not label or events is None:
-        return nulls, None
-    mine = [e for e in events if e["label"] and e["label"].lower() == label.lower()]
-    now = add_in_place(mine, label)
-    if closed_at:
-        closed, dates = parse_datetime(closed_at), [parse_datetime(e["created_at"]) for e in mine]
-        if not closed or None in dates:
-            return nulls, "approval_date_not_read"
-        at_close = add_in_place([e for e, at in zip(mine, dates) if at <= closed], label)
-    else:
-        at_close = None
-    if not at_close and not now and has_label(labels_now, label):
-        # The ticket has the label, but no event adds it (a label renamed since, for example): when it was added, and
-        # by whom, is not known.
-        return nulls, "approval_event_missing"
-    approval_event = at_close or now or {}
-    return {"approved_at": approval_event.get("created_at"), "approved_by": approval_event.get("user"),
-            "approved_before_close": bool(at_close) if closed_at else None}, None
 
 
 def ticket(reader: IssueReader, issue: Dict[str, Any], settings: Settings) -> Dict[str, Any]:

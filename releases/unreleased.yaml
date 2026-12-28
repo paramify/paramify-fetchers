@@ -4,6 +4,16 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: GitLab issue records with due dates and late closes
+    detail: Security defects, required actions and maintenance by label. Every open one is read
+    try: paramify describe gitlab_issue_records
+    fetchers: [gitlab_issue_records]
+  - tag: fetcher
+    title: 16 beta GCP fetchers, from Cloud Run to organization policy
+    detail: Ten more GCP fetchers collect more at 0.2.0 and need added permissions, see the GCP README
+    try: paramify describe gcp_cloud_run_services
+    fetchers: [gcp_*]
+  - tag: fetcher
     title: GitLab merge request SAST results
     detail: Which scan ran on each merged merge request, whether it finished first, and what it found
     try: paramify describe gitlab_merge_request_sast_results

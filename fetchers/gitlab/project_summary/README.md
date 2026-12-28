@@ -53,6 +53,27 @@ was reached, and the counts are `null`. A reached limit does not fail the run.
 The fetcher keeps no other file content, because it can hold secrets. Of a COPY or RUN line, it keeps only the `from`
 value.
 
+### Container users
+
+`container_users` shows the user that the image of each Dockerfile runs as:
+
+- `dockerfiles`: for each Dockerfile, `user`, `runs_as_root`, the `line` and text (`reference`) of the USER
+  instruction, and `source`:
+  - `user_instruction`: the last USER of the last stage.
+  - `earlier_stage`: that stage has no USER, and the stage that it builds on has one.
+  - `base_image`: no USER in the file. The base image decides, and the file does not say how, so `runs_as_root` is
+    `null`. Images such as `python` and `node` run as root unless a Dockerfile changes it.
+  - `scratch`: no USER, and the image is built on `scratch`. `runs_as_root` is `true`.
+- `non_root_count`, `root_count`, `user_not_stated_count`: the counts. They are `null` when a Dockerfile was not read.
+- `root`, `user_not_stated`: the paths of those Dockerfiles.
+
+`runs_as_root` is `true` for `root`, uid `0` and `ContainerAdministrator`. When the user comes from an ARG default,
+`resolved_from_arg_default` is `true`, and a build can replace it with `--build-arg`. A validator that needs every image
+to run as a non-root user checks that `root_count` and `user_not_stated_count` are both `0`.
+
+This is the user that the image is built with. A runtime setting (`docker run --user`) or a build of a different stage
+(`--target`) can change it.
+
 ## Exit codes
 
 - `0` — success

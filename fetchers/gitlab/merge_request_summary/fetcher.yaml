@@ -1,10 +1,12 @@
 name: gitlab_merge_request_summary
-version: 0.2.1
+version: 0.3.0
 description: >-
   FedRAMP KSI-CMT-LMC evidence. Pulls recent merge requests for a GitLab project with
   approval, discussion, and timing metadata to demonstrate change-management process.
   Records the change record of each merge request: linked issues, label dates, approval
-  dates, and the configured sections of the description. Single-target per invocation;
+  dates, and the configured sections of the description. Records the reviewers and
+  approval rules of each merge request, and the open ones left without a decision past a
+  set number of days. Single-target per invocation;
   runner does fanout.
 category: gitlab
 
@@ -96,6 +98,31 @@ target_schema:
     default: 2000
     env: GITLAB_MR_SECTION_MAX_CHARS
     description: Maximum number of characters to keep from each configured section. A longer section is cut and has truncated true.
+  emergency_notification_heading:
+    type: string
+    required: false
+    env: GITLAB_MR_EMERGENCY_NOTIFICATION_HEADING
+    description: >-
+      Heading of the section that records the notifications sent after an
+      emergency change, e.g. "Notifications Sent". It is found in the same way
+      as classification_heading. When unset, no notification text is kept.
+  emergency_notification_label:
+    type: string
+    required: false
+    env: GITLAB_MR_EMERGENCY_NOTIFICATION_LABEL
+    description: >-
+      Label that records that the notifications for an emergency change were
+      sent, e.g. "notified". The date it was added is kept. The label or the
+      section is enough.
+  undecided_after_days:
+    type: integer
+    required: false
+    default: 0
+    env: GITLAB_MR_UNDECIDED_AFTER_DAYS
+    description: >-
+      List the open merge requests that were created more than this number of
+      days ago and are not approved. Drafts are left out. This is a list of its
+      own, whatever state and days_back are. 0 turns it off.
 
 runtime:
   type: python
@@ -134,12 +161,13 @@ evidence_set:
     Commands Executed:
     - GET /projects/:id/merge_requests — the merge requests in the period, with their labels and description
     - GET /projects/:id/merge_requests/:iid/approvals — who approved, and the approval date on GitLab 18.4 and later (per merge request)
-    - GET /projects/:id/merge_requests/:iid/approval_state — the approval rules (per merge request)
+    - GET /projects/:id/merge_requests/:iid/approval_state — the approval rules, with who can approve and who did (per merge request)
     - GET /projects/:id/merge_requests/:iid/discussions — the discussions and whether each is resolved, page by page (per merge request)
     - GET /projects/:id/merge_requests/:iid/changes — the changed files (per merge request)
     - GET /projects/:id/merge_requests/:iid/closes_issues — the issues that the merge request closes (per merge request)
     - GET /projects/:id/merge_requests/:iid/related_issues — the issues that it only mentions; GitLab 17.1 and later (per merge request)
     - GET /projects/:id/merge_requests/:iid/resource_label_events — who added each label, and when (per merge request with a label)
+    - GET /projects/:id/merge_requests?state=opened&created_before=... — the open merge requests older than undecided_after_days, and GET .../approvals for each (only when undecided_after_days is set)
     - GET /projects/:id/merge_requests/:iid/notes — the "approved this merge request" system note, read only when the approvals call gives no date (per merge request)
 
-    Output: gitlab_merge_request_summary_<project>.json — each merge request with its approvals, discussions, linked issues, label dates, approval dates and configured description sections, and change_records, which lists the merged merge requests that have no linked issue, classification, security impact analysis, emergency justification, approval after the merge, or approval of any kind. A section is found under the heading that equals its configured text, else under the first heading that contains the text and does not belong to another configured section. A heading or a rule in a code block does not start or end a section. Of the description, only the configured sections are kept. Of each issue, only the project, number, title and state are kept. Text of comments is not kept. A null value with the status failed could not be read, and metadata.api_failures gives the reason. When the approvals call fails, the merge request's approvals fields, has_approvals and approved_before_merge are null, and it counts in neither approval_rate nor compliance_rate. A failed discussions or changes call is recorded in metadata.api_failures and fails the run; its counts stay 0, as before. GitLab records closing issues only for a merge request into the default branch.
+    Output: gitlab_merge_request_summary_<project>.json — each merge request with its approvals, discussions, linked issues, label dates, approval dates and configured description sections, and change_records, which lists the merged merge requests that have no linked issue, classification, security impact analysis, emergency justification, approval after the merge, or approval of any kind. A section is found under the heading that equals its configured text, else under the first heading that contains the text and does not belong to another configured section. A heading or a rule in a code block does not start or end a section. Of the description, only the configured sections are kept. Of each issue, only the project, number, title and state are kept. Text of comments is not kept. A null value with the status failed could not be read, and metadata.api_failures gives the reason. When the approvals call fails, the merge request's approvals fields, has_approvals and approved_before_merge are null, and it counts in neither approval_rate nor compliance_rate. A failed discussions or changes call is recorded in metadata.api_failures and fails the run; its counts stay 0, as before. GitLab records closing issues only for a merge request into the default branch. Each merge request also has its reviewers and assignees, and approval_rules, whose status is read, not_available (GitLab refused the call, as it does on the Free tier) or failed. undecided_changes lists the open merge requests, not drafts, created more than undecided_after_days ago that are not approved, the oldest first; an age counts from the day the merge request was created, not from the day it left draft. When one could not be checked or max_results cut the list, its evaluation is incomplete and its count is null. emergency_notification says if the configured section or label records the notifications for a change, and change_records.emergency_without_notification lists the emergency changes with neither. The evidence shows who was asked to review and what was recorded. It does not show that GitLab sent a message to anyone.

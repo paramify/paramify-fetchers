@@ -151,7 +151,8 @@ def run(monkeypatch, tmp_path):
         fake = FakeGitLab(routes)
         for name in ("COLLECT_CHANGE_RECORDS", "CLASSIFICATION_HEADING", "IMPACT_ANALYSIS_HEADING",
                      "EMERGENCY_CHECKBOX", "EMERGENCY_JUSTIFICATION_HEADING", "POST_APPROVAL_LABEL",
-                     "SECTION_MAX_CHARS", "STATE", "DAYS_BACK", "MAX_RESULTS"):
+                     "SECTION_MAX_CHARS", "STATE", "DAYS_BACK", "MAX_RESULTS", "EMERGENCY_NOTIFICATION_HEADING",
+                     "EMERGENCY_NOTIFICATION_LABEL", "UNDECIDED_AFTER_DAYS"):
             monkeypatch.delenv(f"GITLAB_MR_{name}", raising=False)
         for name, value in {
             "GITLAB_URL": url, "GITLAB_API_TOKEN": "fake", "GITLAB_PROJECT_ID": "example-group/app",
@@ -538,3 +539,137 @@ def test_unusable_setting_is_bad_config(run, tmp_path, name, value):
     code, evidence, fake = run({}, {name: value})
     assert code == 1 and evidence is None and fake.calls == []
     assert status_file(tmp_path)["code"] == "bad_config" and name in status_file(tmp_path)["error"]
+
+
+RULES = {"approval_rules_overwritten": False, "rules": [{
+    "id": 1, "name": "Security", "rule_type": "regular", "approvals_required": 1, "approved": True,
+    "eligible_approvers": [user("reviewer"), user("lead")], "approved_by": [user("reviewer")],
+    "contains_hidden_groups": False, "groups": [{"id": 1, "name": "x"}], "users": [user("reviewer")]}]}
+
+
+def test_reviewers_and_approval_rules(run):
+    item = {**mr(1), "reviewers": [user("reviewer")], "assignees": [user("author")], "draft": False}
+    code, evidence, _ = run(routes_for([item], approval_state=RULES))
+    record = evidence["merge_requests"][0]
+    assert code == 0
+    assert (record["reviewers"], record["assignees"], record["draft"]) == (["reviewer"], ["author"], False)
+    assert record["approval_rules"] == {"status": "read", "items": [{
+        "name": "Security", "rule_type": "regular", "approvals_required": 1, "approved": True,
+        "eligible_approvers": ["reviewer", "lead"], "approved_by": ["reviewer"], "contains_hidden_groups": False}]}
+
+
+@pytest.mark.parametrize("answer, status, code", [
+    ((403, {"message": "403 Forbidden"}), "not_available", 0), ((404, {}), "not_available", 0),
+    ((500, {"message": "boom"}), "failed", 1),
+])
+def test_unread_approval_rules_are_null_not_empty(run, answer, status, code):
+    exit_code, evidence, _ = run(routes_for([mr(1)], approval_state=answer))
+    assert exit_code == code
+    assert evidence["merge_requests"][0]["approval_rules"] == {"status": status, "items": None}
+
+
+NOTIFIED = "- [x] Emergency Change\n\n## Notifications Sent\nCustomers mailed 2026-03-11.\n"
+NOTIFY = {**HEADINGS, "GITLAB_MR_EMERGENCY_NOTIFICATION_HEADING": "Notifications Sent",
+          "GITLAB_MR_EMERGENCY_NOTIFICATION_LABEL": "Notified"}
+
+
+def test_emergency_changes_with_no_notification_recorded(run):
+    emergency = "- [x] Emergency Change"
+    items = [mr(1, NOTIFIED), mr(2, emergency, ["notified"]), mr(3, emergency),
+             mr(4, emergency + "\n\n## Notifications Sent\nTBD\n"), mr(5, "")]
+    code, evidence, _ = run(
+        routes_for(items, resource_label_events=[event("notified", "add", "2026-03-11T09:00:00.000Z")]), NOTIFY)
+    assert code == 0
+    assert evidence["change_records"]["emergency_without_notification"] == {
+        "evaluation": "evaluated", "count": 2, "iids": [3, 4], "unknown_iids": []}
+    records = {r["iid"]: r["emergency_notification"] for r in evidence["merge_requests"]}
+    assert records[1]["section"]["text"] == "Customers mailed 2026-03-11." and records[1]["label"] is None
+    assert records[2]["label"]["added_at"] == "2026-03-11T09:00:00.000Z" and records[2]["recorded"] is True
+    assert records[5]["recorded"] is False
+
+
+def test_no_notification_setting_is_not_configured(run):
+    _, evidence, _ = run(routes_for([mr(1, NOTIFIED)]), HEADINGS)
+    assert evidence["change_records"]["emergency_without_notification"]["evaluation"] == "not_configured"
+    assert evidence["merge_requests"][0]["emergency_notification"]["recorded"] is None
+    assert "Customers mailed" not in json.dumps(evidence)
+
+
+class OpenFake(FakeGitLab):
+    """Answers the open list by its own filters, as GitLab does, beside the main list."""
+
+    open_list = ()
+
+    def get(self, url, headers=None, params=None, timeout=None):
+        if url.endswith("/merge_requests") and (params or {}).get("created_before"):
+            assert params["state"] == "opened"
+            answer = self.open_list
+            if not isinstance(answer, tuple):
+                answer = [m for m in answer if m["created_at"] < params["created_before"]]
+            saved, self.routes = self.routes, {**self.routes, MRS: answer}
+            try:
+                return super().get(url, headers, params, timeout)
+            finally:
+                self.routes = saved
+        return super().get(url, headers, params, timeout)
+
+
+@pytest.fixture
+def run_open(run, monkeypatch):
+    def _run(open_list, approvals, env=None):
+        monkeypatch.setitem(globals(), "FakeGitLab", type("F", (OpenFake,), {"open_list": open_list}))
+        return run({**routes_for([mr(50)]), **{f"{MRS}/{i}/approvals": a for i, a in approvals.items()}},
+                   {"GITLAB_MR_UNDECIDED_AFTER_DAYS": "14", **(env or {})})
+    return _run
+
+
+def opened(iid, days, **extra):
+    from datetime import datetime, timedelta, timezone
+    created = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    return {**mr(iid, merged_at=None), "created_at": created, "reviewers": [user("lead")], **extra}
+
+
+NOT_APPROVED = {"approved": False, "approved_by": []}
+APPROVED = {"approved": True, "approved_by": [{"user": user("lead")}]}
+
+
+def test_open_merge_requests_left_without_a_decision(run_open):
+    code, evidence, _ = run_open(
+        [opened(1, 90), opened(2, 20), opened(3, 20), opened(4, 5), opened(5, 60, draft=True)],
+        # GitLab answers approved: true with nobody's approval when none is required. That is not a decision.
+        {1: NOT_APPROVED, 2: APPROVED, 3: {"approved": True, "approved_by": []}})
+    undecided = evidence["undecided_changes"]
+    assert code == 0 and undecided["evaluation"] == "evaluated" and undecided["count"] == 2
+    assert [(i["iid"], i["days_open"]) for i in undecided["items"]] == [(1, 90), (3, 20)]
+    assert undecided["items"][0]["reviewers"] == ["lead"] and undecided["drafts_excluded"] == 1
+    assert [r["iid"] for r in evidence["merge_requests"]] == [50]  # the main list is unchanged
+
+
+def test_undecided_is_null_when_one_could_not_be_checked(run_open):
+    code, evidence, _ = run_open([opened(1, 90), opened(2, 90)], {1: NOT_APPROVED, 2: (500, {"message": "boom"})})
+    undecided = evidence["undecided_changes"]
+    assert code == 1 and undecided["evaluation"] == "incomplete" and undecided["count"] is None
+    assert undecided["unknown_iids"] == [2] and [i["iid"] for i in undecided["items"]] == [1]
+
+
+def test_undecided_is_null_when_the_list_was_cut(run_open):
+    _, evidence, _ = run_open([opened(1, 90), opened(2, 80)], {1: NOT_APPROVED, 2: NOT_APPROVED},
+                              {"GITLAB_MR_MAX_RESULTS": "1"})
+    assert evidence["undecided_changes"]["truncated"] is True and evidence["undecided_changes"]["count"] is None
+
+
+def test_an_unread_open_list_fails_the_run_and_keeps_the_rest(run_open):
+    code, evidence, _ = run_open((403, {"message": "403 Forbidden"}), {})
+    assert code == 1 and evidence["undecided_changes"]["evaluation"] == "failed"
+    assert evidence["undecided_changes"]["count"] is None and len(evidence["merge_requests"]) == 1
+
+
+def test_undecided_is_off_by_default_and_makes_no_call(run):
+    _, evidence, fake = run(routes_for([mr(1)]))
+    assert evidence["undecided_changes"]["evaluation"] == "not_configured"
+    assert fake.count("/merge_requests") == 1
+
+
+def test_an_unusable_undecided_setting_is_bad_config(run, tmp_path):
+    code, evidence, _ = run({}, {"GITLAB_MR_UNDECIDED_AFTER_DAYS": "two weeks"})
+    assert code == 1 and evidence is None and status_file(tmp_path)["code"] == "bad_config"

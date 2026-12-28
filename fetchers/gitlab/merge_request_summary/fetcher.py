@@ -55,6 +55,9 @@ class Settings(NamedTuple):
     emergency_justification_heading: str = ""
     post_approval_label: str = ""
     section_max_chars: int = 2000
+    emergency_notification_heading: str = ""
+    emergency_notification_label: str = ""
+    undecided_after_days: int = 0
 
 
 def current_timestamp() -> str:
@@ -420,7 +423,8 @@ def read_description(description: str, settings: Settings) -> Dict[str, Any]:
     }
     sections = {
         key: read_description_section(
-            description, heading, settings.section_max_chars, [h for k, h in headings.items() if k != key],
+            description, heading, settings.section_max_chars,
+            [h for k, h in headings.items() if k != key] + [settings.emergency_notification_heading],
             none_is_answer=key != "classification",
         )
         for key, heading in headings.items()
@@ -458,6 +462,129 @@ def select_merge_requests(mrs: List[Dict[str, Any]], answers: List[Optional[bool
 
 def invert(value: Optional[bool]) -> Optional[bool]:
     return None if value is None else not value
+
+
+def usernames(users: Optional[List[Dict[str, Any]]]) -> List[Optional[str]]:
+    return [u.get("username") for u in users or []]
+
+
+def describe_approval_rules(state_data: Optional[Dict[str, Any]], failed: bool) -> Dict[str, Any]:
+    """Each approval rule of the merge request, with who can satisfy it. `not_available` when GitLab refused the call,
+    as it does on the Free tier."""
+    if state_data is None:
+        return {"status": "failed" if failed else "not_available", "items": None}
+    return {
+        "status": "read",
+        "items": [
+            {
+                "name": rule.get("name"),
+                "rule_type": rule.get("rule_type"),
+                "approvals_required": rule.get("approvals_required"),
+                "approved": rule.get("approved"),
+                "eligible_approvers": usernames(rule.get("eligible_approvers")),
+                "approved_by": usernames(rule.get("approved_by")),
+                # A private group's members are left out of eligible_approvers.
+                "contains_hidden_groups": rule.get("contains_hidden_groups"),
+            }
+            for rule in state_data.get("rules") or []
+        ],
+    }
+
+
+def read_emergency_notification(mr: Dict[str, Any], labels: Dict[str, Any], settings: Settings) -> Dict[str, Any]:
+    """Where the merge request records the notifications sent after an emergency change: the configured section, or the
+    configured label with the date it was added."""
+    others = [settings.classification_heading, settings.impact_analysis_heading,
+              settings.emergency_justification_heading]
+    section = read_description_section(
+        strip_comments(mr.get("description") or ""), settings.emergency_notification_heading,
+        settings.section_max_chars, others)
+    wanted = settings.emergency_notification_label.lower()
+    label = next((item for item in labels["items"] if wanted and item["name"].lower() == wanted), None)
+    configured = bool(settings.emergency_notification_heading or wanted)
+    return {
+        "configured": configured,
+        "recorded": bool(section.get("filled_in") or label) if configured else None,
+        "section": section,
+        "label": label,
+    }
+
+
+def collect_undecided(
+    reader: ChangeRecordReader, mr_url: str, settings: Settings, max_results: int, now: datetime
+) -> Dict[str, Any]:
+    """Every open merge request, not a draft, created more than `undecided_after_days` ago and not approved. This is a
+    list of its own: `state` and `days_back` leave out the open merge requests that nobody touched, which are the ones
+    this looks for."""
+    result: Dict[str, Any] = {"after_days": settings.undecided_after_days or None, "evaluation": "not_configured",
+                              "count": None, "items": None, "unknown_iids": None, "drafts_excluded": None,
+                              "truncated": None}
+    if not settings.undecided_after_days:
+        return result
+    before = (now - timedelta(days=settings.undecided_after_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    old: List[Dict[str, Any]] = []
+    page, truncated = 1, False
+    while page:
+        operation = "list open merge requests"
+        if time.monotonic() >= reader.deadline:
+            reader.fail(operation, "TimeBudgetExceeded", f"stopped after {COLLECTION_BUDGET_SECONDS} seconds")
+            return {**result, "evaluation": "failed"}
+        try:
+            response = http_get(mr_url, reader.headers, {
+                "state": "opened", "created_before": before, "order_by": "created_at", "sort": "asc",
+                "per_page": 100, "page": page}, reader.deadline)
+            if response.status_code != 200:
+                raise reader.fail(operation, "HTTPError", f"{response.status_code} {response.text[:200]}")
+            body = response.json()
+            if not isinstance(body, list) or not all(isinstance(item, dict) for item in body):
+                raise reader.fail(operation, "TypeError", "expected a list of objects")
+        except ReadFailed:
+            return {**result, "evaluation": "failed"}
+        except (requests.exceptions.RequestException, ValueError) as e:
+            reader.fail(operation, type(e).__name__, error_text(e))
+            return {**result, "evaluation": "failed"}
+        old.extend(body)
+        next_page = response.headers.get("x-next-page") or response.headers.get("X-Next-Page")
+        page = int(next_page) if next_page else 0
+    ready = [mr for mr in old if not (mr.get("draft") or mr.get("work_in_progress"))]
+    truncated = len(ready) > max_results
+    items: List[Dict[str, Any]] = []
+    unknown: List[Any] = []
+    for mr in ready[:max_results]:  # the oldest first, so a cut leaves out the newest
+        iid = mr.get("iid")
+        approvals = None
+        if time.monotonic() < reader.deadline:
+            try:
+                approvals = read_object(reader, f"{mr_url}/{iid}/approvals", "get merge request approvals", iid)
+            except requests.exceptions.RequestException as e:
+                reader.fail("get merge request approvals", type(e).__name__, f"!{iid}: {error_text(e)}")
+        elif not reader.out_of_time:
+            reader.out_of_time = True
+            reader.fail("get merge request approvals", "TimeBudgetExceeded",
+                        f"stopped at !{iid} after {COLLECTION_BUDGET_SECONDS} seconds; lower max_results")
+        if approvals is None:
+            unknown.append(iid)
+            continue
+        # GitLab answers approved: true when no approval is required, so an approval must be there too.
+        if approvals.get("approved") and approvals.get("approved_by"):
+            continue
+        created = parse_datetime(mr.get("created_at") or "")
+        items.append({
+            "iid": iid,
+            "title": mr.get("title"),
+            "web_url": mr.get("web_url"),
+            "author_username": (mr.get("author") or {}).get("username"),
+            "target_branch": mr.get("target_branch"),
+            "created_at": mr.get("created_at"),
+            "days_open": (now - created).days if created else None,
+            "approvals_received": len(approvals.get("approved_by") or []),
+            "reviewers": usernames(mr.get("reviewers")),
+            "assignees": usernames(mr.get("assignees")),
+        })
+    complete = not unknown and not truncated
+    return {**result, "evaluation": "evaluated" if complete else "incomplete",
+            "count": len(items) if complete else None, "items": items, "unknown_iids": unknown,
+            "drafts_excluded": len(old) - len(ready), "truncated": truncated}
 
 
 def lacks_any_approval(mr: Dict[str, Any], post_approval_label: str) -> Optional[bool]:
@@ -507,6 +634,11 @@ def summarize_change_records(merged: List[Dict[str, Any]], settings: Settings) -
         "emergency_without_any_approval": select_merge_requests(
             merged, emergency(lambda mr: lacks_any_approval(mr, settings.post_approval_label)),
             configured("emergency_checkbox")),
+        "emergency_without_notification": select_merge_requests(
+            merged, emergency(lambda mr: not mr["emergency_notification"]["recorded"]),
+            configured("emergency_checkbox")
+            if settings.emergency_notification_heading or settings.emergency_notification_label
+            else "not_configured"),
     }
 
 
@@ -574,8 +706,11 @@ def get_merge_requests_summary(
             # A failed approvals read makes the approval fields below null, not "no approvals".
             approvals_known = approvals_read is not None
 
-            approval_state_data = read_object(
-                reader, approval_state_url, "get merge request approval state", iid, optional=True) or {}
+            failures_before = len(reader.failures)
+            approval_state_read = read_object(
+                reader, approval_state_url, "get merge request approval state", iid, optional=True)
+            approval_rules = describe_approval_rules(approval_state_read, len(reader.failures) > failures_before)
+            approval_state_data = approval_state_read or {}
             discussions = read_all_pages(reader, discussions_url, "list merge request discussions", iid) or []
             changes_data = read_object(reader, changes_url, "get merge request changes", iid) or {}
 
@@ -592,6 +727,10 @@ def get_merge_requests_summary(
                 "source_branch": mr.get("source_branch"),
                 "target_branch": mr.get("target_branch"),
                 "web_url": mr.get("web_url"),
+                "draft": mr.get("draft"),
+                "reviewers": usernames(mr.get("reviewers")),
+                "assignees": usernames(mr.get("assignees")),
+                "approval_rules": approval_rules,
                 "approvals": {
                     "required": approvals_data.get("approvals_required", 0) if approvals_known else None,
                     "received": len(approvals_data.get("approved_by", []) or []) if approvals_known else None,
@@ -628,6 +767,8 @@ def get_merge_requests_summary(
             enriched["approval_after_merge"] = find_approval_after_merge(
                 mr, enriched["approval_records"], enriched["label_records"], settings.post_approval_label)
             enriched["description_sections"] = read_description(mr.get("description") or "", settings)
+            enriched["emergency_notification"] = read_emergency_notification(mr, enriched["label_records"], settings)
+        undecided = collect_undecided(reader, mr_url, settings, max_results, end_date)
 
         merged_mrs = [mr for mr in enriched_mrs if mr.get("state") == "merged"]
         mrs_with_known_approval_timing = [
@@ -706,6 +847,7 @@ def get_merge_requests_summary(
                 "findings": findings,
             },
             "change_records": summarize_change_records(merged_mrs, settings),
+            "undecided_changes": undecided,
             "change_record_settings": settings._asdict(),
             "api_failures": reader.failures,
             "retrieved_at": current_timestamp(),
@@ -732,6 +874,9 @@ def read_settings() -> Settings:
     max_chars = os.environ.get("GITLAB_MR_SECTION_MAX_CHARS", "").strip() or "2000"
     if not max_chars.isdigit() or int(max_chars) < 1:
         raise RuntimeError(f"GITLAB_MR_SECTION_MAX_CHARS must be a whole number above 0, not {max_chars!r}")
+    undecided = os.environ.get("GITLAB_MR_UNDECIDED_AFTER_DAYS", "").strip() or "0"
+    if not undecided.isdigit():
+        raise RuntimeError(f"GITLAB_MR_UNDECIDED_AFTER_DAYS must be a whole number, 0 or more, not {undecided!r}")
     return Settings(
         collect_change_records=collect == "true",
         classification_heading=os.environ.get("GITLAB_MR_CLASSIFICATION_HEADING", "").strip(),
@@ -740,6 +885,9 @@ def read_settings() -> Settings:
         emergency_justification_heading=os.environ.get("GITLAB_MR_EMERGENCY_JUSTIFICATION_HEADING", "").strip(),
         post_approval_label=os.environ.get("GITLAB_MR_POST_APPROVAL_LABEL", "").strip(),
         section_max_chars=int(max_chars),
+        emergency_notification_heading=os.environ.get("GITLAB_MR_EMERGENCY_NOTIFICATION_HEADING", "").strip(),
+        emergency_notification_label=os.environ.get("GITLAB_MR_EMERGENCY_NOTIFICATION_LABEL", "").strip(),
+        undecided_after_days=int(undecided),
     )
 
 

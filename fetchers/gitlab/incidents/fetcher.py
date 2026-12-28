@@ -18,6 +18,7 @@ from gitlab_api import (  # noqa: E402
     labels_added,
     median_days,
     run_issue_fetcher,
+    severity,
     state_counts,
 )
 from gitlab_sections import read_sections  # noqa: E402
@@ -49,18 +50,6 @@ def read_settings() -> Settings:
         section_headings=env_list("GITLAB_INCIDENT_SECTION_HEADINGS", DEFAULT_SECTIONS),
         section_max_chars=env_int("GITLAB_INCIDENT_SECTION_MAX_CHARS", 2000),
     )
-
-
-def severity(issue: Dict[str, Any], prefix: str) -> Tuple[Optional[str], Optional[str]]:
-    """The severity, lower case, and where it came from: the first label with the prefix, else the severity field."""
-    if prefix:
-        for label in issue.get("labels") or []:
-            if label.lower().startswith(prefix.lower()) and label[len(prefix):].strip():
-                return label[len(prefix):].strip().lower(), "label"
-    field = issue.get("severity")
-    if field and str(field).upper() != "UNKNOWN":
-        return str(field).lower(), "field"
-    return None, None
 
 
 def linked_with(links: Optional[List[Dict[str, Any]]], label: str) -> Optional[List[Dict[str, Any]]]:

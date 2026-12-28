@@ -1,0 +1,147 @@
+name: gitlab_issue_records
+version: 0.1.0
+status: beta
+description: Lists the GitLab issues that track security defects, required actions, maintenance or other labeled work, with when each was due, approved and closed.
+category: gitlab
+
+supports_targets: true
+
+target_schema:
+  project_id:
+    type: string
+    required: true
+    env: GITLAB_PROJECT_ID
+    description: GitLab project path, e.g. "group/project"
+  url:
+    type: string
+    required: true
+    env: GITLAB_URL
+    description: GitLab instance URL
+  labels:
+    type: string
+    required: true
+    env: GITLAB_ISSUE_LABELS
+    description: >-
+      Comma-separated labels that mark a tracked issue, e.g.
+      "security-defect,directive,maintenance,unsupported-component". An issue
+      with one or more of these labels is read, and the summary counts each
+      label on its own. A label that does not exist in the project or its
+      groups is recorded as a LabelNotFound failure, and the run exits 1.
+  approval_label:
+    type: string
+    required: false
+    env: GITLAB_ISSUE_APPROVAL_LABEL
+    description: >-
+      The label that records an approval, e.g. "approved". The add that was in
+      place when the issue closed is the approval. A remove takes it back. When
+      unset, the approval fields are null.
+  severity_label_prefix:
+    type: string
+    required: false
+    env: GITLAB_ISSUE_SEVERITY_LABEL_PREFIX
+    description: >-
+      The start of a severity label, e.g. "severity::". The rest of the first
+      label with this start is the severity.
+  days_allowed_by_severity:
+    type: string
+    required: false
+    env: GITLAB_ISSUE_DAYS_ALLOWED_BY_SEVERITY
+    description: >-
+      How many days after it was created an issue of each severity must be
+      closed, e.g. "critical=15,high=30,medium=90". Needs
+      severity_label_prefix. The issue is due on the earlier of this day and its
+      own due date. When unset, only the issue's own due date counts.
+  days_back:
+    type: integer
+    required: false
+    default: 90
+    env: GITLAB_ISSUE_DAYS_BACK
+    description: >-
+      How many days back to read closed issues, by the date each was last
+      updated. Open issues are read whatever their date.
+  max_results:
+    type: integer
+    required: false
+    default: 200
+    env: GITLAB_ISSUE_MAX_RESULTS
+    description: >-
+      Maximum number of issues to read, the most recently updated first. When
+      more issues match, summary.truncated is true.
+  section_headings:
+    type: string
+    required: false
+    env: GITLAB_ISSUE_SECTION_HEADINGS
+    description: >-
+      Comma-separated headings of the issue description to keep, e.g. "Work
+      done,Decision". Only these sections are kept. When unset, no description
+      text is kept.
+  section_max_chars:
+    type: integer
+    required: false
+    default: 2000
+    env: GITLAB_ISSUE_SECTION_MAX_CHARS
+    description: Maximum number of characters to keep from each section. A longer section is cut and has truncated true.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gitlab_issue_records.json
+  aggregation: per_target
+
+secrets:
+- name: api_token
+  env: GITLAB_API_TOKEN
+  per_target: true
+  description: >-
+    GitLab project access token with the read_api scope and the Reporter role
+    (project Settings → Access Tokens).
+
+ksis:
+  - KSI-SVC-EIS
+  - KSI-CMT-LMC
+
+evidence_set:
+  reference_id: EVD-GITLAB-ISSUE-RECORDS
+  name: GitLab Issue Records
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/issue_records/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/_shared/gitlab_api.py — reads the issues and the lists of each issue, replays the approval label, records failed reads and writes the evidence
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/_shared/gitlab_sections.py — finds each configured section of the description by its heading
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fedramp_scn.py — the Markdown helpers that the section reader uses
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A project access token with the read_api scope and the Reporter role on the project. All calls work on the Free tier. A linked issue in a project that the token cannot read is not in the list that GitLab returns.
+
+    Commands Executed:
+    - GET /projects/:id/issues — the issues with a configured label, two calls for each label: those updated in the period, and every open one whatever its date
+    - GET /projects/:id/labels (include_ancestor_groups) — the labels of the project and its groups, to find a configured label that does not exist
+    - GET /projects/:id/issues/:iid/resource_label_events — who added or removed each label, and when (per issue, only when approval_label is set)
+    - GET /projects/:id/issues/:iid/links — the linked issues, with their project, state and labels (per issue)
+    - GET /projects/:id/issues/:iid/closed_by — the merge requests that close the issue (per issue)
+
+    Output: gitlab_issue_records_<project>.json — each tracked issue with its state, author, assignees, dates, who closed it, labels, kinds, severity, the day it is due by and the source of that day, approval date and approver, linked issues, closing merge requests and the configured description sections, and a summary. due_by is the earlier of the issue's own due date and the days its severity allows after it was created, so a later due date does not extend the severity's window. An issue closed on that day is on time. Days are in UTC. The due date is the one on the issue at collection time; the evidence does not show earlier values. An issue's findings list closed_late, open_past_due, closed_without_approval, approved_after_close or self_approved; its unknown list names each check or list that could not be read. A list that could not be read is null, the run fails, and metadata.api_failures gives the reason. If the issues list could not be read, the records and the summary are null. A closed issue shows that somebody closed it, not that the work was verified; the closing merge requests and linked issues are listed for that. A confidential issue has a null title, linked issues have no title, and the text of comments is not kept, only note_count. Of the description, only the configured sections are kept.
+
+    Summary fields:
+
+    Which issues are tracked?
+    - total — Number of issues that have one or more configured labels, each counted once: every open one, and the closed ones updated in the period
+    - open — Number of tracked issues whose state is opened
+    - closed — Number of tracked issues whose state is closed
+    - by_kind — The counts total, open, closed, open_past_due, closed_late, without_due_by, closed_without_approval, approved_after_close and median_days_to_close, for each configured label on its own; an issue with two configured labels counts under each
+    - kinds_with_no_issues — The configured labels that exist but that no tracked issue has
+    - truncated — True if more issues matched than max_results, so every count covers only the most recently updated ones and an old overdue issue can be missing; false if all matching issues were read
+
+    Was each issue closed in time?
+    - open_past_due — Number of open issues whose due_by day has passed
+    - closed_late — Number of closed issues that were closed after their due_by day; null if the close date of a closed issue could not be read
+    - without_due_by — Number of issues with no due date and no severity window, so neither count above can include them
+    - median_days_to_close — Median of days from created to closed, for the closed issues; null if no issue is closed
+
+    Was each closed issue approved before it was closed?
+    - closed_without_approval — Number of closed issues that did not have the approval label at the close, and did not get it after the close; null if approval_label is not set, or if the approval of a closed issue is unknown
+    - approved_after_close — Number of closed issues that did not have the approval label at the close, and have it now from an add after the close; null if approval_label is not set, or if the approval of a closed issue is unknown

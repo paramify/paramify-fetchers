@@ -12,6 +12,20 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`gitlab_issue_records` 0.1.0 (beta): tracked issues and whether each was closed in time.** Lists the issues with
+  any configured label, such as security defects, actions a security directive requires, maintenance and unsupported
+  components. Each has the day it is due by (the earlier of its own due date and the days its severity allows),
+  whether it was closed late or is open past due, its approval from a label, and the merge requests that close it. The
+  summary counts each label on its own. Every open issue is read whatever its last update, so an overdue issue nobody
+  touched is not left out. The title of a confidential issue is not kept. Not yet run against a live project.
+- **`gitlab_merge_request_summary` 0.3.0: approval routing, undecided changes and emergency notifications.** Each
+  merge request has its reviewers, assignees and approval rules with who can approve. With `undecided_after_days`,
+  `undecided_changes` lists the open merge requests older than that and not approved. With
+  `emergency_notification_heading` or `emergency_notification_label`, `change_records.emergency_without_notification`
+  lists the emergency changes that record no notification. Existing fields are unchanged.
+- **`gitlab_project_summary` 0.3.0: the user a container runs as.** `container_users` has, for each Dockerfile, the
+  user that the last stage runs as and whether it is root. When no USER is set, the base image decides and the answer
+  is `null`, not a pass. Existing fields are unchanged.
 - **GCP fetchers can use Google's discovery client through shared helpers.** `fetchers/gcp/_shared/gcp_common.py`
   gains `rest_service`, `list_all` (follows every page and fails on a list Google marks as incomplete),
   `location_ids`, `not_found` and `credentials(scopes)`, so a fetcher for a service with no client library needs no

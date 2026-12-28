@@ -5,7 +5,7 @@ KSI-PIY-GIV: GitLab Project Summary
 Inventories configuration files (Terraform, Dockerfiles, YAML configs, etc.)
 in a GitLab project repository — evidence of information resource inventory.
 Also records which build inputs are pinned: base images, dependency lock files,
-and Terraform version constraints.
+and Terraform version constraints, and the user that each Dockerfile's image runs as.
 
 Single-target per invocation; fanout across multiple projects happens at the
 runner layer (see fetcher.yaml: supports_targets: true).
@@ -337,10 +337,118 @@ def parse_dockerfile(text: str) -> Dict[str, Any]:
     }
 
 
+# --- the user a container runs as --------------------------------------------------
+
+# The accounts a USER instruction can name that have full rights in the container.
+ROOT_USERS = {"root", "containeradministrator"}
+
+
+def is_root(user: Optional[str]) -> Optional[bool]:
+    """Whether a USER value is root, by name or by uid 0. None when the value is not known. The group is not read."""
+    if user is None:
+        return None
+    name = user.partition(":")[0].strip().lower()
+    return name in ROOT_USERS or bool(re.fullmatch(r"0+", name))
+
+
+def env_pairs(arguments: str) -> Iterator[Tuple[str, str]]:
+    """(name, value) of an ENV line, in the `A=b C=d` form or the older `A b` form."""
+    words = arg_words(arguments)
+    if words and "=" in words[0]:
+        for word in words:
+            name, _, value = word.partition("=")
+            yield name, value
+    elif words:
+        yield words[0], " ".join(words[1:])
+
+
+def final_user(text: str) -> Dict[str, Any]:
+    """The user that the last stage of a Dockerfile runs as: its last USER, else the one of the stage it builds on.
+    `source` says where that came from. With no USER in that chain it is the base image's own user, which the file
+    does not say, or root for an image built on `scratch`. The values of ENV and ARG lines are used to resolve a
+    variable in a USER line and are not kept."""
+    global_args: Dict[str, Optional[str]] = {}
+    stages: List[Dict[str, Any]] = []
+    for line, keyword, arguments in dockerfile_instructions(text):
+        if keyword == "FROM":
+            words = [w for w in arguments.split() if not w.startswith("--")]
+            if not words:
+                continue
+            reference = expand_arguments(words[0].strip("\"'"), global_args)[0].lower()
+            base = next((s for s in reversed(stages) if s["name"] == reference), None)
+            stages.append({
+                "name": words[2].lower() if len(words) >= 3 and words[1].upper() == "AS" else None,
+                "scratch": reference == "scratch" if base is None else base["scratch"],
+                # A stage starts with the user and the ENV of the stage it builds on. ARG values don't carry over.
+                "user": dict(base["user"], inherited=True) if base and base["user"] else None,
+                "env": dict(base["env"]) if base else {},
+                "args": {},
+                # The names whose value a --build-arg can replace: each ARG, and each ENV set from one.
+                "replaceable": {n for n in base["replaceable"] if n in base["env"]} if base else set(),
+            })
+        elif keyword == "ARG":
+            for word in arg_words(arguments):
+                name, has_default, default = word.partition("=")
+                if not stages:
+                    global_args[name] = expand_arguments(default, global_args)[0] if has_default else None
+                    continue
+                known = {**stages[-1]["args"], **stages[-1]["env"]}
+                stages[-1]["args"][name] = (
+                    expand_arguments(default, known)[0] if has_default else global_args.get(name))
+                if name not in stages[-1]["env"]:  # an ENV of the same name wins over the ARG
+                    stages[-1]["replaceable"].add(name)
+        elif keyword == "ENV" and stages:
+            known = {**stages[-1]["args"], **stages[-1]["env"]}  # one ENV line sees the values from before it
+            before = set(stages[-1]["replaceable"])
+            for name, written in env_pairs(arguments):
+                stages[-1]["env"][name], used, _ = expand_arguments(written, known)
+                (stages[-1]["replaceable"].add if before & set(used) else stages[-1]["replaceable"].discard)(name)
+        elif keyword == "USER" and stages and arguments:
+            known = {**stages[-1]["args"], **stages[-1]["env"]}
+            reference = arguments.strip().strip("\"'")
+            value, used, resolved = expand_arguments(reference, known)
+            from_arg = bool(stages[-1]["replaceable"] & set(used))
+            known_value = resolved and value and "$" not in value
+            stages[-1]["user"] = {"line": line, "reference": reference, "user": value if known_value else None,
+                                  "resolved_from_arg_default": from_arg and bool(known_value), "inherited": False}
+    if not stages:
+        return {"source": None, "line": None, "reference": None, "user": None, "runs_as_root": None,
+                "resolved_from_arg_default": False}
+    last = stages[-1]
+    if last["user"]:
+        found = last["user"]
+        return {"source": "earlier_stage" if found["inherited"] else "user_instruction", "line": found["line"],
+                "reference": found["reference"], "user": found["user"], "runs_as_root": is_root(found["user"]),
+                "resolved_from_arg_default": found["resolved_from_arg_default"]}
+    return {"source": "scratch" if last["scratch"] else "base_image", "line": None, "reference": None, "user": None,
+            "runs_as_root": True if last["scratch"] else None, "resolved_from_arg_default": False}
+
+
+def summarize_container_users(users: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Which Dockerfiles build an image that runs as root, and for which the file does not say."""
+    complete = all(u["read_status"] == "read" for u in users)
+
+    def paths(answer: Optional[bool]) -> List[str]:
+        return [u["path"] for u in users if u["read_status"] == "read" and u["runs_as_root"] is answer]
+
+    root, unknown = paths(True), paths(None)
+    return {
+        "all_dockerfiles_read": complete,
+        "dockerfiles_count": len(users),
+        "non_root_count": len(paths(False)) if complete else None,
+        "root_count": len(root) if complete else None,
+        "user_not_stated_count": len(unknown) if complete else None,
+        "root": root if complete or root else None,
+        "user_not_stated": unknown if complete or unknown else None,
+        "dockerfiles": users,
+    }
+
+
 def collect_dockerfiles(files: List[Dict[str, Any]], reader: Optional[ContentReader]) -> Dict[str, Any]:
     if reader is None:
-        return {"dockerfiles": None, "external_images": None}
+        return {"dockerfiles": None, "external_images": None, "container_users": None}
     dockerfiles = []
+    users = []
     for item in files:
         name = str(item.get("name"))
         if not DOCKERFILE_NAME.fullmatch(name) or NOT_A_DOCKERFILE.fullmatch(name):
@@ -348,6 +456,7 @@ def collect_dockerfiles(files: List[Dict[str, Any]], reader: Optional[ContentRea
         text, status = reader.read(item)
         parsed = parse_dockerfile(text) if text is not None else {"from": None, "args": None, "copy_from": None}
         dockerfiles.append({"path": item.get("path"), "read_status": status, **parsed})
+        users.append({"path": item.get("path"), "read_status": status, **final_user(text or "")})
     images = [
         {"path": d["path"], "line": r["line"], "instruction": r.get("instruction", "FROM"), "reference": r["reference"],
          "pinned_by_digest": r["pinned_by_digest"]}
@@ -368,6 +477,7 @@ def collect_dockerfiles(files: List[Dict[str, Any]], reader: Optional[ContentRea
             "unknown_count": sum(i["pinned_by_digest"] is None for i in images) if complete else None,
             "not_pinned": not_pinned if complete or not_pinned else None,
         },
+        "container_users": summarize_container_users(users),
     }
 
 
@@ -669,6 +779,7 @@ def get_project_file_summary(
             f"{api_endpoint}/projects/{encoded_project}", headers, max_content_files, deadline
         ) if max_content_files else None
         pinned_inputs = collect_pinned_inputs(all_items, reader)
+        container_users = pinned_inputs.pop("container_users")
 
         total_files = sum(1 for f in all_items if f.get("type") == "blob")
         total_dirs = sum(1 for f in all_items if f.get("type") == "tree")
@@ -693,6 +804,7 @@ def get_project_file_summary(
                 "config_files": [f for f in filtered_files if any(ext in f["name"] for ext in [".yml", ".yaml"])],
             },
             "pinned_inputs": pinned_inputs,
+            "container_users": container_users,
             "api_failures": reader.failures if reader else [],
             "retrieved_at": current_timestamp(),
         }

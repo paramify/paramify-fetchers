@@ -1,0 +1,51 @@
+# GitLab change-management and issue-tracking evidence for one project.
+#
+#   gitlab_issue_records           security defects, required actions, maintenance and
+#                                  other labeled work: due, closed late, approved
+#   gitlab_merge_request_summary   approvals, reviewers, undecided and emergency changes
+#   gitlab_project_summary         pinned build inputs, and the user each container runs as
+#
+# Every label, heading, checkbox and day count below is an example. Replace each with
+# the one the project uses. A label that does not exist fails gitlab_issue_records.
+#
+# Token: a project access token with read_api and the Reporter role, in the env var
+# GITLAB_TOKEN. See fetchers/gitlab/README.md.
+run:
+  output_dir: ./evidence
+
+  fetchers:
+    # Open issues are read whatever their age. Require summary.truncated: false, and
+    # check each label under summary.by_kind.
+    - use: gitlab_issue_records
+      targets:
+        - project_id: group/example-project
+          url: https://gitlab.example.com
+          labels: security-defect,directive,maintenance,unsupported-component
+          approval_label: approved
+          severity_label_prefix: "severity::"
+          days_allowed_by_severity: critical=15,high=30,medium=90
+          section_headings: Work done,Decision
+          secrets:
+            api_token: ${env:GITLAB_TOKEN}
+
+    # state: all also lists rejected and open changes. undecided_after_days makes its own
+    # list of open merge requests, so it works with any state.
+    - use: gitlab_merge_request_summary
+      targets:
+        - project_id: group/example-project
+          url: https://gitlab.example.com
+          state: all
+          days_back: 90
+          max_results: 200
+          emergency_checkbox: Emergency Change
+          emergency_notification_label: notified
+          undecided_after_days: 14
+          secrets:
+            api_token: ${env:GITLAB_TOKEN}
+
+    - use: gitlab_project_summary
+      targets:
+        - project_id: group/example-project
+          url: https://gitlab.example.com
+          secrets:
+            api_token: ${env:GITLAB_TOKEN}

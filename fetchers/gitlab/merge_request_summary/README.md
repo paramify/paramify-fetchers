@@ -23,6 +23,9 @@ Single-target per invocation; runner fans out across multiple projects via `supp
 | `GITLAB_MR_EMERGENCY_JUSTIFICATION_HEADING` | `target_schema.emergency_justification_heading` (optional) |
 | `GITLAB_MR_POST_APPROVAL_LABEL` | `target_schema.post_approval_label` (optional) |
 | `GITLAB_MR_SECTION_MAX_CHARS` | `target_schema.section_max_chars` (default `2000`) |
+| `GITLAB_MR_EMERGENCY_NOTIFICATION_HEADING` | `target_schema.emergency_notification_heading` (optional) |
+| `GITLAB_MR_EMERGENCY_NOTIFICATION_LABEL` | `target_schema.emergency_notification_label` (optional) |
+| `GITLAB_MR_UNDECIDED_AFTER_DAYS` | `target_schema.undecided_after_days` (default `0`, off) |
 | `EVIDENCE_DIR` | runner-set |
 
 ## Change records
@@ -65,6 +68,24 @@ classification_heading: Impact
 impact_analysis_heading: Impact and Security Analysis
 emergency_checkbox: Emergency Change
 ```
+
+`emergency_without_notification` lists the emergency changes where neither `emergency_notification_heading` nor
+`emergency_notification_label` records that the notifications were sent. A label also gives the date
+(`emergency_notification.label.added_at`). A section gives only the text, as it is at collection time.
+
+## Approval routing
+
+- `reviewers`, `assignees`: who was asked to look at each merge request, by username.
+- `approval_rules`: each rule with `approvals_required`, `eligible_approvers` and `approved_by`. `status` is
+  `not_available` on the Free tier. A rule that includes a private group has `contains_hidden_groups: true`, and its
+  members are not all listed.
+- `undecided_changes`: set `undecided_after_days` to list the open merge requests, not drafts, that are older than that
+  and not approved. The main list reads merge requests by `state` and last update, so an open one that nobody touched is
+  not in it; this list has no such limit. `count` is `null` when `evaluation` is `incomplete` or `failed`. The age counts
+  from the day the merge request was created.
+
+GitLab sends its notices by e-mail and to-do items, and has no record of them that this token can read. The evidence
+shows who was asked, not that a message arrived.
 
 The fetcher collects the change records after all other evidence. It obeys `Retry-After` on a 429. It stops reading
 change records 480 seconds after it starts, so that the runner's 600-second limit does not stop it before it writes the

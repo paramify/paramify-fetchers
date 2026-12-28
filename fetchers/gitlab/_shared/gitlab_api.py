@@ -149,6 +149,47 @@ def add_in_place(events: List[Dict[str, Any]], label: str) -> Optional[Dict[str,
     return in_place
 
 
+def approval(
+    events: Optional[List[Dict[str, Any]]], closed_at: Optional[str], label: str, labels_now: List[str]
+) -> Tuple[Dict[str, Any], Optional[str]]:
+    """The approval fields and, when the approval is unknown, the reason. The add and remove events of the approval
+    label are replayed in order. The approval is the add event that was in place at the close, or now for an open
+    ticket. When the label was not in place at the close, approved_before_close is false, and approved_at is the add
+    after the close that is in place now, or null. approved_before_close is null for an open ticket. All are null
+    when no approval label is set or the label events could not be read."""
+    nulls = {"approved_at": None, "approved_by": None, "approved_before_close": None}
+    if not label or events is None:
+        return nulls, None
+    mine = [e for e in events if e["label"] and e["label"].lower() == label.lower()]
+    now = add_in_place(mine, label)
+    if closed_at:
+        closed, dates = parse_datetime(closed_at), [parse_datetime(e["created_at"]) for e in mine]
+        if not closed or None in dates:
+            return nulls, "approval_date_not_read"
+        at_close = add_in_place([e for e, at in zip(mine, dates) if at <= closed], label)
+    else:
+        at_close = None
+    if not at_close and not now and has_label(labels_now, label):
+        # The ticket has the label, but no event adds it (a label renamed since, for example): when it was added, and
+        # by whom, is not known.
+        return nulls, "approval_event_missing"
+    approval_event = at_close or now or {}
+    return {"approved_at": approval_event.get("created_at"), "approved_by": approval_event.get("user"),
+            "approved_before_close": bool(at_close) if closed_at else None}, None
+
+
+def severity(issue: Dict[str, Any], prefix: str) -> Tuple[Optional[str], Optional[str]]:
+    """The severity, lower case, and where it came from: the first label with the prefix, else the severity field."""
+    if prefix:
+        for label in issue.get("labels") or []:
+            if label.lower().startswith(prefix.lower()) and label[len(prefix):].strip():
+                return label[len(prefix):].strip().lower(), "label"
+    field = issue.get("severity")
+    if field and str(field).upper() != "UNKNOWN":
+        return str(field).lower(), "field"
+    return None, None
+
+
 def labels_added(events: List[Dict[str, Any]], labels: List[str]) -> List[Dict[str, Any]]:
     """Each label on the issue now, with its latest add event: when it was added and by whom."""
     latest = {e["label"].lower(): e for e in events if e["action"] == "add" and e["label"]}

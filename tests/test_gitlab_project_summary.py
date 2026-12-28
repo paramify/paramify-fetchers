@@ -422,3 +422,76 @@ def test_zero_files_turns_contents_off(run):
 def test_unusable_setting_is_bad_config(run, tmp_path):
     code, evidence, fake = run({}, env={"GITLAB_MAX_CONTENT_FILES": "many"})
     assert code == 1 and evidence is None and fake.calls == [] and status_file(tmp_path)["code"] == "bad_config"
+
+
+@pytest.mark.parametrize("text, source, user, root", [
+    ("FROM a\nUSER app", "user_instruction", "app", False),
+    ("FROM a\nUSER root\nRUN x\nUSER 1000:1000", "user_instruction", "1000:1000", False),  # the last one counts
+    ("FROM a\nUSER app\nUSER root", "user_instruction", "root", True),
+    ("FROM a\nUSER 0:1000", "user_instruction", "0:1000", True),
+    ("FROM a\nUSER ROOT", "user_instruction", "ROOT", True),
+    ('FROM a\nUSER "app"', "user_instruction", "app", False),
+    ("FROM a\nuser app", "user_instruction", "app", False),
+    ("FROM a", "base_image", None, None),  # the file does not say
+    ("FROM scratch", "scratch", None, True),
+    # Only the last stage is the image. A USER in a stage it does not build on says nothing about it.
+    ("FROM a AS build\nUSER app\nFROM b\nCOPY --from=build /x /x", "base_image", None, None),
+    ("FROM a AS base\nUSER app\nFROM base", "earlier_stage", "app", False),
+    ("FROM a AS base\nUSER app\nFROM Base AS mid\nFROM mid\nUSER 0", "user_instruction", "0", True),
+    ("FROM scratch AS base\nFROM base", "scratch", None, True),
+    ("ARG B=base\nFROM a AS base\nUSER app\nFROM $B", "earlier_stage", "app", False),
+    # Variables: an ENV or an ARG default is known, an ARG with no default is not.
+    ("FROM a\nENV APP_UID=1654\nUSER $APP_UID", "user_instruction", "1654", False),
+    ("FROM a\nENV U root\nUSER ${U}", "user_instruction", "root", True),
+    ("FROM a\nARG U=app\nUSER $U", "user_instruction", "app", False),
+    ("FROM a\nARG U\nUSER $U", "user_instruction", None, None),
+    ("FROM a\nUSER ${U:-app}", "user_instruction", "app", False),
+    ("FROM a\nUSER $FROM_THE_BASE_IMAGE", "user_instruction", None, None),
+    ("ARG U=app\nFROM a\nUSER $U", "user_instruction", None, None),  # a global ARG is not visible in a stage
+    ("ARG U=app\nFROM a\nARG U\nUSER $U", "user_instruction", "app", False),  # until the stage declares it
+    ("FROM a AS base\nENV U=app\nFROM base\nUSER $U", "user_instruction", "app", False),
+    ("FROM a AS base\nARG U=app\nFROM base\nUSER $U", "user_instruction", None, None),
+    ("FROM a\nRUN cat <<EOF\nUSER root\nEOF\nUSER app", "user_instruction", "app", False),
+    ("FROM a\n# USER root\nONBUILD USER root", "base_image", None, None),
+])
+def test_the_user_of_the_last_stage(text, source, user, root):
+    found = ps.final_user(text)
+    assert (found["source"], found["user"], found["runs_as_root"]) == (source, user, root)
+
+
+def test_a_user_from_an_arg_default_is_marked():
+    assert ps.final_user("FROM a\nARG U=app\nUSER $U")["resolved_from_arg_default"] is True
+    assert ps.final_user("FROM a\nARG U=x\nENV U=app\nUSER $U")["resolved_from_arg_default"] is False  # ENV wins
+    assert ps.final_user("FROM a\nARG U=app\nENV RUN_AS=$U\nUSER $RUN_AS")["resolved_from_arg_default"] is True
+    assert ps.final_user("FROM a AS b\nARG U=app\nENV R=$U\nFROM b\nUSER $R")["resolved_from_arg_default"] is True
+
+
+def test_container_users_name_the_images_that_run_as_root(run):
+    files = {"api/Dockerfile": f"FROM a\nENV TOKEN={SECRET}\nUSER app", "web/Dockerfile": "FROM b\nUSER root",
+             "job/Dockerfile": "FROM c"}
+    code, evidence, fake = run(files)
+    users = evidence["container_users"]
+    assert code == 0 and SECRET not in json.dumps(evidence)
+    assert users.pop("dockerfiles")[0] == {
+        "path": "api/Dockerfile", "read_status": "read", "source": "user_instruction", "line": 3, "reference": "app",
+        "user": "app", "runs_as_root": False, "resolved_from_arg_default": False}
+    assert users == {
+        "all_dockerfiles_read": True, "dockerfiles_count": 3, "non_root_count": 1, "root_count": 1,
+        "user_not_stated_count": 1, "root": ["web/Dockerfile"], "user_not_stated": ["job/Dockerfile"]}
+    assert "container_users" not in evidence["pinned_inputs"]
+    assert len(fake.calls) == 1 + 3  # no file is read twice
+
+
+def test_an_unread_dockerfile_leaves_the_user_counts_unknown(run):
+    code, evidence, _ = run({"a/Dockerfile": "FROM a\nUSER root", "b/Dockerfile": "FROM b\nUSER app"},
+                            {"b/Dockerfile": (403, {"message": "403 Forbidden"})})
+    users = evidence["container_users"]
+    assert code == 1 and users["all_dockerfiles_read"] is False
+    assert (users["root_count"], users["non_root_count"], users["user_not_stated_count"]) == (None, None, None)
+    assert users["root"] == ["a/Dockerfile"] and users["user_not_stated"] is None
+    assert users["dockerfiles"][1]["runs_as_root"] is None
+
+
+def test_container_users_without_file_contents_are_null(run):
+    _, evidence, _ = run({"Dockerfile": "FROM a"}, env={"GITLAB_MAX_CONTENT_FILES": "0"})
+    assert evidence["container_users"] is None
