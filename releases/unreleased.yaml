@@ -63,3 +63,7 @@ highlights:
     detail: Verification, DKIM and custom MAIL FROM per identity, plus account sending and suppression settings
     try: paramify describe aws_ses_email_identities
     fetchers: [aws_ses_email_identities]
+  - tag: breaking
+    title: datadog_log_archives also reads custom log destinations
+    fix: Give an account with a custom role logs_read_config or logs_read_data
+    fetchers: [datadog_log_archives]
