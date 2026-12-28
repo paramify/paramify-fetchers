@@ -61,6 +61,11 @@ Three options, in order of preference:
    PARAMIFY_SECRETS_ID=paramify/fetchers/beta
    AWS_REGION=us-east-1
    ```
+   Each key must be a plain variable name (letters, digits and `_`), and each
+   value a string, number, boolean or null. The container stops at startup if a
+   key isn't one, or if it changes how programs run (`PATH`, `LD_*`, `BASH_ENV`,
+   `PYTHONPATH` and the like); set those on the container instead.
+
    The role needs `secretsmanager:GetSecretValue` on that secret. (The same role
    also serves as the AWS *fetchers'* identity — they don't use SM, they use the
    role directly via `auth.passthrough_env`.)
@@ -73,7 +78,8 @@ Three options, in order of preference:
 
 > Caveats for the long-running `scheduler`: SM is read once at container start, so
 > rotated secrets need a restart; and on the Debian image the cron env-snapshot
-> writes secrets to a file inside the container (`/tmp`). Both are reasons to
+> writes secrets to a file inside the container (in `/tmp`, readable only by the
+> container's user). Both are reasons to
 > prefer option 2 for production. The Wolfi image writes no snapshot (see
 > [Two images](#two-images-debian-and-wolfi)).
 
@@ -94,10 +100,15 @@ the project's virtualenv.
 
 Without that line, the image uses the stamp that `install.sh` or `paramify update`
 last stored in your clone, if the code hasn't changed since. If there is no stamp or
-the code has changed, the image still works, the build prints a warning, and each run
-says `code stamp unknown` and why. Rebuild after each pull or commit, so the stamp
-matches the code. Don't put `PARAMIFY_CODE_STAMP` in `deploy/.env`: compose would use
-it for every build and every run, and it would go stale.
+the code has changed, the image still works, and each run says `code stamp unknown`
+and why. The build logs a warning too, but the default terminal view hides it; CI logs
+and `--progress=plain` show it, unless the step is cached. Rebuild after each pull or commit, so the image runs
+your code (and says so). Don't put `PARAMIFY_CODE_STAMP` in `deploy/.env`: compose
+would use it for every build and every run, and it would go stale.
+
+PowerShell can't run the two-line command above; use WSL or Git Bash. A plain
+`docker compose … build` still works in PowerShell: the image uses the stored stamp
+described above, or an unknown one.
 
 First build pulls `aws-cli`, `kubectl`, and (by default) `checkov`, so it takes a
 few minutes. For a faster local image without the checkov scanners:
@@ -290,10 +301,11 @@ You don't SSH in — use Docker:
 | `Cannot connect to the Docker daemon` | Start Docker Desktop |
 | `[entrypoint] ERROR: cannot read secret …` | AWS creds expired → re-run the `aws configure export-credentials` line; or wrong `AWS_REGION` |
 | `AccessDenied … GetSecretValue` | Your identity lacks `secretsmanager:GetSecretValue` on that secret |
-| `secret … must be a flat JSON object` | The secret isn't `{"VAR":"value", …}` — fix its shape |
+| `secret … must be a flat JSON object` | The secret isn't `{"VAR":"value", …}` — fix its shape. Lists and nested objects are not accepted as values |
+| `… is not a valid variable name` / `… changes how programs run` | A key in the secret can't be used as an environment variable. Rename or remove the key that the message names |
 | Fetcher exits with "missing secret" | A `${env:VAR}` in the manifest has no matching key in the secret — align the names |
 | Evidence not on host | Run from the repo root so `./evidence` maps correctly |
-| `code stamp unknown: …` | The image was built without a stamp, or with one made for other code; the note says which. Rebuild with the command in [2. Build](#2-build) |
+| `code stamp unknown: …` | The image was built without a stamp, with one made for other code, or on a host that couldn't stamp, or your clone has no stamp; the note says which. To see why, run `python3 -I framework/code_stamp.py` on the host. If it reports no stamp file, the folder isn't a git clone (for example a downloaded zip), so clone the repo and build from the clone. Then rebuild with the command in [2. Build](#2-build) |
 | `unzip` / `bad CRC` during image build (aws-cli step) | Corrupted download of the ~50MB AWS CLI zip — common on fresh Docker Desktop installs. Retry the build; if it persists, `docker builder prune -f` then rebuild. The Dockerfile retries and tests the zip before installing. |
 
 ## Running this in production

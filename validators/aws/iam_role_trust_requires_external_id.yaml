@@ -5,12 +5,14 @@ role: configuration
 statement: >-
   The role's trust policy conditions assumption on an sts:ExternalId, the agreed secret that
   stops a third party being confused into assuming the role on another tenant's behalf.
-  Asserts an ExternalId condition is present; it does NOT assert the value is strong, secret,
-  unique per tenant, or that every statement in the policy carries one. Written for third-party
-  integration roles: a role assumed only by internal workloads legitimately has no ExternalId,
-  and would correctly fail this. Correctly fails when the condition is dropped.
+  Asserts an ExternalId condition key is present in the trust policy itself, so the same text in a
+  tag, the description or a permission policy does not count; it does NOT assert the value is
+  strong, secret, unique per tenant, or that every statement in the policy carries one. Written
+  for third-party integration roles: a role assumed only by internal workloads legitimately has
+  no ExternalId, and would correctly fail this. Correctly fails when the condition is dropped.
 
-regex: '"sts:ExternalId"'
+# Stops at the first PolicyDocument, where the role's own permission policies begin.
+regex: '"TrustPolicy":(?:(?!"(?:TrustPolicy|PolicyDocument)":).)*?"sts:ExternalId":'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

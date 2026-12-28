@@ -1,6 +1,6 @@
 """Splunk fetchers, driven without a Splunk deployment.
 
-Shape tests hold every fetcher to the category's pattern (fetchers/splunk/README.md,
+Shape tests hold every fetcher to the category's pattern (docs/splunk_fetchers_guide.md,
 "Adding a fetcher"). Pure-logic tests pin the rules that decide a verdict. The run
 tests drive each fetcher through the shared run() against FakeSplunk, a stand-in
 for requests.Session serving one small, consistent deployment, and check the ways
