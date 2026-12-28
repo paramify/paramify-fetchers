@@ -27,9 +27,9 @@ schemas and the `paramify` CLI — not the internal code.
   integrations, and each log source with its indexed log count and the last hour it sent a log (`EVD-DD-LOG-SOURCES`).
   `lookback_days` (7) sets the window, `quiet_hours` (24) says when a source counts as quiet, and `expected_sources`
   names the sources to report as missing. An organization with no logs passes with `no_logs_in_window` and a message
-  that the evidence shows no log coverage. A count that timed out or whose pages overlap fails
-  the run and reads null. Needs `integrations_read` on top of the Datadog Read Only role. Maps to KSI-MLA-LET and
-  KSI-MLA-OSM.
+  that the evidence shows no log coverage. A count that timed out or whose pages overlap fails the run and reads null.
+  The counts by hour are a second request: if only that one fails, the run fails, the totals stay and the last-log
+  figures are null. Needs `integrations_read` on top of the Datadog Read Only role. Maps to KSI-MLA-LET and KSI-MLA-OSM.
 - **`datadog_sensitive_data_scanner` 0.1.0: is sensitive data scanned, and what happens to a match?** Every Sensitive
   Data Scanner group and rule for logs, APM, RUM and events (`EVD-DD-SENSITIVE-DATA-SCANNER`): on or off, the products it
   scans, any sampling, and whether a match is redacted, partially redacted, hashed, masked (so it can be shown again)

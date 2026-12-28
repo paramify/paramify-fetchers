@@ -337,7 +337,8 @@ indexes the figures count.
 - It counts what the indexes hold in the Standard Tier. Logs that an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted. An index that keeps logs for less than the window is named in `indexes_not_fully_counted`.
 - An organization that doesn't use Log Management is a normal answer: the run succeeds with `log_management_state: no_logs_in_window`, and the message says that the evidence shows no log coverage.
 - Datadog leaves out logs that a [restriction query](https://docs.datadoghq.com/logs/guide/logs-rbac-permissions/) hides from the service account, without saying so. Give the account unrestricted read access to logs, or the counts are too low.
-- A query that timed out, came back with a warning, or listed 1,000 sources (the most Datadog pages) is a failed read: the counts are `null` and the run exits 1. So is one whose pages repeat a source. If the hourly counts don't add up to the total or are not an hour apart, the totals stand, the last-log and quiet figures are `null`, and the run succeeds.
+- A query that timed out, came back with a warning, or listed 1,000 sources (the most Datadog pages) is a failed read: the counts are `null` and the run exits 1. So is one whose pages repeat a source.
+- The totals and the hourly counts are two requests, because Datadog refuses both in one. If only the hourly read fails, the totals stand, the last-log and quiet figures are `null`, and the run exits 1. If it works but a source's hourly counts are missing, fall short of its total or can't be shown to be an hour apart, those figures are `null` and the run succeeds. Logs that arrive between the two requests can put the hourly counts above the total; that is normal.
 - An integration that is `able_to_collect_logs` is one that Datadog's catalog labels that way. It doesn't show that log collection is on: look for the source in the log sources.
 
 ## Shared code
