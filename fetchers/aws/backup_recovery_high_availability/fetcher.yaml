@@ -1,6 +1,6 @@
 name: aws_backup_recovery_high_availability
 version: 0.3.0
-description: Lists EBS snapshots (owner=self), DLM lifecycle policies, and AWS Backup plans with their selections, vaults with their lock settings, and the backup jobs of the last 30 days.
+description: Lists EBS snapshots (owner=self), DLM lifecycle policies, and AWS Backup plans with their rules and coverage, vaults with lock settings, and backup jobs of the last 30 days.
 category: aws
 
 supports_targets: true
@@ -38,16 +38,17 @@ evidence_set:
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/backup_recovery_high_availability/fetcher.sh
 
-    Access: sts:GetCallerIdentity, ec2:DescribeSnapshots, dlm:GetLifecyclePolicies, backup:ListBackupPlans, backup:ListBackupSelections, backup:ListBackupVaults, backup:DescribeBackupVault and backup:ListBackupJobs.
+    Access: sts:GetCallerIdentity, ec2:DescribeSnapshots, dlm:GetLifecyclePolicies, backup:ListBackupPlans, backup:GetBackupPlan, backup:ListBackupSelections, backup:GetBackupSelection, backup:ListBackupVaults and backup:ListBackupJobs.
 
     Commands Executed:
     - aws sts get-caller-identity — record the account
     - aws ec2 describe-snapshots --owner-ids self — the EBS snapshots this account owns
     - aws dlm get-lifecycle-policies — the DLM lifecycle policies
     - aws backup list-backup-plans — list the backup plans
-    - aws backup list-backup-selections (per plan) — the resource selections of the plan
-    - aws backup list-backup-vaults — list the vaults
-    - aws backup describe-backup-vault (per vault) — the vault's encryption key, recovery point count and lock settings
+    - aws backup get-backup-plan (per plan) — the plan's rules: schedule, retention, target vault and copy actions
+    - aws backup list-backup-selections (per plan) — list the plan's resource selections
+    - aws backup get-backup-selection (per selection) — what the selection covers: resources, excluded resources, tags and conditions
+    - aws backup list-backup-vaults — the vaults, with encryption key, recovery point count and lock settings
     - aws backup list-backup-jobs — the backup jobs of the last 30 days, in every state
 
-    Output: aws_backup_recovery_high_availability_<profile>_<region>.json — results has one record per item, told apart by Type: EBS_Snapshot (SnapshotInfo), DLM_Policy (PolicyInfo), Backup_Plan (PlanInfo, with Selections: null if the selections could not be listed), Backup_Vault (VaultInfo; Described is false if describe-backup-vault failed, and VaultInfo then has the list entry only) and Backup_Job (JobInfo). AWS Backup lists backup jobs of the last 30 days only. Any failed call fails the run.
+    Output: aws_backup_recovery_high_availability_<profile>_<region>.json — results has one record per item, told apart by Type: EBS_Snapshot (SnapshotInfo), DLM_Policy (PolicyInfo), Backup_Plan (PlanInfo, with Rules and Selections; Rules is null if get-backup-plan failed, Selections is null if list-backup-selections failed, and a selection's Resources, NotResources, ListOfTags and Conditions are null if get-backup-selection failed), Backup_Vault (VaultInfo) and Backup_Job (JobInfo). AWS Backup lists backup jobs of the last 30 days only. Any failed call fails the run, and metadata.partial_failure is true with one metadata.api_failures entry (operation, type, message) per failed call.

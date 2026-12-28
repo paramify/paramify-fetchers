@@ -13,11 +13,11 @@ schemas and the `paramify` CLI — not the internal code.
 ### Added
 
 - **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
-  DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with the plan's resource selections
-  (`list-backup-plans`, `list-backup-selections`), a `Backup_Vault` record for each vault with its lock settings
-  (`list-backup-vaults`, `describe-backup-vault`), and a `Backup_Job` record for each backup job AWS Backup still lists
-  (the last 30 days, every state). The run needs `backup:ListBackupPlans`, `backup:ListBackupSelections`,
-  `backup:ListBackupVaults`, `backup:DescribeBackupVault` and `backup:ListBackupJobs`, and fails without them.
+  DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
+  target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`
+  record for each vault with its lock settings, and a `Backup_Job` record for each backup job AWS Backup still lists
+  (the last 30 days, every state). A failed call sets `metadata.partial_failure` and adds an entry to
+  `metadata.api_failures`. The new permissions are listed under Changed.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
@@ -186,6 +186,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
+  `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
+  `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
+  fails the run without them.
 - **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
   targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
   `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file
