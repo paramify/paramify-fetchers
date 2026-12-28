@@ -1,0 +1,104 @@
+name: gcp_org_policy_constraints
+version: 0.1.0
+status: beta
+description: >-
+  Shows the organization policy in force on a project after inheritance for a
+  watch list of security constraints, including allowed resource locations and
+  storage public access prevention.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_org_policy_constraints.json
+  aggregation: per_target
+
+config_schema:
+  extra_constraints:
+    type: string
+    required: false
+    env: GCP_ORG_POLICY_EXTRA_CONSTRAINTS
+    description: >
+      More organization policy constraints to read the effective policy for, on
+      top of the built-in watch list: a comma-separated list of constraint ids,
+      with or without the constraints/ prefix, such as
+      gcp.restrictServiceUsage,custom.requireLabels. One that does not exist is
+      listed under watched_constraints_not_available and does not fail the run.
+      Empty: only the built-in list.
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-CNA-EIS      # organization policy denies a configuration outside the intended state
+  - KSI-SVC-ACM      # which configuration guardrails are in force, read on every run
+
+evidence_set:
+  reference_id: EVD-GCP-ORG-POLICY-CONSTRAINTS
+  name: Organization Policy Constraints
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/org_policy_constraints/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the list calls, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The orgpolicy.constraints.list, orgpolicy.policies.list and orgpolicy.policy.get permissions on the project, which the Organization Policy Viewer role (roles/orgpolicy.policyViewer) holds.
+
+    Commands Executed:
+    - orgpolicy projects.constraints.list — the constraints the project offers, with the type and default of each and the constraint Google pairs it with
+    - orgpolicy projects.policies.list — every policy set on the project itself
+    - orgpolicy projects.policies.getEffectivePolicy (per watched constraint) — the policy in force on the project after inheritance from its folders and organization, with tag conditions evaluated for the project itself
+
+    Output: gcp_org_policy_constraints_<project>.json — each watched constraint with its type, its default, whether a policy for it is set on the project, whether its effective policy was read (effective_status), and the rules, allowed values, denied values and verdict of that effective policy, plus every policy set on the project with its rules, tag conditions and dry-run rules; an effective policy is the project's own, so a rule set above the project for tagged resources only can still exempt a tagged resource inside it.
+
+    Summary fields:
+
+    Could the organization policy be read?
+    - org_policy_api_readable — True if the project's constraint list was read; false if the Organization Policy API is not enabled (the call is then listed under metadata.skipped_calls) or the call failed
+    - watched_constraints — Number of constraints on the watch list: the built-in list, any extra_constraints, and each constraint that the project's constraint list pairs with one of those as its equivalent
+    - watched_constraints_read — Number of watched constraints whose effective policy was read
+    - watched_constraints_not_available — List of watched constraints the project does not have: a built-in or paired constraint missing from the project's constraint list, such as one Google has withdrawn, which is then not asked for, or an extra constraint that the API answers does not exist (that call is listed under metadata.skipped_calls)
+    - watched_constraints_unreadable — List of watched constraints in the project's constraint list whose effective policy could not be read: the call failed, or answered that there is no such policy
+
+    Are resource locations restricted?
+    - resource_locations_restricted — True if the effective policy for constraints/gcp.resourceLocations lets through only listed values, meaning it has allowed values or denies all values, or if the equivalent constraint paired with it is enforced; false if it allows all values, which is also what a constraint with no policy returns, or only denies listed values; null if it could not be read or its rules contradict each other
+    - resource_locations_allowed_values — List of the values the effective policy for constraints/gcp.resourceLocations allows, such as in:us-locations; empty when it names none; null if it could not be read
+    - resource_locations_denied_values — List of the values the effective policy for constraints/gcp.resourceLocations denies; empty when it names none; null if it could not be read
+
+    Is storage public access prevention enforced?
+    - storage_public_access_prevention_enforced — True if the effective policy for constraints/storage.publicAccessPrevention, or for the equivalent constraint paired with it, has a rule that sets enforce to true; false if no rule does; null if it could not be read or its rules contradict each other
+
+    Which other watched constraints are in force?
+    - enforced_constraints — List of watched boolean constraints whose effective policy enforces them: a rule sets enforce to true and no rule sets it to false
+    - unenforced_constraints — List of watched boolean constraints whose effective policy was read and has no rule that sets enforce to true
+    - restricted_list_constraints — List of watched list constraints whose effective policy lets through only listed values: it has allowed values or denies all values
+    - unrestricted_list_constraints — List of watched list constraints whose effective policy allows all values or only denies listed values
+
+    Which policies are set on the project itself?
+    - project_policies_readable — True if the policies set on the project were listed; false if the call failed or the Organization Policy API is not enabled
+    - total_project_policies — Number of policies set on the project itself, for any constraint; null if they could not be listed
+    - project_policy_constraints — List of the constraints that have a policy set on the project; null if they could not be listed
+    - project_policies_dry_run_only — Number of policies set on the project that hold only a dry-run spec, which audits and denies nothing; null if they could not be listed
+    - project_policies_with_conditions — Number of policies set on the project with a rule that applies only where a tag condition matches; null if they could not be listed
+    - project_policies_on_custom_constraints — Number of policies set on the project for a custom constraint, whose id starts with custom.; null if they could not be listed
