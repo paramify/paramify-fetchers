@@ -64,6 +64,7 @@ secrets:
 
 ksis:
   - KSI-MLA-LET   # which event types were recorded in the window
+  - KSI-MLA-OSM   # whether anyone changed Audit Trail's own settings
 
 evidence_set:
   reference_id: EVD-DD-AUDIT-TRAIL

@@ -45,7 +45,8 @@ schemas and the `paramify` CLI — not the internal code.
   token limits, each with Datadog's own description. It also lists every organization setting, the IP allowlist, domain
   allowlist and SAML flags, and those changed in the last `changes_days`. Three of its reads need `org_management`,
   which can also change settings: a refused read fails the run, and `read_org_management: false` skips them. That run
-  passes, says what it left out and why, and keeps every other figure. Maps to KSI-CNA-IBP.
+  passes, says what it left out and why, and keeps every other figure. Maps to KSI-CNA-IBP, KSI-MLA-LET, KSI-SVC-ACM
+  and KSI-SVC-SIN.
 - **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for
   each API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active,
   disabled or gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back
@@ -53,7 +54,8 @@ schemas and the `paramify` CLI — not the internal code.
   only, never the one that returns a key's value, and copies named fields, so no value or last four characters reach
   the evidence. Age and unused limits come from `max_key_age_days` (90) and `key_unused_days` (30). A last use older
   than Datadog shows is counted as unknown, not unused. `approved_keys` lists the names or ids your policy allows, and
-  the evidence then names every key that is not on it; without it, keys are listed and not judged. Maps to KSI-IAM-SNU and KSI-SVC-ASM.
+  the evidence then names every key that is not on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP,
+  KSI-IAM-SNU and KSI-SVC-ASM.
 - **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
   role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
   is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
@@ -66,7 +68,17 @@ schemas and the `paramify` CLI — not the internal code.
   documents a 7-day retention with Audit Trail disabled, so only an older event (`event_older_than_7_days_at`) shows
   that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
   Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or partial, gives null counts and
-  fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET.
+  fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
+  organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
+  monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
+  and the ones on changed settings, pipelines, exclusion filters, archives being written to and monitors also fail when
+  there are none to check.
+  Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
+  [Datadog README](fetchers/datadog/README.md#validators) lists them by fetcher.
+- **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
+  and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
+  regex, statement and rules are unchanged.
 - **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
   unresolved and in-progress threats and cloud-detection alerts, and records the age of each. The new `summary` counts
   those awaiting review within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those
@@ -247,13 +259,14 @@ schemas and the `paramify` CLI — not the internal code.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
   their type, whether they run (the processor and every pipeline around it are on), and whether they remove an attribute
   or write fixed text to one. The summary counts and lists both kinds. Parsing rules, sample logs and lookup tables are
-  not copied. A processor that can't be read now fails the run as partial, with the pipelines kept. Every field from
-  0.3.0 is unchanged.
+  not copied. A processor that can't be read now fails the run as partial, with the pipelines kept. It now maps to
+  KSI-SVC-SIN as well. Every field from 0.3.0 is unchanged.
 - **`datadog_log_indexes` 0.4.0: exclusion filters.** Each index lists its exclusion filters with their query, sample
   rate and whether they are on. The summary counts them and names the indexes with a filter that matches and drops every
   log. A figure is null if an index comes back without its filters, or a filter without the switch or rate it needs. A
   filter that can't be read now fails the run as partial, with the indexes kept. Every field from 0.3.0 is unchanged; the
-  evidence set's text now says that `daily_limit_gb` holds log events divided by one billion, not gigabytes.
+  evidence set's text now says that `daily_limit_gb` holds log events divided by one billion, not gigabytes. It now maps
+  to KSI-MLA-OSM as well, for how long audit logs are kept.
 - **`datadog_monitors_list` 0.3.0: which monitors can't alert anyone.** Each monitor adds its draft status, whether an
   active downtime mutes it and until when, where its first alert goes (its message, a notification rule or nobody),
   priority, and created and modified dates. A monitor that names someone only for a re-notification is `escalation_only`,

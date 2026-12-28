@@ -66,6 +66,9 @@ secrets:
 
 ksis:
   - KSI-CNA-IBP   # settings compared with Datadog's own guidance
+  - KSI-MLA-LET   # whether Audit Trail is turned on
+  - KSI-SVC-ACM   # which settings changed in the window
+  - KSI-SVC-SIN   # whether dashboards can be shared in public
 
 evidence_set:
   reference_id: EVD-DD-ORG-SECURITY-SETTINGS

@@ -1,0 +1,27 @@
+key: datadog_log_indexes_audit_retention_90_days
+name: "Datadog: Audit Log Indexes Keep Logs 90 Days"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No audit log index keeps logs in Datadog's Standard Tier for less than 90 days
+  (audit_indexes_below_90_days is 0). The 90 days are the evidence's own figure; the period to
+  meet is the organization's to set. The audit_indexes setting names the audit indexes, and Datadog
+  has each one it names (audit_indexes_not_found is empty); without the setting, every index
+  counts. An index that gives no Standard Tier retention, such as one held only in Flex Logs, is
+  not counted, and neither is longer retention in an archive. Fails when an audit index is below 90
+  days, none gives a retention, or the setting names an index Datadog doesn't have. Supports
+  KSI-MLA-OSM. Does not check whether the collection run succeeded.
+
+regex: '"audit_indexes_below_90_days":\s*(?<audit_indexes_below_90_days>\d+)[\s\S]*?"audit_indexes_not_found":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # audit_indexes_below_90_days
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-LOG-INDEXES
