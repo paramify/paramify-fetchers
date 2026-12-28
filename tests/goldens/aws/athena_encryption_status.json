@@ -1,0 +1,553 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "primary",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": true,
+      "encryption_option": "SSE_S3",
+      "encrypted": true
+     },
+     {
+      "name": "sse-kms",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "SSE_KMS",
+      "encrypted": true
+     },
+     {
+      "name": "cse",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "CSE_KMS",
+      "encrypted": true
+     },
+     {
+      "name": "plain",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": true,
+      "encryption_option": "",
+      "encrypted": false
+     },
+     {
+      "name": "s3-only",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "",
+      "encrypted": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "cse"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "plain"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "primary"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "s3-only"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "sse-kms"
+    }
+   ],
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "bare",
+      "state": "UNKNOWN",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "",
+      "encrypted": false
+     },
+     {
+      "name": "off",
+      "state": "DISABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "",
+      "encrypted": false
+     },
+     {
+      "name": "other",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "NEW_OPTION",
+      "encrypted": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "bare"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "off"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "other"
+    }
+   ],
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_details": {
+  "exit": 0,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "b",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "SSE_S3",
+      "encrypted": true
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "a"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "b"
+    }
+   ],
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "lone_group_named_none": {
+  "exit": 0,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "group_named_none": {
+  "exit": 0,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "None",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "SSE_S3",
+      "encrypted": true
+     },
+     {
+      "name": "b",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "",
+      "encrypted": false
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "None"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "b"
+    }
+   ],
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws athena list-work-groups (list) failed"
+  },
+  "requests": [
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "only_the_first_page_is_read": {
+  "exit": 0,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "a",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "SSE_S3",
+      "encrypted": true
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "a"
+    }
+   ],
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_group_denied": {
+  "exit": 1,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "a",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "SSE_S3",
+      "encrypted": true
+     },
+     {
+      "name": "c",
+      "state": "ENABLED",
+      "enforce_workgroup_configuration": false,
+      "encryption_option": "SSE_KMS",
+      "encrypted": true
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws athena get-work-group (b) failed"
+  },
+  "requests": [
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "a"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "b"
+    }
+   ],
+   [
+    "athena",
+    "get_work_group",
+    "us-gov-west-1",
+    {
+     "WorkGroup": "c"
+    }
+   ],
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_athena_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws athena list-work-groups (list) failed"
+  },
+  "requests": [
+   [
+    "athena",
+    "list_work_groups",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

@@ -1,0 +1,389 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_client_vpn_tls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [],
+     "summary": {
+      "total_endpoints": 0,
+      "certificate_auth_endpoints": 0,
+      "saml_auth_endpoints": 0,
+      "ad_auth_endpoints": 0,
+      "connection_logging_enabled": 0,
+      "split_tunnel_enabled": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_client_vpn_tls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [
+      {
+       "ClientVpnEndpointId": "cvpn-1",
+       "Description": "Admin",
+       "Status": {
+        "Code": "available"
+       },
+       "ServerCertificateArn": "arn:aws:acm:server",
+       "AuthenticationOptions": [
+        {
+         "Type": "certificate-authentication",
+         "MutualAuthentication": {
+          "ClientRootCertificateChain": "arn:aws:acm:example"
+         }
+        },
+        {
+         "Type": "federated-authentication",
+         "FederatedAuthentication": {
+          "SamlProviderArn": "arn:aws:iam::111122223333:saml-provider/idp"
+         }
+        }
+       ],
+       "ConnectionLogOptions": {
+        "Enabled": true,
+        "CloudwatchLogGroup": "vpn"
+       },
+       "SplitTunnel": true,
+       "TransportProtocol": "udp",
+       "VpnProtocol": "openvpn",
+       "DnsName": "*.cvpn-1.example.com",
+       "CreationTime": "2026-01-01T00:00:00"
+      },
+      {
+       "ClientVpnEndpointId": "cvpn-2",
+       "Description": "",
+       "Status": null,
+       "ServerCertificateArn": null,
+       "AuthenticationOptions": [
+        {
+         "Type": "directory-service-authentication",
+         "ActiveDirectory": {
+          "DirectoryId": "d-1"
+         }
+        }
+       ],
+       "ConnectionLogOptions": {
+        "Enabled": false
+       },
+       "SplitTunnel": false,
+       "TransportProtocol": null,
+       "VpnProtocol": null,
+       "DnsName": null,
+       "CreationTime": null
+      },
+      {
+       "ClientVpnEndpointId": "cvpn-3",
+       "Description": "Admin",
+       "Status": {
+        "Code": "available"
+       },
+       "ServerCertificateArn": "arn:aws:acm:server",
+       "AuthenticationOptions": [
+        {
+         "Type": "certificate-authentication",
+         "MutualAuthentication": {
+          "ClientRootCertificateChain": "arn:aws:acm:example"
+         }
+        }
+       ],
+       "ConnectionLogOptions": {
+        "Enabled": true,
+        "CloudwatchLogGroup": "vpn"
+       },
+       "SplitTunnel": true,
+       "TransportProtocol": "udp",
+       "VpnProtocol": "openvpn",
+       "DnsName": "*.cvpn-1.example.com",
+       "CreationTime": "2026-01-01T00:00:00"
+      },
+      {
+       "ClientVpnEndpointId": "cvpn-4",
+       "Description": null,
+       "Status": null,
+       "ServerCertificateArn": null,
+       "AuthenticationOptions": [],
+       "ConnectionLogOptions": null,
+       "SplitTunnel": null,
+       "TransportProtocol": null,
+       "VpnProtocol": null,
+       "DnsName": null,
+       "CreationTime": null
+      },
+      {
+       "ClientVpnEndpointId": null,
+       "Description": null,
+       "Status": null,
+       "ServerCertificateArn": null,
+       "AuthenticationOptions": null,
+       "ConnectionLogOptions": null,
+       "SplitTunnel": null,
+       "TransportProtocol": null,
+       "VpnProtocol": null,
+       "DnsName": null,
+       "CreationTime": null
+      }
+     ],
+     "summary": {
+      "total_endpoints": 5,
+      "certificate_auth_endpoints": 2,
+      "saml_auth_endpoints": 1,
+      "ad_auth_endpoints": 1,
+      "connection_logging_enabled": 2,
+      "split_tunnel_enabled": 2
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_type_twice": {
+  "exit": 0,
+  "files": {
+   "aws_client_vpn_tls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [
+      {
+       "ClientVpnEndpointId": "cvpn-1",
+       "Description": null,
+       "Status": null,
+       "ServerCertificateArn": null,
+       "AuthenticationOptions": [
+        {
+         "Type": "federated-authentication",
+         "FederatedAuthentication": {
+          "SamlProviderArn": "arn:aws:iam::111122223333:saml-provider/idp"
+         }
+        },
+        {
+         "Type": "federated-authentication",
+         "FederatedAuthentication": {
+          "SamlProviderArn": "arn:aws:iam::111122223333:saml-provider/idp"
+         }
+        }
+       ],
+       "ConnectionLogOptions": null,
+       "SplitTunnel": null,
+       "TransportProtocol": null,
+       "VpnProtocol": null,
+       "DnsName": null,
+       "CreationTime": null
+      }
+     ],
+     "summary": {
+      "total_endpoints": 1,
+      "certificate_auth_endpoints": 0,
+      "saml_auth_endpoints": 2,
+      "ad_auth_endpoints": 0,
+      "connection_logging_enabled": 0,
+      "split_tunnel_enabled": 0
+     }
+    }
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_client_vpn_tls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [],
+     "summary": {
+      "total_endpoints": 0,
+      "certificate_auth_endpoints": 0,
+      "saml_auth_endpoints": 0,
+      "ad_auth_endpoints": 0,
+      "connection_logging_enabled": 0,
+      "split_tunnel_enabled": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-client-vpn-endpoints failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_client_vpn_tls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": {
+     "client_vpn_endpoints": [],
+     "summary": {
+      "total_endpoints": 0,
+      "certificate_auth_endpoints": 0,
+      "saml_auth_endpoints": 0,
+      "ad_auth_endpoints": 0,
+      "connection_logging_enabled": 0,
+      "split_tunnel_enabled": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws ec2 describe-client-vpn-endpoints failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_client_vpn_tls_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": {
+     "client_vpn_endpoints": [],
+     "summary": {
+      "total_endpoints": 0,
+      "certificate_auth_endpoints": 0,
+      "saml_auth_endpoints": 0,
+      "ad_auth_endpoints": 0,
+      "connection_logging_enabled": 0,
+      "split_tunnel_enabled": 0
+     }
+    }
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws ec2 describe-client-vpn-endpoints failed"
+  },
+  "requests": [
+   [
+    "ec2",
+    "describe_client_vpn_endpoints",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

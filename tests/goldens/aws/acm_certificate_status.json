@@ -1,0 +1,472 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_acm_certificate_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "acm",
+    "list_certificates",
+    "us-gov-west-1",
+    {
+     "Includes": {
+      "keyTypes": [
+       "RSA_1024",
+       "RSA_2048",
+       "RSA_3072",
+       "RSA_4096",
+       "EC_prime256v1",
+       "EC_secp384r1",
+       "EC_secp521r1"
+      ]
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_acm_certificate_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "certificate_arn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/web",
+      "domain_name": "web.example.com",
+      "type": "AMAZON_ISSUED",
+      "status": "ISSUED",
+      "key_algorithm": "RSA-2048",
+      "not_after": "2027-03-01T23:59:59+00:00",
+      "renewal_eligibility": "ELIGIBLE",
+      "in_use": true,
+      "in_use_by": [
+       "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1",
+       "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/12"
+      ]
+     },
+     {
+      "certificate_arn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/idle",
+      "domain_name": "idle.example.com",
+      "type": "AMAZON_ISSUED",
+      "status": "ISSUED",
+      "key_algorithm": "RSA-2048",
+      "not_after": "2027-03-01T23:59:59+00:00",
+      "renewal_eligibility": "ELIGIBLE",
+      "in_use": false,
+      "in_use_by": []
+     },
+     {
+      "certificate_arn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/imported",
+      "domain_name": "imported.example.com",
+      "type": "IMPORTED",
+      "status": "EXPIRED",
+      "key_algorithm": "RSA_4096",
+      "not_after": "2026-01-01T00:00:00.500000+00:00",
+      "renewal_eligibility": "INELIGIBLE",
+      "in_use": true,
+      "in_use_by": [
+       "arn:aws-us-gov:elasticloadbalancing:us-gov-west-1:111122223333:loadbalancer/app/web/1"
+      ]
+     },
+     {
+      "certificate_arn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/bare",
+      "domain_name": "bare.example.com",
+      "type": null,
+      "status": null,
+      "key_algorithm": null,
+      "not_after": null,
+      "renewal_eligibility": null,
+      "in_use": false,
+      "in_use_by": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "acm",
+    "describe_certificate",
+    "us-gov-west-1",
+    {
+     "CertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/bare"
+    }
+   ],
+   [
+    "acm",
+    "describe_certificate",
+    "us-gov-west-1",
+    {
+     "CertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/idle"
+    }
+   ],
+   [
+    "acm",
+    "describe_certificate",
+    "us-gov-west-1",
+    {
+     "CertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/imported"
+    }
+   ],
+   [
+    "acm",
+    "describe_certificate",
+    "us-gov-west-1",
+    {
+     "CertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/web"
+    }
+   ],
+   [
+    "acm",
+    "list_certificates",
+    "us-gov-west-1",
+    {
+     "Includes": {
+      "keyTypes": [
+       "RSA_1024",
+       "RSA_2048",
+       "RSA_3072",
+       "RSA_4096",
+       "EC_prime256v1",
+       "EC_secp384r1",
+       "EC_secp521r1"
+      ]
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "empty_details": {
+  "exit": 0,
+  "files": {
+   "aws_acm_certificate_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "certificate_arn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/b",
+      "domain_name": "b.example.com",
+      "type": "AMAZON_ISSUED",
+      "status": "ISSUED",
+      "key_algorithm": "RSA-2048",
+      "not_after": "2027-03-01T23:59:59+00:00",
+      "renewal_eligibility": "ELIGIBLE",
+      "in_use": false,
+      "in_use_by": []
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "acm",
+    "describe_certificate",
+    "us-gov-west-1",
+    {
+     "CertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/a"
+    }
+   ],
+   [
+    "acm",
+    "describe_certificate",
+    "us-gov-west-1",
+    {
+     "CertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/b"
+    }
+   ],
+   [
+    "acm",
+    "list_certificates",
+    "us-gov-west-1",
+    {
+     "Includes": {
+      "keyTypes": [
+       "RSA_1024",
+       "RSA_2048",
+       "RSA_3072",
+       "RSA_4096",
+       "EC_prime256v1",
+       "EC_secp384r1",
+       "EC_secp521r1"
+      ]
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_acm_certificate_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws acm list-certificates failed"
+  },
+  "requests": [
+   [
+    "acm",
+    "list_certificates",
+    "us-gov-west-1",
+    {
+     "Includes": {
+      "keyTypes": [
+       "RSA_1024",
+       "RSA_2048",
+       "RSA_3072",
+       "RSA_4096",
+       "EC_prime256v1",
+       "EC_secp384r1",
+       "EC_secp521r1"
+      ]
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_acm_certificate_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws acm list-certificates failed"
+  },
+  "requests": [
+   [
+    "acm",
+    "list_certificates",
+    "us-gov-west-1",
+    {
+     "Includes": {
+      "keyTypes": [
+       "RSA_1024",
+       "RSA_2048",
+       "RSA_3072",
+       "RSA_4096",
+       "EC_prime256v1",
+       "EC_secp384r1",
+       "EC_secp521r1"
+      ]
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "one_certificate_denied": {
+  "exit": 1,
+  "files": {
+   "aws_acm_certificate_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "certificate_arn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/a",
+      "domain_name": "a.example.com",
+      "type": "AMAZON_ISSUED",
+      "status": "ISSUED",
+      "key_algorithm": "RSA-2048",
+      "not_after": "2027-03-01T23:59:59+00:00",
+      "renewal_eligibility": "ELIGIBLE",
+      "in_use": false,
+      "in_use_by": []
+     },
+     {
+      "certificate_arn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/c",
+      "domain_name": "c.example.com",
+      "type": "AMAZON_ISSUED",
+      "status": "ISSUED",
+      "key_algorithm": "RSA-2048",
+      "not_after": "2027-03-01T23:59:59+00:00",
+      "renewal_eligibility": "ELIGIBLE",
+      "in_use": false,
+      "in_use_by": []
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws acm describe-certificate (arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/b) failed"
+  },
+  "requests": [
+   [
+    "acm",
+    "describe_certificate",
+    "us-gov-west-1",
+    {
+     "CertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/a"
+    }
+   ],
+   [
+    "acm",
+    "describe_certificate",
+    "us-gov-west-1",
+    {
+     "CertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/b"
+    }
+   ],
+   [
+    "acm",
+    "describe_certificate",
+    "us-gov-west-1",
+    {
+     "CertificateArn": "arn:aws-us-gov:acm:us-gov-west-1:111122223333:certificate/c"
+    }
+   ],
+   [
+    "acm",
+    "list_certificates",
+    "us-gov-west-1",
+    {
+     "Includes": {
+      "keyTypes": [
+       "RSA_1024",
+       "RSA_2048",
+       "RSA_3072",
+       "RSA_4096",
+       "EC_prime256v1",
+       "EC_secp384r1",
+       "EC_secp521r1"
+      ]
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_acm_certificate_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws acm list-certificates failed"
+  },
+  "requests": [
+   [
+    "acm",
+    "list_certificates",
+    "us-gov-west-1",
+    {
+     "Includes": {
+      "keyTypes": [
+       "RSA_1024",
+       "RSA_2048",
+       "RSA_3072",
+       "RSA_4096",
+       "EC_prime256v1",
+       "EC_secp384r1",
+       "EC_secp521r1"
+      ]
+     }
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

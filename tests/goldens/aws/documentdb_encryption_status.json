@@ -1,0 +1,706 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "a",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:a",
+      "engine": "docdb",
+      "encrypted": true,
+      "kms_key_id": "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example",
+      "parameter_group": "custom",
+      "tls": "enabled"
+     },
+     {
+      "id": "b",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:b",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "off",
+      "tls": "disabled"
+     },
+     {
+      "id": "c",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:c",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "custom",
+      "tls": "enabled"
+     },
+     {
+      "id": "no-group",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:no-group",
+      "engine": "docdb",
+      "encrypted": true,
+      "kms_key_id": "None",
+      "parameter_group": "None",
+      "tls": "unknown"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "custom"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "off"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "missing_fields": {
+  "exit": 0,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "null",
+      "arn": "None",
+      "engine": "null",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "None",
+      "tls": "unknown"
+     },
+     {
+      "id": "literal",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:literal",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "None",
+      "tls": "unknown"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "tls_unknown": {
+  "exit": 0,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "no-tls",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:no-tls",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "no-tls",
+      "tls": "unknown"
+     },
+     {
+      "id": "no-value",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:no-value",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "no-value",
+      "tls": "unknown"
+     },
+     {
+      "id": "blank",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:blank",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "blank",
+      "tls": "unknown"
+     },
+     {
+      "id": "no-parameters",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:no-parameters",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "no-parameters",
+      "tls": "unknown"
+     },
+     {
+      "id": "later",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:later",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "later",
+      "tls": "enabled"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "blank"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "later"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "no-parameters"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "no-tls"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "no-value"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "parameters_on_two_pages": {
+  "exit": 0,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "second",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:second",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "second",
+      "tls": "None\nenabled"
+     },
+     {
+      "id": "first",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:first",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "first",
+      "tls": "disabled\nNone"
+     },
+     {
+      "id": "neither",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:neither",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "neither",
+      "tls": "None\nNone"
+     },
+     {
+      "id": "blank-end",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:blank-end",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "blank-end",
+      "tls": "enabled"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "blank-end"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "first"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "neither"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "second"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_denied": {
+  "exit": 1,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws docdb describe-db-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws docdb describe-db-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "parameters_denied": {
+  "exit": 1,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "a",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:a",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "x",
+      "tls": "unknown"
+     },
+     {
+      "id": "b",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:b",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "y",
+      "tls": "enabled"
+     },
+     {
+      "id": "c",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:c",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "x",
+      "tls": "unknown"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "2 AWS API failure(s); first: aws docdb describe-db-cluster-parameters (x) failed; aws docdb describe-db-cluster-parameters (x) failed"
+  },
+  "requests": [
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "x"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "y"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "parameters_second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "id": "a",
+      "arn": "arn:aws-us-gov:rds:us-gov-west-1:111122223333:cluster:a",
+      "engine": "docdb",
+      "encrypted": false,
+      "kms_key_id": "None",
+      "parameter_group": "x",
+      "tls": "unknown"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws docdb describe-db-cluster-parameters (x) failed"
+  },
+  "requests": [
+   [
+    "docdb",
+    "describe_db_cluster_parameters",
+    "us-gov-west-1",
+    {
+     "DBClusterParameterGroupName": "x"
+    }
+   ],
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_documentdb_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws docdb describe-db-clusters (list) failed"
+  },
+  "requests": [
+   [
+    "docdb",
+    "describe_db_clusters",
+    "us-gov-west-1",
+    {
+     "Filters": [
+      {
+       "Name": "engine",
+       "Values": [
+        "docdb"
+       ]
+      }
+     ]
+    }
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}

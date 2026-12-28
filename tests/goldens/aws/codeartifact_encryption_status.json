@@ -1,0 +1,350 @@
+{
+ "empty": {
+  "exit": 0,
+  "files": {
+   "aws_codeartifact_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codeartifact",
+    "list_domains",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "list_absent": {
+  "exit": 0,
+  "files": {
+   "aws_codeartifact_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codeartifact",
+    "list_domains",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "populated": {
+  "exit": 0,
+  "files": {
+   "aws_codeartifact_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "a",
+      "arn": "arn:aws:codeartifact:us-east-1:111122223333:domain/a",
+      "owner": "111122223333",
+      "encrypted": true,
+      "kms_key_arn": "arn:aws:kms:us-east-1:111122223333:key/example"
+     },
+     {
+      "name": "b",
+      "arn": "arn:aws:codeartifact:us-east-1:111122223333:domain/b",
+      "owner": "111122223333",
+      "encrypted": false,
+      "kms_key_arn": "None"
+     },
+     {
+      "name": "c",
+      "arn": "arn:aws:codeartifact:us-east-1:111122223333:domain/c",
+      "owner": "111122223333",
+      "encrypted": false,
+      "kms_key_arn": ""
+     },
+     {
+      "name": "null",
+      "arn": "None",
+      "owner": "None",
+      "encrypted": false,
+      "kms_key_arn": "None"
+     },
+     {
+      "name": "d",
+      "arn": "arn:aws:codeartifact:us-east-1:111122223333:domain/d",
+      "owner": "111122223333",
+      "encrypted": true,
+      "kms_key_arn": "arn:aws:kms:us-east-1:111122223333:key/example"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codeartifact",
+    "list_domains",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_subscribed": {
+  "exit": 0,
+  "files": {
+   "aws_codeartifact_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": [
+     {
+      "name": "None",
+      "arn": "None",
+      "owner": "None",
+      "encrypted": false,
+      "kms_key_arn": "None",
+      "status": "not-enabled"
+     }
+    ]
+   }
+  },
+  "failure": null,
+  "requests": [
+   [
+    "codeartifact",
+    "list_domains",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "not_in_use_and_no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_codeartifact_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": [
+     {
+      "name": "None",
+      "arn": "None",
+      "owner": "None",
+      "encrypted": false,
+      "kms_key_arn": "None",
+      "status": "not-enabled"
+     }
+    ]
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws sts get-caller-identity failed"
+  },
+  "requests": [
+   [
+    "codeartifact",
+    "list_domains",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "denied": {
+  "exit": 1,
+  "files": {
+   "aws_codeartifact_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "not_authorized",
+   "error": "1 AWS API failure(s); first: aws codeartifact list-domains (list) failed"
+  },
+  "requests": [
+   [
+    "codeartifact",
+    "list_domains",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "second_page_fails": {
+  "exit": 1,
+  "files": {
+   "aws_codeartifact_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "rate_limited",
+   "error": "1 AWS API failure(s); first: aws codeartifact list-domains (list) failed"
+  },
+  "requests": [
+   [
+    "codeartifact",
+    "list_domains",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "unreachable": {
+  "exit": 1,
+  "files": {
+   "aws_codeartifact_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "111122223333",
+     "arn": "arn:aws:sts::111122223333:assumed-role/evidence-reader/run"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "target_unreachable",
+   "error": "1 AWS API failure(s); first: aws codeartifact list-domains (list) failed"
+  },
+  "requests": [
+   [
+    "codeartifact",
+    "list_domains",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ },
+ "no_identity": {
+  "exit": 1,
+  "files": {
+   "aws_codeartifact_encryption_status_ambient_us-gov-west-1.json": {
+    "metadata": {
+     "profile": "",
+     "region": "us-gov-west-1",
+     "datetime": "2026-12-01T12:00:00Z",
+     "account_id": "unknown",
+     "arn": "unknown"
+    },
+    "results": []
+   }
+  },
+  "failure": {
+   "code": "auth_failed",
+   "error": "2 AWS API failure(s); first: aws sts get-caller-identity failed; aws codeartifact list-domains (list) failed"
+  },
+  "requests": [
+   [
+    "codeartifact",
+    "list_domains",
+    "us-gov-west-1",
+    {}
+   ],
+   [
+    "sts",
+    "get_caller_identity",
+    "us-gov-west-1",
+    {}
+   ]
+  ],
+  "unexpected": []
+ }
+}
