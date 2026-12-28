@@ -1,0 +1,73 @@
+name: gcp_pubsub_topic_configuration
+version: 0.1.0
+status: beta
+description: >-
+  Lists each Pub/Sub topic with the Cloud KMS key that encrypts its messages,
+  or shows that Google-managed encryption applies, and the regions allowed to
+  store its messages.
+category: gcp
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gcp_pubsub_topic_configuration.json
+  aggregation: per_target
+
+target_schema:
+  project:
+    type: string
+    required: false
+    env: GOOGLE_CLOUD_PROJECT
+    description: >
+      GCP project id to collect from. Optional — omit to use the ADC default
+      project ("collect where deployed"); set one target per project to fan out.
+  environment:
+    type: string
+    required: false
+    env: GCP_ENVIRONMENT
+    description: >
+      Deployment environment label (e.g. prod / preprod) written into the
+      evidence metadata. Optional — set per target for multi-project runs.
+
+secrets: []          # ADC only — no handed-over secret (see _categories/gcp.yaml)
+
+ksis:
+  - KSI-SVC-SIN
+
+evidence_set:
+  reference_id: EVD-GCP-PUBSUB-TOPIC-CONFIG
+  name: Pub/Sub Topic Configuration
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/pubsub_topic_configuration/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the list call, records failed calls and writes the evidence file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: The pubsub.topics.list permission on the project, which the Pub/Sub Viewer role (roles/pubsub.viewer) holds.
+
+    Commands Executed:
+    - pubsub projects.topics.list — every topic in the project, with its encryption key and message storage policy
+
+    Output: gcp_pubsub_topic_configuration_<project>.json — each topic with its Cloud KMS key name (none when Google-managed encryption applies), the key's project and location, the regions allowed to store its messages, its message retention, state and labels.
+
+    Summary fields:
+
+    Could the topics be read?
+    - pubsub_api_readable — True if the topic list was read; false if the Pub/Sub API is not enabled on the project (the call is then listed under metadata.skipped_calls) or the call failed
+
+    Which topics does a customer-managed key encrypt?
+    - total_topics — Number of topics in the project
+    - cmek_topics — Number of topics that name a Cloud KMS key, so a customer-managed key encrypts their messages
+    - google_managed_topics — Number of topics that name no Cloud KMS key, so Google-managed encryption applies
+    - cmek_percentage — Percentage of topics that name a Cloud KMS key: cmek_topics divided by total_topics, rounded down; 0 when total_topics is 0
+    - kms_keys_in_use — List of the Cloud KMS key names the topics use, each once
+
+    Where may messages be stored?
+    - topics_with_storage_policy — Number of topics whose message storage policy names the regions allowed to store messages
+    - allowed_persistence_regions — List of the regions that any topic's message storage policy allows, each once
