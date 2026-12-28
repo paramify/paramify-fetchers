@@ -33,7 +33,7 @@ sys.path.insert(0, str(REPO / "tools"))
 import shared_code  # noqa: E402
 
 BASELINE = Path(__file__).parent / "shared_code_baseline.txt"
-BASELINE_SHA256 = "7e11da650f733a389652109f3ffa1b5ed8a410d7a6d3f3c9707bbd49d4f02d83"
+BASELINE_SHA256 = "769cb48366d9e9b0645e0edd9ae39f917800e4dedbe13cd8c769057ba1f07450"
 LINK = "https://github.com/paramify/paramify-fetchers/blob/main/fetchers/"
 
 
@@ -114,9 +114,9 @@ def test_reach_follows_source_through_a_shared_bash_file(tmp_path: Path, monkeyp
 
 def test_order_puts_the_files_the_entry_calls_first(fetchers) -> None:
     entry = next(e for n, e, _i in fetchers if n == "datadog/agent_hosts")
-    # The entry calls into the first three; fetcher_run imports the last two.
+    # The entry calls into the first four; fetcher_run imports the last one.
     assert shared_code.ordered(entry) == ["datadog/_shared/datadog_client.py", "datadog/_shared/datadog_paging.py",
-                                          "_lib/fetcher_run.py", "_lib/failure_rules.py", "_lib/fetcher_status.py"]
+                                          "_lib/fetcher_run.py", "_lib/fetcher_status.py", "_lib/failure_rules.py"]
 
 
 @pytest.mark.parametrize("source, called", [
@@ -138,7 +138,7 @@ def test_the_generator_keeps_the_words_already_listed(capsys) -> None:
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "Shared code:"
     assert lines[1] == f"- {LINK}datadog/_shared/datadog_client.py — Datadog base URL and API keys"
-    assert lines[-1].startswith(f"- {LINK}_lib/fetcher_status.py — ")
+    assert lines[-1].startswith(f"- {LINK}_lib/failure_rules.py — ")
 
 
 def test_reach_includes_a_sibling_fetcher_loaded_by_name(fetchers) -> None:

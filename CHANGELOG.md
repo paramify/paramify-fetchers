@@ -10,8 +10,81 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Breaking
+
+- **`datadog_log_archives` 0.3.0 reads the custom log destinations too, and fails without permission to.** The new read
+  needs `logs_read_config` or `logs_read_data`. The Datadog Read Only role has both, so an account with that role needs
+  no change. **Before you upgrade, check an account with a custom role:** with neither permission, the run fails as
+  partial, the custom destination figures are `null` and the archive figures are kept. The evidence now lists each custom
+  destination Datadog forwards logs to, by host. Each archive adds its encryption, how Datadog signs in to the storage
+  (an AWS role or a long-lived access key, for example), storage class and rehydration limit, and the summary names the
+  Datadog site and its location. `message` says in words what Datadog answered, so that no archives and no destinations
+  reads as an answer. It now maps to KSI-SVC-SIN as well. Every field from 0.2.0 is unchanged.
+
 ### Added
 
+- **`web_tls_scan` 0.1.0: the TLS grade of each public host.** Scans every host in `WEB_TLS_SCAN_HOSTS` with
+  the Qualys SSL Labs API v4 (`EVD-WEB-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
+  known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
+  detected vulnerability and no TLS 1.1 or older. If a host or one of its endpoints cannot be tested, the pass counts are
+  `null` and the run exits 1. Needs an email registered with SSL Labs, not a token. Each run shows Qualys's terms
+  and service messages before it scans, and scans nothing if the messages can't be read.
+  Three validators check that every host passes, that every endpoint was tested and offers no TLS 1.1 or older, and that
+  the protocol fields are present. Maps to KSI-SVC-SIN.
+- **`datadog_log_sources` 0.1.0: which sources send logs to Datadog, and is any of them quiet?** Lists the installed
+  integrations, and each log source with its indexed log count and the last hour it sent a log (`EVD-DD-LOG-SOURCES`).
+  `lookback_days` (7) sets the window, `quiet_hours` (24) says when a source counts as quiet, and `expected_sources`
+  names the sources to report as missing. An organization with no logs passes with `no_logs_in_window` and a message
+  that the evidence shows no log coverage. A count that timed out or whose pages overlap fails the run and reads null.
+  The counts by hour are a second request: if only that one fails, the run fails, the totals stay and the last-log
+  figures are null. Needs `integrations_read` on top of the Datadog Read Only role. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **`datadog_sensitive_data_scanner` 0.1.0: is sensitive data scanned, and what happens to a match?** Every Sensitive
+  Data Scanner group and rule for logs, APM, RUM and events (`EVD-DD-SENSITIVE-DATA-SCANNER`): on or off, the products it
+  scans, any sampling, and whether a match is redacted, partially redacted, hashed, masked (so it can be shown again)
+  or left readable. A rule counts as active only when its group is on too, and a figure that needs a switch Datadog
+  didn't send is null. Patterns, keywords, suppressed values and replacement text can quote real data, so they are left
+  out. The scanner's groups for code, Agent Observability, AI Guard and cloud storage are not read. Needs
+  `data_scanner_read`, which the Datadog Read Only role doesn't include. Maps to KSI-SVC-SIN.
+- **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
+  unresolved and in-progress threats and cloud-detection alerts, and records the age of each. The new `summary` counts
+  those awaiting review within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those
+  with no readable timestamp. In-progress alerts are counted on their own and are never overdue. Alert status changes
+  and analyst verdicts are collected as activities and listed on their own. A count whose call failed is `null` and the
+  run exits 1. **Check your token:** it must now also read threats and cloud-detection (STAR) alerts, or a run that
+  passes today exits 1. An empty activity list now reads `status: success`, not `partial_or_empty`, and `api_failures`
+  is now under `metadata`. Two validators on `EVD-S1-ACTIVITY` check for overdue alerts and missing timestamps, and
+  `collection_succeeded` now covers the set.
+- **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
+  query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
+  vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
+  includes a `sort` that keeps 10,000 rows, a subsearch cut by its row or time limit and an index the token cannot
+  search. A query that writes, such as `outputlookup`, is refused. They need only the `search` capability. See [Pulling data from Splunk](docs/splunk_data_guide.md).
+- **Per-target destinations for pipeline fetchers.** An inventory fetcher can give each target its own evidence set. A
+  target of an issue-report fetcher can set its own `assessment_id`, `assessment_name` and `close_cycle`, over the
+  entry's. `paramify assessments select --target <name>` writes them. A target that fails keeps only its own assessment
+  open. **Check your manifests:** `assessment_id`, `assessment_name` and `close_cycle` on a target had no effect before.
+  They now decide where the report goes and whether its cycle closes, also over an override in the uploader config.
+- **`paramify preset`** lists the evidence set of each target for an inventory with one set per target.
+- **`gitlab_merge_request_sast_results` 0.1.0: was each merged change scanned, and what did the scan find?**
+  One record per merged merge request (`EVD-GITLAB-MR-SAST`): the pipeline that ran at or before the merge, the SAST
+  and secret-detection jobs on it matched by a configurable job-name pattern, whether each finished before
+  `merged_at`, and how many findings it reported. GitLab expires job artifacts after 30 days, so the count comes from
+  `gl-sast-report.json` when it can be read and is otherwise parsed out of the analyzer's own summary line in the job
+  log; `findings_source` says which, or `unavailable` when neither could be read. The report is not always readable
+  even when it is there: the GitLab SAST template publishes it with `artifacts: access: developer`, so a Reporter
+  token that reads the project's pipelines, jobs and traces is refused that one file. Both that 403 and the 404 on an
+  expired artifact are ordinary rather than failed reads, so the log fallback runs and the run still succeeds;
+  `artifact_status` on each job records which it was and `summary.sast_reports_forbidden` counts the access gap, whose
+  only cost is `findings_by_severity`. GitLab's SAST template jobs run with
+  `allow_failure: true` and report `success` whatever they find, so `sast_passed` counts a successful job that allows
+  failure and reported findings as not passed, and reads null when that job's findings could not be read at all. An
+  unreadable merge request list writes `results: null`, not the empty list a project with no merged merge requests
+  writes, and a merge request whose pipelines could not be read leaves its own verdicts null. An instance that does
+  not answer at all is reported as `target_unreachable` rather than `partial_failure`, so an unreachable self-hosted
+  GitLab is triaged as the network problem it is. Only parsed counts are
+  written — no log text, token or finding detail. Supports project targets. Maps to KSI-CMT-VTD and KSI-CMT-LMC.
+  A report GitLab has already cleaned up reads `expired`, like a 404. `max_results` keeps the most recently merged, and
+  `summary.truncated` and `summary.merged_mrs_in_window` say when it left some out.
 - **`aws_ses_email_identities` 0.1.0: SES identity authentication and account sending posture.** Lists every SES
   identity in a region and records verification, DKIM status and key length, and custom MAIL FROM, plus account sending,
   production access, enforcement, and bounce and complaint suppression. If the identity list cannot be read, the
@@ -156,10 +229,46 @@ schemas and the `paramify` CLI — not the internal code.
   on the runner, which the AWS CLI let override it. The default install (`all`) now includes boto3, so the AWS fetchers
   no longer need the AWS CLI or `jq`. A clone installed without extras needs `pip install -e '.[aws]'`.
   The install also brings what boto3 needs to use a profile signed in with `aws login`.
+- **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
+  stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
+- **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
+  their type, whether they run (the processor and every pipeline around it are on), and whether they remove an attribute
+  or write fixed text to one. The summary counts and lists both kinds. Parsing rules, sample logs and lookup tables are
+  not copied. A processor that can't be read now fails the run as partial, with the pipelines kept. Every field from
+  0.3.0 is unchanged.
+- **`datadog_log_indexes` 0.4.0: exclusion filters.** Each index lists its exclusion filters with their query, sample
+  rate and whether they are on. The summary counts them and names the indexes with a filter that matches and drops every
+  log. A figure is null if an index comes back without its filters, or a filter without the switch or rate it needs. A
+  filter that can't be read now fails the run as partial, with the indexes kept. Every field from 0.3.0 is unchanged; the
+  evidence set's text now says that `daily_limit_gb` holds log events divided by one billion, not gigabytes.
+- **`datadog_monitors_list` 0.3.0: which monitors can't alert anyone.** Each monitor adds its draft status, whether an
+  active downtime mutes it and until when, where its first alert goes (its message, a notification rule or nobody),
+  priority, and created and modified dates. A monitor that names someone only for a re-notification is `escalation_only`,
+  or `none` when it isn't set to re-notify. The evidence also lists the active downtimes, notification rules and monitor
+  policies. Muting needs `monitors_downtime`, which the Datadog Read Only role doesn't include: **without it the run
+  still passes**, the mute figures are null and `metadata.not_readable` names the permission. The other new reads use
+  `monitors_read`, as before, and fail the run as partial if they fail or a record can't be read. Every field from 0.2.0
+  is unchanged.
+- **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
+  targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
+  `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file
+  check works for each fetcher that names a target field in `output.path`, as `splunk_search_<name>.json`.
+- **An overwritten issue report is not uploaded.** When a later target writes over a report, the run drops the first
+  target's record, because the file holds other rows, and no cycle closes on that run.
+- **The terminal UI shows names, values and errors exactly as written.** Text from manifests, Paramify workspaces,
+  fetchers and error messages could be read as console markup, so a `[` in it could disappear, change the styling or
+  stop the screen from drawing. Tables, notifications, dialogs, form labels, the settings buttons, panel titles, the
+  header and the catalog now treat that text as plain text.
 - **Splunk README: a step-by-step access guide.** `fetchers/splunk/README.md` now shows how to create the role, user and
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
   How to build a Splunk fetcher is now in its own guide, `docs/splunk_fetchers_guide.md`.
+- **The container entrypoint treats loaded secrets as data, and cron jobs get multi-line values intact.** With
+  `PARAMIFY_SECRETS_ID`, each key must be a valid variable name and must not change how programs run (`PATH`, `LD_*`,
+  `BASH_ENV`, `PYTHONPATH` and similar). Otherwise the container stops at startup and names the key, never the value.
+  A list as a value is refused, as a nested object already was. On the Debian image, the scheduler's environment
+  snapshot keeps quotes and newlines, so a PEM key reaches each job unchanged, and only the container's user can read
+  the file.
 - **`azure_key_vault_key_rotation` 0.8.0: keys and secrets of vaults that refuse ARM come from the data plane.**
   When a vault's network rules (a private endpoint with public network access disabled) make ARM answer `ForbiddenByConnection` to
   `keys.list()` or `secrets.list()`, the fetcher lists that vault's keys with `KeyClient.list_properties_of_keys()`
@@ -170,6 +279,12 @@ schemas and the `paramify` CLI — not the internal code.
   `management_plane_forbidden_by_connection_vaults`. `management_plane_status` reads `failed` when ARM's list failed
   for any other reason, a vault firewall included; those runs still fail. An `id:` exclusion for one key or secret
   matches whichever plane listed it. Adds the `azure-keyvault-secrets` dependency.
+- **Two IAM role validators on `EVD-IAM-ROLE-DETAIL` are stricter.** `iam_role_no_admin_equivalent_grant` now counts
+  any action made only of wildcards (`*:*` as well as `*`), and an Allow with `NotAction` on Resource `*` or with
+  `NotResource`. `NotAction` in a Deny, on named resources or in the permissions boundary is not counted.
+  `iam_role_trust_requires_external_id` now reads the `sts:ExternalId` condition key in the trust policy only, not the
+  same text in a tag or another policy. **A role that passed before can now fail**, for example one with
+  `PowerUserAccess`. Run `paramify validators sync --update` to update validators already in a workspace.
 - **`aws_alb_waf_coverage` 0.2.0 confirms each ALB's Web ACL from both sides.** For each attached Web ACL it also
   calls `list-resources-for-web-acl`, so each ALB's new `ListedByWebAcl` says whether its Web ACL lists it back, and
   each Web ACL gains `LoadBalancers`, the ALBs it lists. New summary fields count the ALBs and internet-facing ALBs
@@ -181,6 +296,25 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
+  one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
+  `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks
+  run. If you relied on one, move its settings to `skip_checks`, `skip_paths` or `external_checks_dir` in the
+  manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
+  applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
+  `skip_checks` accept spaces as well as commas between IDs.
+- **A Datadog key with a line break in it, or a space or tab at its start, is no longer written to the evidence.**
+  `requests` refuses such a key and quotes it in the error, and all 13 Datadog fetchers copied that error into the
+  evidence file. The run still fails, and the reason now says to check the credential for a line break. **If a Datadog
+  run failed with an error that says `in header value` or `Invalid header value`, replace that key.** It can be in that
+  run's evidence, failure reason, run metadata and log. Delete the run's folder, any log you saved, and any copy of the
+  evidence in Paramify: a failed run's evidence is uploaded unless `skip_failed` is set.
+- **Significant change descriptions are read in linear time, and a malformed package URI no longer ends the run.** The
+  Markdown parser shared by `github_significant_change_notifications` 0.2.2, `gitlab_significant_change_notifications`
+  0.1.3, `gitlab_merge_request_summary`, `gitlab_incidents` and `gitlab_access_tickets` could take minutes on a
+  description with a very long line or a long run of blank lines. No length limit is added and the output is the same.
+  A Certification Package Overview URI that cannot be parsed is now a validation error on its own notification, so the
+  other notifications are still collected.
 - **`knowbe4_security_awareness_training`, `knowbe4_developer_specific_training`, `knowbe4_high_risk_training` and
   `knowbe4_module_based_summary` 0.1.2 pace and retry their API calls.** The four run back to back and had no pacing or
   retry, so one failed call ended paging early, kept a partial enrollment list and failed the run. They now request 500
@@ -192,10 +326,18 @@ schemas and the `paramify` CLI — not the internal code.
   actions, strict admin activity and resource creators) were added in set order. Python seeds string hashing
   differently in each process, so that order changed from run to run on the same tenant, and so did the event type in
   `detection_method` for a user seen for two. They are now added sorted by user id, then event type.
+- **`paramify env` checks variable names and keeps every note on one line.** A name under a platform's
+  `auth.passthrough_env` that isn't a valid environment variable name (letters, digits and `_`, not starting with a
+  digit) is now an error that says where it is, in the CLI and the TUI, and `.env` is not written. Titles, notes and
+  defaults are written on a single line without control characters. Output for valid manifests is unchanged.
 - **`keycloak_users_and_roles` 0.1.1: resolve inactivity for newly created accounts.** An enabled account
   created within the configured window cannot have been inactive for the full window. A successful read
   of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require
   sufficient sign-in history, and unknown creation times stay unknown.
+- **Ids in Paramify API paths are always encoded.** Assessment, job, batch, evidence, script and validator ids, and
+  the ids that tags are added to, are percent-encoded as a single path segment. An empty id, `.` or `..` is refused
+  before any request is sent. Valid ids are sent as before. This covers the client, the artifact list and
+  `paramify_validator_results` 0.1.2.
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
   Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
   `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
@@ -216,12 +358,22 @@ schemas and the `paramify` CLI — not the internal code.
   `k8s_eks_microservice_segmentation` 0.1.2, `k8s_eks_pod_inventory` 0.1.2, `k8s_kubectl_security` 0.2.1,
   `knowbe4_developer_specific_training` 0.1.1, `knowbe4_high_risk_training` 0.1.1, `knowbe4_module_based_summary` 0.1.1
   and `knowbe4_security_awareness_training` 0.1.1.
+- **A credential with stray whitespace or a line break stays out of logs, run metadata and evidence.** The runner now
+  masks a secret without the whitespace around it, on one line, in its escaped forms, and line by line when it has
+  long lines; values under 5 characters are still left alone. The GitLab, SentinelOne, Rippling, Splunk, Loki,
+  Alertmanager, Okta and Paramify fetchers and KnowBe4 discovery strip the token when they read it, so a token saved
+  with a final newline now works. When a request header is refused, they and the Paramify API client name the error
+  type and say to check the credential for a line break. Other error messages are unchanged.
 - **`gitlab_merge_request_summary`: a heading or a rule in a code block no longer ends a description section.** The
   section parser did not know code blocks. A shell comment such as `# restart the worker` between ```` ``` ```` or
   `~~~` fences read as a heading, so the section ended there and the text after the code block was lost, with
   `truncated: false`. A `---` line in a code block did the same. Now the parser ignores headings and rules between
   fences, and keeps the code block as written in the text. A heading in a code block also no longer starts a section.
   `gitlab_access_tickets` and `gitlab_incidents` use the same parser.
+- **Run-directory logs are written atomically and never through a symlink.** `upload_log.json`, `_intake_log.json` and
+  `_issue_reports.json` are written to a new temp file and renamed into place, so an interrupted write leaves the
+  previous file whole and a link at that name is replaced. An upload whose `_upload.lock` is a symlink stops and names
+  the file to delete. A run directory that is itself reached through a link works as before.
 
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking

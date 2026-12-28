@@ -3,6 +3,13 @@
 Most topics have a **guide** (`*_guide.md`) that walks through one task from
 start to finish.
 
+## Start here
+
+- [Get started](getting_started.md): from install to evidence in Paramify, for
+  someone who is new to the fetchers
+- [Install](install_guide.md): script options, manual install, platform
+  requirements and troubleshooting
+
 ## Run fetchers
 
 - [The `paramify` CLI](cli_guide.md): every command, from manifests to uploads
@@ -65,6 +72,7 @@ permissions:
 - [Write an issue-report fetcher](issue_report_fetchers_guide.md), and the
   [Wiz pipeline guide](wiz_pipeline_guide.md)
 - [Write a Splunk fetcher](splunk_fetchers_guide.md)
+- [Pull data from Splunk](splunk_data_guide.md)
 - [Write a pipeline fetcher](pipeline_fetchers_guide.md), and the
   [pipeline fetchers design](pipeline_fetchers_design.md): inventory and scan
   fetchers that feed Paramify pipelines
