@@ -43,6 +43,7 @@ evidence_set:
     Shared code:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors, retries and the record list; a failed read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_records.py — reads records one by one; one that can't be read fails the run and the others stay
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
@@ -52,7 +53,7 @@ evidence_set:
     Commands Executed:
     - GET /api/v1/logs/config/pipelines — every log pipeline and its processors, in order
 
-    Output: datadog_log_pipelines.json — each pipeline with its filter, whether it is on, and each of its processors (nested ones too) with its type, whether it runs, and whether it can take a value out of a log. Parsing rules, sample logs and lookup tables are left out, because they can hold real log text. Two other places that mask log data are not in this evidence: Sensitive Data Scanner (see the Datadog Sensitive Data Scanner evidence) and masking rules in the Datadog Agent. A response without its pipeline list fails the run.
+    Output: datadog_log_pipelines.json — each pipeline with its filter, whether it is on, and each of its processors (nested ones too) with its type, whether it runs, and whether it can take a value out of a log. Parsing rules, sample logs and lookup tables are left out, because they can hold real log text. Two other places that mask log data are not in this evidence: Sensitive Data Scanner (see the Datadog Sensitive Data Scanner evidence) and masking rules in the Datadog Agent. A response without its pipeline list fails the run. A processor that can't be read fails it too: the pipelines are kept, and the figures about processors are null.
 
     Summary fields:
 
@@ -66,12 +67,13 @@ evidence_set:
     - pipelines_summary — List of the pipelines with their name, whether they are on, the number of processors directly in them and their filter
 
     What do the pipelines do to a log?
-    - total_processors — Number of processors in all pipelines, counting the ones in nested pipelines and each nested pipeline itself
-    - processors_by_type — Number of processors of each type, by Datadog's own type name
+    - total_processors — Number of processors in all pipelines, counting the ones in nested pipelines and each nested pipeline itself; null if a pipeline or nested pipeline came without its processors
+    - processors_by_type — Number of processors of each type, by Datadog's own type name; null if a pipeline or nested pipeline came without its processors
 
     Is anything removed or overwritten, and is it on?
-    - active_attribute_removals — Number of processors that remove an attribute from the log (type exclude-attribute) and run: the processor, its pipeline and every pipeline around it are on
-    - inactive_attribute_removals — Number of processors that remove an attribute but don't run, because the processor or a pipeline around it is off
-    - active_fixed_text_writers — Number of string builder processors that run and write fixed text with no log value in it; that masks the target attribute if it already held a value, and only adds a label if it didn't, which the configuration doesn't show
-    - inactive_fixed_text_writers — Number of string builder processors that write fixed text but don't run, because the processor or a pipeline around it is off
-    - redacting_processors — List of every processor in the four counts above with its pipeline, the attribute it removes or writes, and whether it runs (null if a switch on the way isn't known, and then it is in none of the counts)
+    - active_attribute_removals — Number of processors that remove an attribute from the log (type exclude-attribute) and run: the processor, its pipeline and every pipeline around it are on; null if a pipeline or nested pipeline came without its processors, or one of these doesn't say whether it runs
+    - inactive_attribute_removals — Number of processors that remove an attribute but don't run, because the processor or a pipeline around it is off; null if a pipeline or nested pipeline came without its processors, or one of these doesn't say whether it runs
+    - active_fixed_text_writers — Number of string builder processors that run and write fixed text with no log value in it; that masks the target attribute if it already held a value, and only adds a label if it didn't, which the configuration doesn't show; null if a pipeline or nested pipeline came without its processors, or one of these doesn't say whether it runs
+    - inactive_fixed_text_writers — Number of string builder processors that write fixed text but don't run, because the processor or a pipeline around it is off; null if a pipeline or nested pipeline came without its processors, or one of these doesn't say whether it runs
+    - attribute_removal_processors — List of every processor that removes an attribute, with its pipeline, the attribute, and whether it runs (null if a switch on the way isn't known); null if a pipeline or nested pipeline came without its processors
+    - fixed_text_processors — List of every string builder processor that writes fixed text, with its pipeline, the attribute it writes, and whether it runs (null if a switch on the way isn't known); null if a pipeline or nested pipeline came without its processors

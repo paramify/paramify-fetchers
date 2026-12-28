@@ -9,6 +9,8 @@ Inherited rules (shared code; see each module):
   not_authorized, 429 rate_limited (after 3 retries), connection error or
   timeout target_unreachable, anything else no code. A 200 body with no
   pipeline list is a failed read, never "no pipelines"; an empty list still is.
+- datadog_records: one processor in an unexpected shape fails the run as partial;
+  the figures that need it are null, and everything else stays.
 - fetcher_run / failure_rules: exit 0 only for success or partial_or_empty with
   nothing failed; otherwise exit 1, with that code (if any) in the status file.
 """
@@ -37,6 +39,7 @@ from datadog_paging import (  # noqa: E402
     request_json,
     with_paging_status,
 )
+from datadog_records import read_each, text  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
 
 logger = logging.getLogger("datadog_log_pipelines")
@@ -58,8 +61,8 @@ def all_on(states: Iterable[Any]) -> Optional[bool]:
     return True if all(s is True for s in switches) else None
 
 
-def redaction_of(processor: Dict[str, Any]) -> Optional[str]:
-    """How a processor can take a value out of a log, or None when it doesn't."""
+def effect_of(processor: Dict[str, Any]) -> Optional[str]:
+    """What a processor that can take a value out of a log does, or None for any other processor."""
     if processor.get("type") == "exclude-attribute":
         return "removes_attribute"
     template = processor.get("template")
@@ -68,58 +71,74 @@ def redaction_of(processor: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def extract_processors(items: List[Dict[str, Any]], switches: List[Any], inside: List[str]) -> List[Dict[str, Any]]:
-    """Every processor, nested ones too. Named fields only: a grok parser's samples can hold real log lines."""
+def extract_processors(items: Optional[List[Dict[str, Any]]], switches: List[Any], inside: List[str],
+                       in_array_map: bool = False) -> Optional[List[Dict[str, Any]]]:
+    """Every processor, nested ones too, or None when a list is missing.
+
+    Named fields only: a grok parser's samples can hold real log lines."""
+    if items is None:
+        return None
     found: List[Dict[str, Any]] = []
     for item in items:
-        chain = [*switches, item.get("is_enabled")]
+        kind, own = text(item.get("type")), item.get("is_enabled")
+        # Datadog has no switch on a processor inside an array map: it runs when the array map does.
+        chain = switches if in_array_map and own is None else [*switches, own]
         found.append({
-            "type": item.get("type"),
+            "type": kind,
             "name": item.get("name"),
-            "is_enabled": item.get("is_enabled"),
+            "is_enabled": own,
             "is_active": all_on(chain),
             "nested_in": list(inside),
-            "redaction": redaction_of(item),
+            "effect": effect_of(item),
             "attribute": item.get("attribute_to_exclude") or item.get("target"),
         })
-        found += extract_processors(item.get("processors") or [], chain, [*inside, str(item.get("name") or item.get("type"))])
+        if kind in ("pipeline", "array-map-processor") or item.get("processors"):
+            nested = extract_processors(
+                item.get("processors"), chain, [*inside, str(item.get("name") or kind)], kind == "array-map-processor")
+            if nested is None:
+                return None
+            found += nested
     return found
 
 
 def extract_pipeline_fields(pipeline: Dict[str, Any]) -> Dict[str, Any]:
-    processors = pipeline.get("processors") or []
-    enabled = _first_present(pipeline, "is_enabled", "isEnabled")
     # The API sends is_enabled / is_read_only; the evidence keeps its camelCase keys for existing validators.
     return {
         "id": pipeline.get("id"),
         "name": pipeline.get("name"),
-        "isEnabled": enabled,
+        "isEnabled": _first_present(pipeline, "is_enabled", "isEnabled"),
         "isReadOnly": _first_present(pipeline, "is_read_only", "isReadOnly"),
         "filter_query": pipeline.get("filter", {}).get("query"),
-        "processor_count": len(processors),
-        "processors": extract_processors(processors, [enabled], []),
+        "processor_count": len(pipeline.get("processors", [])),
     }
 
 
 def summarize_processors(pipelines: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The processor figures: null when a pipeline came without its processors, or a switch they need isn't known."""
+    keys = ("total_processors", "processors_by_type", "active_attribute_removals", "inactive_attribute_removals",
+            "active_fixed_text_writers", "inactive_fixed_text_writers", "attribute_removal_processors",
+            "fixed_text_processors")
+    if any(p["processors"] is None for p in pipelines):
+        return dict.fromkeys(keys)
     pairs = [(p["name"], proc) for p in pipelines for proc in p["processors"]]
-    redacting = [(name, proc) for name, proc in pairs if proc["redaction"]]
+    removing, writing = ([{"pipeline": name, **{k: proc[k] for k in ("name", "nested_in", "attribute", "is_active")}}
+                          for name, proc in pairs if proc["effect"] == effect]
+                         for effect in ("removes_attribute", "writes_fixed_text"))
 
-    def count(redaction: str, active: bool) -> int:
-        return sum(1 for _, proc in redacting if proc["redaction"] == redaction and proc["is_active"] is active)
+    def count(listed: List[Dict[str, Any]], active: bool) -> Optional[int]:
+        states = [proc["is_active"] for proc in listed]
+        return None if None in states else states.count(active)
 
-    return {
-        "total_processors": len(pairs),
-        "processors_by_type": dict(Counter(proc["type"] or "unknown" for _, proc in pairs)),
-        "active_attribute_removals": count("removes_attribute", True),
-        "inactive_attribute_removals": count("removes_attribute", False),
-        "active_fixed_text_writers": count("writes_fixed_text", True),
-        "inactive_fixed_text_writers": count("writes_fixed_text", False),
-        "redacting_processors": [
-            {"pipeline": name, **{k: proc[k] for k in ("name", "nested_in", "redaction", "attribute", "is_active")}}
-            for name, proc in redacting
-        ],
-    }
+    return dict(zip(keys, (
+        len(pairs),
+        dict(Counter(proc["type"] or "unknown" for _, proc in pairs)),
+        count(removing, True),
+        count(removing, False),
+        count(writing, True),
+        count(writing, False),
+        removing,
+        writing,
+    ), strict=True))
 
 
 def pipelines_in(payload: Any) -> List[Dict[str, Any]]:
@@ -145,6 +164,12 @@ def get_log_pipelines() -> Dict[str, Any]:
 
     try:
         extracted = [extract_pipeline_fields(p) for p in pipelines]
+        failures: List[Dict[str, Any]] = []
+        processors = read_each(
+            "Datadog read each pipeline's processors", pipelines,
+            lambda p: extract_processors(p.get("processors"), [_first_present(p, "is_enabled", "isEnabled")], []), failures)
+        for record, found in zip(extracted, processors, strict=True):
+            record["processors"] = found
 
         enabled = [p for p in extracted if p.get("isEnabled")]
         # is_enabled is optional in the API: a pipeline that doesn't send it is unknown, not disabled.
@@ -165,23 +190,24 @@ def get_log_pipelines() -> Dict[str, Any]:
             for p in extracted
         ]
 
+        summary: Dict[str, Any] = {
+            "total_pipelines": len(extracted),
+            "enabled_pipelines": len(enabled),
+            "disabled_pipelines": len(disabled),
+            "enabled_state_unknown_pipelines": len(unknown),
+            "read_only_pipelines": len(read_only),
+            "disabled_pipelines_with_zero_processors": disabled_zero_processors,
+            "pipelines_summary": pipelines_summary,
+            **summarize_processors(extracted),
+        }
         return with_paging_status({
             "status": "success" if extracted else "partial_or_empty",
             "api_endpoint": endpoint,
             "record_count": len(extracted),
             "data": extracted,
-            "summary": {
-                "total_pipelines": len(extracted),
-                "enabled_pipelines": len(enabled),
-                "disabled_pipelines": len(disabled),
-                "enabled_state_unknown_pipelines": len(unknown),
-                "read_only_pipelines": len(read_only),
-                "disabled_pipelines_with_zero_processors": disabled_zero_processors,
-                "pipelines_summary": pipelines_summary,
-                **summarize_processors(extracted),
-            },
+            "summary": summary,
             "retrieved_at": current_timestamp(),
-        })
+        }, keep_summary=tuple(summary), other_failures=failures)  # an odd processor nulls only its own figures
 
     except Exception as e:
         return error_result(str(e), current_timestamp())

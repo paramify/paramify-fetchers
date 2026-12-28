@@ -28,7 +28,7 @@
         "is_enabled": 10,
         "is_active": 10,
         "nested_in": 1,
-        "redaction": 2,
+        "effect": 2,
         "attribute": 2
       }
     },
@@ -43,15 +43,25 @@
       }
     },
     {
-      "path": "summary.redacting_processors[]",
-      "records": 2,
+      "path": "summary.attribute_removal_processors[]",
+      "records": 1,
       "fields": {
-        "pipeline": 2,
-        "name": 2,
+        "pipeline": 1,
+        "name": 1,
+        "nested_in": 0,
+        "attribute": 1,
+        "is_active": 1
+      }
+    },
+    {
+      "path": "summary.fixed_text_processors[]",
+      "records": 1,
+      "fields": {
+        "pipeline": 1,
+        "name": 1,
         "nested_in": 1,
-        "redaction": 2,
-        "attribute": 2,
-        "is_active": 2
+        "attribute": 1,
+        "is_active": 1
       }
     }
   ],
@@ -76,7 +86,7 @@
             "nested_in": [
               "inner"
             ],
-            "redaction": "writes_fixed_text",
+            "effect": "writes_fixed_text",
             "attribute": "usr.email"
           }
         ]
@@ -108,20 +118,28 @@
       "inactive_attribute_removals": 0,
       "active_fixed_text_writers": 0,
       "inactive_fixed_text_writers": 1,
-      "redacting_processors": [
+      "attribute_removal_processors": [
+        {
+          "pipeline": "pipeline 5",
+          "name": "drop token",
+          "nested_in": [],
+          "attribute": "token",
+          "is_active": true
+        }
+      ],
+      "fixed_text_processors": [
         {
           "pipeline": "pipeline 5",
           "name": "blank email",
           "nested_in": [
             "inner"
           ],
-          "redaction": "writes_fixed_text",
           "attribute": "usr.email",
           "is_active": false
         }
       ]
     },
-    "retrieved_at": "2026-12-28T18:14:08Z",
+    "retrieved_at": "2026-12-28T18:56:09Z",
     "metadata": {
       "partial_failure": false,
       "api_failures": []

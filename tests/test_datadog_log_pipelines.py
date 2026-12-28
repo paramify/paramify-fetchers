@@ -5,7 +5,12 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List
 
+import pytest
+
 PIPELINES = "GET /api/v1/logs/config/pipelines"
+NEW_FIELDS = ("total_processors", "processors_by_type", "active_attribute_removals", "inactive_attribute_removals",
+              "active_fixed_text_writers", "inactive_fixed_text_writers", "attribute_removal_processors",
+              "fixed_text_processors")
 
 
 def proc(kind: str, name: str, on: Any = True, **fields: Any) -> Dict[str, Any]:
@@ -30,7 +35,7 @@ BODY: List[Dict[str, Any]] = [
         proc("pipeline", "inner off", False, filter={"query": "env:dev"}, processors=[
             proc("exclude-attribute", "drop card", attribute_to_exclude="card")]),
         proc("array-map-processor", "each item", source="a", target="b", processors=[
-            proc("string-builder-processor", "blank item", target="$targetElem.key", template="x")]),
+            proc("string-builder-processor", "blank item", None, target="$targetElem.key", template="x")]),
     ]),
     pipeline("old", False, [proc("exclude-attribute", "drop dob", attribute_to_exclude="dob"),
                             proc("string-builder-processor", "label", target="team", template="")]),
@@ -51,20 +56,37 @@ def test_processors_are_read_with_the_nested_ones(run_datadog, assert_summary_do
         "array-map-processor": 1}
     assert processors["drop ssn"]["nested_in"] == ["inner"]
     assert processors["drop phone"]["attribute"] == "usr.phone"
-    assert processors["parse"]["redaction"] is None and processors["full name"]["redaction"] is None
+    assert processors["parse"]["effect"] is None and processors["full name"]["effect"] is None
     assert_summary_documented("datadog/log_pipelines", summary)
 
 
 def test_a_removal_counts_as_active_only_when_everything_around_it_is_on(run_datadog):
     _, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: BODY})
     summary = evidence["summary"]
-    active = {r["name"]: r["is_active"] for r in summary["redacting_processors"]}
 
-    assert active == {
-        "drop phone": True, "drop token": False, "blank email": True, "drop ssn": True, "drop card": False,
-        "blank item": True, "drop dob": False, "label": False, "drop iban": None}
-    assert (summary["active_attribute_removals"], summary["inactive_attribute_removals"]) == (2, 3)
+    assert {r["name"]: r["is_active"] for r in summary["attribute_removal_processors"]} == {
+        "drop phone": True, "drop token": False, "drop ssn": True, "drop card": False, "drop dob": False, "drop iban": None}
+    assert {r["name"]: r["is_active"] for r in summary["fixed_text_processors"]} == {
+        "blank email": True, "blank item": True, "label": False}
+    # One removal is in a pipeline that doesn't say whether it is on, so neither removal count is known.
+    assert (summary["active_attribute_removals"], summary["inactive_attribute_removals"]) == (None, None)
     assert (summary["active_fixed_text_writers"], summary["inactive_fixed_text_writers"]) == (2, 1)
+    assert summary["enabled_state_unknown_pipelines"] == 1
+
+    _, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: BODY[:2]})
+    assert (evidence["summary"]["active_attribute_removals"], evidence["summary"]["inactive_attribute_removals"]) == (2, 3)
+
+
+@pytest.mark.parametrize("pipeline_on, map_on, own, active", [
+    (True, True, None, True), (True, False, None, False), (False, True, None, False), (True, None, None, None),
+    (True, True, False, False),
+])
+def test_a_processor_in_an_array_map_runs_when_the_array_map_does(pipeline_on, map_on, own, active, run_datadog):
+    inner = proc("string-builder-processor", "blank", own, target="$targetElem", template="x")
+    body = [pipeline("app", pipeline_on, [proc("array-map-processor", "each", map_on, processors=[inner])])]
+    _, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: body})
+    assert evidence["data"][0]["processors"][1]["is_active"] is active
+    assert evidence["summary"]["active_fixed_text_writers"] == (None if active is None else int(active))
 
 
 def test_text_that_can_hold_real_logs_is_not_copied(run_datadog):
@@ -72,11 +94,46 @@ def test_text_that_can_hold_real_logs_is_not_copied(run_datadog):
     assert "-TEXT" not in json.dumps(evidence)
 
 
-def test_null_processors_read_as_none_and_a_builder_with_no_template_is_not_a_mask(run_datadog):
-    body = [pipeline("empty", True, None), pipeline("odd", True, [proc("string-builder-processor", "no template")])]
-    code, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: body})
-    assert (code, evidence["data"][0]["processors"], evidence["data"][0]["processor_count"]) == (0, [], 0)
-    assert evidence["summary"]["redacting_processors"] == []
+def test_a_builder_with_no_template_is_not_a_fixed_text_writer(run_datadog):
+    _, evidence, _, _ = run_datadog(
+        "log_pipelines", {PIPELINES: [pipeline("odd", True, [proc("string-builder-processor", "no template")])]})
+    assert evidence["summary"]["fixed_text_processors"] == []
+
+
+def test_null_processors_fail_the_run_as_they_did_before(run_datadog):
+    code, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: [pipeline("app", True, []), pipeline("null", True, None)]})
+    assert (code, evidence["status"]) == (1, "error")
+    assert "summary" not in evidence
+
+
+def without_processors(record: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: v for k, v in record.items() if k != "processors"}
+
+
+@pytest.mark.parametrize("bare", [
+    without_processors(pipeline("bare", True, [])),
+    pipeline("outer", True, [without_processors(proc("pipeline", "inner"))]),
+    pipeline("outer", True, [proc("pipeline", "inner", processors=None)]),
+    pipeline("outer", True, [without_processors(proc("array-map-processor", "each"))]),
+], ids=["pipeline", "nested", "nested-null", "array-map"])
+def test_a_pipeline_without_its_processors_makes_the_figures_unknown(bare, run_datadog):
+    code, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: [*BODY, bare]})
+    assert (code, evidence["data"][-1]["processors"]) == (0, None)
+    assert [evidence["summary"][f] for f in NEW_FIELDS] == [None] * 8
+    assert evidence["summary"]["total_pipelines"] == 4
+    assert evidence["data"][-1]["processor_count"] == len(bare.get("processors", []))
+
+
+@pytest.mark.parametrize("odd", [None, "SAMPLE-LOG-TEXT", {"type": ["SAMPLE-LOG-TEXT"]}], ids=["null", "text", "odd-type"])
+def test_one_odd_processor_fails_the_run_and_keeps_the_pipelines(odd, run_datadog):
+    body = [BODY[1], pipeline("odd", True, [proc("grok-parser", "parse"), odd])]
+    code, evidence, status, _ = run_datadog("log_pipelines", {PIPELINES: body})
+    assert (code, evidence["status"]) == (1, "partial_failure")
+    assert (len(evidence["data"][0]["processors"]), evidence["data"][1]["processors"]) == (2, None)
+    assert [evidence["summary"][f] for f in NEW_FIELDS] == [None] * 8
+    assert (evidence["summary"]["total_pipelines"], evidence["summary"]["enabled_pipelines"]) == (2, 1)
+    assert evidence["data"][1]["processor_count"] == 2
+    assert "-TEXT" not in str(evidence) + str(status)
 
 
 def test_the_fields_that_were_there_did_not_change(run_datadog):
