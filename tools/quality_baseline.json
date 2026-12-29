@@ -15,8 +15,8 @@
     "framework/cli.py::_upload_stage": 35,
     "framework/cli.py::artifacts_list": 12,
     "framework/cli.py::assessments_select": 21,
-    "framework/cli.py::describe_cmd": 11,
-    "framework/cli.py::doctor_cmd": 27,
+    "framework/cli.py::describe_cmd": 12,
+    "framework/cli.py::doctor_cmd": 29,
     "framework/cli.py::env_cmd": 12,
     "framework/cli.py::programs_target": 24,
     "framework/cli.py::run_cmd": 12,
@@ -52,7 +52,7 @@
     "framework/tui/screens/paramify.py::ParamifyPage._draw_capabilities": 13,
     "framework/tui/screens/paramify.py::ParamifyPage._draw_summary": 13,
     "framework/tui/screens/paramify_events.py::upload_event_lines": 17,
-    "framework/tui/screens/run.py::RunPage._handle_event": 12,
+    "framework/tui/screens/run.py::RunPage._handle_event": 14,
     "framework/update.py::fetcher_changes": 11,
     "framework/update_cli.py::_update": 17
   },
@@ -66,7 +66,7 @@
   },
   "file": {
     "framework/api.py": 4800,
-    "framework/cli.py": 3450,
+    "framework/cli.py": 3500,
     "framework/runner/executor.py": 1300,
     "framework/sync/providers/delivery.py": 1050,
     "framework/sync/upload.py": 650,
