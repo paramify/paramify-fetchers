@@ -1,0 +1,6 @@
+{% if page.meta.source %}
+<a href="https://github.com/paramify/paramify-fetchers/edit/main/{{ page.meta.source }}" title="Edit this page on GitHub" class="md-content__button md-icon" rel="edit">{% include ".icons/lucide/file-pen.svg" %}<span class="md-visually-hidden">Edit this page</span></a>
+{% endif %}
+{% if "content.action.copy" in features and page.markdown_url and page.meta.source %}
+<button type="button" title="Copy page as Markdown, for an AI agent" aria-label="Copy page as Markdown" class="md-content__button md-icon" data-md-copy-url="{{ page.markdown_url | url }}">{% include ".icons/lucide/copy.svg" %}</button>
+{% endif %}
