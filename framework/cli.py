@@ -327,6 +327,16 @@ def _target_field_type(root: Path, fetcher_name: str, key: str) -> str:
     return "string"
 
 
+# A stdout line a fetcher marks as one the user must see. A concurrent run puts "[target] " first.
+_NOTICE_LINE = re.compile(r"^(?:\[[^\]]*\] )?NOTICE: ")
+
+
+def _print_notice(ev: dict) -> None:
+    """Show a fetcher's NOTICE line on stderr, as it arrives. Every other fetcher line stays hidden."""
+    if ev["event"] == "log_line" and _NOTICE_LINE.match(ev["line"]):
+        _err(f"        {ev['line']}")
+
+
 def _human_run_printer(err: bool = False):
     """Return an on_event callback that reproduces the original CLI run output.
 
@@ -373,7 +383,9 @@ def _human_run_printer(err: bool = False):
                     f"with {style.head('paramify issues upload')} "
                     f"{style.dim('(paramify upload handles evidence only)')}"
                 )
-        # log_line is intentionally not printed (matches prior non-streaming CLI)
+        else:
+            # A fetcher's own output isn't printed, except a line it marks NOTICE.
+            _print_notice(ev)
     return on_event
 
 
@@ -808,8 +820,9 @@ def describe_cmd(
     if f is None:
         _err(f"Unknown fetcher: {fetcher}")
         raise typer.Exit(1)
+    page = api.setup_page(root, f["category"])
     if json_out:
-        typer.echo(json.dumps(f, indent=2))
+        typer.echo(json.dumps({**f, "setup_page": page}, indent=2))
         return
     typer.echo(
         f"{style.head(style.name(f['name']))}  {style.dim('v' + f['version'])}"
@@ -817,6 +830,8 @@ def describe_cmd(
         + (f"  {style.warn('[beta]')}" if f.get("status") == "beta" else "")
     )
     typer.echo(f"  {f['description']}")
+    if page:
+        typer.echo(f"  {style.dim('setup page:')} {page}")
     typer.echo(f"  {style.dim('supports_targets:')} {f['supports_targets']}")
     if f.get("depends_on"):
         typer.echo(
@@ -1049,6 +1064,11 @@ def doctor_cmd(
             # Advisory: set, but shaped like a value that will fail at the API.
             for warn in fr["warnings"]:
                 typer.echo(f"  ⚠️  {style.warn(warn)}")
+
+    if rep["setup_help"]:
+        typer.echo(f"\n{style.head('Setup pages')}:")
+        for h in rep["setup_help"]:
+            typer.echo(f"  {h['name']}: {h['page']}")
 
     if not rep["ok"]:
         typer.echo("\n" + style.verdict(False, "Issues found — see above."))
@@ -1534,7 +1554,7 @@ def run_cmd(
         with sigterm_exits():
             summary = api.run(
                 m, root,
-                on_event=None if json_out else _human_run_printer(err=print_run_dir),
+                on_event=_print_notice if json_out else _human_run_printer(err=print_run_dir),
                 manifest_path=mpath,
                 only=only,
             )

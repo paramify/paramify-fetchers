@@ -2,7 +2,7 @@
 """OCI security list and NSG rules, which internet-open rules a packet can actually reach, egress, gateways, and flow logs."""
 # Ported from Prowler's OCI network checks (Apache-2.0,
 # prowler/providers/oraclecloud/services/network, commit 5fe1a67); the departures are
-# listed in fetchers/oci/README.md.
+# listed in fetchers/oci/DETAILS.md.
 
 import logging
 import os

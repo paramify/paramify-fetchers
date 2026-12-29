@@ -10,8 +10,8 @@ files, and records the pass/fail/skip counts plus repo + commit provenance.
 Fanout (one invocation per repo) happens in the runner.
 
 ## Runner dependencies
-`git`, `checkov`, and `jq` must be on PATH. `checkov` is in the top-level
-`requirements.txt` (`pip install -r requirements.txt`); `git`/`jq` are system tools.
+`git`, `checkov`, and `jq` must be on PATH. Install `checkov` in its own
+environment with `pipx install checkov`; `git`/`jq` are system tools.
 
 ## Target (per repo)
 | Field | Env | Required | Notes |

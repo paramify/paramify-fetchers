@@ -2,5 +2,6 @@
 display_name: Datadog
 description: >
   Datadog monitoring platform. Collects host inventory, container inventory,
-  APM service catalog, monitors, log archives/indexes/pipelines, SIEM detection
+  APM service catalog, monitors, log sources, archives, indexes and
+  pipelines, Sensitive Data Scanner configuration, SIEM detection
   rules, SIEM signals, and incident records.

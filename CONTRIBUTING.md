@@ -21,8 +21,7 @@ pip install -e '.[dev,tui]'
 
 If `python3` is older than 3.11, use a versioned command such as `python3.12`, or let uv
 supply Python: `uv venv --seed --python 3.12 && uv pip install -e '.[dev,tui]'`. The
-README's [Install](README.md#install) section covers the common errors under
-Troubleshooting.
+[install guide](docs/install_guide.md#troubleshooting) covers the common errors.
 
 To work on Azure or GCP fetchers, add `azure` or `gcp` to the extras.
 
@@ -129,6 +128,8 @@ pytest -n auto --ignore-glob='tests/test_tui_*.py' \
   fetcher against the contract that every fetcher must meet.
 - For a platform that has no fetchers yet, start from
   [`docs/platform_onboarding_guide.md`](docs/platform_onboarding_guide.md).
+  Each platform also needs a page that shows a customer how to set it up:
+  [`docs/platform_page_guide.md`](docs/platform_page_guide.md).
 - Some tools already produce findings, for example a vulnerability scan or a
   CSPM export. For these tools, write an issue-report fetcher:
   [`docs/issue_report_fetchers_guide.md`](docs/issue_report_fetchers_guide.md).

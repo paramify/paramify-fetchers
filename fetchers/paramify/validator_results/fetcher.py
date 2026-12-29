@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 import requests
 from dotenv import load_dotenv
@@ -199,6 +200,12 @@ def result_on(artifact: Dict[str, Any], validator_id: str) -> Tuple[str, Optiona
     return "UNREAD", str(raw)
 
 
+def path_id(value: Any) -> str:
+    """The id as one segment of a request path, or "" for an id that can't be one (missing, `.` or `..`)."""
+    text = "" if value is None else str(value)
+    return "" if text in (".", "..") else quote(text, safe="")
+
+
 def stale_limit(frequency: Any, stale_after_days: int) -> int:
     days = FREQUENCY_DAYS.get(frequency) if isinstance(frequency, str) else None
     return days + STALE_GRACE_DAYS if days else stale_after_days
@@ -294,13 +301,14 @@ class Collection:
         stopped = False
         for validator in validators:
             vid = validator.get("id")
-            if stopped or not vid:
+            segment = path_id(vid)
+            if stopped or not segment:
                 unread += 1
-                if not vid:
+                if not segment:
                     self.failures.append({"operation": "GET /validators", "type": "InvalidResponse",
-                                          "message": f"validator {validator.get('name')!r} has no id"})
+                                          "message": f"validator {validator.get('name')!r} has no usable id"})
                 continue
-            tags = self._get(f"/custom-tags/validators/{vid}", "customTags")
+            tags = self._get(f"/custom-tags/validators/{segment}", "customTags")
             if tags is None:
                 unread += 1
                 # A deleted validator answers 404; anything else would fail every remaining read the same way.
@@ -324,16 +332,16 @@ class Collection:
                 paired.add(vid)
                 if evidence_set.get("referenceId") == OWN_REFERENCE_ID:
                     own_skipped += 1
-                elif evidence_set.get("id"):
+                elif path_id(evidence_set.get("id")):
                     by_set.setdefault(evidence_set["id"], (evidence_set, []))[1].append(vid)
                 else:
                     self.failures.append({"operation": "GET /evidence", "type": "InvalidResponse",
-                                          "message": f"evidence set {evidence_set.get('name')!r} has no id"})
+                                          "message": f"evidence set {evidence_set.get('name')!r} has no usable id"})
 
         records: List[Dict[str, Any]] = []
         stopped = False
         for set_id, (evidence_set, vids) in by_set.items():
-            artifacts = None if stopped else self._get(f"/evidence/{set_id}/artifacts", "artifacts")
+            artifacts = None if stopped else self._get(f"/evidence/{path_id(set_id)}/artifacts", "artifacts")
             if artifacts is None:
                 stopped = stopped or self.last_status != 404
             limit_days = stale_limit(evidence_set.get("frequency"), self.stale_after_days)

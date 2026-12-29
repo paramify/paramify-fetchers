@@ -18,6 +18,7 @@ materialized internally (parse_manifest) for semantic validation and execution.
 """
 
 import difflib
+import functools
 import importlib.util
 import json
 import os
@@ -88,7 +89,7 @@ from framework.issue_reports import (
 )
 from framework.issue_reports import read_index as read_issue_report_index
 from framework.issue_reports import record_outputs as record_issue_reports
-from framework.paramify.client import ApiError
+from framework.paramify.client import ApiError, path_id
 from framework.paramify.connection import client_for, open_workspace
 from framework.paramify.connection import settings as paramify_settings
 from framework.paramify.pipelines import (
@@ -540,6 +541,41 @@ def _check_python_packages(names: List[str], pins: Dict[str, str]) -> List[dict]
     return out
 
 
+@functools.lru_cache(maxsize=None)
+def _repo_url(root: Path) -> str:
+    """repo_web_url, asked once: it runs git."""
+    from framework import update  # lazy: the catalog does not need it
+    return update.repo_web_url(root)
+
+
+def setup_page(root: Path, category: Optional[str]) -> Optional[str]:
+    """The web address of a platform's page (fetchers/<category>/README.md): what access it needs, how to test
+    it, and what its errors mean. None when the platform has no page. It is in the repo this clone came from, so
+    a platform added in a private copy resolves too."""
+    if not category or not (root / "fetchers" / category / "README.md").is_file():
+        return None
+    return f"{_repo_url(root)}/blob/main/fetchers/{category}/README.md"
+
+
+def _setup_help(root: Path, manifest_report: Optional[dict], probes: List[dict], fetchers: dict,
+                platforms: dict) -> List[dict]:
+    """The pages that help with what doctor found: one for each platform with a missing secret, a manifest
+    error or a failed live check."""
+    failed = {p["category"] for p in probes if not p["ok"]}
+    manifest_report = manifest_report or {"fetchers": [], "errors": []}
+    for fr in manifest_report["fetchers"]:
+        # An error starts with its entry's key: the fetcher's name, with a suffix when it is used twice.
+        if fr["known"] and (not fr["ok"] or any(re.match(rf"{re.escape(fr['use'])}\b", e)
+                                                for e in manifest_report["errors"])):
+            failed.add(platform_category(fetchers[fr["use"]]))
+    out = []
+    for cat in sorted(c for c in failed if c):
+        if page := setup_page(root, cat):
+            spec = platforms.get(cat)
+            out.append({"category": cat, "name": (spec.display_name if spec else None) or cat, "page": page})
+    return out
+
+
 def doctor(
     root: Path,
     manifest_path: Optional[Path] = None,
@@ -724,6 +760,7 @@ def doctor(
         "upload": upload,
         "upload_required": require_upload,
         "probes": probes,
+        "setup_help": _setup_help(root, manifest_report, probes, fetchers, platforms),
         "ok": ok,
     }
 
@@ -4122,7 +4159,11 @@ def list_artifacts(evidence_set_id: str) -> List[dict]:
     first. `download_url` is a presigned S3 link that expires in about an hour,
     so it is fetched, not stored.
     """
-    payload = _workspace_get(f"{_EVIDENCE_SETS_PATH}/{evidence_set_id}/artifacts")
+    try:
+        segment = path_id(evidence_set_id)
+    except ApiError as e:
+        raise RuntimeError(str(e)) from e
+    payload = _workspace_get(f"{_EVIDENCE_SETS_PATH}/{segment}/artifacts")
     raw = payload.get("artifacts", []) if isinstance(payload, dict) else payload
 
     artifacts = []
@@ -4717,7 +4758,8 @@ def generate_env(root: Path, manifest: Mapping[str, Any], write: bool = False, p
     Returns {"text", "added", "already_set", "missing_values", "variables",
     "unmapped", "path"}. `variables` is every variable the manifest needs:
     {name, tool, required, default, note, fetchers (who reads it; empty for
-    Paramify's upload token), set (has a value in the file or environment)};
+    Paramify's upload token), set (has a value in the file or environment),
+    setup_page (the platform's page, or None)};
     never a value. `text`
     is what is added (the whole file when there was none), never existing
     content, so printing it cannot leak a value. `missing_values` names required
@@ -4737,12 +4779,13 @@ def generate_env(root: Path, manifest: Mapping[str, Any], write: bool = False, p
         with target.open(newline="") as fh:
             existing = fh.read()
     found = found or discover(root)
-    groups, unmapped = envgen.env_groups(found["fetchers"], found["platforms"], manifest)
+    groups, unmapped = envgen.env_groups(found["fetchers"], found["platforms"], manifest,
+                                         page=lambda category: setup_page(root, category))
     text, result = envgen.merged(existing, groups)
     if write and result.text:
         _atomic_write(target, text)
     variables = [{"name": v.name, "tool": g.title, "required": v.required, "default": v.default, "note": v.note,
-                  "fetchers": list(v.fetchers), "set": v.name in result.has_value}
+                  "fetchers": list(v.fetchers), "set": v.name in result.has_value, "setup_page": g.page}
                  for g in groups for v in g.vars]
     return {"text": result.text, "added": result.added, "already_set": result.already_set,
             "missing_values": result.missing, "path": str(path), "variables": variables,

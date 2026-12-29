@@ -10,6 +10,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Breaking
+
+- **`datadog_log_archives` 0.3.0 reads the custom log destinations too, and fails without permission to.** The new read
+  needs `logs_read_config` or `logs_read_data`. The Datadog Read Only role has both, so an account with that role needs
+  no change. **Before you upgrade, check an account with a custom role:** with neither permission, the run fails as
+  partial, the custom destination figures are `null` and the archive figures are kept. The evidence now lists each custom
+  destination Datadog forwards logs to, by host. Each archive adds its encryption, how Datadog signs in to the storage
+  (an AWS role or a long-lived access key, for example), storage class and rehydration limit, and the summary names the
+  Datadog site and its location. `message` says in words what Datadog answered, so that no archives and no destinations
+  reads as an answer. It now maps to KSI-SVC-SIN as well. Every field from 0.2.0 is unchanged.
+
 ### Added
 
 - **`aws_s3_inventory`, `aws_s3_vulnerability_report` and `aws_s3_nessus_report` 0.1.0: S3 exports for Paramify
@@ -31,6 +42,53 @@ schemas and the `paramify` CLI — not the internal code.
   `max_mb` (default 25) and a file that doesn't read as its format each fail the run with `bad_config` instead of
   writing empty evidence. Example manifest: `examples/aws_s3_export_run.yaml`.
 
+- **Links to each platform's page.** `paramify describe` gives the web address of the page that says which access a
+  platform needs and how to test it. `paramify doctor` gives it for each platform with a missing secret, a manifest
+  error or a failed `--probe`. `paramify env` puts it above the platform's variables. With `--json`, it is
+  `setup_page` in `describe` and `env`, and `setup_help` in `doctor`.
+- **`paramify env` shows the whole note for each variable.** It cut notes at 100 characters, often before the part that
+  says where to create the credential.
+- **Corrected help text for seven platforms.** Rippling, Sophos and CrowdStrike notes name the current menu or scope.
+  Tenable notes and its `403` message name the role that exporting a scan needs, not only Can View. Alertmanager's says
+  that the fetcher cannot use basic authentication. Azure DevOps audit streams now has a short first sentence.
+  Checkov's `soft_fail` says that findings never fail the run.
+- **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
+  DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
+  target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`
+  record for each vault with its lock settings, and a `Backup_Job` record for each backup job AWS Backup still lists
+  (the last 30 days, every state). A failed call sets `metadata.partial_failure` and adds an entry to
+  `metadata.api_failures`. The new permissions are listed under Changed.
+- **`web_tls_scan` 0.1.0: the TLS grade of each public host.** Scans every host in `WEB_TLS_SCAN_HOSTS` with
+  the Qualys SSL Labs API v4 (`EVD-WEB-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
+  known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
+  detected vulnerability and no TLS 1.1 or older. If a host or one of its endpoints cannot be tested, the pass counts are
+  `null` and the run exits 1. Needs an email registered with SSL Labs, not a token. Each run shows Qualys's terms
+  and service messages before it scans, and scans nothing if the messages can't be read.
+  Three validators check that every host passes, that every endpoint was tested and offers no TLS 1.1 or older, and that
+  the protocol fields are present. Maps to KSI-SVC-SIN.
+- **`datadog_log_sources` 0.1.0: which sources send logs to Datadog, and is any of them quiet?** Lists the installed
+  integrations, and each log source with its indexed log count and the last hour it sent a log (`EVD-DD-LOG-SOURCES`).
+  `lookback_days` (7) sets the window, `quiet_hours` (24) says when a source counts as quiet, and `expected_sources`
+  names the sources to report as missing. An organization with no logs passes with `no_logs_in_window` and a message
+  that the evidence shows no log coverage. A count that timed out or whose pages overlap fails the run and reads null.
+  The counts by hour are a second request: if only that one fails, the run fails, the totals stay and the last-log
+  figures are null. Needs `integrations_read` on top of the Datadog Read Only role. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **`datadog_sensitive_data_scanner` 0.1.0: is sensitive data scanned, and what happens to a match?** Every Sensitive
+  Data Scanner group and rule for logs, APM, RUM and events (`EVD-DD-SENSITIVE-DATA-SCANNER`): on or off, the products it
+  scans, any sampling, and whether a match is redacted, partially redacted, hashed, masked (so it can be shown again)
+  or left readable. A rule counts as active only when its group is on too, and a figure that needs a switch Datadog
+  didn't send is null. Patterns, keywords, suppressed values and replacement text can quote real data, so they are left
+  out. The scanner's groups for code, Agent Observability, AI Guard and cloud storage are not read. Needs
+  `data_scanner_read`, which the Datadog Read Only role doesn't include. Maps to KSI-SVC-SIN.
+- **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
+  unresolved and in-progress threats and cloud-detection alerts, and records the age of each. The new `summary` counts
+  those awaiting review within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those
+  with no readable timestamp. In-progress alerts are counted on their own and are never overdue. Alert status changes
+  and analyst verdicts are collected as activities and listed on their own. A count whose call failed is `null` and the
+  run exits 1. **Check your token:** it must now also read threats and cloud-detection (STAR) alerts, or a run that
+  passes today exits 1. An empty activity list now reads `status: success`, not `partial_or_empty`, and `api_failures`
+  is now under `metadata`. Two validators on `EVD-S1-ACTIVITY` check for overdue alerts and missing timestamps, and
+  `collection_succeeded` now covers the set.
 - **Data from Splunk: `splunk_inventory`, `splunk_vulnerability_report` and `splunk_search`.** Each target is one SPL
   query (an index, a lookup table or a saved search) with its own destination: its own evidence set, or its own
   vulnerability pipeline. A target delivers every row or none. It fails when Splunk shows that rows are missing, which
@@ -67,6 +125,19 @@ schemas and the `paramify` CLI — not the internal code.
   production access, enforcement, and bounce and complaint suppression. If the identity list cannot be read, the
   identity counts are null, not zero. `aws_discovery_beta` now lists SES email
   identities (`ses_email_identity`) per region.
+- **`aws_centralized_config_rules` 0.1.0 (beta): AWS Config rule compliance across an aggregator.** Every rule result
+  for each account and region in a Config aggregator (`EVD-AWS-CENTRAL-CONFIG-RULES`), the results with
+  `INSUFFICIENT_DATA` listed apart, and every non-compliant resource with its annotation, read in the region of its
+  own rule result with no cap. Each account's rule results are counted from the full list beside AWS's own summary,
+  which stops at 25 rules. `aggregator_name` is optional: left blank, the only aggregator in the region, or the only
+  organization aggregator among several, is used, and the evidence records which. `target_account_id` limits the run
+  to one account. Each aggregator source's last update status is recorded, and the source accounts of an account
+  aggregator with no rule results are listed. A source that is not `SUCCEEDED`, a source account with no rule results,
+  an unknown or ambiguous aggregator, a target account outside an account aggregator's sources, or no rule results at
+  all fails the run, as does any failed call. Needs `config:DescribeConfigurationAggregators`,
+  `config:DescribeConfigurationAggregatorSourcesStatus`,
+  `config:DescribeAggregateComplianceByConfigRules`, `config:GetAggregateConfigRuleComplianceSummary` and
+  `config:GetAggregateComplianceDetailsByConfigRule` in the aggregator's account. Maps to KSI-MLA-EVC and KSI-SVC-ACM.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub
@@ -199,12 +270,40 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
+  `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
+  `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
+  fails the run without them.
+- **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
+  stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
+- **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
+  their type, whether they run (the processor and every pipeline around it are on), and whether they remove an attribute
+  or write fixed text to one. The summary counts and lists both kinds. Parsing rules, sample logs and lookup tables are
+  not copied. A processor that can't be read now fails the run as partial, with the pipelines kept. Every field from
+  0.3.0 is unchanged.
+- **`datadog_log_indexes` 0.4.0: exclusion filters.** Each index lists its exclusion filters with their query, sample
+  rate and whether they are on. The summary counts them and names the indexes with a filter that matches and drops every
+  log. A figure is null if an index comes back without its filters, or a filter without the switch or rate it needs. A
+  filter that can't be read now fails the run as partial, with the indexes kept. Every field from 0.3.0 is unchanged; the
+  evidence set's text now says that `daily_limit_gb` holds log events divided by one billion, not gigabytes.
+- **`datadog_monitors_list` 0.3.0: which monitors can't alert anyone.** Each monitor adds its draft status, whether an
+  active downtime mutes it and until when, where its first alert goes (its message, a notification rule or nobody),
+  priority, and created and modified dates. A monitor that names someone only for a re-notification is `escalation_only`,
+  or `none` when it isn't set to re-notify. The evidence also lists the active downtimes, notification rules and monitor
+  policies. Muting needs `monitors_downtime`, which the Datadog Read Only role doesn't include: **without it the run
+  still passes**, the mute figures are null and `metadata.not_readable` names the permission. The other new reads use
+  `monitors_read`, as before, and fail the run as partial if they fail or a record can't be read. Every field from 0.2.0
+  is unchanged.
 - **Two targets with one destination are refused.** `paramify validate` reports, and `paramify run` does not start,
   targets whose names give the same evidence set (`net-devices` and `net devices`) or the same output file (`prod.eu` and
   `prod eu`), also in different entries. This applies to the Splunk data fetchers and `servicenow_scripted_rest`. The file
   check works for each fetcher that names a target field in `output.path`, as `splunk_search_<name>.json`.
 - **An overwritten issue report is not uploaded.** When a later target writes over a report, the run drops the first
   target's record, because the file holds other rows, and no cycle closes on that run.
+- **The terminal UI shows names, values and errors exactly as written.** Text from manifests, Paramify workspaces,
+  fetchers and error messages could be read as console markup, so a `[` in it could disappear, change the styling or
+  stop the screen from drawing. Tables, notifications, dialogs, form labels, the settings buttons, panel titles, the
+  header and the catalog now treat that text as plain text.
 - **Splunk README: a step-by-step access guide.** `fetchers/splunk/README.md` now shows how to create the role, user and
   token in Splunk Web, with screenshots, a test command and links to the Splunk documentation. It corrects the default for
   token authentication (on in Splunk Enterprise 10.4) and documents the 50,000-row limit on searches.
@@ -225,6 +324,12 @@ schemas and the `paramify` CLI — not the internal code.
   `management_plane_forbidden_by_connection_vaults`. `management_plane_status` reads `failed` when ARM's list failed
   for any other reason, a vault firewall included; those runs still fail. An `id:` exclusion for one key or secret
   matches whichever plane listed it. Adds the `azure-keyvault-secrets` dependency.
+- **Two IAM role validators on `EVD-IAM-ROLE-DETAIL` are stricter.** `iam_role_no_admin_equivalent_grant` now counts
+  any action made only of wildcards (`*:*` as well as `*`), and an Allow with `NotAction` on Resource `*` or with
+  `NotResource`. `NotAction` in a Deny, on named resources or in the permissions boundary is not counted.
+  `iam_role_trust_requires_external_id` now reads the `sts:ExternalId` condition key in the trust policy only, not the
+  same text in a tag or another policy. **A role that passed before can now fail**, for example one with
+  `PowerUserAccess`. Run `paramify validators sync --update` to update validators already in a workspace.
 - **`aws_alb_waf_coverage` 0.2.0 confirms each ALB's Web ACL from both sides.** For each attached Web ACL it also
   calls `list-resources-for-web-acl`, so each ALB's new `ListedByWebAcl` says whether its Web ACL lists it back, and
   each Web ACL gains `LoadBalancers`, the ALBs it lists. New summary fields count the ALBs and internet-facing ALBs
@@ -236,6 +341,29 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
+  never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
+  was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so
+  one fetcher took over 20 minutes and all seven over two hours. A connection now gets 30 seconds to open, TLS
+  handshake included (still 120 to answer). Once every attempt of one call has failed to open a connection (timed
+  out, refused, or the host name did not resolve), the fetcher's later calls fail at once as `target_unreachable`
+  without trying again. A connection that opened and then dropped is retried as before and does not stop later
+  calls. The evidence and exit code are unchanged. The new versions:
+  `splunk_alert_delivery`, `splunk_alert_rules`, `splunk_data_inputs`, `splunk_index_activity`,
+  `splunk_index_retention`, `splunk_log_source_freshness` and `splunk_role_index_access`, each 0.1.1.
+- **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
+  one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
+  `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks
+  run. If you relied on one, move its settings to `skip_checks`, `skip_paths` or `external_checks_dir` in the
+  manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
+  applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
+  `skip_checks` accept spaces as well as commas between IDs.
+- **A Datadog key with a line break in it, or a space or tab at its start, is no longer written to the evidence.**
+  `requests` refuses such a key and quotes it in the error, and all 13 Datadog fetchers copied that error into the
+  evidence file. The run still fails, and the reason now says to check the credential for a line break. **If a Datadog
+  run failed with an error that says `in header value` or `Invalid header value`, replace that key.** It can be in that
+  run's evidence, failure reason, run metadata and log. Delete the run's folder, any log you saved, and any copy of the
+  evidence in Paramify: a failed run's evidence is uploaded unless `skip_failed` is set.
 - **Significant change descriptions are read in linear time, and a malformed package URI no longer ends the run.** The
   Markdown parser shared by `github_significant_change_notifications` 0.2.2, `gitlab_significant_change_notifications`
   0.1.3, `gitlab_merge_request_summary`, `gitlab_incidents` and `gitlab_access_tickets` could take minutes on a
@@ -261,6 +389,10 @@ schemas and the `paramify` CLI — not the internal code.
   created within the configured window cannot have been inactive for the full window. A successful read
   of a realm with no enabled accounts reports zero inactive accounts. Older accounts still require
   sufficient sign-in history, and unknown creation times stay unknown.
+- **Ids in Paramify API paths are always encoded.** Assessment, job, batch, evidence, script and validator ids, and
+  the ids that tags are added to, are percent-encoded as a single path segment. An empty id, `.` or `..` is refused
+  before any request is sent. Valid ids are sent as before. This covers the client, the artifact list and
+  `paramify_validator_results` 0.1.2.
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
   Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
   `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
