@@ -1,5 +1,5 @@
 name: datadog_siem_configuration
-version: 0.3.0
+version: 0.3.1
 description: Retrieves Datadog Cloud SIEM operational state - whether Cloud SIEM is active, suppression rules, and where security signal notifications go.
 category: datadog
 
