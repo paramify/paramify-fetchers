@@ -23,6 +23,48 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`rippling_vs_knowbe4_training` and `rippling_vs_okta_users` 0.1.0: two comparators on the Rippling roster.** The first
+  compares active Rippling employees with KnowBe4 users and enrollments (`EVD-RIPPLING-VS-KNOWBE4-TRAINING`): who passed,
+  who is overdue or within the grace period, who has no account, and which KnowBe4 accounts have no active employee. The
+  second compares them with Okta (`EVD-RIPPLING-VS-OKTA-USERS`): accounts with no active employee, employees with no
+  account, and the share of employees with access, an admin role or Super Admin. Service accounts are the ones
+  listed in `service_account_emails`; any other Okta account outside Rippling, admins included, counts as orphaned. Both
+  read evidence from the same run and need no access of their own. A person counts as trained only when every evaluated enrollment passed. An unresolved KnowBe4 campaign, or a `campaign_id` that matches no enrollment, fails the comparison with null training counts. Admin counts use active accounts whose detection method is an admin role or group. Map to KSI-CED-RAT, and to KSI-IAM-AAM and KSI-IAM-ELP.
+- **`rippling_current_employees` 0.2.0 can read the roster from Rippling supergroups.** With `base_url` set to
+  `https://rest.ripplingapis.com`, it collects the members of the group named in `everyone_group` (default `Everyone`),
+  for a token that cannot read `/platform/api/employees`. It retries 429 and 5xx, refuses redirects, and sends the token
+  only to `rippling.com` and `ripplingapis.com` hosts. A supergroup with `include_terminated` set, or with no members, fails the run. The default API and its records do not change.
+- **`aws_securityhub_standards_findings` 0.1.0 (beta): Security Hub findings for one standard at a time.** One target per
+  standard (`fsbp`, `nist-800-53`, `cis-5.0.0`, `cis-3.0.0`, `cis-1.4.0` or `cis-1.2.0`), each with its own evidence set,
+  such as `EVD-AWS-SECURITYHUB-FSBP`. Run from the Security Hub administrator account in the aggregation Region, it
+  covers every member account and linked Region. Passed, failed and suppressed findings are counted by account, control
+  and control severity, and each suppressed finding is listed with its control ID, account, resources and note.
+  Accounts with no findings are named. A failed call, no findings at all, a Region other than the aggregation Region, or
+  an account that administers no members (unless `allow_single_account` is true) fails the run. Maps to KSI-MLA-EVC
+  and KSI-CNA-IBP. It replaces `aws_securityhub_fsbp_findings`, which counts every enabled standard together and leaves
+  out suppressed findings and most passed ones; that fetcher still works, and its description now says so.
+- **`paramify_issues_past_sla` 0.1.0 (beta) counts open issues past their remediation SLA.** It pages `GET /issues` with `limit=1000` and `cursor` until `hasMore` is false, and compares each open issue's age to the SLA for its severity. A hand-set due date later than that SLA is counted as a mismatch. An unmapped severity is counted and does not drop the issue. A failed or short read keeps the issues already read and writes the summary counts as null.
+- **`aws_s3_inventory`, `aws_s3_vulnerability_report` and `aws_s3_nessus_report` 0.1.0: S3 exports for Paramify
+  pipelines.** The S3 versions of the Splunk data feeds, for a tool that writes exports to a bucket. Each target is one
+  prefix, and the newest file under it is read. `aws_s3_inventory` turns a CSV, JSON Lines or JSON asset list into
+  inventory records, with `unique_asset_identifier` from the target's `id_field` and its own evidence set
+  `EVD-S3-INVENTORY-{name}` (ID scheme `s3-export-id`); a record with no ID or a duplicate ID withholds every record.
+  The two report fetchers send the scanner's CSV or `.nessus` file byte for byte to a vulnerability assessment, one
+  assessment per target. They are two fetchers because the uploader's content type and Paramify's parser follow the
+  declared format. A report is not sent when it is empty (it would close every open issue) unless `allow_empty` is
+  set, when it is cut off or not the right format, when the download stops partway, or when it is older than
+  `max_age_hours` (default 168). A CSV cut exactly at the end of a row can't be seen. Every fetcher also reads the
+  subfolders of its prefix, so an old file moved into one is read as the newest. `aws_s3_export` now reads S3 through
+  the same shared module (`fetchers/aws/_shared/s3_files.py`), which also refuses a 0-byte file, a CSV row shorter than
+  its header and a download that stops partway.
+
+- **`aws_s3_export` 0.1.0: the newest file under an S3 prefix, as evidence.** For a tool that the runner can't
+  reach but that writes exports to a bucket on a schedule. Each target is one prefix with its own evidence set,
+  `EVD-S3-EXPORT-{name}`, in the same way as `servicenow_scripted_rest`. The evidence holds the file (JSON as JSON,
+  JSON Lines and CSV as records, anything else as text), its key, last-modified time, size and SHA-256, and
+  `summary.age_hours`, so a validator can fail when the exports stop arriving. No matching file, a file over
+  `max_mb` (default 25) and a file that doesn't read as its format each fail the run with `bad_config` instead of
+  writing empty evidence. Example manifest: `examples/aws_s3_export_run.yaml`.
 - **`paramify_authentication_activity` and `paramify_trust_center_deliverables`, each with a validator.** The first
   reads the workspace's audit log over `lookback_days` (30 by default): every sign-in, and every change to the
   authentication, Okta, SAML, SCIM and general workspace settings, with who made it. Its validator
@@ -312,6 +354,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`okta_least_privilege` 0.3.3 records each admin row's status and leaves out deprovisioned accounts.** A deactivated account found from an old log event is no longer listed or counted as an admin. Admins who are locked out, suspended or resetting a password stay listed with their status.
 - **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
   `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
@@ -395,6 +438,10 @@ schemas and the `paramify` CLI — not the internal code.
   calls. The evidence and exit code are unchanged. The new versions:
   `splunk_alert_delivery`, `splunk_alert_rules`, `splunk_data_inputs`, `splunk_index_activity`,
   `splunk_index_retention`, `splunk_log_source_freshness` and `splunk_role_index_access`, each 0.1.1.
+- **The Run tab shows each entry of the manifest on its own row.** Two entries of one fetcher shared a row, so a
+  failed entry could show as OK when the other one passed. After a run that dies, rows no longer stay on RUNNING or
+  QUEUED: they show STOPPED. The summary bar always shows some red when something failed. Events from `api.run` now
+  carry `entry_key`, and `run_start` carries `entry_keys`.
 - **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
   one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
   `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks
@@ -402,6 +449,17 @@ schemas and the `paramify` CLI — not the internal code.
   manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
   applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
   `skip_checks` accept spaces as well as commas between IDs.
+- **Paramify VER fetchers report closed and accepted issues again.** `GET /issues` returns only `OPEN` issues unless a
+  status is sent, and the fetchers sent none, so issues closed in the report period were missing from the Vulnerability
+  Detail Report and Historical VER Activity, and issues Paramify marks `ACCEPTED` were missing from every report. They
+  now ask for open and accepted issues, and for issues closed in the period, and read every page, so a program with more
+  than 500 issues is no longer cut short. An issue accepted through an `ACCEPTED_VULNERABILITY` deviation counts as an
+  accepted vulnerability. A closed issue never does: it is `Remediated` even if it still has an accepted deviation. A
+  response that can't be read fails the run instead of giving an empty report. **Run the three fetchers again** to
+  replace reports with missing issues; `remediated` and accepted counts can go up.
+- **Paramify VER fetchers warn when `cert_package_uri` is a cloud storage address.** Readers of the reports often can't
+  open one. Use a link that opens without signing in, such as the public download link from your Trust Center:
+  `paramify programs target --cert-uri <link>`.
 - **A Datadog key with a line break in it, or a space or tab at its start, is no longer written to the evidence.**
   `requests` refuses such a key and quotes it in the error, and all 13 Datadog fetchers copied that error into the
   evidence file. The run still fails, and the reason now says to check the credential for a line break. **If a Datadog
