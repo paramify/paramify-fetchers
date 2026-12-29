@@ -62,10 +62,15 @@ Pagination schemes, as the Datadog API reference documents them:
 from __future__ import annotations
 
 import logging
+import sys
 import time
+from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_lib"))
+from fetcher_status import error_text  # noqa: E402
 
 logger = logging.getLogger("datadog_paging")
 
@@ -108,9 +113,12 @@ class PagingError(Exception):
         self.cause = cause
         response = getattr(cause, "response", None)
         self.status_code: Optional[int] = getattr(response, "status_code", None)
+        reason = error_text(cause)
+        if reason == str(cause):  # otherwise error_text has named the type
+            reason = f"{type(cause).__name__}: {reason}"
         super().__init__(
             f"{operation} failed at {page} after {pages_completed} complete "
-            f"page(s) and {len(records)} record(s): {type(cause).__name__}: {cause}"
+            f"page(s) and {len(records)} record(s): {reason}"
         )
 
     @property
@@ -127,7 +135,7 @@ class PagingError(Exception):
         return {
             "operation": self.operation,
             "type": type(self.cause).__name__,
-            "message": str(self.cause),
+            "message": error_text(self.cause),
             "status_code": self.status_code,
             "page": self.page,
             "pages_completed": self.pages_completed,

@@ -3,10 +3,11 @@
 Usage (evidence_diff.py does this): python -I tools/evidence_diff_datadog.py <fetcher.py> <scenario>
 No network and no credentials: requests.request and requests.get are replaced before the
 fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor), /api/v1/monitor
-(page/page_size), the page[number] lists (service definitions, security rules, suppressions), the
+(page/page_size) with its downtimes, notification rules and policies, the page[number] lists (service definitions, security rules, suppressions), the
 incidents offset walk and each incident's timeline cells, the signals search (POST, cursor), and
 the single reads of the SIEM fetchers (notification rules, content pack states, webhooks) and the
-log configuration reads (archives, indexes, pipelines); any other path raises AssertionError and
+log configuration reads (archives, custom destinations, indexes, pipelines) and the log source reads (the integrations
+catalog and the count of logs by source) and the Sensitive Data Scanner configuration; any other path raises AssertionError and
 is counted as UNMODELED in the run's last line. The golden check doesn't count a run with any, since a
 fetcher's `except Exception` turns that AssertionError into an ordinary error. A 429 carries
 `X-RateLimit-Reset: 2`. time.sleep is replaced too, so a retry costs no time; the total wait
@@ -39,8 +40,8 @@ SCENARIOS = [
     "first_page_no_records", "later_page_no_records",
     "later_page_repeats_a_host", "later_page_repeats_and_skips_a_host", "hosts_with_blank_aws_id",
 ]
-# The signals search sends its time window, which the evidence repeats.
-VOLATILE = {"date_range"}
+# The signals search and the log count send their time window, which the evidence repeats.
+VOLATILE = {"date_range", "window_start", "window_end", "last_log_hour"}
 NO_RECORDS = {"first_page_no_records": 0, "later_page_no_records": 1}
 # Hosts the later pages count beyond the list: a joined host that sorts first is counted and never read.
 MOVED_HOSTS = {"later_page_repeats_a_host": 0, "later_page_repeats_and_skips_a_host": 1}
@@ -58,7 +59,18 @@ CONTAINERS = [{"attributes": {"container_id": f"ctr-{i}", "name": f"app-{i}", "h
                               "tags": [f"env:{['prod', 'stage'][i % 2]}", f"kube_namespace:ns{i % 3}", "secret=x"]}}
               for i in range(2345)]
 MONITORS = [{"id": i, "name": f"m{i}", "type": "metric alert", "overall_state": ["OK", "Alert"][i % 9 == 0],
-             "message": "@pagerduty-ops"} for i in range(250)]
+             "message": "@pagerduty-ops" if i % 5 else "no one", "tags": [f"team:t{i % 3}"], "multi": False,
+             "draft_status": "draft" if i % 50 == 7 else "published", "priority": 3, "options": {"renotify_interval": 60},
+             "created": "2026-01-10T00:00:00.000000+00:00", "modified": "2026-06-10T00:00:00.000000+00:00"}
+            for i in range(250)]
+DOWNTIMES = [{"id": f"dt-{i}", "type": "downtime", "attributes": {
+    "status": "active", "scope": ["*", "env:dev"][i % 2], "monitor_identifier": {"monitor_id": i} if i else {
+        "monitor_tags": ["team:t2"]}, "schedule": {"start": "2026-12-01T00:00:00+00:00", "end": None},
+    "created": "2026-12-01T00:00:00+00:00", "modified": "2026-12-01T00:00:00+00:00"}} for i in range(4)]
+MONITOR_RULES = [{"id": "mnr-1", "type": "monitor-notification-rule", "attributes": {
+    "name": "team t1", "filter": {"tags": ["team:t1"]}, "recipients": ["slack-ops"]}}]
+MONITOR_POLICIES = [{"id": "pol-1", "type": "monitor-config-policy", "attributes": {
+    "policy_type": "tag", "policy": {"tag_key": "team", "tag_key_required": True, "valid_tag_values": ["t1"]}}}]
 SERVICES = [{"attributes": {"schema": {"dd-service": f"svc-{i}", "team": [None, "payments"][i % 4 > 0],
                                        "languages": ["python"], "contacts": [{"type": "email"}] if i % 3 else []}}}
             for i in range(250)]
@@ -78,21 +90,61 @@ INCIDENTS = [{"id": f"inc-{i}", "attributes": {"title": f"incident {i}", "create
 SIGNALS = [{"id": f"sig-{i}", "attributes": {"timestamp": "2026-12-01T00:00:00Z", "attributes": {
     "status": "high", "workflow": {"triage": {"state": "open"}, "rule": {"id": "r1", "name": "rule 1"}}}}}
     for i in range(250)]
-ARCHIVE_DESTINATIONS = [{"type": "s3", "bucket": "dd-archive", "path": "/logs"},
-                        {"type": "azure", "container": "dd-archive", "storage_account": "ddarchive", "path": "/logs"},
-                        {"type": "gcs", "bucket": "dd-archive-gcs", "path": "/logs"}]
+ARCHIVE_DESTINATIONS = [{"type": "s3", "bucket": "dd-archive", "path": "/logs", "storage_class": "STANDARD_IA",
+                         "encryption": {"type": "SSE_KMS", "key": "arn:aws:kms:us-east-1:000000000000:key/example"},
+                         "integration": {"account_id": "000000000000", "role_name": "DatadogArchive"}},
+                        {"type": "azure", "container": "dd-archive", "storage_account": "ddarchive", "path": "/logs",
+                         "region": "eastus", "integration": {"client_id": "example-client", "tenant_id": "example-tenant"}},
+                        {"type": "gcs", "bucket": "dd-archive-gcs", "path": "/logs",
+                         "integration": {"client_email": "archive@example.com", "project_id": "example-project"}}]
+CUSTOM_DESTINATIONS = [{"id": f"cd-{i}", "type": "custom_destination", "attributes": {
+    "name": f"destination {i}", "enabled": i == 0, "query": "source:nginx", "forward_tags": True,
+    "forwarder_destination": {"type": "http", "endpoint": f"https://logs{i}.example.com/intake", "auth": {"type": "basic"}}}}
+    for i in range(2)]
 ARCHIVES = [{"type": "archives", "id": f"arch-{i}", "attributes": {
     "name": f"archive {i}", "query": ["*", "source:cloudtrail"][i % 2], "include_tags": i % 2 == 0,
     "state": ["WORKING", "WORKING_AUTH_LEGACY", "FAILING", "UNKNOWN"][i % 4],
+    "rehydration_max_scan_size_in_gb": [100, None][i % 2], "rehydration_tags": ["team:security"],
     "destination": ARCHIVE_DESTINATIONS[i % 3]}} for i in range(5)]
 LOG_INDEXES = [{"name": name, "filter": {"query": query}, "num_retention_days": days, "daily_limit": 300000000,
-                "is_rate_limited": False, "exclusion_filters": []}
+                "is_rate_limited": False, "exclusion_filters": [
+                    {"name": "health checks", "is_enabled": name == "main",
+                     "filter": {"query": "@http.url:health", "sample_rate": 0.9}}] if name != "audit" else []}
                for name, query, days in [("main", "*", 15), ("audit", "source:cloudtrail", 365), ("debug", "env:dev", 3)]]
 # The API's own keys (is_enabled, is_read_only), as Datadog's reference names them.
 PIPELINES = [{"id": f"pl-{i}", "type": "pipeline", "name": f"pipeline {i}", "is_enabled": i % 4 > 0,
               "is_read_only": i % 5 == 0, "filter": {"query": f"source:app{i}"},
-              "processors": [{"type": "grok-parser", "name": "parse", "is_enabled": True}] * (i % 3)}
+              "processors": [{"type": "grok-parser", "name": "parse", "is_enabled": True}] * (i % 3) + ([
+                  {"type": "exclude-attribute", "name": "drop token", "is_enabled": True, "attribute_to_exclude": "token"},
+                  {"type": "pipeline", "name": "inner", "is_enabled": False, "filter": {"query": "env:dev"}, "processors": [
+                      {"type": "string-builder-processor", "name": "blank email", "is_enabled": True,
+                       "target": "usr.email", "template": "[removed]"}]}] if i == 5 else [])}
              for i in range(8)]
+INTEGRATIONS = [{"type": "integration", "id": f"int-{i}", "attributes": {
+    "title": f"Integration {i}", "description": "synthetic", "installed": i % 4 == 0,
+    "categories": ["Category::Log Collection"] if i % 8 == 0 else ["Category::Metrics"]}} for i in range(40)]
+SCANNER_RULES = [{"id": f"sds-r{i}", "type": "sensitive_data_scanner_rule", "attributes": {
+    "name": f"rule {i}", "is_enabled": i != 3, "priority": 1, "pattern": "example-[0-9]+",
+    "suppressions": {"starts_with": [], "ends_with": [], "exact_match": ["example-0"], "use_recommended_suppressions": False},
+    "included_keyword_configuration": {"keywords": ["example"], "character_count": 30}, "namespaces": [], "excluded_namespaces": [],
+    "text_replacement": [{"type": "replacement_string", "replacement_string": "[redacted]", "should_save_match": i == 4},
+                         {"type": "hash"}][i % 2]},
+    "relationships": {"group": {"data": {"id": f"sds-g{i // 3}", "type": "sensitive_data_scanner_group"}}}}
+    for i in range(6)]
+SCANNER_GROUPS = [{"id": f"sds-g{g}", "type": "sensitive_data_scanner_group", "attributes": {
+    "name": f"group {g}", "is_enabled": True, "filter": {"query": "*"}, "product_list": [["logs", "apm"], ["rum"]][g],
+    "samplings": [{"product": p, "rate": 100} for p in [["logs", "apm"], ["rum"]][g]]},
+    "relationships": {"rules": {"data": [{"id": f"sds-r{i}", "type": "sensitive_data_scanner_rule"}
+                                         for i in range(g * 3, g * 3 + 3)]}}} for g in range(2)]
+
+
+def log_counts(by_hour: bool) -> list:
+    """Logs by source, as the aggregate call groups them: one source stopped sending 50 hours ago."""
+    hour = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    return [{"by": {"source": source}, "computes": {"c0": [
+        {"time": (hour - timedelta(hours=last + h)).strftime("%Y-%m-%dT%H:%M:%S.000Z"), "value": 10}
+        for h in range(hours)] if by_hour else 10 * hours}}
+        for source, last, hours in [("nginx", 1, 40), ("cloudtrail", 1, 90), ("vault", 50, 5)]]
 
 
 class Response:
@@ -172,6 +224,13 @@ def fake_datadog(scenario: str, calls: dict):
             page, size = int(params.get("page", 0)), int(params.get("page_size", 100))
             rows = [] if empty else MONITORS
             return failure(page) or records(page, rows[page * size:(page + 1) * size], None)
+        if path == "/api/v2/downtime":
+            rows = [] if empty else DOWNTIMES
+            return failure(0) or records(0, {"data": rows, "meta": {"page": {"total_filtered_count": len(rows)}}})
+        if path == "/api/v2/monitor/notification_rule":
+            return failure(0) or records(0, {"data": [] if empty else MONITOR_RULES})
+        if path == "/api/v2/monitor/policy":
+            return failure(0) or records(0, {"data": [] if empty else MONITOR_POLICIES})
         if path == "/api/v2/services/definitions":
             return numbered(params, [] if empty else SERVICES)
         if path == "/api/v2/security_monitoring/rules":
@@ -202,10 +261,24 @@ def fake_datadog(scenario: str, calls: dict):
             return Response(200, {"name": path.rsplit("/", 1)[1], "url": "https://hooks.example.invalid/soc"})
         if path == "/api/v2/logs/config/archives":
             return failure(0) or records(0, {"data": [] if empty else ARCHIVES})
+        if path == "/api/v2/logs/config/custom-destinations":
+            return failure(0) or records(0, {"data": [] if empty else CUSTOM_DESTINATIONS})
         if path == "/api/v1/logs/config/indexes":
             return failure(0) or records(0, {"indexes": [] if empty else LOG_INDEXES}, "indexes")
         if path == "/api/v1/logs/config/pipelines":
             return failure(0) or records(0, [] if empty else PIPELINES, None)
+        if path == "/api/v2/integrations":
+            return failure(0) or records(0, {"data": INTEGRATIONS})
+        if path == "/api/v2/logs/analytics/aggregate" and method == "POST":
+            kinds = {c.get("type", "total") for c in (json or {})["compute"]}
+            if len(kinds) > 1:
+                return Response(400, {"errors": ["Unexpected timeseries query with non timeseries computes"]})
+            return failure(0) or records(0, {"data": {"buckets": [] if empty else log_counts(kinds == {"timeseries"})},
+                                             "meta": {"status": "done"}})
+        if path == "/api/v2/sensitive-data-scanner/config":
+            named = [] if empty else [{"id": g["id"], "type": g["type"]} for g in SCANNER_GROUPS]
+            return failure(0) or records(0, {"data": {"id": "sds", "relationships": {"groups": {"data": named}}},
+                                             "included": [] if empty else SCANNER_GROUPS + SCANNER_RULES})
         calls["unmodeled"] += 1
         raise AssertionError(f"the fake doesn't serve {method} {url}")
 

@@ -1,0 +1,148 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_log_pipelines",
+  "fetcher_version": "0.4.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data[]",
+      "records": 8,
+      "fields": {
+        "id": 8,
+        "name": 8,
+        "isEnabled": 8,
+        "isReadOnly": 8,
+        "filter_query": 8,
+        "processor_count": 8,
+        "processors": 5
+      }
+    },
+    {
+      "path": "data[].processors[]",
+      "records": 10,
+      "fields": {
+        "type": 10,
+        "name": 10,
+        "is_enabled": 10,
+        "is_active": 10,
+        "nested_in": 1,
+        "effect": 2,
+        "attribute": 2
+      }
+    },
+    {
+      "path": "summary.pipelines_summary[]",
+      "records": 8,
+      "fields": {
+        "name": 8,
+        "isEnabled": 8,
+        "processor_count": 8,
+        "filter": 8
+      }
+    },
+    {
+      "path": "summary.attribute_removal_processors[]",
+      "records": 1,
+      "fields": {
+        "pipeline": 1,
+        "name": 1,
+        "nested_in": 0,
+        "attribute": 1,
+        "is_active": 1
+      }
+    },
+    {
+      "path": "summary.fixed_text_processors[]",
+      "records": 1,
+      "fields": {
+        "pipeline": 1,
+        "name": 1,
+        "nested_in": 1,
+        "attribute": 1,
+        "is_active": 1
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "api_endpoint": "https://api.datadog.example.invalid/api/v1/logs/config/pipelines",
+    "record_count": 8,
+    "data": [
+      {
+        "id": "pl-5",
+        "name": "pipeline 5",
+        "isEnabled": true,
+        "isReadOnly": true,
+        "filter_query": "source:app5",
+        "processor_count": 4,
+        "processors": [
+          {
+            "type": "string-builder-processor",
+            "name": "blank email",
+            "is_enabled": true,
+            "is_active": false,
+            "nested_in": [
+              "inner"
+            ],
+            "effect": "writes_fixed_text",
+            "attribute": "usr.email"
+          }
+        ]
+      }
+    ],
+    "summary": {
+      "total_pipelines": 8,
+      "enabled_pipelines": 6,
+      "disabled_pipelines": 2,
+      "enabled_state_unknown_pipelines": 0,
+      "read_only_pipelines": 2,
+      "disabled_pipelines_with_zero_processors": 1,
+      "pipelines_summary": [
+        {
+          "name": "pipeline 0",
+          "isEnabled": false,
+          "processor_count": 0,
+          "filter": "source:app0"
+        }
+      ],
+      "total_processors": 10,
+      "processors_by_type": {
+        "grok-parser": 7,
+        "exclude-attribute": 1,
+        "pipeline": 1,
+        "string-builder-processor": 1
+      },
+      "active_attribute_removals": 1,
+      "inactive_attribute_removals": 0,
+      "active_fixed_text_writers": 0,
+      "inactive_fixed_text_writers": 1,
+      "attribute_removal_processors": [
+        {
+          "pipeline": "pipeline 5",
+          "name": "drop token",
+          "nested_in": [],
+          "attribute": "token",
+          "is_active": true
+        }
+      ],
+      "fixed_text_processors": [
+        {
+          "pipeline": "pipeline 5",
+          "name": "blank email",
+          "nested_in": [
+            "inner"
+          ],
+          "attribute": "usr.email",
+          "is_active": false
+        }
+      ]
+    },
+    "retrieved_at": "2026-12-28T18:56:09Z",
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    }
+  }
+}

@@ -45,9 +45,12 @@ These come from Tenable's documentation for each API request. We did not test th
 
 Create a user for the fetchers, for example `svc-paramify@your-org.com`. Give it the role from the table, and make sure that API access is on for the user.
 
-For a custom role, select the privileges to read and to export scans in Vulnerability Management. Also select **Read** for **General Settings**, **License** and **My Account**. Without these three, the user cannot sign in.
+For a custom role, select the privileges to read and to export scans in Vulnerability Management. Also select:
 
-Tenable docs: [Create a custom role](https://docs.tenable.com/vulnerability-management/Content/Settings/access-control/CreateACustomRole.htm)
+- **Read** for **General Settings**, **License** and **My Account**. Without these three, the user cannot sign in.
+- **Edit** for **My Account**. With only **Read**, the user can see the API keys page, but cannot generate the keys in step 3.
+
+Tenable docs: [Create a custom role](https://docs.tenable.com/vulnerability-management/Content/Settings/access-control/CreateACustomRole.htm), [Privileges of a custom role](https://docs.tenable.com/vulnerability-management/Content/Settings/access-control/custom-role-privilege-application.htm)
 
 ### 2. Share the scans
 
