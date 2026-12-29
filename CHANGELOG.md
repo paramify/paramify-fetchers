@@ -353,6 +353,10 @@ schemas and the `paramify` CLI — not the internal code.
   calls. The evidence and exit code are unchanged. The new versions:
   `splunk_alert_delivery`, `splunk_alert_rules`, `splunk_data_inputs`, `splunk_index_activity`,
   `splunk_index_retention`, `splunk_log_source_freshness` and `splunk_role_index_access`, each 0.1.1.
+- **The Run tab shows each entry of the manifest on its own row.** Two entries of one fetcher shared a row, so a
+  failed entry could show as OK when the other one passed. After a run that dies, rows no longer stay on RUNNING or
+  QUEUED: they show STOPPED. The summary bar always shows some red when something failed. Events from `api.run` now
+  carry `entry_key`, and `run_start` carries `entry_keys`.
 - **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
   one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
   `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks
