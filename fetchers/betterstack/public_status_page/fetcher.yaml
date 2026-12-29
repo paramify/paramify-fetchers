@@ -2,7 +2,7 @@ name: betterstack_public_status_page
 version: 0.1.0
 description: >-
   Shows what a Better Stack public status page publishes: the availability and status of
-  each component, and the status reports. No sign-in is needed.
+  each component, and the status reports, read without a sign-in.
 
 category: betterstack
 
