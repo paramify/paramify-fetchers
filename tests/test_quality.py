@@ -73,3 +73,10 @@ def test_the_next_file_to_audit_is_unread_then_oldest_then_largest():
     log = "| 2026-12-28 | `framework/tui/c.py` | x | y |\n| 2026-12-01 | `framework/tui/d.py` | x | y |\n"
     order = quality.audit_order({**files, "framework/api.py": 4000}, log)
     assert [Path(p).stem for p in order] == ["b", "a", "d", "c"]
+
+
+def test_review_counts_framework_python_and_names_the_risky_files():
+    small = quality.review_advice("5\t2\tframework/tui/render.py\n900\t0\ttests/test_x.py\n-\t-\ta.png")
+    assert small.startswith("7 changed lines") and "No risky files" in small
+    big = quality.review_advice("390\t20\tframework/sync/upload.py\n1\t0\tframework/tui/palette.py")
+    assert "Over 400" in big and "framework/sync/upload.py (410)" in big and "palette" not in big

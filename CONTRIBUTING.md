@@ -46,7 +46,9 @@ has limits for function complexity, class size and file size, and must not catch
 code, run `python tools/quality.py update`. To show the effect of a refactor in
 a pull request, paste the output of `python tools/quality.py compare origin/main`.
 
-Keep a pull request under about 400 changed lines, without snapshots. A refactor
+Keep a pull request under about 400 changed lines of Python in `framework/`.
+`python tools/quality.py review origin/main` counts them, and names the files that
+need a line-by-line review. A refactor
 that moves code can be larger: say in the description how you know that nothing
 changed. Do not put a refactor and a feature in the same pull request.
 

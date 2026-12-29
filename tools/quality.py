@@ -4,6 +4,7 @@
     python tools/quality.py check              # CI: fail on anything new or worse
     python tools/quality.py update             # record improvements; never records a worse number
     python tools/quality.py compare origin/main # before and after, for a pull request
+    python tools/quality.py review origin/main  # how much review this branch needs
     python tools/quality.py audit              # which TUI file to read in full next
 
 New code stays inside LIMITS. Code that was over a limit when this check started is
@@ -158,6 +159,28 @@ def compare(ref: str) -> str:
     return "\n".join([f"| {SCOPE}/ | {ref} | now | change |", "|---|---:|---:|---:|", *rows])
 
 
+# Uploads, manifest writes, credentials and running fetchers: a mistake here sends the wrong
+# thing somewhere, or loses it. The names match framework/tui/README.md.
+RISKY = re.compile(
+    r"framework/(sync/|paramify/|runner/|api\.py|issue|secret_resolver|common/env|manifest_edit"
+    r"|tui/(manifest_forms|paramify_plans)|tui/screens/(upload|pipelines|paramify))")
+MAX_CHANGED = 400
+
+
+def review_advice(numstat: str) -> str:
+    """How to review a change, from `git diff --numstat`: its size and the risky files in it."""
+    rows = [line.split("\t") for line in numstat.splitlines()]
+    changed = {path: int(added) + int(gone) for added, gone, path in rows
+               if path.startswith(f"{SCOPE}/") and path.endswith(".py")}
+    size, risky = sum(changed.values()), sorted(p for p in changed if RISKY.match(p))
+    lines = [f"{size} changed lines of Python in {SCOPE}/."]
+    if size > MAX_CHANGED:
+        lines.append(f"Over {MAX_CHANGED}: split it, or say how you know that nothing changed.")
+    lines += ["Read these line by line:", *(f"  {p} ({changed[p]})" for p in risky)] if risky else [
+        "No risky files: the tests and the snapshot difference are enough."]
+    return "\n".join(lines)
+
+
 def audit_order(files: dict[str, int], log: str) -> list[str]:
     """TUI files of 100 lines or more, the next one to read first: never read, then read
     longest ago, and the larger first. `log` is AUDITS.md, with rows `| date | file | ...`."""
@@ -172,11 +195,17 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("check")
     sub.add_parser("update")
     sub.add_parser("compare").add_argument("ref")
+    sub.add_parser("review").add_argument("ref")
     sub.add_parser("audit")
     args = parser.parse_args(argv)
 
     if args.command == "compare":
         print(compare(args.ref))
+        return 0
+
+    if args.command == "review":
+        print(review_advice(subprocess.run(["git", "diff", "--numstat", "--no-renames", f"{args.ref}...HEAD"], cwd=REPO,
+                                           capture_output=True, text=True, check=True).stdout))
         return 0
 
     metrics = measure(REPO)
