@@ -4,7 +4,8 @@ VER-RPT-AVI: Paramify Accepted Vulnerability Info
 
 Generates the FedRAMP 20x Accepted Vulnerability Info report from Paramify
 issues. An issue is an accepted vulnerability if it has an accepted deviation
-(OPERATIONAL_REQUIREMENT / VENDOR_DEPENDENCY / RISK_ADJUSTMENT) or is open 192+
+(OPERATIONAL_REQUIREMENT / VENDOR_DEPENDENCY / RISK_ADJUSTMENT /
+ACCEPTED_VULNERABILITY) or is open 192+
 days past a real completed evaluation (VER-TFR-MAV). Issues with a missing or
 epoch-sentinel evaluation date are NOT time-accepted (the 192-day clock never
 started) and are surfaced as an unevaluated-backlog warning (VER-TFR-EVU).

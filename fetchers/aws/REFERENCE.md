@@ -104,7 +104,11 @@ This is the full list for AWS, made from the fetchers themselves. To set up AWS,
 | [`aws_route53_resolver_dns_security`](route53_resolver_dns_security) | Shows, for each VPC, whether Route 53 Resolver validates DNSSEC, which DNS Firewall rule groups and rules filter its queries, and whether its DNS queries are logged. | `EVD-R53-RESOLVER-DNS-SECURITY` | SVC-VCM, CNA-RNT, MLA-LET |
 | [`aws_s3_ecr_integrity`](s3_ecr_integrity) | Checks ECR repositories for SHA-256 image digests and tag immutability, and S3 buckets for versioning, Object Lock, and event notification configuration as evidence of data integrity controls. | `EVD-S3-ECR-INTEGRITY` | SVC-VRI |
 | [`aws_s3_encryption_status`](s3_encryption_status) | For each S3 bucket in the account, reports server-side encryption configuration (algorithm, KMS key, bucket key) plus aggregate encryption coverage percentage. | `EVD-S3-ENC` | SVC-SIN |
+| [`aws_s3_export`](s3_export) | Shows the newest file under one S3 prefix, with its content, where it came from and how many hours ago it arrived. | `EVD-S3-EXPORT-{name}` | None |
+| [`aws_s3_inventory`](s3_inventory) | Lists every asset in the newest asset file under one S3 prefix, one record per asset, for a Paramify inventory pipeline. | `EVD-S3-INVENTORY-{name}` | None |
+| [`aws_s3_nessus_report`](s3_nessus_report) | Sends the newest .nessus scan file under one S3 prefix, unchanged, to a Paramify vulnerability assessment. | None | None |
 | [`aws_s3_public_access_block`](s3_public_access_block) | Reports account-level S3 Block Public Access and, for every bucket, its own block settings and whether its policy makes it public, against an approved allowlist. | `EVD-S3-PUBLIC-ACCESS-BLOCK` | CNA-MAT, CNA-RNT |
+| [`aws_s3_vulnerability_report`](s3_vulnerability_report) | Sends the newest vulnerability scan CSV under one S3 prefix, unchanged, to a Paramify vulnerability assessment. | None | None |
 | [`aws_sagemaker_encryption_status`](sagemaker_encryption_status) | For each SageMaker notebook instance, training job, and endpoint config, reports KMS volume encryption and inter-container traffic encryption. | `EVD-SAGEMAKER-ENC` | SVC-SIN |
 | [`aws_secrets_manager_rotation`](secrets_manager_rotation) | Shows each Secrets Manager secret's rotation status and interval, last rotation date, KMS key, owning service, primary region and the resource policy that controls who can read it. | `EVD-SECRETS-ROTATION` | SVC-ASM |
 | [`aws_security_groups`](security_groups) | Lists EC2 security groups (ID, name, VPC) and per-group inbound/outbound rules (protocol, port range, IPv4 and IPv6 CIDRs, referenced security groups and prefix lists), including all-traffic rules that have no port range. | `EVD-SECURITY-GROUPS` | CNA-RNT, CNA-MAT |
@@ -169,6 +173,8 @@ The permissions that each fetcher needs. The most common ones are first.
 | sts:GetCallerIdentity, route53:ListHostedZones and route53:GetDNSSEC. Read-only; the fetcher makes no write call. Without route53:ListHostedZones the run fails and results is null. Without route53:GetDNSSEC each public zone's DNSSEC fields are null and the run fails. | `aws_route53_dnssec` |
 | Read access in the region to ec2:DescribeVpcs and to route53resolver ListResolverDnssecConfigs, ListFirewallRuleGroupAssociations, ListFirewallRules, ListFirewallDomainLists and ListResolverQueryLogConfigAssociations. Without one of them the run fails and the fields that call feeds read null. | `aws_route53_resolver_dns_security` |
 | Read-only AWS credentials with sts:GetCallerIdentity, ecr:DescribeRepositories, ecr:DescribeImages, s3:ListAllMyBuckets, s3:GetBucketLocation, s3:GetBucketVersioning, s3:GetObjectLockConfiguration, and s3:GetBucketNotificationConfiguration. No write permissions are used. | `aws_s3_ecr_integrity` |
+| s3:ListBucket on the bucket, limited to the export's prefix, and s3:GetObject on the objects under it. | `aws_s3_export` |
+| s3:ListBucket on the bucket, limited to the asset file's prefix, and s3:GetObject on the objects under it. | `aws_s3_inventory` |
 | sts:GetCallerIdentity, s3control:GetPublicAccessBlock, s3:ListAllMyBuckets, s3:GetBucketPublicAccessBlock and s3:GetBucketPolicyStatus. Read-only; the fetcher makes no write call. | `aws_s3_public_access_block` |
 | sts:GetCallerIdentity, secretsmanager:ListSecrets and secretsmanager:GetResourcePolicy. The AWS managed policies SecurityAudit and ReadOnlyAccess both have them. The fetcher does not need secretsmanager:GetSecretValue, and it never reads a secret value. | `aws_secrets_manager_rotation` |
 | Read-only AWS credentials with securityhub:GetFindings and sts:GetCallerIdentity. Security Hub must be enabled in the target region; if it is not, hub_enabled is false and all counts are zero. | `aws_securityhub_fsbp_findings` |
@@ -247,9 +253,31 @@ A target is one thing that a fetcher reads, for example one account or one serve
 
 | Field | Used by | Default | Description |
 |---|---|---|---|
-| `region` | 113 fetchers | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
-| `profile` | 113 fetchers | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
+| `region` | 117 fetchers | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
+| `profile` | 117 fetchers | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
 | `rule_name` | `aws_detect_new_aws_resource` | None | Exact EventBridge rule name. Defaults to New-Resource-Launched-Alert-Rule. |
 | `topic_name` | `aws_detect_new_aws_resource` | None | Exact SNS topic name. Defaults to New_AWS_Resource_Launch_Detected. |
 | `role` | `aws_iam_role_detail` | Required | Role name or full role ARN, such as example-Role or arn:aws-us-gov:iam::111111111111:role/example-Role. An ARN is reduced to its role name, which is what the IAM API takes. |
+| `name` | `aws_s3_export`, `aws_s3_inventory`, `aws_s3_nessus_report`, `aws_s3_vulnerability_report` | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
+| `bucket` | `aws_s3_export` | Required | Name of the bucket the export is written to, without s3:// or a folder. |
+| `prefix` | `aws_s3_export`, `aws_s3_inventory`, `aws_s3_nessus_report`, `aws_s3_vulnerability_report` | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
+| `title` | `aws_s3_export` | None | Display name of the evidence set after "S3 Export ", for example Tenable.sc Scans. Defaults to the name. Used only when the set is created. Write it in the manifest, not as ${env:VAR}. |
+| `pattern` | `aws_s3_export`, `aws_s3_inventory`, `aws_s3_nessus_report`, `aws_s3_vulnerability_report` | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
+| `format` | `aws_s3_export` | None | How to read the file: json, jsonl, csv or text. Defaults to auto, which reads .json, .jsonl, .ndjson and .csv by their extension and everything else as text. |
+| `max_mb` | `aws_s3_export` | None | Largest file to read, in megabytes. Defaults to 25. A larger file fails the run rather than being cut off. |
+| `bucket` | `aws_s3_inventory` | Required | Name of the bucket the asset file is written to, without s3:// or a folder. |
+| `id_field` | `aws_s3_inventory` | Required | The field (CSV column or JSON key) that holds each asset's own stable ID in the source tool. It becomes unique_asset_identifier. Never use a display name. |
+| `asset_type` | `aws_s3_inventory` | None | The asset type for every record, for example endpoint. With asset_type_field set, it is the value for a record whose field is empty. Set asset_type, asset_type_field, or both. |
+| `asset_type_field` | `aws_s3_inventory` | None | The field that holds each asset's type, when the file has one. |
+| `title` | `aws_s3_inventory` | None | Display name of the evidence set after "S3 Inventory ", for example Endpoint Agents. Defaults to the name. Used only when the set is created. Write it in the manifest, not as ${env:VAR}. |
+| `format` | `aws_s3_inventory` | None | How to read the file: json, jsonl or csv. Defaults to the file's extension (.json, .jsonl, .ndjson or .csv). |
+| `records_path` | `aws_s3_inventory` | None | For a JSON file whose list of assets is inside an object: the dotted path to the list, for example response.computers. |
+| `allow_empty` | `aws_s3_inventory` | `false` | true to accept a file with no assets. The uploader still does not send an inventory with no assets. Otherwise a file with no assets fails. |
+| `max_age_hours` | `aws_s3_inventory` | None | Fail when the newest file is older than this many hours, so an old asset list is not sent again as the current estate. Omit to take the newest file at any age. |
+| `max_mb` | `aws_s3_inventory` | None | Largest file to read, in megabytes. Defaults to 100. A larger file fails the run. |
+| `bucket` | `aws_s3_nessus_report`, `aws_s3_vulnerability_report` | Required | Name of the bucket the scanner's export is written to, without s3:// or a folder. |
+| `allow_empty` | `aws_s3_nessus_report` | `false` | true when a report with no hosts can be correct. Be careful: an empty report closes every open issue of the assessment. Otherwise it fails. |
+| `max_age_hours` | `aws_s3_nessus_report`, `aws_s3_vulnerability_report` | `168` | Fail when the newest file is older than this many hours, so an old scan is not sent again. Defaults to 168 (7 days). For an export written every three days, 96 is a good value. |
+| `max_mb` | `aws_s3_nessus_report`, `aws_s3_vulnerability_report` | None | Largest file to send, in megabytes. Defaults to 256. A larger file fails the run. |
+| `allow_empty` | `aws_s3_vulnerability_report` | `false` | true when a report with a header and no data rows can be correct. Be careful: an empty report closes every open issue of the assessment. Otherwise it fails. |
 | `standard` | `aws_securityhub_standards_findings` | Required | Security Hub standard to report on, exactly as one of fsbp, nist-800-53, cis-5.0.0, cis-3.0.0, cis-1.4.0 or cis-1.2.0. It sets the evidence set (EVD-AWS-SECURITYHUB-NIST-800-53) and the file name, so add one target per standard. Write it in the manifest, not as ${env:VAR}. |

@@ -32,6 +32,28 @@ schemas and the `paramify` CLI — not the internal code.
   an account that administers no members (unless `allow_single_account` is true) fails the run. Maps to KSI-MLA-EVC
   and KSI-CNA-IBP. It replaces `aws_securityhub_fsbp_findings`, which counts every enabled standard together and leaves
   out suppressed findings and most passed ones; that fetcher still works, and its description now says so.
+- **`paramify_issues_past_sla` 0.1.0 (beta) counts open issues past their remediation SLA.** It pages `GET /issues` with `limit=1000` and `cursor` until `hasMore` is false, and compares each open issue's age to the SLA for its severity. A hand-set due date later than that SLA is counted as a mismatch. An unmapped severity is counted and does not drop the issue. A failed or short read keeps the issues already read and writes the summary counts as null.
+- **`aws_s3_inventory`, `aws_s3_vulnerability_report` and `aws_s3_nessus_report` 0.1.0: S3 exports for Paramify
+  pipelines.** The S3 versions of the Splunk data feeds, for a tool that writes exports to a bucket. Each target is one
+  prefix, and the newest file under it is read. `aws_s3_inventory` turns a CSV, JSON Lines or JSON asset list into
+  inventory records, with `unique_asset_identifier` from the target's `id_field` and its own evidence set
+  `EVD-S3-INVENTORY-{name}` (ID scheme `s3-export-id`); a record with no ID or a duplicate ID withholds every record.
+  The two report fetchers send the scanner's CSV or `.nessus` file byte for byte to a vulnerability assessment, one
+  assessment per target. They are two fetchers because the uploader's content type and Paramify's parser follow the
+  declared format. A report is not sent when it is empty (it would close every open issue) unless `allow_empty` is
+  set, when it is cut off or not the right format, when the download stops partway, or when it is older than
+  `max_age_hours` (default 168). A CSV cut exactly at the end of a row can't be seen. Every fetcher also reads the
+  subfolders of its prefix, so an old file moved into one is read as the newest. `aws_s3_export` now reads S3 through
+  the same shared module (`fetchers/aws/_shared/s3_files.py`), which also refuses a 0-byte file, a CSV row shorter than
+  its header and a download that stops partway.
+
+- **`aws_s3_export` 0.1.0: the newest file under an S3 prefix, as evidence.** For a tool that the runner can't
+  reach but that writes exports to a bucket on a schedule. Each target is one prefix with its own evidence set,
+  `EVD-S3-EXPORT-{name}`, in the same way as `servicenow_scripted_rest`. The evidence holds the file (JSON as JSON,
+  JSON Lines and CSV as records, anything else as text), its key, last-modified time, size and SHA-256, and
+  `summary.age_hours`, so a validator can fail when the exports stop arriving. No matching file, a file over
+  `max_mb` (default 25) and a file that doesn't read as its format each fail the run with `bad_config` instead of
+  writing empty evidence. Example manifest: `examples/aws_s3_export_run.yaml`.
 - **`paramify_authentication_activity` and `paramify_trust_center_deliverables`, each with a validator.** The first
   reads the workspace's audit log over `lookback_days` (30 by default): every sign-in, and every change to the
   authentication, Okta, SAML, SCIM and general workspace settings, with who made it. Its validator
@@ -373,6 +395,17 @@ schemas and the `paramify` CLI — not the internal code.
   manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
   applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
   `skip_checks` accept spaces as well as commas between IDs.
+- **Paramify VER fetchers report closed and accepted issues again.** `GET /issues` returns only `OPEN` issues unless a
+  status is sent, and the fetchers sent none, so issues closed in the report period were missing from the Vulnerability
+  Detail Report and Historical VER Activity, and issues Paramify marks `ACCEPTED` were missing from every report. They
+  now ask for open and accepted issues, and for issues closed in the period, and read every page, so a program with more
+  than 500 issues is no longer cut short. An issue accepted through an `ACCEPTED_VULNERABILITY` deviation counts as an
+  accepted vulnerability. A closed issue never does: it is `Remediated` even if it still has an accepted deviation. A
+  response that can't be read fails the run instead of giving an empty report. **Run the three fetchers again** to
+  replace reports with missing issues; `remediated` and accepted counts can go up.
+- **Paramify VER fetchers warn when `cert_package_uri` is a cloud storage address.** Readers of the reports often can't
+  open one. Use a link that opens without signing in, such as the public download link from your Trust Center:
+  `paramify programs target --cert-uri <link>`.
 - **A Datadog key with a line break in it, or a space or tab at its start, is no longer written to the evidence.**
   `requests` refuses such a key and quotes it in the error, and all 13 Datadog fetchers copied that error into the
   evidence file. The run still fails, and the reason now says to check the credential for a line break. **If a Datadog

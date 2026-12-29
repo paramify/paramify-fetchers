@@ -24,7 +24,7 @@ For every fetcher and setting, see the [full list](REFERENCE.md).
 ## Before you start
 
 - **A Paramify account that can create API keys**, or a person who can create a key for you.
-- **For the three reports:** issues in your Paramify program, and the public address (URL) of your FedRAMP Certification Package Overview. The reports contain this address.
+- **For the three reports:** issues in your Paramify program, and the public address (URL) of your FedRAMP Certification Package Overview. The reports contain this address, so use a link that opens without signing in, such as the public download link from your Trust Center. The log gives a warning if it is a cloud storage address.
 - **For the validator results:** a [custom tag](../../docs/validators_guide.md) on the validators that you want to check, for example `Security`.
 - **For the Trust Center:** a list of the documents that each program must share. They must come from Document Robot.
 - **Network access** from the computer that runs the fetchers to `app.paramify.com`, or to your own Paramify address, on port 443.
@@ -158,8 +158,8 @@ The fetchers do not use `PARAMIFY_API_BASE_URL` from `.env`. The other `paramify
 
 ### The vulnerability reports
 
-- **Which issues are in a report:** all open issues, and issues whose status changed in the report period.
-- **What "accepted" means:** the issue has an accepted deviation (operational requirement, vendor dependency or risk adjustment), or it is open for 192 days or more after its evaluation.
+- **Which issues are in a report:** all open issues and accepted vulnerabilities, and issues whose status changed in the report period, such as closed issues.
+- **What "accepted" means:** the issue has an accepted deviation (operational requirement, vendor dependency, risk adjustment or accepted vulnerability), or it is open for 192 days or more after its evaluation. A closed issue is never accepted. It is in the detail report as `Remediated`.
 - **An issue without an evaluation date** never becomes accepted by age. The log gives a warning with the number of these issues.
 - **The report period** starts at `report_from`. It ends at the time of the run, unless you set `report_to`. To change the first day, run `paramify programs target` again.
 - **An empty report is good only if the run passed.** After a failed read, the lists are also empty. Look at `_summary.collection` in the file.

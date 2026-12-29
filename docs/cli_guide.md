@@ -520,7 +520,8 @@ its readable `program_name`. The command writes the shared values once, to
 `platforms.paramify.config`:
 
 - the Certification Package Overview URI, which is not in the Paramify API and
-  has one value for each workspace
+  has one value for each workspace. Use a link that opens without signing in,
+  such as the public download link from your Trust Center
 - the start of the report period
 
 Each interactive run shows the two values and uses the current manifest values as
