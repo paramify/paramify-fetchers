@@ -49,7 +49,12 @@ from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("splunk")
 
-TIMEOUT_SECONDS = 120
+# (connect, read). A host that does not answer within seconds is not going to,
+# e.g. a Splunk Cloud management port this address is not allow-listed for;
+# a search can take minutes to return its first byte. The connect timeout also
+# covers the TLS handshake, which a busy Splunk can take over 10 seconds to finish.
+CONNECT_TIMEOUT_SECONDS = 30
+READ_TIMEOUT_SECONDS = 120
 RETRY_STATUS = {429, 500, 502, 503, 504}
 MAX_RETRIES = 4
 MAX_BACKOFF_SECONDS = 30
@@ -154,6 +159,9 @@ class SplunkClient:
         self.codes: List[str] = []
         self.info: Dict[str, Any] = {}  # services/server/info, read by run()
         self.user: Dict[str, Any] = {}  # the token's user and capabilities, read by run()
+        # Set once every attempt of one call failed to open a connection (timed out, refused, or the name did not
+        # resolve). A connection that opened and then dropped does not set it.
+        self.unreachable: Optional[str] = None
 
     def fail(self, operation: str, type_: str, message: str, code: str) -> None:
         self.failures.append({"operation": operation, "type": type_, "message": message})
@@ -163,19 +171,33 @@ class SplunkClient:
         return self.codes[0] if len(set(self.codes)) == 1 else "partial_failure"
 
     def _send(self, method: str, path: str, operation: str, **kwargs: Any) -> Optional[requests.Response]:
-        """One request. 429, 5xx and connections that fail to open are retried with backoff; TLS errors are not."""
+        """One request. 429, 5xx and connection errors are retried with backoff; TLS errors are not.
+
+        Once every attempt of one call has failed to open a connection, later requests fail at once
+        without another attempt, so a host that cannot be reached costs one call's retries, not every
+        call's. A connection that opened and then dropped does not count: the host is up.
+        """
+        if self.unreachable:
+            self.fail(operation, "Skipped", f"not attempted: {self.unreachable}", "target_unreachable")
+            return None
         url = f"{self.base_url}/{path.lstrip('/')}"
+        never_opened = True  # every attempt so far failed to open a connection
         for attempt in range(MAX_RETRIES + 1):
             try:
-                resp = self.session.request(method, url, timeout=TIMEOUT_SECONDS, **kwargs)
+                resp = self.session.request(method, url, timeout=(CONNECT_TIMEOUT_SECONDS, READ_TIMEOUT_SECONDS),
+                                            **kwargs)
             except requests.exceptions.RequestException as exc:
                 retryable = (isinstance(exc, requests.exceptions.ConnectionError)
                              and not isinstance(exc, requests.exceptions.SSLError))
+                never_opened = never_opened and _failed_to_open(exc)
                 if retryable and attempt < MAX_RETRIES:
                     time.sleep(_backoff(None, attempt))
                     continue
+                if retryable and never_opened:
+                    self.unreachable = f"{operation} could not connect ({type(exc).__name__})"
                 self.fail(operation, type(exc).__name__, error_text(exc), "target_unreachable")
                 return None
+            never_opened = False
             if resp.status_code in RETRY_STATUS and attempt < MAX_RETRIES:
                 time.sleep(_backoff(resp, attempt))
                 continue
@@ -299,6 +321,20 @@ class SplunkClient:
                 enabled = [e["name"] for e in entries if not as_bool(e["content"].get("disabled"))]
                 self.require_searchable_indexes(enabled, searchable)
         return entries
+
+
+def _failed_to_open(exc: requests.exceptions.RequestException) -> bool:
+    """Whether no connection was opened: a connect timeout, a refused connection or a name that did not resolve.
+
+    requests raises ConnectionError for a dropped or reset connection too; only these mean the host is not there.
+    """
+    if isinstance(exc, requests.exceptions.ConnectTimeout):
+        return True
+    if (not isinstance(exc, requests.exceptions.ConnectionError)
+            or isinstance(exc, (requests.exceptions.SSLError, requests.exceptions.ProxyError))):
+        return False
+    cause = exc.args[0] if exc.args else None
+    return isinstance(getattr(cause, "reason", cause), requests.packages.urllib3.exceptions.NewConnectionError)
 
 
 def _backoff(resp: Optional[requests.Response], attempt: int) -> float:
