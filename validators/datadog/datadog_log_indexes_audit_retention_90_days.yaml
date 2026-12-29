@@ -8,10 +8,10 @@ statement: >
   (audit_indexes_below_90_days is 0). The 90 days are the evidence's own figure; the period to
   meet is the organization's to set. The audit_indexes setting names the audit indexes, and Datadog
   has each one it names (audit_indexes_not_found is empty); without the setting, every index
-  counts. An index that gives no Standard Tier retention, such as one held only in Flex Logs, is
-  not counted, and neither is longer retention in an archive. Fails when an audit index is below 90
-  days, none gives a retention, or the setting names an index Datadog doesn't have. Supports
-  KSI-MLA-OSM. Does not check whether the collection run succeeded.
+  counts. An index held only in the Flex Tier counts as 0 days, however long that tier keeps its
+  logs, and longer retention in an archive is not counted. Fails when an audit index is below 90
+  days, one gives no retention, there is no audit index, or the setting names an index Datadog
+  doesn't have. Supports KSI-MLA-OSM. Does not check whether the collection run succeeded.
 
 regex: '"audit_indexes_below_90_days":\s*(?<audit_indexes_below_90_days>\d+)[\s\S]*?"audit_indexes_not_found":\s*\[\s*\]'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
