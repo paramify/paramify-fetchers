@@ -59,9 +59,9 @@ the run's reports are bound to:
    unprocessed file on the cycle, including ones someone else put there. An
    `operation` on an intake sweeps the same way, which is why uploads carry none.
 3. **Close only when allowed.** The process call is `PROCESS_CLOSE` when the
-   assessment's `close_cycle` is `after_run` **and** every target bound to it in
-   the run succeeded and uploaded. Otherwise it is `PROCESS`, and the output says
-   why the close was skipped.
+   assessment's `close_cycle` is `after_run` **and** every scan the manifest
+   binds to it ran, succeeded, wrote a report and uploaded. Otherwise it is
+   `PROCESS`, and the output says why the close was skipped.
 4. **Wait.** Once every assessment's reports are sent and its job is queued, the
    jobs are polled together until each completes, fails, or is blocked behind a
    failed job, so the wait lasts as long as the slowest job rather than the sum.
@@ -98,12 +98,27 @@ uploader sends nothing for an assessment whose policy is missing. Set it with
 `paramify assessments select <fetcher> --close-cycle after_run|never`, or the
 TUI's assessment picker (`A`), which asks right after the assessment.
 
-"Every target succeeded" comes from the sidecar's `invocations` list, which
-records each issue-report invocation — including one that failed without writing
-a file. A run recorded before that list existed never closes automatically. Nor
-does a re-run while a job an earlier attempt at the same run queued has not
-completed: the close covers the whole cycle, so it waits until every file in it
-has been processed. A cancelled earlier job's files are queued again; a failed
+The sidecar shows whether a run was complete, so an upload from another machine
+decides the same. `invocations` records each scan that ran, including one that
+failed or wrote no file. `skipped` records each one that did not:
+
+| In the run | The cycle |
+|---|---|
+| Every scan wrote a report, even one with no findings | closes |
+| A scan failed, or its setup did (a secret or a target that could not be read) | stays open |
+| A scan passed but wrote no file | stays open |
+| A scan was not discovered on this machine | stays open |
+| `--only` left out a scan of the same assessment | stays open |
+| `--only` left out scans of other assessments | closes |
+| An evidence fetcher failed or was not discovered | closes |
+| An `assessment_id` reference could not be read | every cycle of the run stays open |
+| The run was stopped before it ended, or an older version collected it | every cycle of the run stays open |
+
+An entry removed from the manifest is not part of the run and holds nothing open.
+
+A re-run does not close while a job an earlier attempt at the same run queued has
+not completed: the close covers the whole cycle, so it waits until every file in
+it has been processed. A cancelled earlier job's files are queued again; a failed
 one is left to `paramify issues jobs --retry`.
 
 The policy is recorded in the run when it is collected. For a run collected

@@ -36,6 +36,7 @@ from framework.issue_reports import (
     read_index,
     record_outputs,
 )
+from framework.runner import executor
 from framework.runner.executor import invocation_dir
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -346,7 +347,8 @@ def test_sidecar_carries_identity_and_assessment(tmp_path):
     summary = api.run(manifest, tmp_path)
     index = read_index(Path(summary["run_dir"]))
 
-    assert index["schema_version"] == "1.1"
+    assert index["schema_version"] == "1.2"
+    assert index["skipped"] == []
     assert len(index["reports"]) == 1
     rec = index["reports"][0]
     assert rec["file"] == "scan.csv"
@@ -651,6 +653,86 @@ def test_an_entry_that_raises_before_running_is_recorded(tmp_path, monkeypatch):
     assert "secret could not be resolved" in inv["error"]
 
 
+# --------------------------------------------------------------------------- #
+# A cycle closes only when every scan the manifest binds to it left a report
+# --------------------------------------------------------------------------- #
+
+def _entry(use, aid=None, **more):
+    return {"use": use, **({"config": {ASSESSMENT_ID_FIELD: aid, CLOSE_CYCLE_FIELD: "after_run"}} if aid else {}), **more}
+
+
+def _plan(run_dir, aid="A-1"):
+    """What an upload would do with this assessment's cycle: (operation, why it stays open)."""
+    plan = api.issues_upload_preflight(run_dir, REPO_ROOT, None, dry_run=True)["assessments"]
+    return next((p["operation"], p["close_skipped"]) for p in plan if p["assessment_id"] == aid)
+
+
+def _collect(tmp_path, entries, only=None, **run):
+    """Run t_vuln_scan into A-1 (or the category's assessment), and `entries`."""
+    write_issue_report_fetcher(tmp_path)
+    fetchers = [_entry("t_vuln_scan", None if "platforms" in run else "A-1"), *entries]
+    manifest = {"run": {"output_dir": str(tmp_path / "out"), "fetchers": fetchers, **run}}
+    return api.run(manifest, tmp_path, only=only)["run_dir"]
+
+
+@pytest.mark.parametrize("entry, run", [
+    (_entry("testcat_gone", "A-1"), {}),
+    (_entry("testcat_gone", "${env:SCAN_ASSESSMENT}"), {}),
+    (_entry("testcat_gone", "A-2", targets=[{"name": "x", ASSESSMENT_ID_FIELD: "A-1"}]), {}),
+    (_entry("testcat_gone", "A-1"), {"concurrent_categories": 2}),
+], ids=["entry", "reference", "target", "categories at once"])
+def test_a_scan_that_is_not_discovered_keeps_its_cycle_open(tmp_path, monkeypatch, entry, run):
+    monkeypatch.setenv("SCAN_ASSESSMENT", "A-1")
+    operation, why = _plan(_collect(tmp_path, [entry], **run))
+    assert operation == "PROCESS" and "testcat_gone" in why and "not discovered" in why
+
+
+def test_a_scan_that_is_not_discovered_takes_its_categorys_assessment(tmp_path):
+    platforms = {"testcat": {"config": {ASSESSMENT_ID_FIELD: "A-1", CLOSE_CYCLE_FIELD: "after_run"}}}
+    operation, why = _plan(_collect(tmp_path, [_entry("testcat_gone")], platforms=platforms))
+    assert operation == "PROCESS" and "testcat_gone: not discovered" in why
+
+
+@pytest.mark.parametrize("entry", [_entry("testcat_gone", "A-2"), _entry("testcat_gone")], ids=["other", "evidence"])
+def test_an_entry_of_no_concern_to_the_cycle_does_not_hold_it(tmp_path, entry):
+    assert _plan(_collect(tmp_path, [entry])) == ("PROCESS_CLOSE", None)
+
+
+@pytest.mark.parametrize("aid, expected", [
+    ("A-1", ("PROCESS", "close skipped: 1 scan(s) did not run (t_vuln_scan: left out by --only)")),
+    ("A-2", ("PROCESS_CLOSE", None)),
+])
+def test_only_closes_no_cycle_that_a_left_out_scan_shares(tmp_path, aid, expected):
+    run_dir = _collect(tmp_path, [_entry("t_vuln_scan", aid)], only=["t_vuln_scan#1"])
+    assert _plan(run_dir, aid) == expected
+
+
+@pytest.mark.parametrize("ref", ["${env:NOT_SET_ANYWHERE}", "${env:SCAN_API_KEY}"], ids=["unset", "a secret"])
+def test_an_entry_whose_assessment_cannot_be_read_closes_no_cycle(tmp_path, monkeypatch, ref):
+    monkeypatch.delenv("NOT_SET_ANYWHERE", raising=False)
+    monkeypatch.setenv("SCAN_API_KEY", "made-up-value")
+    for name in ("t_vuln_scan", "testcat_gone"):
+        operation, why = _plan(_collect(tmp_path, [_entry(name, ref)]))
+        assert operation == "PROCESS" and ref in why and "made-up-value" not in why
+
+
+def test_a_run_stopped_partway_closes_no_cycle(tmp_path, monkeypatch):
+    real, ran = executor.run_entry, []
+
+    def stopped_at_the_second(*args, **kwargs):
+        if ran:
+            raise KeyboardInterrupt
+        ran.append(args)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(executor, "run_entry", stopped_at_the_second)
+    with pytest.raises(KeyboardInterrupt):
+        _collect(tmp_path, [_entry("t_vuln_scan", "A-1")])
+    [run_dir] = (tmp_path / "out").iterdir()
+    operation, why = _plan(run_dir)
+    assert operation == "PROCESS" and "stopped before it ended" in why
+
+
 def test_assessment_is_configurable_but_not_required_to_collect(tmp_path):
     """A missing assessment must not stop collection: the framework is supposed to
     run with no Paramify connection at all (docs/architecture_guide.md, step 3). If assessment_id were
@@ -828,6 +910,7 @@ def _sidecar(tmp_path, *, close_cycle, failed_target=False):
                      "status": "success", "format": "csv", "assessment_id": "A-1",
                      "assessment_name": "Monthly", "close_cycle": close_cycle}],
         "invocations": invocations,
+        "skipped": [],
     }))
 
 

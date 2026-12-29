@@ -226,7 +226,7 @@ run's [scan reports](../docs/pipelines_guide.md) as well:
 
 - **Check `close_cycle` first.** With `after_run`, each scheduled run closes the
   assessment's cycle, which auto-closes every open issue that the cycle never saw.
-  A run where a target failed doesn't close it ([the rules](../uploaders/paramify_issues/README.md#the-close-and-why-it-is-not-automatic)).
+  A run where a scan failed, was skipped or wrote no report doesn't close it ([the rules](../uploaders/paramify_issues/README.md#the-close-and-why-it-is-not-automatic)).
 - **Give scans their own manifest and schedule**, to match the scanner
   ([why](../docs/pipelines_guide.md#1-give-scan-fetchers-their-own-manifest)).
   When one manifest has both, the inventory is sent before the scan reports. The

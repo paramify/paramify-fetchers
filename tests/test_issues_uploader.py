@@ -116,13 +116,14 @@ class FakeClient:
         return job
 
 
-def make_run(tmp_path, reports, *, run_id="RID", invocations="derive", close_cycle="never") -> Path:
+def make_run(tmp_path, reports, *, run_id="RID", invocations="derive", close_cycle="never", skipped=()) -> Path:
     """Build a run dir with an issue-reports/ subdir and a sidecar index.
 
     `reports` is a list of dicts: {name, body?, assessment_id?, status?, format?,
     close_cycle?, fetcher_name?}. `invocations`: "derive" builds one per report
     (the common case), None writes a 1.0 sidecar with no invocations, or a list
-    of extra invocation dicts appended to the derived ones.
+    of extra invocation dicts appended to the derived ones. `skipped`: the scans
+    that did not run, or None for a 1.1 sidecar without that list.
     """
     run_dir = tmp_path / f"run-{run_id}"
     reports_dir = run_dir / "issue-reports"
@@ -166,6 +167,8 @@ def make_run(tmp_path, reports, *, run_id="RID", invocations="derive", close_cyc
             del record["close_cycle"]
     else:
         index["invocations"] = invs + (invocations if isinstance(invocations, list) else [])
+        if skipped is not None:
+            index.update(schema_version="1.2", skipped=list(skipped))
     (reports_dir / "_issue_reports.json").write_text(json.dumps(index))
     return run_dir
 
@@ -301,6 +304,45 @@ def test_a_failed_target_that_wrote_nothing_blocks_the_close(tmp_path):
     assert [p["operation"] for p in client.processed] == ["PROCESS"]
     reason = summary["assessments"][0]["close_skipped"]
     assert "1 target(s) failed" in reason and "t_scan[fw3]" in reason
+
+
+def test_a_scan_that_passed_without_a_report_blocks_the_close(tmp_path):
+    silent = {"fetcher_name": "t_scan", "target": {"framework": "fw3"}, "status": "success", "exit_code": 0,
+              "files": [], "assessment_id": ASSESSMENT, "close_cycle": "after_run"}
+    client = FakeClient()
+    summary = run_upload(make_run(tmp_path, [{"name": "a.csv"}], close_cycle="after_run", invocations=[silent]), client)
+    assert [p["operation"] for p in client.processed] == ["PROCESS"]
+    assert summary["assessments"][0]["close_skipped"] == "close skipped: 1 scan(s) wrote no report (t_scan[fw3])"
+
+
+def test_a_scan_that_did_not_run_blocks_only_its_own_assessment(tmp_path):
+    run_dir = make_run(tmp_path, [{"name": "a.csv"}, {"name": "b.csv", "assessment_id": OTHER}], close_cycle="after_run",
+                       skipped=[{"entry_key": "gone#1", "fetcher_name": "gone", "target": None,
+                                 "reason": "not discovered", "assessment_id": ASSESSMENT},
+                                {"entry_key": "evidence", "fetcher_name": "evidence", "target": None,
+                                 "reason": "not discovered", "assessment_id": None}])
+    client = FakeClient()
+    summary = run_upload(run_dir, client)
+    assert [(p["assessment_id"], p["operation"]) for p in client.processed] == [
+        (ASSESSMENT, "PROCESS"), (OTHER, "PROCESS_CLOSE")]
+    assert summary["assessments"][0]["close_skipped"] == (
+        "close skipped: 1 scan(s) did not run (gone#1: not discovered)")
+
+
+def test_an_override_says_where_a_scan_that_did_not_run_belongs(tmp_path):
+    run_dir = make_run(tmp_path, [{"name": "a.csv"}], close_cycle="after_run", skipped=[
+        {"entry_key": "gone", "fetcher_name": "gone", "target": None, "reason": "not discovered", "assessment_id": None}])
+    client = FakeClient()
+    run_upload(run_dir, client, config={"overrides": {"gone": {"assessment_id": ASSESSMENT}}})
+    assert [p["operation"] for p in client.processed] == ["PROCESS"]
+
+
+def test_a_run_without_the_list_of_skipped_scans_never_closes(tmp_path):
+    """It was stopped before it ended, or an older version collected it."""
+    client = FakeClient()
+    summary = run_upload(make_run(tmp_path, [{"name": "a.csv"}], close_cycle="after_run", skipped=None), client)
+    assert [p["operation"] for p in client.processed] == ["PROCESS"]
+    assert "paramify issues close" in summary["assessments"][0]["close_skipped"]
 
 
 def test_a_failed_upload_blocks_the_close(tmp_path):

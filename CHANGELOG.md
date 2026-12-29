@@ -413,6 +413,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`paramify issues upload` no longer closes a cycle when a scan is missing from the run.** Closing marks every open
+  issue the cycle never saw as resolved. With `close_cycle: after_run`, the cycle still closed when a scan of the same
+  assessment was not discovered, passed without writing a file, was left out by `--only`, or never started because the
+  run was stopped partway. It also closed when another entry's `assessment_id` reference could not be read. The reports
+  are now processed, the cycle stays open, and `close skipped` names the scan. Other assessments in the run still close,
+  except after a stopped run or an unreadable reference, where nothing shows which one the scan belongs to. A scan that
+  writes a report with no findings still closes. **A run collected before this version doesn't close by itself:** use
+  `paramify issues close`. `_issue_reports.json` (schema 1.2) lists the scans that did not run in `skipped`.
 - **`datadog_monitors_list` 0.4.0 no longer skips a monitor, or counts one twice, when the list changes during the
   read.** It asked for the monitors by page number, so one deleted between two pages moved a live one onto a page
   already read, and the run still passed. Each page now starts after the last id read. An answer that isn't in the order

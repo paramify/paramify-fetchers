@@ -85,6 +85,7 @@ from framework.issue_reports import (
     ISSUE_REPORTS_DIR,
     assessment_for,
     record_failed_entry,
+    record_skipped,
     target_label,
 )
 from framework.issue_reports import read_index as read_issue_report_index
@@ -1847,10 +1848,10 @@ def run(
         _Running,
         entry_staging_dir,
         merge_staged_entry,
-        merged_config,
         run_entry,
         secret_env_vars,
     )
+    from framework.runner.scan_destinations import entry_assessment, skipped_scans
 
     errs = manifest_loader.schema_errors(manifest, root)
     if errs:
@@ -1866,6 +1867,7 @@ def run(
         id(e): k for e, k in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))
     }
     only_requested = list(only) if only is not None else None
+    every_entry = parsed.entries
     if only_requested is not None:
         parsed.entries = manifest_loader.select_only_entries(
             parsed.entries, only_requested, fetchers
@@ -1962,19 +1964,7 @@ def run(
                 notes.append({"entry_key": _key, "fetcher": _use, "note": note})
             send(deliver)
 
-        # Which assessment an issue report is destined for, and whether its cycle
-        # closes after the run, are resolved from the manifest but injected into
-        # no env var — the fetcher has no use for them, only the uploader does.
-        # Read them off the same merged config the runner builds so the ladder
-        # can't drift.
-        assessment = None
-        if fetcher.is_issue_report:
-            values = merged_config(fetcher, spec, platform_cfg, entry, secret_vars).values
-            assessment = {
-                ASSESSMENT_ID_FIELD: values.get(ASSESSMENT_ID_FIELD),
-                ASSESSMENT_NAME_FIELD: values.get(ASSESSMENT_NAME_FIELD),
-                CLOSE_CYCLE_FIELD: values.get(CLOSE_CYCLE_FIELD),
-            }
+        assessment = entry_assessment(fetcher, entry, spec, platform_cfg, secret_vars)
 
         try:
             results = run_entry(
@@ -2139,6 +2129,9 @@ def run(
         run_in_order([e for e in entries if is_comparator(e)])
     else:
         run_in_order(entries)
+
+    record_skipped(run_dir, skipped_scans(every_entry, full_keys, entries, skip_reason, fetchers, platforms,
+                                          parsed.platforms, secret_vars))
 
     completed_at = utc_now()
     metadata: Dict[str, Any] = {

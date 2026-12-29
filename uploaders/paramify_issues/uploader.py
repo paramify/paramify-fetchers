@@ -24,8 +24,9 @@ The unit of work is one assessment per run, not one file:
 3. **Close only when allowed.** Closing auto-closes every open issue the cycle
    never saw, so a close after a partial run marks real issues resolved. The
    process call is `PROCESS_CLOSE` only when the assessment's `close_cycle` is
-   `after_run` AND every target bound to it in this run succeeded and uploaded.
-   Otherwise it is `PROCESS`, and the summary says why the close was skipped.
+   `after_run` AND every scan the manifest binds to it ran, succeeded, wrote a
+   report and uploaded. Otherwise it is `PROCESS`, and the summary says why the
+   close was skipped.
 4. **Wait.** After every assessment is sent and queued, poll all the jobs
    together until each completes, fails, or is blocked behind a failed job, and
    report its counts. A job that did not complete fails the run.
@@ -73,6 +74,7 @@ from framework.issue_reports import (  # noqa: E402
     INTAKE_LOG_NAME,
     ISSUE_REPORTS_DIR,
     SIDECAR_NAME,
+    SKIPPED_FIELD,
     target_label,
 )
 from framework.paramify.connection import open_workspace  # noqa: E402
@@ -295,13 +297,14 @@ def _resolve(overrides: Dict, fetcher_name: Optional[str], item: dict, field: st
 def plan_assessments(index: dict, overrides: Optional[Dict] = None) -> Dict[str, dict]:
     """Group a run's reports by the assessment they go to.
 
-    Returns {assessment_id: {"records", "invocations", "policies", "name"}},
-    in the order assessments first appear. Reports with no assessment are
-    grouped under "" so the caller can report them.
+    Returns {assessment_id: {"records", "invocations", "skipped", "policies",
+    "name"}}, in the order assessments first appear. Reports with no assessment
+    are grouped under "" so the caller can report them.
 
     `invocations` is None for a sidecar written before invocations were
     recorded: such a run cannot show that every target succeeded, so its cycle
-    is never closed automatically.
+    is never closed automatically. `skipped`, the scans that did not run, is None
+    when the run never ended or predates that list, for the same reason.
     """
     overrides = overrides or {}
     groups: Dict[str, dict] = {}
@@ -309,6 +312,7 @@ def plan_assessments(index: dict, overrides: Optional[Dict] = None) -> Dict[str,
     def group(aid: str) -> dict:
         return groups.setdefault(aid, {
             "records": [], "invocations": [] if "invocations" in index else None,
+            "skipped": [] if SKIPPED_FIELD in index else None,
             "policies": set(), "name": None,
             # Why the run's index cannot prove the run was complete (see
             # framework/issue_reports.CANNOT_CLOSE_FIELD), or None.
@@ -328,6 +332,10 @@ def plan_assessments(index: dict, overrides: Optional[Dict] = None) -> Dict[str,
         g = group(aid)
         g["invocations"].append(inv)
         g["policies"].add(_resolve(overrides, fetcher, inv, CLOSE_CYCLE_FIELD))
+    for scan in index.get(SKIPPED_FIELD) or []:
+        aid = _resolve(overrides, scan.get("fetcher_name"), scan, "assessment_id")
+        if aid in groups:
+            groups[aid]["skipped"].append(scan)
     return groups
 
 
@@ -362,10 +370,21 @@ def close_decision(
         inv for inv in invocations if inv.get("status") != "success"
     ]
     if failed:
-        names = sorted({
-            f"{inv.get('fetcher_name')}{_target_label(inv.get('target'))}" for inv in failed
-        })
-        return PROCESS, f"close skipped: {len(failed)} target(s) failed ({', '.join(names)})"
+        return PROCESS, f"close skipped: {len(failed)} target(s) failed ({_names(failed)})"
+    no_file = [inv for inv in invocations if not inv.get("files")]
+    if no_file:
+        return PROCESS, f"close skipped: {len(no_file)} scan(s) wrote no report ({_names(no_file)})"
+    skipped = group["skipped"]
+    if skipped is None:
+        return PROCESS, (
+            "close skipped: this run was stopped before it ended, or predates the list of "
+            "skipped scans, so one may be missing — close it with `paramify issues close`"
+        )
+    if skipped:
+        names = ", ".join(sorted({
+            f"{s.get('entry_key')}{_target_label(s.get('target'))}: {s.get('reason')}" for s in skipped
+        }))
+        return PROCESS, f"close skipped: {len(skipped)} scan(s) did not run ({names})"
     if not files_ok:
         return PROCESS, "close skipped: not every report for this assessment was uploaded"
     unfinished = [
@@ -379,6 +398,12 @@ def close_decision(
             f"see `paramify issues jobs`, then close with `paramify issues close`"
         )
     return PROCESS_CLOSE, None
+
+
+def _names(invocations: List[dict]) -> str:
+    return ", ".join(sorted({
+        f"{inv.get('fetcher_name')}{_target_label(inv.get('target'))}" for inv in invocations
+    }))
 
 
 def _target_label(target: Optional[dict]) -> str:

@@ -2,7 +2,7 @@
   "complexity": {
     "framework/api.py::doctor": 17,
     "framework/api.py::paramify_status": 26,
-    "framework/api.py::run": 46,
+    "framework/api.py::run": 45,
     "framework/api.py::run.finish": 11,
     "framework/api.py::run.run_by_category": 13,
     "framework/api.py::validate": 35,
