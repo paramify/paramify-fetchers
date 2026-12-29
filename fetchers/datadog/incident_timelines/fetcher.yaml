@@ -1,5 +1,5 @@
 name: datadog_incident_timelines
-version: 0.3.0
+version: 0.3.1
 description: Retrieves per-incident timeline entries from Datadog to support after-action reviews and incident response documentation.
 category: datadog
 

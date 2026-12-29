@@ -38,7 +38,7 @@ from datadog_paging import (  # noqa: E402
     request_json,
     with_paging_status,
 )
-from fetcher_status import report_failure  # noqa: E402
+from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("datadog_incident_timelines")
 
@@ -186,7 +186,7 @@ def get_incident_timelines() -> Dict[str, Any]:
             try:
                 cells_raw = fetch_timeline_cells(base_url, headers, incident_id)
             except (requests.exceptions.RequestException, ValueError) as e:
-                logger.warning("Timeline read failed for incident %s: %s", incident_id, e)
+                logger.warning("Timeline read failed for incident %s: %s", incident_id, error_text(e))
                 timeline_failures.append(
                     request_failure("Datadog read incident timeline", e, incident_id=incident_id)
                 )
@@ -235,7 +235,7 @@ def get_incident_timelines() -> Dict[str, Any]:
     except PagingError as e:
         return failure_result(e, endpoint, current_timestamp())
     except Exception as e:
-        return error_result(str(e), current_timestamp())
+        return error_result(error_text(e), current_timestamp())
 
 
 def main() -> int:
