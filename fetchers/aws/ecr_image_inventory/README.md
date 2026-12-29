@@ -37,7 +37,8 @@ The fetcher reads the manifest of each multi-architecture index with
 change the pull time of any image in the inventory.
 
 If a lifecycle policy expires images by their last pull (`sinceImagePulled`),
-each run makes the indexes look used, so ECR keeps them and their images. To
+each run makes the indexes look used, so ECR keeps them and their images. The
+same is true if the policy archives images by their last pull. To
 prevent this, add the fetcher's IAM role to the registry's
 [pull-time update exclusions](https://docs.aws.amazon.com/AmazonECR/latest/userguide/pull-time-update-exclusions.html).
 
@@ -58,11 +59,16 @@ One record for each image digest in each repository.
 Every digest without a record is in `payload.left_out`, with its `kind`.
 `payload.summary.left_out` has the number for each kind.
 
-The fetcher cannot always recognize an attestation. `docker buildx` gives an
-attestation the same media types as an image, and only the index tells them
-apart. Thus an attestation gets a record if its index was deleted or is in the
-ECR archive. `summary.indexes_not_read` has the number of indexes in the
-archive.
+The fetcher cannot always recognize an attestation or a signature, because
+these tools give them the same media types as an image. In two cases, one gets a
+record as an image without a tag:
+
+- **`docker buildx`:** only the index tells an attestation from an image. An
+  attestation gets a record if its index was deleted or is in the ECR archive.
+  `summary.indexes_not_read` has the number of indexes in the archive.
+- **cosign:** only the tag tells a signature, attestation or SBOM from an image.
+  When you sign or attest an image again, cosign moves the tag to the new one.
+  The one it replaced has no tag, so it gets a record.
 
 ## Records
 
@@ -82,15 +88,22 @@ value.
 | `image_arn` | The ID that Inspector gives the image: the repository's ARN and the digest |
 | `image_tags` | The image's own tags |
 | `index_tags`, `index_digests` | The tags and digests of the indexes that point to the image |
-| `pull_tags` | Every tag that pulls the image, in one line of text: `image_tags` and `index_tags` |
-| `platform` | Such as `linux/arm64/v8`, from the index. `null` when no index points to the image |
+| `pull_tags` | `image_tags` and `index_tags` in one line of text |
+| `platform` | Such as `linux/arm64/v8`, from the index. If the indexes give more than one, all of them in one line of text. `null` when no index gives one |
 | `media_type` | The media type of the manifest |
 | `size_bytes` | The compressed size in ECR |
 | `pushed_at` | When the image was pushed |
 | `last_pulled_at` | The last pull that ECR recorded, or `null`. ECR can be up to 24 hours behind |
 | `image_status` | `ACTIVE`, `ARCHIVED` or `ACTIVATING` |
 
-A record changes only when the image, its tags or its pull time changes in ECR.
+A record changes only when one of these changes in ECR:
+
+- The image's tags, status or last pull time.
+- The AWS tags of its repository.
+- An index that points to it. When an index is archived or deleted, its images
+  lose `index_tags`, `index_digests` and `platform`, and its attestations get
+  records.
+
 Times are in UTC, and lists are sorted.
 
 There is no filter: every repository in the registry is in the inventory.
@@ -111,8 +124,8 @@ its image findings to the repository, not to the image.
 The output is all or nothing. If a call fails for one repository, or on one
 page, the run fails, names the repository and writes no records
 (`records_included: false`). The uploader does not send the file. The fetcher
-still reads the other repositories, so one run names every repository that
-failed.
+still reads the other repositories. The error shows the first three that failed,
+and `payload.metadata.api_failures` in the file names all of them.
 
 - **A repository deleted during the run** is not a failure. Its name is in
   `summary.repositories_deleted_during_run`.

@@ -85,4 +85,4 @@ evidence_set:
       - signature (a cosign signature, known by its sha256-<digest>.sig tag)
       - sbom (a cosign SBOM, known by its sha256-<digest>.sbom tag)
       - artifact (any other content that is not a container image, such as a Helm chart or a Notation signature)
-    - indexes_not_read — Number of image indexes in the archive or being restored from it, which ECR does not let anyone read; the attestations of such an index are recorded as images
+    - indexes_not_read — Number of image indexes in the archive or being restored from it, which ECR does not let anyone read; their platform images have no index_tags or platform, and their attestations are recorded as images

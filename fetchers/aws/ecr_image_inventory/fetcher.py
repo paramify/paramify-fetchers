@@ -20,7 +20,9 @@ ASSET_TYPE = "container_image"
 # The API maximums. The default page has 100.
 PAGE = {"PageSize": 1000}
 MANIFEST_BATCH = 100
-IMAGE_CONFIGS = ("application/vnd.docker.container.image.v1+json", "application/vnd.oci.image.config.v1+json")
+IMAGE_CONFIGS = ("application/vnd.docker.container.image.v1+json", "application/vnd.oci.image.config.v1+json",
+                 # Old Docker clients and registries wrote these, and Docker still runs such an image.
+                 "application/octet-stream", "application/json", "text/html")
 # cosign gives what it attaches an image's media types, so only the tag tells.
 COSIGN_TAG = re.compile(r"sha256-[0-9a-f]{64}\.(sig|att|sbom)")
 COSIGN_KINDS = {"sig": "signature", "att": "attestation", "sbom": "sbom"}
@@ -35,13 +37,18 @@ class Unread(Exception):
     """A read failed. The failure is recorded, and the run withholds its records."""
 
 
+def fail(run: aws.Run, repository: str, label: str, message: str, kind: str = "") -> Unread:
+    """Record a repository that could not be read. The reason names only the first three, so the message names it too."""
+    run.fail(f"{label} in repository {repository}", message=f"repository {repository}: {message}", kind=kind)
+    return Unread()
+
+
 def read(run: aws.Run, operation: str, repository: str, **params: Any) -> Dict[str, Any]:
     answer = run.call("ecr", operation, label=False, **params)
     if answer is None:
         if "RepositoryNotFoundException" in run.error:
             raise Deleted
-        run.fail(f"aws ecr {operation.replace('_', '-')} failed for repository {repository}")
-        raise Unread
+        raise fail(run, repository, f"aws ecr {operation.replace('_', '-')} failed", run.error)
     return answer
 
 
@@ -68,9 +75,8 @@ def read_indexes(run: aws.Run, repository: str, digests: List[str]) -> Optional[
         missing = sorted(set(batch) - set(manifests))
         if failures or missing:
             reasons = ", ".join(sorted({str(f.get("failureCode")) for f in failures})) or "no manifest returned"
-            run.fail(f"aws ecr batch-get-image could not read an image index in repository {repository}",
-                     kind="partial_failure", message=f"{reasons}: {', '.join(missing or batch)[:300]}")
-            raise Unread
+            raise fail(run, repository, "aws ecr batch-get-image could not read an image index",
+                       f"{reasons}: {', '.join(missing or batch)[:300]}", kind="partial_failure")
     return manifests
 
 
@@ -80,7 +86,7 @@ class Indexes:
     def __init__(self, images: Dict[str, Dict[str, Any]], manifests: Dict[str, Dict[str, Any]]) -> None:
         self.parents: Dict[str, Set[str]] = {}
         self.tags: Dict[str, Set[str]] = {}
-        self.platforms: Dict[str, str] = {}
+        self.platforms: Dict[str, Set[str]] = {}
         self.attestations: Set[str] = set()
         for index, manifest in manifests.items():
             runnable = set(index_images(manifest))
@@ -92,7 +98,8 @@ class Indexes:
                 self.parents.setdefault(digest, set()).add(index)
                 self.tags.setdefault(digest, set()).update(images[index].get("imageTags") or [])
                 platform = entry.get("platform") or {}
-                self.platforms[digest] = "/".join(filter(None, map(platform.get, ("os", "architecture", "variant"))))
+                text = "/".join(filter(None, map(platform.get, ("os", "architecture", "variant"))))
+                self.platforms.setdefault(digest, set()).update([text] if text else [])
 
 
 def left_out_kind(image: Dict[str, Any], indexes: Indexes) -> Optional[str]:
@@ -130,7 +137,7 @@ def record(repository: Dict[str, Any], tags: Dict[str, str], image: Dict[str, An
         "index_tags": sorted(inherited),
         "pull_tags": ", ".join(sorted(own | inherited)) or None,
         "index_digests": sorted(indexes.parents.get(digest, ())),
-        "platform": indexes.platforms.get(digest) or None,
+        "platform": ", ".join(sorted(indexes.platforms.get(digest, ()))) or None,
         "media_type": image.get("imageManifestMediaType"),
         "size_bytes": image.get("imageSizeInBytes"),
         "pushed_at": utc(image.get("imagePushedAt")),
@@ -159,9 +166,8 @@ def read_repository(run: aws.Run, repository: Dict[str, Any]) -> tuple[List[Dict
         if manifests is not None:
             break
     else:
-        run.fail(f"the image indexes in repository {name} changed while they were read", kind="partial_failure",
-                 message="an image index was deleted during each of two reads; run again")
-        raise Unread
+        raise fail(run, name, "the image indexes changed while they were read",
+                   "an image index was deleted during each of two reads; run again", kind="partial_failure")
 
     indexes = Indexes(images, manifests)
     records, left_out = [], []

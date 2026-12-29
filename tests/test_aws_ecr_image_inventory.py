@@ -189,6 +189,37 @@ def test_a_platform_image_of_two_indexes_has_the_tags_of_both(tmp_path):
     assert only["index_digests"] == [sha("9"), sha("a")]
 
 
+@pytest.mark.parametrize("first, second, expected", [
+    ({"architecture": "arm64", "variant": "v8"}, {"architecture": "arm64"}, "linux/arm64, linux/arm64/v8"),
+    ({"architecture": "arm64", "variant": "v8"}, None, "linux/arm64/v8"),
+    (None, None, None),
+], ids=["differ", "one_without", "none"])
+def test_the_platform_does_not_depend_on_which_index_comes_first(tmp_path, first, second, expected):
+    def entry(platform: dict | None) -> dict:
+        made = child("b", **platform or {})
+        return made if platform else {k: v for k, v in made.items() if k != "platform"}
+
+    found = [manifest("a", entry(first)), manifest("9", entry(second))]
+    for n, answer in enumerate([found, found[::-1]]):
+        (tmp_path / str(n)).mkdir()
+        _, payload = run(tmp_path / str(n), repositories(["app"]), tags("app"),
+                         images("app", [index("a", "2.0"), index("9", "1.0"), image("b")]), manifests("app", *answer))
+        assert [r["platform"] for r in payload["data"]] == [expected]
+
+
+def test_one_index_can_list_an_image_for_two_platforms(tmp_path):
+    entries = [child("b", architecture="arm", variant=variant) for variant in ("v7", "v6")]
+    _, payload = run(tmp_path, repositories(["app"]), tags("app"), images("app", [index("a", "1.0"), image("b")]),
+                     manifests("app", manifest("a", *entries)))
+    assert [r["platform"] for r in payload["data"]] == ["linux/arm/v6, linux/arm/v7"]
+
+
+@pytest.mark.parametrize("config", ["application/octet-stream", "application/json", "text/html"])
+def test_an_image_with_an_old_docker_config_type_is_an_asset(tmp_path, config):
+    _, payload = run(tmp_path, repositories(["app"]), tags("app"), images("app", [image("b", "1.0", artifactMediaType=config)]))
+    assert len(payload["data"]) == 1 and payload["left_out"] == []
+
+
 def test_indexes_are_read_100_at_a_time(tmp_path):
     digests = ["sha256:" + f"{n:064x}" for n in range(101)]
     listed = [{**index("a"), "imageDigest": digest} for digest in digests]
@@ -227,7 +258,7 @@ def test_a_403_on_one_repository_fails_the_run_and_names_it(tmp_path, operation)
     denied = on("ecr", operation, error="AccessDeniedException", message="User is not authorized to perform this", when=dict([key]))
     result, payload = run(tmp_path, denied, *full())
     reason = withheld(result, payload)
-    assert f"aws ecr {operation.replace('_', '-')} failed for repository app" in reason
+    assert f"aws ecr {operation.replace('_', '-')} failed in repository app" in reason
     assert result["failure"]["code"] == "not_authorized"
     assert len(payload["metadata"]["api_failures"]) == 1
     # The other repositories are still read, and the count says how far it got.
@@ -240,6 +271,17 @@ def test_a_403_on_one_repository_fails_the_run_and_names_it(tmp_path, operation)
 ], ids=["repositories", "images"])
 def test_a_failed_later_page_fails_the_run(tmp_path, rules):
     withheld(*run(tmp_path, *rules))
+
+
+@pytest.mark.parametrize("operation", ["describe_images", "batch_get_image"])
+def test_every_failed_repository_is_named_in_the_file(tmp_path, operation):
+    names = [f"r{n}" for n in range(1, 6)]
+    throttled = {"describe_images": [on("ecr", "describe_images", error="ThrottlingException", message="Rate exceeded")],
+                 "batch_get_image": [on("ecr", "batch_get_image", {"images": [], "failures": []})]}[operation]
+    result, payload = run(tmp_path, repositories(names), *map(tags, names), *throttled,
+                          *(images(name, [index("a", "1.0")]) for name in names))
+    withheld(result, payload)
+    assert [f["message"].split(":")[0] for f in payload["metadata"]["api_failures"]] == [f"repository {n}" for n in names]
 
 
 @pytest.mark.parametrize("answer", [
@@ -288,7 +330,7 @@ def test_an_index_deleted_during_the_run_is_read_again(tmp_path):
 def test_indexes_that_keep_disappearing_fail_the_run(tmp_path):
     reason = withheld(*run(tmp_path, repositories(["app"]), tags("app"), images("app", [index("a", "1.0"), image("b")]),
                            manifests("app", failures=NOT_FOUND)))
-    assert "repository app changed while they were read" in reason
+    assert "changed while they were read in repository app" in reason
 
 
 @pytest.mark.parametrize("rules", [[repositories([])], [repositories(["app"]), tags("app"), images("app", [])]],
