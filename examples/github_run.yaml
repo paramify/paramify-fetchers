@@ -78,7 +78,7 @@ run:
     # VULNERABILITY assessment, linked to the inventory by their Asset ID
     # column. Choose the assessment with `paramify assessments select
     # <fetcher>`, then send with `paramify issues upload`. See
-    # fetchers/github/README.md#alert-reports.
+    # fetchers/github/DETAILS.md#alert-reports.
     # - use: github_dependabot_report
     #   targets: [*github_target]
     # - use: github_code_scanning_report

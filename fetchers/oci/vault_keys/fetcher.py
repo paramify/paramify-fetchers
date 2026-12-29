@@ -2,7 +2,7 @@
 """OCI Vault keys: protection mode, whether the vault can rotate them automatically, and the age of the version in use."""
 # Ported from Prowler's OCI kms checks (Apache-2.0,
 # prowler/providers/oraclecloud/services/kms, commit 5fe1a67); the departures are
-# listed in fetchers/oci/README.md.
+# listed in fetchers/oci/DETAILS.md.
 
 import logging
 import os

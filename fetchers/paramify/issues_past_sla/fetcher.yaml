@@ -93,6 +93,10 @@ evidence_set:
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/paramify/issues_past_sla/fetcher.py
 
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/paramify/_shared/ver_common.py — Paramify API reads, issue statuses, accepted deviations and timestamps
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
     Access: Paramify REST API bearer token with read scope on the program's issues and deviations. Read-only; the fetcher makes no write call.
 
     Commands Executed:

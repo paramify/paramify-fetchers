@@ -20,7 +20,7 @@ Wiz cloudResourcesV2 ──wiz_inventory──▶ wiz_inventory.json
 ## Before you start
 
 - **Wiz:** a *Custom Integration (GraphQL API)* service account with the one
-  scope `read:resources` (see [the Wiz README](../README.md#service-account)).
+  scope `read:resources` (see [the Wiz README](../README.md#1-create-the-service-account)).
   Secrets `client_id` / `client_secret` (`WIZ_CLIENT_ID`, `WIZ_CLIENT_SECRET`)
   and the config `api_endpoint_url` (`WIZ_API_ENDPOINT_URL`). A commercial
   tenant also sets `auth_url`.

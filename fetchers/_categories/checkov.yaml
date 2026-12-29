@@ -15,8 +15,8 @@ description: >
 # its fetcher.yaml config_schema; a manifest can still set shared values once under
 # platforms.checkov.config (e.g. soft_fail) since both fetchers declare the field.
 #
-# Runner dependency: the `checkov` CLI and `git` must be on PATH. `checkov` is in
-# the top-level requirements.txt; `git` is a system tool. `curl` is used only by
+# Runner dependency: the `checkov` CLI and `git` must be on PATH. `checkov` is
+# installed in its own environment (pipx); `git` is a system tool. `curl` is used only by
 # checkov_bicep's TFVC source, and `python3` only by checkov_bicep:
 # to check that its skip_paths are valid regular expressions, and for Entra sign-in,
 # which also imports azure-identity (installed by the checkov extra). Without it a TFVC
