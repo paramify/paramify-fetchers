@@ -30,6 +30,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`deploy/run-and-upload.sh --with-issues` sends scan reports too.** After the evidence and inventory, it runs
+  `paramify issues upload` on the run it just collected, so one scheduled command sends everything. A run with only scan
+  reports is not a failure. Every upload is tried, and the script exits non-zero when any step fails. It is off by
+  default because an upload with `close_cycle: after_run` closes the assessment's cycle. **If you already schedule a
+  manifest that collects scan reports,** nothing new is sent: the log now has a `WARN` that they were not sent. The API key
+  needs the pipeline permissions ([Send scan reports too](deploy/README.md#send-scan-reports-too)). An unknown option is
+  now a usage error.
 - **`wiz_vulnerability_findings` 0.5.0 can read only the findings on tagged assets.** New `finding_tag_inclusions` and
   `finding_tag_exclusions` settings take `tag:<name>=<value>` patterns. Wiz applies the filter, so only matching
   findings are downloaded. A pattern needs a value, takes no `*` or `?`, and must match the tag's case in Wiz. The run
@@ -332,13 +339,13 @@ schemas and the `paramify` CLI — not the internal code.
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
   `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
   fails the run without them.
-- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher except
-  `aws_backup_recovery_high_availability`, and each one gets a patch version. The file name, every key and value, the
-  exit code and the failure code are unchanged. CI compares each fetcher with recordings of its bash version. Three
-  things differ. The error text in a failure reason is now boto3's. A target's region now wins over an `AWS_REGION` set
-  on the runner, which the AWS CLI let override it. The default install (`all`) now includes boto3, so the AWS fetchers
-  no longer need the AWS CLI or `jq`. A clone installed without extras needs `pip install -e '.[aws]'`.
-  The install also brings what boto3 needs to use a profile signed in with `aws login`.
+- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher, and each one
+  gets a patch version. The file name, every key and value, the exit code and the failure code are unchanged. CI
+  compares each fetcher with recordings of its bash version. Three things differ. The error text in a failure reason is
+  now boto3's. A target's region now wins over an `AWS_REGION` set on the runner, which the AWS CLI let override it.
+  The default install (`all`) now includes boto3, so the AWS fetchers no longer need `jq`, and only
+  `aws_config_inventory` and `aws_discovery_beta` need the AWS CLI. A clone installed without extras needs `pip install
+  -e '.[aws]'`. The install also brings what boto3 needs to use a profile signed in with `aws login`.
 - **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
   stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
@@ -406,10 +413,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
-- **`sentinelone_cloud_detection_rules` 0.2.1 fails when SentinelOne leaves events out of the data source counts.** An
-  empty list of data sources still passes, but the run now prints a notice. When the query succeeds, the new
-  `data_sources_query` field shows the scope and the hour that it covered. The setup steps now name the Skylight Query API view permission.
-
+- **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
+  GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
+  `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
+  `null` with `detectors` when the list could not be read. **A validator that looks for `HEALTHY` can now fail on an
+  account that passed before.**
+- **`aws_guard_duty_findings` 0.3.0 reads every finding.** It stopped at 2,450 for each detector and did not say so. A
+  look-back of `010` now covers 10 days, as the metadata said, not 8.
 - **`datadog_monitors_list` 0.4.0 no longer skips a monitor, or counts one twice, when the list changes during the
   read.** It asked for the monitors by page number, so one deleted between two pages moved a live one onto a page
   already read, and the run still passed. Each page now starts after the last id read. An answer that isn't in the order
@@ -535,6 +545,10 @@ schemas and the `paramify` CLI — not the internal code.
   `_issue_reports.json` are written to a new temp file and renamed into place, so an interrupted write leaves the
   previous file whole and a link at that name is replaced. An upload whose `_upload.lock` is a symlink stops and names
   the file to delete. A run directory that is itself reached through a link works as before.
+- **`sentinelone_cloud_detection_rules` 0.2.1 fails when SentinelOne leaves events out of the data source counts.** An
+  empty list of data sources still passes, but the run now prints a notice. When the query succeeds, the new
+  `data_sources_query` field shows the scope and the hour that it covered. The setup steps now name the Skylight Query
+  API view permission.
 
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking

@@ -331,8 +331,9 @@ is deprecated. It hands the run to the same upload and prints a notice. Use
 `paramify upload`.
 
 The runner does not chain the two stages. That is the customer's job, and
-`deploy/run-and-upload.sh <manifest> [stack]` is a sample script for it. It
-uploads the run it just collected.
+`deploy/run-and-upload.sh [--with-issues] <manifest> [stack]` is a sample script
+for it. It uploads the run it just collected. With `--with-issues` it also
+[sends the run's scan reports](../deploy/README.md#send-scan-reports-too).
 
 A script that chains the stages needs the run directory. Two flags of
 `paramify run` give it:

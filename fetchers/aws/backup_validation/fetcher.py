@@ -25,6 +25,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
+from backup_plans import pick, read_rules, read_selections  # noqa: E402
 
 Row = Dict[str, Any]
 Rows = Optional[List[Row]]
@@ -45,10 +46,6 @@ def lookback_days() -> int:
     if not re.fullmatch(r"[1-9][0-9]{0,2}", text) or int(text) > 365:
         raise aws.Stop(f"BACKUP_JOB_LOOKBACK_DAYS must be a whole number from 1 to 365, got '{text}'")
     return int(text)
-
-
-def pick(source: Row, *keys: str) -> Row:
-    return {key: source.get(key) for key in keys}
 
 
 def rds_record(instance: Row) -> Row:
@@ -125,49 +122,6 @@ def read_vaults(run: aws.Run) -> List[Row]:
     return records
 
 
-def lifecycle(source: Row) -> Row:
-    return pick(source.get("Lifecycle") or {}, "DeleteAfterDays", "MoveToColdStorageAfterDays", "DeleteAfterEvent")
-
-
-def rule_record(rule: Row) -> Row:
-    return {
-        **pick(rule, "RuleId", "RuleName", "ScheduleExpression", "ScheduleExpressionTimezone", "TargetBackupVaultName",
-               "TargetLogicallyAirGappedBackupVaultArn", "StartWindowMinutes", "CompletionWindowMinutes"),
-        "Lifecycle": lifecycle(rule),
-        "EnableContinuousBackup": rule.get("EnableContinuousBackup") is True,
-        "CopyActions": [{**pick(action, "DestinationBackupVaultArn"), "Lifecycle": lifecycle(action)}
-                        for action in rule.get("CopyActions") or []],
-    }
-
-
-def selection_record(selection: Row, detail: Optional[Row]) -> Row:
-    """What a plan covers. `detail` is None when it was not read: its lists are then null."""
-    record = pick(selection, "SelectionId", "SelectionName", "IamRoleArn")
-    if detail is None:
-        return {**record, "Resources": None, "NotResources": None, "ListOfTags": None, "Conditions": None}
-    conditions = detail.get("Conditions") or {}
-    return {
-        **record,
-        **{key: detail.get(key) or [] for key in ("Resources", "NotResources", "ListOfTags")},
-        "Conditions": {key: conditions.get(key) or []
-                       for key in ("StringEquals", "StringNotEquals", "StringLike", "StringNotLike")},
-    }
-
-
-def read_selections(run: aws.Run, plan: str) -> Rows:
-    listed = run.call("backup", "list_backup_selections", BackupPlanId=plan,
-                      label=f"aws backup list-backup-selections ({plan}) failed")
-    if listed is None:
-        return None
-    records = []
-    for selection in listed.get("BackupSelectionsList") or []:
-        ident = selection["SelectionId"]
-        detail = run.call("backup", "get_backup_selection", BackupPlanId=plan, SelectionId=ident,
-                          label=f"aws backup get-backup-selection ({plan} {ident}) failed") or {}
-        records.append(selection_record(selection, detail.get("BackupSelection")))
-    return records
-
-
 def read_backup_plans(run: aws.Run) -> Rows:
     """What runs when, how long it is kept, and what it covers."""
     listed = run.call("backup", "list_backup_plans")
@@ -176,14 +130,10 @@ def read_backup_plans(run: aws.Run) -> Rows:
     records = []
     for plan in listed.get("BackupPlansList") or []:
         ident = plan["BackupPlanId"]
-        detail = run.call("backup", "get_backup_plan", BackupPlanId=ident,
-                          label=f"aws backup get-backup-plan ({ident}) failed")
-        rules = None if detail is None else [
-            rule_record(rule) for rule in (detail.get("BackupPlan") or {}).get("Rules") or []]
         records.append({
             **pick(plan, "BackupPlanId", "BackupPlanArn", "BackupPlanName", "CreationDate", "LastExecutionDate"),
-            "Rules": rules,
-            "Selections": read_selections(run, ident),
+            "Rules": read_rules(run, ident),
+            "Selections": read_selections(run, ident, "SelectionId", "SelectionName", "IamRoleArn"),
         })
     return records
 
