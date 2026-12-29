@@ -3,14 +3,16 @@
 SentinelOne Cloud Detection Rules
 
 Pulls SentinelOne custom cloud detection rules with last-alert / update
-timestamps; enriches with a powerQuery summary of recent data-source activity.
+timestamps; enriches with a PowerQuery count of the events that each data
+source sent in the last hour, from the Long Running Query API.
 """
 
 import json
 import logging
 import os
 import sys
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -25,6 +27,22 @@ sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
 from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("sentinelone_cloud_detection_rules")
+
+QUERY_PATH = "/sdl/v2/api/queries"
+DATA_SOURCES_QUERY = "dataSource.name=* | group Count = count() by dataSource.name | sort -Count"
+FORWARD_TAG = "X-Dataset-Query-Forward-Tag"
+QUERY_ATTEMPTS = 3
+QUERY_DEADLINE_SECONDS = 120
+# SentinelOne drops a query that is not polled for 30 seconds.
+POLL_SECONDS = 1
+
+
+class QueryError(Exception):
+    """The query gave no complete result. `retry` is True when a new launch can fix it."""
+
+    def __init__(self, message: str, retry: bool = False):
+        super().__init__(message)
+        self.retry = retry
 
 
 def current_timestamp() -> str:
@@ -69,24 +87,99 @@ def fetch_all_pages(
     return all_records
 
 
-def run_power_query(api_url: str, api_token: str, body: Optional[dict] = None) -> dict:
-    """Supplementary enrichment call — failure here is best-effort, not tracked as a collection failure."""
-    base_url = api_url.rstrip("/")
-    endpoint = f"{base_url}/sdl/api/powerQuery"
-    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_token}"}
-    if body is None:
-        body = {
-            "query": "dataSource.name=* | group Count = count() by dataSource.name | sort -Count",
-            "startTime": "1hr",
-            "endTime": "",
-        }
+def query_request(method: str, url: str, headers: Dict[str, str], **kwargs: Any) -> requests.Response:
     try:
-        resp = requests.post(endpoint, headers=headers, json=body, timeout=30)
-        resp.raise_for_status()
-        return resp.json()
+        response = requests.request(method, url, headers=headers, timeout=30, **kwargs)
     except requests.exceptions.RequestException as e:
-        logger.warning("Power query request failed: %s", error_text(e))
-        return {"status": "error", "message": error_text(e)}
+        retry = isinstance(e, (requests.exceptions.ConnectionError, requests.exceptions.Timeout))
+        raise QueryError(f"{type(e).__name__}: {error_text(e)}", retry=retry) from None
+    status = response.status_code
+    if status >= 400:
+        # A poll gets a 404 when the query expired; a new launch starts it again.
+        retry = status == 429 or status >= 500 or (method == "GET" and status == 404)
+        raise QueryError(f"HTTP {status} for {method} {QUERY_PATH}", retry=retry)
+    return response
+
+
+def query_body(response: requests.Response) -> Dict[str, Any]:
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise QueryError("the query response is not a JSON object")
+    return body
+
+
+def query_values(body: Dict[str, Any]) -> Optional[List[Any]]:
+    """The result rows, or None while the query still runs."""
+    done, total = body.get("stepsCompleted") or 0, body.get("stepsTotal") or 0
+    if not total or done < total:
+        return None
+    data = body.get("data")
+    if not isinstance(data, dict) or not isinstance(data.get("values"), list):
+        raise QueryError("the query finished without a result table")
+    if body.get("partialResultsDueToTimeLimit") or data.get("partialResultsDueToTimeLimit"):
+        raise QueryError("SentinelOne reached its time limit, so the counts are not complete")
+    return data["values"]
+
+
+def query_once(url: str, headers: Dict[str, str], request: Dict[str, Any]) -> List[Any]:
+    """Launch the query, poll it until it finishes, then delete it."""
+    response = query_request("POST", url, headers, json=request)
+    body = query_body(response)
+    values = query_values(body)
+    query_id, tag = body.get("id"), response.headers.get(FORWARD_TAG)
+    if not query_id or not tag:
+        if values is None:
+            raise QueryError(f"the query launch returned no id or no {FORWARD_TAG} header")
+        return values
+
+    query_url, headers = f"{url}/{query_id}", {**headers, FORWARD_TAG: tag}
+    deadline = time.monotonic() + QUERY_DEADLINE_SECONDS
+    try:
+        while values is None:
+            if time.monotonic() > deadline:
+                raise QueryError(f"the query did not finish in {QUERY_DEADLINE_SECONDS} seconds")
+            time.sleep(POLL_SECONDS)
+            params = {"lastStepSeen": body.get("stepsCompleted") or 0}
+            body = query_body(query_request("GET", query_url, headers, params=params))
+            values = query_values(body)
+        return values
+    finally:
+        # SentinelOne asks for this. The query also expires, so a failure changes nothing.
+        try:
+            query_request("DELETE", query_url, headers)
+        except QueryError as e:
+            logger.debug("Query was not deleted: %s", e)
+
+
+def fetch_data_sources(api_url: str, api_token: str, api_failures: List[Dict[str, Any]]) -> Any:
+    """[data source, event count] rows for the last hour. A failure is recorded in `api_failures`."""
+    url = f"{api_url}{QUERY_PATH}"
+    # This API takes the console token as Bearer and refuses ApiToken.
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_token}"}
+    end = datetime.now(timezone.utc)
+    request = {
+        "queryType": "PQ",
+        # Every account that the token can read, the same as the rules. Without a scope the result is empty.
+        "tenant": True,
+        "startTime": (end - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "endTime": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "pq": {"query": DATA_SOURCES_QUERY, "resultType": "TABLE"},
+    }
+    for attempt in range(1, QUERY_ATTEMPTS + 1):
+        try:
+            return query_once(url, headers, request)
+        except QueryError as e:
+            if e.retry and attempt < QUERY_ATTEMPTS:
+                time.sleep(2**attempt)
+                continue
+            message = str(e)
+            break
+    logger.warning("Data source query failed: %s", message)
+    api_failures.append({"endpoint": url, "type": "QueryError", "message": message})
+    return {"status": "error", "message": message}
 
 
 def get_cloud_detection_rules(api_url: str, api_token: str) -> Dict[str, Any]:
@@ -128,11 +221,7 @@ def get_cloud_detection_rules(api_url: str, api_token: str) -> Dict[str, Any]:
             "retrieved_at": current_timestamp(),
         }
 
-        power_query_result = run_power_query(api_url, api_token)
-        if isinstance(power_query_result, dict) and "values" in power_query_result:
-            result["analysis"]["data_sources"] = power_query_result.get("values")
-        else:
-            result["analysis"]["data_sources"] = power_query_result
+        result["analysis"]["data_sources"] = fetch_data_sources(api_url, api_token, api_failures)
 
         return result
     except Exception as e:
@@ -173,7 +262,8 @@ def main() -> int:
 
     if result.get("api_failures"):
         failures = result["api_failures"]
-        report_failure(f"{len(failures)} API failures during collection", "partial_failure")
+        causes = "; ".join(f"{f['endpoint']}: {f['message']}" for f in failures)
+        report_failure(f"{len(failures)} API failures during collection: {causes}", "partial_failure")
         return 1
     # The api_failures branch above only fires when the paginator recorded one.
     # An exception raised anywhere else leaves it empty, so this path needs its
