@@ -4,30 +4,14 @@ For a person who examines a result or changes a fetcher. To set up Datadog, see 
 
 ## Permissions
 
-The names come from Datadog's API specification. **Datadog Read Only Role** has all of them except `integrations_read`, `data_scanner_read`, `monitors_downtime`, `api_keys_read`, `org_app_keys_read`, `audit_logs_read` and `org_management`. Datadog does not document which role has `user_access_read`.
+For the permissions of each fetcher, see [Required permissions](README.md#required-permissions) on the Datadog page. This is what does not fit there:
 
-| Fetcher | Permission |
-|---|---|
-| `datadog_siem_detection_rules` | `security_monitoring_rules_read`, `security_monitoring_filters_read` |
-| `datadog_siem_signals` | `security_monitoring_signals_read`, `security_monitoring_filters_read` |
-| `datadog_siem_configuration` | `security_monitoring_rules_read`, `security_monitoring_filters_read`, `security_monitoring_suppressions_read`, `security_monitoring_notification_profiles_read`, and `integrations_read` if a rule notifies a webhook |
-| `datadog_monitors_list` | `monitors_read`, and `monitors_downtime` to show which monitors are muted (optional) |
-| `datadog_log_sources` | `logs_read_data`, `logs_read_index_data`, `logs_read_config`, `integrations_read` |
-| `datadog_log_pipelines`, `datadog_log_indexes` | `logs_read_config` |
-| `datadog_log_archives` | `logs_read_archives`, and `logs_read_config` or `logs_read_data` for the custom destinations |
-| `datadog_sensitive_data_scanner` | `data_scanner_read`. It also lets the account see scan results. The fetcher does not read them. |
-| `datadog_agent_hosts`, `datadog_infra_agent_checks` | `hosts_read` |
-| `datadog_containers` | No specific permission |
-| `datadog_apm_services` | `apm_service_catalog_read` |
-| `datadog_incidents_list`, `datadog_incident_timelines` | `incident_read` |
-| `datadog_org_security_settings` | `user_access_read` for the roles, `audit_logs_read` for the audit events, and `org_management` for the organization record and the two allowlists, unless `read_org_management` is `false`. For the list of organization settings, Datadog names no permission. |
-| `datadog_users_roles` | `user_access_read` |
-| `datadog_api_app_keys` | `api_keys_read`, `org_app_keys_read`, `user_access_read`. The first one also lets the account get the value of a key. The fetcher uses only the addresses that list keys, and a test makes sure of it. |
-| `datadog_audit_trail` | `audit_logs_read` |
+- **`security_monitoring_suppressions_read`:** Datadog's API reference lists no permission for the suppression rules. The name is the scope in Datadog's API specification.
+- **`security_monitoring_filters_read`** is for the check that [Cloud SIEM is active](#is-cloud-siem-active). `logs_read_index_data` also works for that check.
+- **`data_scanner_read`** also lets the account see scan results. The fetcher does not read them.
+- **`api_keys_read`** also lets the account get the value of a key. The fetcher uses only the addresses that list keys, and a test makes sure of it.
 
-`security_monitoring_filters_read` is for the check that Cloud SIEM is active. `logs_read_index_data` also works for that check.
-
-**Application keys with scopes.** Datadog gives such a key only the permissions that its scopes name, and only if the role has them too. Two reads have no permission in Datadog's API specification: the containers and the list of organization settings (`/api/v2/org_configs`). Datadog does not document if a key with scopes can do them. A role without `org_management` can read the list of organization settings. So if Datadog refuses that list with a `403`, look at the scopes of the key first.
+**Application keys with scopes.** Datadog gives such a key only the permissions that its scopes name, and only if the role has them too. For four reads Datadog lists no permission: the containers, the list of integrations, the incident timelines and the list of organization settings (`/api/v2/org_configs`). Datadog does not document if a key with scopes can do them. A role without `org_management` can read the list of organization settings. So if Datadog refuses that list with a `403`, look at the scopes of the key first.
 
 ## Is Cloud SIEM active?
 

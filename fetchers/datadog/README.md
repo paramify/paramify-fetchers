@@ -59,28 +59,33 @@ If your company has its own address, your site is at the top of **My Preferences
 
 > **For the Datadog administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need an API key and an application key for a service account that can only read. The fetchers do not change anything in Datadog.
 
-### 1. Create a service account
+### Required permissions
 
-1. In Datadog, go to **Organization Settings → Service Accounts** and select **New Service Account**.
-2. Name it `paramify-evidence`, and enter an email address.
-3. In **Assign Roles**, select **Datadog Read Only Role**. Select **Create Service Account**.
+Find the row of each fetcher that you use. The names and roles are from Datadog's [API reference](https://docs.datadoghq.com/api/latest/) and [list of permissions](https://docs.datadoghq.com/account_management/rbac/permissions/#permissions-list).
 
-This role is sufficient for most of the fetchers. These fetchers need more:
+| Fetcher | Permissions that it needs | Not in the Datadog Read Only Role | Without them |
+|---|---|---|---|
+| `datadog_siem_detection_rules` | `security_monitoring_rules_read`, `security_monitoring_filters_read` | None, the role is enough | The run fails. |
+| `datadog_siem_signals` | `security_monitoring_signals_read`, `security_monitoring_filters_read` | None, the role is enough | The run fails. |
+| `datadog_siem_configuration` | `security_monitoring_rules_read`, `security_monitoring_filters_read`, `security_monitoring_suppressions_read`, `security_monitoring_notification_profiles_read`. Also `integrations_read`, only if your detection rules notify a webhook | `integrations_read` | The run fails. |
+| `datadog_monitors_list` | `monitors_read`. Optional: `monitors_downtime` | `monitors_downtime` | Without `monitors_read`, the run fails. Without `monitors_downtime`, the run passes, but it does not show which monitors are muted. |
+| `datadog_log_sources` | `logs_read_data`, `logs_read_index_data`, `logs_read_config`, `integrations_read`. The last one is not confirmed: Datadog lists no permission for the list of integrations | `integrations_read` | The run fails. For `integrations_read`, only if Datadog refuses the list. |
+| `datadog_log_pipelines` | `logs_read_config` | None, the role is enough | The run fails. |
+| `datadog_log_indexes` | `logs_read_config` | None, the role is enough | The run fails. |
+| `datadog_log_archives` | `logs_read_archives`, and `logs_read_config` or `logs_read_data` | None, the role is enough | The run fails. |
+| `datadog_sensitive_data_scanner` | `data_scanner_read` | `data_scanner_read` | The run fails. |
+| `datadog_agent_hosts` | `hosts_read` | None, the role is enough | The run fails. |
+| `datadog_infra_agent_checks` | `hosts_read` | None, the role is enough | The run fails. |
+| `datadog_containers` | Datadog lists no permission for the containers | None that Datadog lists | If Datadog refuses the read, the run fails. |
+| `datadog_apm_services` | `apm_service_catalog_read` | None, the role is enough | The run fails. |
+| `datadog_incidents_list` | `incident_read` | None, the role is enough | The run fails. |
+| `datadog_incident_timelines` | `incident_read`. Datadog lists no permission for the timelines, because it does not document their address | None that Datadog lists | The run fails. |
+| `datadog_org_security_settings` | `user_access_read`, `audit_logs_read`. Optional: `org_management`. Datadog lists no permission for the list of organization settings (`/api/v2/org_configs`) | `audit_logs_read`, `org_management`. Maybe `user_access_read`: Datadog does not say which role has it | The run fails. To run it without `org_management`, [change a setting](#organization-settings). |
+| `datadog_users_roles` | `user_access_read` | Maybe `user_access_read`: Datadog does not say which role has it | The run fails. |
+| `datadog_api_app_keys` | `api_keys_read`, `org_app_keys_read`, `user_access_read` | `api_keys_read`, `org_app_keys_read`. Maybe `user_access_read`: Datadog does not say which role has it | The run fails. |
+| `datadog_audit_trail` | `audit_logs_read` | `audit_logs_read` | The run fails. |
 
-| Fetcher | Permissions to add | Without them |
-|---|---|---|
-| `datadog_log_sources` | `integrations_read` | The run fails. |
-| `datadog_sensitive_data_scanner` | `data_scanner_read` | The run fails. |
-| `datadog_siem_configuration` | `integrations_read`, only if your detection rules notify a webhook | The run fails. |
-| `datadog_monitors_list` | `monitors_downtime` (optional) | The run passes, but it does not show which monitors are muted. |
-| `datadog_org_security_settings` | `user_access_read`, `audit_logs_read`, and `org_management` | The run fails. You can leave out `org_management` if you [change a setting](#organization-settings). |
-| `datadog_users_roles` | `user_access_read` | The run fails. |
-| `datadog_api_app_keys` | `api_keys_read`, `org_app_keys_read`, `user_access_read` | The run fails. |
-| `datadog_audit_trail` | `audit_logs_read` | The run fails. |
-
-If you use one of them, make a custom role with only the permissions that you need, and add it to the account. Do not give the account a higher standard role.
-
-You can turn off only the reads that need `org_management` or `monitors_downtime`. If you cannot give one of the other permissions, do not use that fetcher. When Datadog refuses a read, the run fails on purpose. If it passed, the missing data could look like a good result.
+Only the permissions marked as optional can be left out. If you cannot give one of the others, do not use that fetcher. When Datadog refuses a read, the run fails on purpose. If it passed, the missing data could look like a good result.
 
 > **Caution:** three of these permissions let the account do more than the fetchers do.
 >
@@ -88,7 +93,13 @@ You can turn off only the reads that need `org_management` or `monitors_downtime
 > - `org_management` also lets the account change organization settings. Datadog has no read-only permission for them. Leave it out if the account must only read, and [change the setting](#organization-settings).
 > - `api_keys_read` also lets the account see the value of an API key. Datadog has no permission that only lists the keys. The fetcher reads only the lists, which do not contain the values. Leave it out if you do not use `datadog_api_app_keys`.
 
-For the permission of each fetcher, see [Permissions](DETAILS.md#permissions).
+### 1. Create a service account
+
+1. In Datadog, go to **Organization Settings → Service Accounts** and select **New Service Account**.
+2. Name it `paramify-evidence`, and enter an email address.
+3. In **Assign Roles**, select **Datadog Read Only Role**. Select **Create Service Account**.
+
+If the [table](#required-permissions) names a permission that this role does not have, make a custom role with only the permissions that you need, and add it to the account. Do not give the account a higher standard role.
 
 ### 2. Create the two keys
 
@@ -97,14 +108,14 @@ For the permission of each fetcher, see [Permissions](DETAILS.md#permissions).
 
 The API key identifies your organization. The application key has the permissions of the service account.
 
-If you give the application key scopes, it can do only what the scopes name, also when the role permits more. Then add a scope for each permission in [Permissions](DETAILS.md#permissions) that your fetchers need. Datadog names no permission for the list of organization settings, so there is no scope to add for it. If Datadog refuses that list, use a key without scopes. The role still limits the key.
+If you give the application key scopes, it can do only what the scopes name, also when the role permits more. Then add a scope for each permission in the [table](#required-permissions) that your fetchers need. Where the table says that Datadog lists no permission, Datadog does not say which scope to add. If it refuses one of those reads, use a key without scopes. The role still limits the key.
 
 Datadog docs: [Service accounts](https://docs.datadoghq.com/account_management/org_settings/service_accounts/), [API and application keys](https://docs.datadoghq.com/account_management/api-app-keys/)
 
 ### 3. Send back three things
 
 - **The API key and the application key.** Share them through your password manager, not by email or chat.
-- **The site**, from the table above. This is not a secret.
+- **The site**, from [the list of sites](#before-you-start). This is not a secret.
 
 ## Test the keys
 
@@ -260,7 +271,7 @@ A key name approves every key that has this name. To approve only one of them, u
 | Message contains | Cause and fix |
 |---|---|
 | `401 Client Error` | A key is wrong, or the site is wrong. Look at the address in the message. If it is `api.ddog-gov.com` and that is not your site, do the [`base_url` command](#add-it-and-run-it). If the address is correct, [test the keys](#test-the-keys). |
-| `403 Client Error` | The role does not have a permission, the application key has [scopes](#2-create-the-two-keys) that do not name it, or your organization does not have that product. Some messages start with the name of the permission. For the others, see [Permissions](DETAILS.md#permissions). |
+| `403 Client Error` | The role does not have a permission, the application key has [scopes](#2-create-the-two-keys) that do not name it, or your organization does not have that product. Some messages start with the name of the permission. For the others, see [Required permissions](#required-permissions). |
 | `partial_failure` | Some data is missing. The summary numbers are `null`. Run it again. |
 | An upload fails with `403` | A firewall can refuse text such as `<script`. Look for it in the monitor messages, rules or timelines. |
 

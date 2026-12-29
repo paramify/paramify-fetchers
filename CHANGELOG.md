@@ -446,6 +446,9 @@ schemas and the `paramify` CLI — not the internal code.
   The fetcher needs `wafv2:ListResourcesForWebACL` (`AWSWAFReadOnlyAccess` has it). Without it, those fields read
   `null` and the run fails (exit 1); so do the one-sided counts `albs_not_listed_by_their_web_acl` and
   `web_acl_listings_not_matched` when any ALB is unread from either side. The existing fields do not change.
+- **The Datadog page lists the permissions of every fetcher in one table,** with the ones the Datadog Read Only role
+  doesn't have and what happens without them. It says where Datadog lists no permission for a read. Each fetcher's
+  application key description now names its permissions too. No fetcher reads anything new.
 
 ### Fixed
 
