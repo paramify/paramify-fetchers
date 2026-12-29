@@ -1,6 +1,6 @@
 name: aws_auto_scaling_high_availability
 version: 0.2.1
-description: Lists Auto Scaling Groups and the EC2 instances within each (AZ distribution + capacity evidence).
+description: Lists each EC2 Auto Scaling group with its capacity settings and Availability Zones, and the zone and health of each instance in it.
 category: aws
 
 supports_targets: true
