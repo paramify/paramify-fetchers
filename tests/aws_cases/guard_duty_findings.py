@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "every page of findings is read, and a look-back of 010 is 10 days"
+
 DETECTORS, LIST, GET = (("guardduty", "list_detectors"), ("guardduty", "list_findings"), ("guardduty", "get_findings"))
 DAYS = "GUARD_DUTY_FINDINGS_LOOKBACK_DAYS"
 
@@ -35,8 +37,8 @@ CASES = {
         on(*GET, {"Findings": [finding("a", 1)]}, when={"FindingIds": MANY[:50]}),
         on(*GET, error="InternalServerErrorException", when={"FindingIds": MANY[50:100]}),
         on(*GET, {"Findings": [finding("c", 5)]}, when={"FindingIds": MANY[100:]})),
-    # The fetcher reads at most 49 pages.
-    "page_limit": case(ONE, on(*LIST, *(ids(f"f{i}") for i in range(52))), on(*GET, {"Findings": []})),
+    # The bash version stopped after 49 pages.
+    "many_pages": case(ONE, on(*LIST, *(ids(f"f{i}") for i in range(52))), on(*GET, {"Findings": []})),
     "one_day": case(ONE, NONE, env={DAYS: "1"}),
     "zero_days": case(ONE, NONE, env={DAYS: "0"}),
     "days_not_a_number": case(ONE, NONE, env={DAYS: "-3"}),

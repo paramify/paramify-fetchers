@@ -1,5 +1,5 @@
 name: aws_guard_duty
-version: 0.2.2
+version: 0.3.0
 description: Lists AWS GuardDuty detectors and their configuration (status, finding publishing frequency, and per-data-source statuses for CloudTrail, DNS logs, flow logs, S3 logs, and Kubernetes audit logs), plus a health summary. No detectors is valid evidence that GuardDuty is not enabled.
 category: aws
 
@@ -34,4 +34,9 @@ ksis:
 evidence_set:
   reference_id: EVD-GUARD-DUTY
   name: GuardDuty Configuration
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/guard_duty/fetcher.py. Commands executed: aws guardduty list-detectors, aws guardduty get-detector'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/guard_duty/fetcher.py
+
+    Commands executed: aws guardduty list-detectors, aws guardduty get-detector
+
+    results.summary.health_status is HEALTHY when every detector was read and is enabled, REQUIRES_ATTENTION when there is no detector or one is disabled, and UNKNOWN when a detector could not be read. results.summary.issues says why: no_detectors, detectors_disabled or detectors_not_read. When the detectors could not be listed, results.detectors and detector_count are null.

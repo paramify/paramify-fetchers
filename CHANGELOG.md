@@ -413,6 +413,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
+  GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
+  `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
+  `null` with `detectors` when the list could not be read. **A validator that looks for `HEALTHY` can now fail on an
+  account that passed before.**
+- **`aws_guard_duty_findings` 0.3.0 reads every finding.** It stopped at 2,450 for each detector and did not say so. A
+  look-back of `010` now covers 10 days, as the metadata said, not 8.
 - **`datadog_monitors_list` 0.4.0 no longer skips a monitor, or counts one twice, when the list changes during the
   read.** It asked for the monitors by page number, so one deleted between two pages moved a live one onto a page
   already read, and the run still passed. Each page now starts after the last id read. An answer that isn't in the order
