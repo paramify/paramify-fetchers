@@ -23,11 +23,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **`wiz_vulnerability_findings` 0.5.0 can read only the findings on tagged assets.** New `resource_inclusions` and
-  `resource_exclusions` settings, with the same names and `tag:<name>=<value>` syntax as `wiz_inventory`. Wiz applies
-  the filter, so only matching findings are downloaded. Unlike the inventory, a pattern needs a value, takes no `*` or
-  `?`, and must match the tag's case in Wiz. A malformed pattern fails the run. With neither setting, every finding is
-  read, as before. Also fixes `project_id`, which failed every run because it used a field that isn't in the Wiz schema.
+- **`wiz_vulnerability_findings` 0.5.0 can read only the findings on tagged assets.** New `finding_tag_inclusions` and
+  `finding_tag_exclusions` settings take `tag:<name>=<value>` patterns. Wiz applies the filter, so only matching
+  findings are downloaded. A pattern needs a value, takes no `*` or `?`, and must match the tag's case in Wiz. A
+  malformed pattern fails the run, and so does a finding whose asset tags match no inclusion. `wiz_inventory`'s
+  `resource_inclusions` and `resource_exclusions` don't apply here, so a list set for all of Wiz changes nothing. With
+  neither new setting, every finding is read, as before. Also fixes `project_id`, which failed every run because it used a field that isn't in the Wiz schema.
 - **`rippling_vs_knowbe4_training` and `rippling_vs_okta_users` 0.1.0: two comparators on the Rippling roster.** The first
   compares active Rippling employees with KnowBe4 users and enrollments (`EVD-RIPPLING-VS-KNOWBE4-TRAINING`): who passed,
   who is overdue or within the grace period, who has no account, and which KnowBe4 accounts have no active employee. The
