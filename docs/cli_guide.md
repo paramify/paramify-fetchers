@@ -333,7 +333,11 @@ A script that chains the stages needs the run directory. Two flags of
 | Flag | Stdout | Stderr |
 |---|---|---|
 | `--print-run-dir` | The run directory, on one line. | The usual progress output: each result, the reason for each failure, and each skipped entry, setup error and note. |
-| `--json` | The run summary. | Nothing. |
+| `--json` | The run summary. | Only `NOTICE` lines, if a fetcher prints any. |
+
+`paramify run` hides a fetcher's own output, except a stdout line that starts
+with `NOTICE: `. That marks something the user must see, such as a service's
+terms, and it always goes to stderr. The terminal UI shows every stdout line.
 
 The run summary has `run_dir`, `ok` and one record for each invocation in
 `invocations`. A failed invocation has `error`: the reason the fetcher gave, or
