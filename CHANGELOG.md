@@ -392,6 +392,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`sentinelone_cloud_detection_rules` 0.2.1 fails when SentinelOne leaves events out of the data source counts.** An
+  empty list of data sources still passes, but the run now logs a warning, and the new `data_sources_query` field shows
+  the scope and the hour that the query covered. The setup steps now name the Skylight Query API view permission.
+
 - **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and

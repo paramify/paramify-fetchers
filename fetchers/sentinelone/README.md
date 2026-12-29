@@ -29,7 +29,7 @@ For every fetcher, see the [full list](REFERENCE.md).
 
 > **For the SentinelOne administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need the API token of a service user that can only read. The fetchers do not change anything in SentinelOne.
 
-The service user needs the **Viewer** role at **Account** scope.
+The service user needs the **Viewer** role at **Account** scope. For `sentinelone_cloud_detection_rules`, the role must also have the **Skylight Query API** view permission. Without it, that fetcher fails.
 
 > **Caution:** Do not use Site scope. With a narrower scope, SentinelOne gives no error. It returns only what the user can see, so the evidence is not complete.
 
@@ -118,7 +118,7 @@ These limits are important when you read the evidence:
 - **An empty result can pass.** Five fetchers pass when SentinelOne returns no records: agents, activities, detection rules, users and XDR assets. The file then says `No records found`, or for activities, it has zero counts. Make sure that this is correct before you use it as evidence. The fetchers for policies and sites fail instead.
 - **Selected activity only.** `sentinelone_activities` reads 32 types of activity, not all of them. It also reads the threats and the cloud detection alerts that are not resolved. If the token cannot read one of these, the run fails and the alert counts are `null`.
 - **An upload can fail with `403`.** The name of an alert can be a file path. A firewall in front of the upload can refuse a path such as `/bin/sh` or `../`. Allow it there.
-- **Data sources.** `sentinelone_cloud_detection_rules` also asks the Singularity Data Lake which data sources sent data in the last hour. If this fails, the run fails as partial: the rules are kept, and `data_sources` has an error message in place of the list. An `HTTP 403` usually means that the role does not have the **Skylight Query API** view permission. An empty list means that no data source that the token can read sent data in that hour.
+- **Data sources.** `sentinelone_cloud_detection_rules` also asks the Singularity Data Lake which data sources sent data in the last hour. If this fails, the run fails as partial: the rules are kept, and `data_sources` has an error message in place of the list. An `HTTP 403` usually means that the role does not have the **Skylight Query API** view permission. An empty list with no error usually means that the scope of the token is wrong. The run passes with a warning, and `data_sources_query` shows the scope and the hour that the query covered.
 - **A large console.** `sentinelone_policies` reads the policy of every group, so it can take some minutes. It stops after 30 minutes.
 - **Personal data.** The user evidence has the names and email addresses of the console users.
 

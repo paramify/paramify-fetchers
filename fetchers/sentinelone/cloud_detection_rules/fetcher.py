@@ -121,6 +121,9 @@ def query_values(body: Dict[str, Any]) -> Optional[List[Any]]:
         raise QueryError("the query finished without a result table")
     if body.get("partialResultsDueToTimeLimit") or data.get("partialResultsDueToTimeLimit"):
         raise QueryError("SentinelOne reached its time limit, so the counts are not complete")
+    omitted = body.get("omittedEvents") or data.get("omittedEvents")
+    if omitted:
+        raise QueryError(f"SentinelOne left out {omitted} events, so the counts are not complete")
     return data["values"]
 
 
@@ -154,8 +157,10 @@ def query_once(url: str, headers: Dict[str, str], request: Dict[str, Any]) -> Li
             logger.debug("Query was not deleted: %s", e)
 
 
-def fetch_data_sources(api_url: str, api_token: str, api_failures: List[Dict[str, Any]]) -> Any:
-    """[data source, event count] rows for the last hour. A failure is recorded in `api_failures`."""
+def fetch_data_sources(api_url: str, api_token: str, api_failures: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The [data source, event count] rows for the last hour, and the scope and window they cover.
+
+    A failure is recorded in `api_failures`."""
     url = f"{api_url}{QUERY_PATH}"
     # This API takes the console token as Bearer and refuses ApiToken.
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_token}"}
@@ -168,9 +173,20 @@ def fetch_data_sources(api_url: str, api_token: str, api_failures: List[Dict[str
         "endTime": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "pq": {"query": DATA_SOURCES_QUERY, "resultType": "TABLE"},
     }
+    covered = {
+        "scope": "every account the token can read",
+        "start_time": request["startTime"],
+        "end_time": request["endTime"],
+    }
     for attempt in range(1, QUERY_ATTEMPTS + 1):
         try:
-            return query_once(url, headers, request)
+            values = query_once(url, headers, request)
+            if not values:
+                logger.warning(
+                    "No data source sent events from %s to %s in the accounts the token can read; check its scope",
+                    request["startTime"], request["endTime"],
+                )
+            return {"data_sources": values, "data_sources_query": covered}
         except QueryError as e:
             if e.retry and attempt < QUERY_ATTEMPTS:
                 time.sleep(2**attempt)
@@ -179,7 +195,7 @@ def fetch_data_sources(api_url: str, api_token: str, api_failures: List[Dict[str
             break
     logger.warning("Data source query failed: %s", message)
     api_failures.append({"endpoint": url, "type": "QueryError", "message": message})
-    return {"status": "error", "message": message}
+    return {"data_sources": {"status": "error", "message": message}, "data_sources_query": covered}
 
 
 def get_cloud_detection_rules(api_url: str, api_token: str) -> Dict[str, Any]:
@@ -221,7 +237,7 @@ def get_cloud_detection_rules(api_url: str, api_token: str) -> Dict[str, Any]:
             "retrieved_at": current_timestamp(),
         }
 
-        result["analysis"]["data_sources"] = fetch_data_sources(api_url, api_token, api_failures)
+        result["analysis"].update(fetch_data_sources(api_url, api_token, api_failures))
 
         return result
     except Exception as e:
