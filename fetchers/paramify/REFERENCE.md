@@ -8,7 +8,7 @@ This is the full list for Paramify, made from the fetchers themselves. To set up
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`paramify_accepted_vulnerabilities`](accepted_vulnerabilities) | Generates the FedRAMP 20x Accepted Vulnerability Info (VER-RPT-AVI) report from Paramify issues: vulnerabilities with an accepted deviation (OPERATIONAL_REQUIREMENT / VENDOR_DEPENDENCY / RISK_ADJUSTMENT) or that are open 192+ days past a real completed evaluation (VER-TFR-MAV). | `EVD-PARAMIFY-VER-RPT-AVI` | SVC-EIS |
+| [`paramify_accepted_vulnerabilities`](accepted_vulnerabilities) | Generates the FedRAMP 20x Accepted Vulnerability Info (VER-RPT-AVI) report from Paramify issues: vulnerabilities with an accepted deviation (OPERATIONAL_REQUIREMENT / VENDOR_DEPENDENCY / RISK_ADJUSTMENT / ACCEPTED_VULNERABILITY) or that are open 192+ days past a real completed evaluation (VER-TFR-MAV). | `EVD-PARAMIFY-VER-RPT-AVI` | SVC-EIS |
 | [`paramify_authentication_activity`](authentication_activity) | Lists who signed in to the Paramify workspace and who changed its authentication settings over a recent window, from the workspace's audit log. | `EVD-PARAMIFY-AUTHENTICATION-ACTIVITY` | MLA-LET |
 | [`paramify_historical_ver_activity`](historical_ver_activity) | Generates the FedRAMP 20x Historical VER Activity (VER-TFR-MRH) snapshot from Paramify issues: a point-in-time document containing both active (non-accepted) and accepted vulnerabilities, partitioned by the shared accepted definition so the two arrays are consistent by construction. | `EVD-PARAMIFY-VER-TFR-MRH` | SVC-EIS |
 | [`paramify_issues_past_sla`](issues_past_sla) | Open Paramify issues measured against the remediation timeline for their severity, computed from each issue's detection date rather than from the due date stored on the issue. | `EVD-PARAMIFY-ISSUES-PAST-SLA` | SVC-EIS |
@@ -45,9 +45,9 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Setting | Set on | Used by | Default | Description |
 |---|---|---|---|---|
-| `cert_package_uri` | Platform | All | Required | Public Certification Package Overview URI, written into every VER report as certificationPackageOverviewUri. One workspace publishes one such URI, so it lives here rather than per fetcher or per program — set it once and all three reports, across every program, carry it. |
+| `cert_package_uri` | Platform | All | Required | Public Certification Package Overview URI, written into every VER report as certificationPackageOverviewUri. One workspace publishes one such URI, so it lives here rather than per fetcher or per program — set it once and all three reports, across every program, carry it. Use a link that opens without signing in, such as the public download link from your Trust Center. The fetchers warn when it is a cloud storage address (S3, for example), because those often refuse readers. |
 | `api_base_url` | Platform | All | `https://app.paramify.com/api/v0` | Paramify REST API base URL. Point at a non-production instance for testing. |
-| `http_timeout` | Platform | All | `300` | Per-request timeout in seconds. The unfiltered /issues call is large (~1.9 MB / ~75-120 s on a ~2k-issue project), hence the high default. |
+| `http_timeout` | Platform | All | `300` | Per-request timeout in seconds. A full /issues page is large (~1.9 MB / ~75-120 s on a ~2k-issue project), hence the high default. |
 | `report_from` | Fetcher | `paramify_accepted_vulnerabilities`, `paramify_vulnerability_detail_report` | Required | ISO start of the report period, date ("2026-01-01") or timestamp. |
 | `report_to` | Fetcher | `paramify_accepted_vulnerabilities`, `paramify_vulnerability_detail_report` | None | ISO end of the report period. Defaults to run time when omitted. |
 | `lookback_days` | Fetcher | `paramify_authentication_activity` | `30` | Days of audit log to read, back from the run date. |

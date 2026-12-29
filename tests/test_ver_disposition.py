@@ -406,7 +406,7 @@ def test_detail_for_fully_mitigated_issue_agrees_with_itself(vc):
 
 
 class _FakeParamify:
-    """Stands in for paramify_get: the full list, and the KEV subset for kev=true."""
+    """Stands in for paramify_get: the issues in the statuses sent, and the KEV subset for kev=true."""
 
     def __init__(self, issues, kev_ids=(), kev_error=None):
         self.issues, self.kev_ids, self.kev_error, self.calls = issues, set(kev_ids), kev_error, []
@@ -417,7 +417,7 @@ class _FakeParamify:
             if self.kev_error:
                 raise self.kev_error
             return {"issues": [i for i in self.issues if i["id"] in self.kev_ids]}
-        return {"issues": [dict(i) for i in self.issues]}
+        return {"issues": [dict(i) for i in self.issues if i["status"] in params["status"]]}
 
 
 def _api_issue(issue_id, pain):
@@ -434,7 +434,8 @@ def _fetch(vc, monkeypatch, fake):
 def test_fetch_marks_kev_issues_when_a_fully_mitigated_issue_exists(vc, monkeypatch):
     fake = _FakeParamify([_api_issue("a", "N0"), _api_issue("b", "N0"), _api_issue("c", "N2")], kev_ids={"b"})
     issues, failures = _fetch(vc, monkeypatch, fake)
-    assert fake.calls == [{"projectId": "project"}, {"projectId": "project", "kev": "true"}]
+    kev_calls = [c for c in fake.calls if "kev" in c]
+    assert kev_calls == [{"projectId": "project", "status": ["OPEN"], "limit": 1000, "kev": "true"}]
     assert {k: v["_kevListed"] for k, v in issues.items()} == {"a": False, "b": True, "c": False}
     assert failures == []
 
@@ -442,7 +443,7 @@ def test_fetch_marks_kev_issues_when_a_fully_mitigated_issue_exists(vc, monkeypa
 def test_fetch_skips_the_kev_call_without_a_fully_mitigated_issue(vc, monkeypatch):
     fake = _FakeParamify([_api_issue("c", "N2"), _api_issue("d", None)])
     issues, failures = _fetch(vc, monkeypatch, fake)
-    assert fake.calls == [{"projectId": "project"}]
+    assert fake.calls and not any("kev" in c for c in fake.calls)
     assert all("_kevListed" not in i for i in issues.values()) and failures == []
 
 
