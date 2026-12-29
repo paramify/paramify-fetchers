@@ -202,7 +202,8 @@ def main() -> int:
     w("python tools/gen_ksi_mapping.py")
     w("```")
     w("")
-    w(f"The KSI statements are word for word from [FedRAMP]({SOURCE_URL}): {ref['release'].replace(' \u2014 ', ', ')}.")
+    release = ref["release"].replace(" — ", ", ")
+    w(f"The KSI statements are word for word from [FedRAMP]({SOURCE_URL}): {release}.")
 
     OUT.write_text("\n".join(L).rstrip() + "\n")
     print(f"{OUT.relative_to(REPO_ROOT)}: {s['covered']}/{s['evidenceable']} covered "
