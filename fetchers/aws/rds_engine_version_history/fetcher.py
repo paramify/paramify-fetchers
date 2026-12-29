@@ -18,7 +18,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -73,10 +73,11 @@ def collect(run: aws.Run) -> None:
     dated = [(created, s) for s in found if (created := aws.epoch(s["created_at"])) is not None]
     # AWS lists snapshots in no fixed order.
     timed = sorted((pair for pair in dated if pair[0] >= cutoff), key=lambda pair: pair[0])
-    by_source: Dict[str, List[Dict[str, Any]]] = {}
+    # An instance and a cluster can have the same identifier.
+    by_source: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
     for _, snap in timed:
-        by_source.setdefault(snap["source"], []).append(snap)
-    results = [history(source, by_source[source]) for source in sorted(by_source)]
+        by_source.setdefault((snap["source"], snap["kind"]), []).append(snap)
+    results = [history(source, by_source[source, kind]) for source, kind in sorted(by_source)]
 
     run.evidence = {
         "metadata": {**run.metadata, "lookback_days": lookback, **run.failed_calls()},

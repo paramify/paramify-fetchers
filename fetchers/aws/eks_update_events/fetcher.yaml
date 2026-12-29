@@ -1,5 +1,5 @@
 name: aws_eks_update_events
-version: 0.1.1
+version: 0.1.2
 status: beta
 description: Records EKS cluster, node group and add-on update events from CloudTrail within a lookback window, with the principal and the version each change requested.
 category: aws

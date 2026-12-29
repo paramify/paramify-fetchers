@@ -1,5 +1,5 @@
 name: aws_rds_engine_version_history
-version: 0.1.1
+version: 0.2.0
 status: beta
 description: Rebuilds each RDS resource's engine version timeline from snapshot metadata, recording one entry per version change rather than one per snapshot.
 category: aws

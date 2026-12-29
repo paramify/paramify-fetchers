@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "the tls value is one value, whatever page it is on"
+
 CLUSTERS, PARAMETERS = ("docdb", "describe_db_clusters"), ("docdb", "describe_db_cluster_parameters")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
 
@@ -35,7 +37,6 @@ CASES = {
         parameters("no-tls", [AUDIT]), parameters("no-value", [{"ParameterName": "tls"}]), parameters("blank", [tls("")]),
         on(*PARAMETERS, {}, when={"DBClusterParameterGroupName": "no-parameters"}),
         parameters("later", [{"ParameterName": "tls"}, tls("enabled")])),
-    # Kept from the bash: a parameter list of several pages gives one line for each page.
     "parameters_on_two_pages": case(
         on(*CLUSTERS, {"DBClusters": [cluster(g, g) for g in ("second", "first", "neither", "blank-end")]}),
         parameters("second", [AUDIT], [tls("enabled")]), parameters("first", [tls("disabled")], [AUDIT]),
