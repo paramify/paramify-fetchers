@@ -418,6 +418,8 @@ schemas and the `paramify` CLI — not the internal code.
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
   `null` with `detectors` when the list could not be read. **A validator that looks for `HEALTHY` can now fail on an
   account that passed before.**
+- **`aws_guard_duty_findings` 0.4.0 counts critical findings apart.** `by_severity` has a new `critical` count, for a
+  severity of 9.0 and up. They counted as `high`. **A limit on `high` alone no longer covers them.**
 - **`aws_guard_duty_findings` 0.3.0 reads every finding.** It stopped at 2,450 for each detector and did not say so. A
   look-back of `010` now covers 10 days, as the metadata said, not 8.
 - **`datadog_monitors_list` 0.4.0 no longer skips a monitor, or counts one twice, when the list changes during the
