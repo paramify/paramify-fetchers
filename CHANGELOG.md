@@ -42,6 +42,13 @@ schemas and the `paramify` CLI — not the internal code.
   `aws-ecr-image` and the column `Asset ID`, so `paramify preset` shows it as linked to `aws_ecr_image_inventory`. The
   CSV does not change. `paramify validate` now refuses `delivery: direct` or `no_request: direct` on its manifest entry,
   as for every pipeline fetcher. Remove the setting: it has no effect on a scan report.
+- **`deploy/run-and-upload.sh --with-issues` sends scan reports too.** After the evidence and inventory, it runs
+  `paramify issues upload` on the run it just collected, so one scheduled command sends everything. A run with only scan
+  reports is not a failure. Every upload is tried, and the script exits non-zero when any step fails. It is off by
+  default because an upload with `close_cycle: after_run` closes the assessment's cycle. **If you already schedule a
+  manifest that collects scan reports,** nothing new is sent: the log now has a `WARN` that they were not sent. The API key
+  needs the pipeline permissions ([Send scan reports too](deploy/README.md#send-scan-reports-too)). An unknown option is
+  now a usage error.
 - **`wiz_vulnerability_findings` 0.5.0 can read only the findings on tagged assets.** New `finding_tag_inclusions` and
   `finding_tag_exclusions` settings take `tag:<name>=<value>` patterns. Wiz applies the filter, so only matching
   findings are downloaded. A pattern needs a value, takes no `*` or `?`, and must match the tag's case in Wiz. The run
@@ -344,13 +351,13 @@ schemas and the `paramify` CLI — not the internal code.
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
   `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
   fails the run without them.
-- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher except
-  `aws_backup_recovery_high_availability`, and each one gets a patch version. The file name, every key and value, the
-  exit code and the failure code are unchanged. CI compares each fetcher with recordings of its bash version. Three
-  things differ. The error text in a failure reason is now boto3's. A target's region now wins over an `AWS_REGION` set
-  on the runner, which the AWS CLI let override it. The default install (`all`) now includes boto3, so the AWS fetchers
-  no longer need the AWS CLI or `jq`. A clone installed without extras needs `pip install -e '.[aws]'`.
-  The install also brings what boto3 needs to use a profile signed in with `aws login`.
+- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher, and each one
+  gets a patch version. The file name, every key and value, the exit code and the failure code are unchanged. CI
+  compares each fetcher with recordings of its bash version. Three things differ. The error text in a failure reason is
+  now boto3's. A target's region now wins over an `AWS_REGION` set on the runner, which the AWS CLI let override it.
+  The default install (`all`) now includes boto3, so the AWS fetchers no longer need `jq`, and only
+  `aws_config_inventory` and `aws_discovery_beta` need the AWS CLI. A clone installed without extras needs `pip install
+  -e '.[aws]'`. The install also brings what boto3 needs to use a profile signed in with `aws login`.
 - **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
   stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
