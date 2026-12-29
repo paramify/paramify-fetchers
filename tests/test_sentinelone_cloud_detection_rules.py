@@ -119,14 +119,27 @@ def test_a_temporary_error_launches_the_query_again(collect, answers):
     ([_resp(200)], "not a JSON object"),
     ([_resp(200, {**DONE, "data": None}, TAG)], "without a result table"),
     ([_resp(200, {**DONE, "partialResultsDueToTimeLimit": True}, TAG)], "not complete"),
-], ids=["403", "404", "503", "poll-400", "no-tag", "not-json", "no-table", "partial"])
+    ([_resp(200, {**DONE, "omittedEvents": 5000}, TAG)], "left out 5000 events"),
+    ([_resp(200, {**DONE, "data": {**DONE["data"], "omittedEvents": 7}}, TAG)], "left out 7 events"),
+], ids=["403", "404", "503", "poll-400", "no-tag", "not-json", "no-table", "partial", "omitted", "omitted-in-data"])
 def test_a_failed_query_fails_the_run_and_keeps_the_rules(collect, answers, reason):
     code, evidence, status, _ = collect(*answers)
     assert code == 1
     assert status["code"] == "partial_failure" and reason in status["error"]
     assert evidence["data"] == RULES["data"]
     assert evidence["analysis"]["data_sources"]["status"] == "error"
+    assert "data_sources_query" not in evidence["analysis"]
     assert [f["endpoint"] for f in evidence["api_failures"]] == [QUERIES]
+
+
+def test_an_empty_table_passes_with_a_notice_and_shows_what_was_covered(collect, capsys):
+    empty = {**DONE, "omittedEvents": 0, "data": {**DONE["data"], "values": []}}
+    code, evidence, _, calls = collect(_resp(200, empty, TAG))
+    sent = calls[0][2]["json"]
+    assert code == 0 and evidence["analysis"]["data_sources"] == []
+    assert evidence["analysis"]["data_sources_query"] == {
+        "scope": "every account the token can read", "start_time": sent["startTime"], "end_time": sent["endTime"]}
+    assert re.search(r"(?m)^NOTICE: no data source sent events", capsys.readouterr().out)
 
 
 def test_a_query_that_never_finishes_fails_and_is_deleted(collect, monkeypatch):

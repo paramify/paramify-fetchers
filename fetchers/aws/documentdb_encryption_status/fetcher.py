@@ -12,34 +12,17 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Dict, List
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
 
 
 def tls_setting(run: aws.Run, group: str) -> str:
-    """The group's tls parameter, "unknown" when it is not set or could not be read.
-
-    A parameter list of several pages gives one line for each page, "None" where the
-    page has no tls value, as this evidence always has.
-    """
-    lines: List[str] = []
-    page: Dict[str, str] = {}
-    while True:
-        answer = run.call("docdb", "describe_db_cluster_parameters", paginate=False,
-                          label=f"aws docdb describe-db-cluster-parameters ({group}) failed",
-                          DBClusterParameterGroupName=group, **page)
-        if answer is None:
-            return "unknown"
-        values = [p["ParameterValue"] for p in answer.get("Parameters") or []
-                  if p.get("ParameterName") == "tls" and "ParameterValue" in p]
-        lines.append(values[0] if values else "None")
-        if not answer.get("Marker"):
-            break
-        page = {"Marker": answer["Marker"]}
-    text = "\n".join(lines).rstrip("\n")
-    return "unknown" if text in ("", "None") else text
+    """The group's tls parameter, "unknown" when it is not set or could not be read."""
+    answer = run.call("docdb", "describe_db_cluster_parameters", DBClusterParameterGroupName=group,
+                      label=f"aws docdb describe-db-cluster-parameters ({group}) failed") or {}
+    return next((p["ParameterValue"] for p in answer.get("Parameters") or []
+                 if p.get("ParameterName") == "tls" and p.get("ParameterValue")), "unknown")
 
 
 def collect(run: aws.Run) -> None:

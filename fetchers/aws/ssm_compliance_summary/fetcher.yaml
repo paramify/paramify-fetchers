@@ -1,5 +1,5 @@
 name: aws_ssm_compliance_summary
-version: 0.2.1
+version: 0.3.0
 description: Lists SSM compliance summaries, per-resource compliance status, and individual non-compliant items across all compliance types to show overall managed-node compliance posture.
 category: aws
 
@@ -42,6 +42,6 @@ evidence_set:
     Commands Executed:
     - aws ssm list-compliance-summaries — overall compliance counts per compliance type (Patch, Association, etc.)
     - aws ssm list-resource-compliance-summaries — per-resource compliance status across all types
-    - aws ssm list-compliance-items (Status=NON_COMPLIANT) — individual non-compliant items with resource ID, compliance type, title, severity, and details
+    - aws ssm list-compliance-items (Status=NON_COMPLIANT, per resource that is not compliant) — individual non-compliant items with resource ID, compliance type, title, severity, and details
 
-    Output: aws_ssm_compliance_summary_<profile>-<region>.json — compliance summary counts by type, per-resource compliance status, individual non-compliant items, and compliant/non-compliant resource totals.
+    Output: aws_ssm_compliance_summary_<profile>-<region>.json — compliance summary counts by type, per-resource compliance status, individual non-compliant items, and compliant/non-compliant resource totals. A list that could not be read is null, with its totals, and the run fails.

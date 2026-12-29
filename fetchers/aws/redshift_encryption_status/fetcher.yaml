@@ -1,5 +1,5 @@
 name: aws_redshift_encryption_status
-version: 0.2.2
+version: 0.3.0
 description: For each Redshift cluster, reports encryption at rest (Encrypted, KMS key) and in-transit enforcement (require_ssl parameter). Aggregates a per-account encryption-coverage percentage.
 category: aws
 
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-REDSHIFT-ENC
   name: Redshift Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/redshift_encryption_status/fetcher.py. Commands executed: aws redshift describe-clusters, aws redshift describe-cluster-parameters.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/redshift_encryption_status/fetcher.py. Commands executed: aws redshift describe-clusters, aws redshift describe-cluster-parameters. A null require_ssl could not be read. If the clusters could not be read, clusters and each value of the summary are null. In both cases, the run fails.'
