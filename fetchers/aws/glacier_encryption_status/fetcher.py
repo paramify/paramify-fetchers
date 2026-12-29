@@ -2,7 +2,7 @@
 """AWS S3 Glacier vault access policy and lock.
 
 For each S3 Glacier vault in the account and region: the vault access policy
-and the vault lock (its state and policy document).
+and the vault lock (its state and policy document). One that could not be read is null.
 
 Output: $EVIDENCE_DIR/aws_glacier_encryption_status_<target>.json
 Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_REGION
@@ -40,23 +40,22 @@ def collect(run: aws.Run) -> None:
         if run.service_unavailable:
             run.results.append(NOT_ENABLED)
         else:
-            # Two entries, and so a count of 2: this failure has always been reported so.
-            run.fail("aws glacier list-vaults (list) failed: ")
-            run.fail(run.error)
+            run.fail("aws glacier list-vaults (list) failed")
         return
     for vault in listed.get("VaultList", []):
         name = vault.get("VaultName", "None")
         if name == "None":
             continue
-        # A vault with no policy or no lock answers ResourceNotFoundException, so an
-        # error in these two calls reads as none.
-        access = run.call("glacier", "get_vault_access_policy", accountId="-", vaultName=name, label=False) or {}
-        lock = run.call("glacier", "get_vault_lock", accountId="-", vaultName=name, label=False) or {}
+        # A vault with no policy or no lock answers ResourceNotFoundException.
+        access = run.call("glacier", "get_vault_access_policy", accountId="-", vaultName=name,
+                          absent="ResourceNotFoundException", label=f"aws glacier get-vault-access-policy ({name}) failed")
+        lock = run.call("glacier", "get_vault_lock", accountId="-", vaultName=name,
+                        absent="ResourceNotFoundException", label=f"aws glacier get-vault-lock ({name}) failed")
         run.results.append({
             "name": name,
             "arn": vault.get("VaultARN", "None"),
-            "access_policy": document(access.get("policy", {}).get("Policy", "")),
-            "vault_lock": {"state": lock.get("State", "None"), "policy": document(lock.get("Policy", ""))},
+            "access_policy": None if access is None else document(access.get("policy", {}).get("Policy", "")),
+            "vault_lock": None if lock is None else {"state": lock.get("State", "None"), "policy": document(lock.get("Policy", ""))},
         })
 
 
