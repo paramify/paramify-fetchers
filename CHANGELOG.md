@@ -23,6 +23,27 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_s3_inventory`, `aws_s3_vulnerability_report` and `aws_s3_nessus_report` 0.1.0: S3 exports for Paramify
+  pipelines.** The S3 versions of the Splunk data feeds, for a tool that writes exports to a bucket. Each target is one
+  prefix, and the newest file under it is read. `aws_s3_inventory` turns a CSV, JSON Lines or JSON asset list into
+  inventory records, with `unique_asset_identifier` from the target's `id_field` and its own evidence set
+  `EVD-S3-INVENTORY-{name}` (ID scheme `s3-export-id`); a record with no ID or a duplicate ID withholds every record.
+  The two report fetchers send the scanner's CSV or `.nessus` file byte for byte to a vulnerability assessment, one
+  assessment per target. They are two fetchers because the uploader's content type and Paramify's parser follow the
+  declared format. A report is not sent when it is empty (it would close every open issue) unless `allow_empty` is
+  set, when it is cut off or not the right format, when the download stops partway, or when it is older than
+  `max_age_hours` (default 168). A CSV cut exactly at the end of a row can't be seen. Every fetcher also reads the
+  subfolders of its prefix, so an old file moved into one is read as the newest. `aws_s3_export` now reads S3 through
+  the same shared module (`fetchers/aws/_shared/s3_files.py`), which also refuses a 0-byte file, a CSV row shorter than
+  its header and a download that stops partway.
+
+- **`aws_s3_export` 0.1.0: the newest file under an S3 prefix, as evidence.** For a tool that the runner can't
+  reach but that writes exports to a bucket on a schedule. Each target is one prefix with its own evidence set,
+  `EVD-S3-EXPORT-{name}`, in the same way as `servicenow_scripted_rest`. The evidence holds the file (JSON as JSON,
+  JSON Lines and CSV as records, anything else as text), its key, last-modified time, size and SHA-256, and
+  `summary.age_hours`, so a validator can fail when the exports stop arriving. No matching file, a file over
+  `max_mb` (default 25) and a file that doesn't read as its format each fail the run with `bad_config` instead of
+  writing empty evidence. Example manifest: `examples/aws_s3_export_run.yaml`.
 - **`paramify_authentication_activity` and `paramify_trust_center_deliverables`, each with a validator.** The first
   reads the workspace's audit log over `lookback_days` (30 by default): every sign-in, and every change to the
   authentication, Okta, SAML, SCIM and general workspace settings, with who made it. Its validator

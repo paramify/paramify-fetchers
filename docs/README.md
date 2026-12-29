@@ -61,6 +61,7 @@ For the person who works with the evidence in Paramify.
   - [Qualys assessment reports](../fetchers/qualys/REPORTS.md)
 - [Send an inventory](inventory_fetchers_guide.md): assets become inventory items
 - [Send data that Splunk holds](splunk_data_guide.md): assets, vulnerabilities or searches
+- [Send exports that a tool writes to S3](s3_exports_guide.md): evidence, inventory and scan reports
 
 **Test each upload.** A validator is a rule that Paramify runs on new evidence.
 
