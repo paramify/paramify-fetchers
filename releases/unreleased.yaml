@@ -54,6 +54,10 @@ highlights:
     detail: They counted as customer-managed. Give the role kms:DescribeKey first, or the run fails
     fetchers: [aws_backup_vault_encryption]
   - tag: fix
+    title: EKS high availability names the cluster and leaves none out
+    detail: ClusterName held the node group's name, which is now in NodeGroupName. Check validators that read it
+    fetchers: [aws_eks_high_availability]
+  - tag: fix
     title: Bash fetchers collect all evidence on runners without /dev/fd
     detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
     fetchers: [aws_access_analyzer_findings, aws_alb_waf_coverage, aws_apigateway_tls_enforcement,

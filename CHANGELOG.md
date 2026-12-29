@@ -443,6 +443,10 @@ schemas and the `paramify` CLI — not the internal code.
   so every vault counted as customer-managed. KMS now says who manages each key, in the new field `KeyManager`.
   **Before you upgrade, give the role `kms:DescribeKey`** (in ReadOnlyAccess and SecurityAudit). Without it the run fails
   and the two counts are `null`.
+- **`aws_eks_high_availability` 0.2.0 names the cluster and leaves none out.** `ClusterName` held the name of the node
+  group; it now holds the cluster, and the new `NodeGroupName` holds the node group. A cluster with no managed node group
+  (Fargate, Auto Mode or self-managed nodes) had no record and now has one. Subnets or a node group that could not be
+  read are `null`, not empty. **A validator that matches a node group name in `ClusterName` must read `NodeGroupName`.**
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
