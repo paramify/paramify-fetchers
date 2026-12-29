@@ -29,7 +29,9 @@ output:
 secrets:
   - name: access_key
     env: TENABLE_ACCESS_KEY
-    description: Tenable VM API access key of a user with at least Can View on the scans.
+    description: >-
+      Tenable VM API access key of a user with a role that can export scans (a custom role, or
+      Scan Operator) and Can View on the scans.
   - name: secret_key
     env: TENABLE_SECRET_KEY
     description: The matching Tenable VM API secret key.

@@ -20,8 +20,8 @@ merged into one response, sorted by finding id, with `count` set to the total an
 | `POST /qps/rest/3.0/search/was/finding` | The findings, `verbose` on, up to 1,000 per page, paged with `id GREATER lastId`. |
 
 Both send `Accept: application/json` and basic auth. The user needs the WAS
-module and the API Access permission; findings outside the user's scope are not
-returned. Pages hold at most 1,000 findings, whatever the platform `page_size`.
+module, the API Access permission, and the tags of the web applications in its
+scope; findings outside the user's scope are not returned. Pages hold at most 1,000 findings, whatever the platform `page_size`.
 
 The platform's host limits (`host_ids`, `asset_group_ids`, `include_tags`,
 `exclude_tags`) select hosts, so they cannot narrow web applications. The run

@@ -15,7 +15,7 @@ scope, pagination, timestamps and AWS permissions.
 
 ## Set up and run
 
-Copy [examples/aws_inspector.yaml](../../../../examples/aws_inspector.yaml) into
+Copy [examples/aws_inspector.yaml](../../../examples/aws_inspector.yaml) into
 your manifests directory. Set the account profiles/regions and assessment UUID.
 Use identical scope settings for evidence and reports. The example selects
 `latest` or `deployed` tags only as an example of an operator-defined boundary;

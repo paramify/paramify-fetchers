@@ -1,0 +1,25 @@
+validator: paramify_sign_ins_and_auth_changes_attributed
+cases:
+  - name: every_entry_attributed
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"sign_ins":42,"unattributed_entries":0,"workspace_setting_changes":3}}}'
+
+  - name: one_entry_names_nobody
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"sign_ins":42,"unattributed_entries":1,"workspace_setting_changes":3}}}'
+
+  - name: ten_is_not_zero
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"sign_ins":42,"unattributed_entries":10}}}'
+
+  - name: no_sign_in_is_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"sign_ins":0,"unattributed_entries":null}}}'
+
+  - name: read_failed_is_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1},"payload":{"summary":{"sign_ins":null,"unattributed_entries":null}}}'
+
+  - name: summary_key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"sign_ins":42,"unattributed_count":0}}}'

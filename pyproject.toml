@@ -210,14 +210,11 @@ extend-exclude = ["fetchers", ".venv"]
 # files) — adopt as a separate pass.
 select = ["E4", "E7", "E9", "F", "I"]
 
-# Static typing gate for the core framework. The TUI subclasses textual's App and
-# reads attributes mypy can't see on the base class — it needs its own typing
-# pass, so it's suppressed here rather than gating CI. Third-party libs ship no
-# stubs, hence ignore_missing_imports.
+# Static typing gate for the framework, the TUI included. Run it with the tui extra
+# installed: without textual, the TUI's base classes have no type and little is checked.
+# A screen or page that reads `self.app` starts from UsesFetcherApp
+# (framework/tui/components/app_access.py). Third-party libs ship no stubs, hence
+# ignore_missing_imports.
 [tool.mypy]
 python_version = "3.11"
 ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "framework.tui.*"
-ignore_errors = true

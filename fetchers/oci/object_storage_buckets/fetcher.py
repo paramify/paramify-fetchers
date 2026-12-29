@@ -2,7 +2,7 @@
 """OCI Object Storage buckets: public access, pre-authenticated requests, key, versioning, retention, replication, and logging."""
 # Ported from Prowler's OCI objectstorage checks (Apache-2.0,
 # prowler/providers/oraclecloud/services/objectstorage, commit 5fe1a67); the departures are
-# listed in fetchers/oci/README.md.
+# listed in fetchers/oci/DETAILS.md.
 
 import logging
 import os
