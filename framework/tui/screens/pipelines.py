@@ -166,7 +166,7 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
         views: dict = {}
         if scans:
             try:
-                views = api.effective_config(manifest, [key for key, _, _ in scans], self.app.root_path)
+                views = api.effective_config(manifest, [key for key, _, _ in scans], self.app.root)
             except Exception:  # never let a config-merge failure kill the UI
                 views = {}
         for key, use, descriptor in scans:
@@ -209,7 +209,7 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
         table.add_row("selected run", latest["run_id"])
         table.add_row("reports", str(latest.get("issue_reports", 0)))
         try:
-            preflight = api.issues_upload_preflight(self._issues_run_dir, self.app.root_path)
+            preflight = api.issues_upload_preflight(self._issues_run_dir, self.app.root)
         except Exception as exc:
             self._notes([("preflight", str(exc), palette.FAIL)])
             return
@@ -283,7 +283,7 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
             self.notify("No scan reports ready to send.")
             return
 
-        def go(ok: bool) -> None:
+        def go(ok: bool | None) -> None:
             if ok:
                 self._start_intake(run_dir)
 
@@ -309,9 +309,12 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
 
     @work(thread=True, exclusive=True)
     def _issues_worker(self, run_dir: str, root) -> None:
+        def send(ev: dict) -> None:
+            self.post_message(UploadEvent(ev))
+
         try:
             api.issues_upload_run(
-                run_dir, root, on_event=lambda ev: self.post_message(UploadEvent(ev))
+                run_dir, root, on_event=send
             )
         except Exception as exc:
             self.post_message(UploadEvent({"event": "_upload_failed", "error": str(exc)}))
@@ -441,7 +444,7 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
             if action is None:
                 return
 
-            def go(ok: bool) -> None:
+            def go(ok: bool | None) -> None:
                 if ok:
                     self._job_action_worker(self.app.root_path, job["job_id"], action)
 
@@ -491,7 +494,7 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
                 return
             label = dict(choices)[aid]
 
-            def go(ok: bool) -> None:
+            def go(ok: bool | None) -> None:
                 if ok:
                     self._uploading = True
                     self._upload_kind = "cycle close"

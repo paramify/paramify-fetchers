@@ -31,9 +31,20 @@ Run the same checks that CI runs:
 
 ```bash
 ruff check framework/
-mypy framework/
+mypy framework/ tools/quality.py
+python tools/quality.py check
 pytest -q
 ```
+
+Install the `tui` extra before you run mypy. Without textual, mypy cannot check
+most of the terminal UI.
+
+`tools/quality.py` keeps the framework from getting harder to change. New code
+has limits for function complexity, class size and file size, and must not catch
+`Exception`. Older code that is over a limit has its number in
+`tools/quality_baseline.json` and must not go past it. When you improve that
+code, run `python tools/quality.py update`. To show the effect of a refactor in
+a pull request, paste the output of `python tools/quality.py compare origin/main`.
 
 The `pytest` run includes the contract tests. These tests compare every
 `fetcher.yaml` and category file with the schema. CI also runs

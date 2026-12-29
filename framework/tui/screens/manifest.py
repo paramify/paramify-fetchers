@@ -27,6 +27,7 @@ from framework.envgen import EnvNameError
 from framework.issue_reports import CLOSE_AFTER_RUN, CLOSE_NEVER
 from framework.runner.manifest_loader import entry_keys
 from framework.tui import kinds, palette, render
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.detail import FocusCatalog, ManifestChanged, ShowDetail
 from framework.tui.components.forms import env_name_from_ref
 from framework.tui.components.keys import BUTTON_ROW_BINDINGS, ButtonRowNav
@@ -82,7 +83,7 @@ class _ValueButton(Button):
         self.refresh(layout=True)
 
 
-class ManifestPanel(ButtonRowNav, Vertical):
+class ManifestPanel(UsesFetcherApp, ButtonRowNav, Vertical):
     """The manifest editor: settings row, entries table, and (with detail=True)
     the selected entry's detail beside the table.
 
@@ -245,12 +246,12 @@ class ManifestPanel(ButtonRowNav, Vertical):
         # otherwise walk and schema-validate all ~125 fetcher.yaml files, and
         # rebuild() runs on every mutation and tab switch.
         try:
-            discovered = api.discover(self.app.root_path)
+            discovered: Dict[str, Any] = api.discover(self.app.root)
         except Exception:  # never let a discovery failure kill the UI
             discovered = {"fetchers": {}, "platforms": {}}
         try:
-            api.refresh_env(self.app.root_path)  # a ${env:} reference reads .env, as the run does
-            self._errors = api.validate(self._manifest, self.app.root_path, **discovered)
+            api.refresh_env(self.app.root)  # a ${env:} reference reads .env, as the run does
+            self._errors = api.validate(self._manifest, self.app.root, **discovered)
         except Exception as exc:  # never let a validation crash kill the UI
             self._errors = [f"couldn't check the manifest: {exc}"]
         # One row per entry, keyed by entry key (`x`, `x#1`): two entries of one
@@ -259,11 +260,11 @@ class ManifestPanel(ButtonRowNav, Vertical):
         keys = entry_keys([ManifestEntry(use=str(e.get("use", "?"))) for e in entries])
         by_key = self._bucket_errors(self._errors, entries)
         try:
-            self._config_view = api.effective_config(self._manifest, keys, self.app.root_path, **discovered)
+            self._config_view = api.effective_config(self._manifest, keys, self.app.root, **discovered)
         except Exception:  # never let a config-merge failure kill the UI
             self._config_view = {}
         try:
-            self._env_vars = api.generate_env(self.app.root_path, self._manifest, found=discovered)["variables"]
+            self._env_vars = api.generate_env(self.app.root, self._manifest, found=discovered)["variables"]
         except EnvNameError as exc:  # the manifest's own mistake: shown under the table with its others
             self._env_vars = []
             self._errors = [*self._errors, str(exc)]
@@ -358,14 +359,14 @@ class ManifestPanel(ButtonRowNav, Vertical):
         d = self._descriptors().get(use)
         # Bucket against the full entry list so index-prefixed (entry[i]) errors
         # attribute correctly, then take this entry's slice.
-        errs = self._bucket_errors(self._errors, self._entries()).get(key, [])
+        errs = self._bucket_errors(self._errors, self._entries()).get(key or "", [])
         freq = None
         if d and d.get("evidence_set"):
             if self._upload_cfg is None:
-                self._upload_cfg = api.default_upload_values(self.app.root_path)
+                self._upload_cfg = api.default_upload_values(self.app.root)
             freq = api.entry_frequency(self._manifest, entry, d["evidence_set"].get("frequency"),
-                                       self.app.root_path, upload_cfg=self._upload_cfg)
-        return render.entry_detail(d, entry, errs, self._config_view.get(key), frequency=freq)
+                                       self.app.root, upload_cfg=self._upload_cfg)
+        return render.entry_detail(d, entry, errs, self._config_view.get(key or ""), frequency=freq)
 
     @staticmethod
     def _status_cell(errors: List[str], missing: List[str]) -> Text:
@@ -498,7 +499,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         readonly = patterns.is_reference(ref)
         if readonly:
             var = patterns.reference(ref)
-            value = ref.strip()
+            value = str(ref).strip()
             note = (f"{'this entry reads' if own_ref else f'inherits {where}, which reads'} ${{env:{var}}}: read-only "
                     f"here; edit {var} in .env, comma-separated")
         elif name in cfg:
@@ -531,7 +532,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
         key = event.row_key.value
         self._selected_key = key
-        self._selected = self._key_use.get(key, key)
+        self._selected = self._key_use.get(key or "", key)
         self._refresh_detail()
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
@@ -579,7 +580,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
             return
         # upload_readiness loads `.env` first, as list_stacks does: a token kept
         # only there must not drop the picker to typed, unchecked text.
-        if api.upload_readiness(self.app.root_path)["token_present"]:
+        if api.upload_readiness(self.app.root)["token_present"]:
             self._pick_stack_online(m)
         else:
             self._type_stack(m)
@@ -644,7 +645,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         m = self._manifest
         if m is None:
             return
-        if api.upload_readiness(self.app.root_path)["token_present"]:
+        if api.upload_readiness(self.app.root)["token_present"]:
             self._pick_owner_online(m)
         else:
             self._type_owner(m)
@@ -772,7 +773,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
             return []
         descriptors = self._descriptors()
         try:
-            fetchers = api.discover(self.app.root_path)["fetchers"]
+            fetchers = api.discover(self.app.root)["fetchers"]
         except Exception:  # never let a discovery failure kill the UI
             fetchers = {}
         added = [a for name in names for a in api.add_entry(m, name, fetchers)]
@@ -872,8 +873,8 @@ class ManifestPanel(ButtonRowNav, Vertical):
             # A pipeline file always goes in a batch, so `delivery` does not apply (and
             # no_request offers no `direct`). The save leaves a key the form hides alone.
             paramify_specs = [s for s in paramify_specs if s["key"] != "delivery"]
-        shown = [s["key"] for s in paramify_specs]
-        opened = {s["key"]: s["value"] for s in paramify_specs}
+        shown = [str(s["key"]) for s in paramify_specs]
+        opened = {str(s["key"]): s["value"] for s in paramify_specs}
         groups = {"config": config_specs, "secrets": secret_specs, "paramify": paramify_specs}
 
         def done(result: Optional[dict]) -> None:
@@ -1025,7 +1026,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
             return
         summary = _target_summary((self._keyed_entry(key or use).get("targets") or [])[index])
 
-        def done(ok: bool) -> None:
+        def done(ok: bool | None) -> None:
             if ok:
                 api.remove_target(m, use, index, entry_key=key)
                 self._autosave()
@@ -1196,7 +1197,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         # Only the selected entry; another entry of the same fetcher stays.
         key = self._selected_entry_key()
 
-        def done(ok: bool) -> None:
+        def done(ok: bool | None) -> None:
             if ok:
                 api.remove_entry(m, use, entry_key=key)
                 self._selected = None
@@ -1223,7 +1224,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         if m is None:
             return
         try:
-            api.dump_manifest(m, self.app.manifest_path, self.app.root_path)
+            api.dump_manifest(m, self.app.open_path, self.app.root)
         except Exception as exc:  # noqa: BLE001 — every failure keeps the edit
             self.notify(
                 f"Change not saved: {exc}. Fix it, then press s.",
@@ -1236,7 +1237,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         if m is None:
             return
         try:
-            api.dump_manifest(m, self.app.manifest_path, self.app.root_path)
+            api.dump_manifest(m, self.app.open_path, self.app.root)
         except ValueError as exc:
             self.notify(f"Couldn't save: {exc}", severity="error", timeout=12)
             return
@@ -1266,7 +1267,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         run = self._manifest.get("run") or {}
         out = run.get("output_dir")
         try:
-            sheet = api.preset_sheet(self.app.root_path, use, Path(out) if out else None)
+            sheet = api.preset_sheet(self.app.root, use, Path(out) if out else None)
         except (KeyError, ValueError) as exc:
             self.notify(str(exc), severity="warning")
             return

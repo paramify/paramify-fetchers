@@ -44,3 +44,15 @@ All dates in a report have the same format: UTC, with seconds and a `Z`, for exa
 - **Its own evidence set** is not included, so that an old FAIL cannot keep itself alive. It finds this set by the reference ID `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`. If you change that ID in Paramify, the protection does not work.
 - **A validator that someone deletes during the run** makes the run fail. Run it again.
 - **Pages:** if Paramify returns results in pages with numbers, the fetcher reads all of them. If it sees another type of pages, the run fails, so that a part of the workspace never looks like all of it.
+
+## Sign-ins and authentication changes
+
+- **Changes with the type `WORKSPACE`** can be authentication changes or other changes, such as creating an API key. The log does not say which, so the fetcher lists and counts them apart.
+- **Old and new values** are kept only for `AUTHENTICATION_SETTINGS`. The settings for Okta, SAML, SCIM and the workspace can hold credentials, so the fetcher keeps only the number of values.
+- **Names and email addresses** of the people who signed in are in `users`, one time for each person. A sign-in has only the ID. If the log gives no ID, the sign-in has the name.
+- **No sign-in in the period** makes `unattributed_entries` null, so an empty log never passes the validator.
+
+## Trust Center
+
+- **Files are not kept.** The fetcher downloads each published document, and records its size and SHA-256 hash.
+- **The program is read first.** Paramify answers 404 for an unknown program and for a document that is not published. Without this first read, a wrong program ID looks like a program that published nothing.
