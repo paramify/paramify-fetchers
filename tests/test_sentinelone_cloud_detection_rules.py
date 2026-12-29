@@ -128,17 +128,18 @@ def test_a_failed_query_fails_the_run_and_keeps_the_rules(collect, answers, reas
     assert status["code"] == "partial_failure" and reason in status["error"]
     assert evidence["data"] == RULES["data"]
     assert evidence["analysis"]["data_sources"]["status"] == "error"
+    assert "data_sources_query" not in evidence["analysis"]
     assert [f["endpoint"] for f in evidence["api_failures"]] == [QUERIES]
 
 
-def test_an_empty_table_passes_with_a_warning_and_shows_what_was_covered(collect, caplog):
+def test_an_empty_table_passes_with_a_notice_and_shows_what_was_covered(collect, capsys):
     empty = {**DONE, "omittedEvents": 0, "data": {**DONE["data"], "values": []}}
     code, evidence, _, calls = collect(_resp(200, empty, TAG))
     sent = calls[0][2]["json"]
     assert code == 0 and evidence["analysis"]["data_sources"] == []
     assert evidence["analysis"]["data_sources_query"] == {
         "scope": "every account the token can read", "start_time": sent["startTime"], "end_time": sent["endTime"]}
-    assert "No data source sent events" in caplog.text
+    assert re.search(r"(?m)^NOTICE: no data source sent events", capsys.readouterr().out)
 
 
 def test_a_query_that_never_finishes_fails_and_is_deleted(collect, monkeypatch):

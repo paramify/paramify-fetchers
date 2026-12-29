@@ -160,7 +160,7 @@ def query_once(url: str, headers: Dict[str, str], request: Dict[str, Any]) -> Li
 def fetch_data_sources(api_url: str, api_token: str, api_failures: List[Dict[str, Any]]) -> Dict[str, Any]:
     """The [data source, event count] rows for the last hour, and the scope and window they cover.
 
-    A failure is recorded in `api_failures`."""
+    A failure is recorded in `api_failures`, and gives no scope or window, because nothing was covered."""
     url = f"{api_url}{QUERY_PATH}"
     # This API takes the console token as Bearer and refuses ApiToken.
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {api_token}"}
@@ -182,9 +182,11 @@ def fetch_data_sources(api_url: str, api_token: str, api_failures: List[Dict[str
         try:
             values = query_once(url, headers, request)
             if not values:
-                logger.warning(
-                    "No data source sent events from %s to %s in the accounts the token can read; check its scope",
-                    request["startTime"], request["endTime"],
+                # `paramify run` shows a NOTICE line to the user, but not the log of a run that passes.
+                print(
+                    f"NOTICE: no data source sent events from {request['startTime']} to {request['endTime']} "
+                    "in the accounts the token can read; check its scope",
+                    flush=True,
                 )
             return {"data_sources": values, "data_sources_query": covered}
         except QueryError as e:
@@ -195,7 +197,7 @@ def fetch_data_sources(api_url: str, api_token: str, api_failures: List[Dict[str
             break
     logger.warning("Data source query failed: %s", message)
     api_failures.append({"endpoint": url, "type": "QueryError", "message": message})
-    return {"data_sources": {"status": "error", "message": message}, "data_sources_query": covered}
+    return {"data_sources": {"status": "error", "message": message}}
 
 
 def get_cloud_detection_rules(api_url: str, api_token: str) -> Dict[str, Any]:
