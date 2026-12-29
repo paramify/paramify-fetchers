@@ -15,14 +15,17 @@ import pytest
 pytest.importorskip("textual", reason="TUI tests need the 'tui' extra")
 
 from rich.text import Text  # noqa: E402
+from textual.widgets import Static  # noqa: E402
 
 from framework import api  # noqa: E402
+from framework.tui.components.table import DataTable  # noqa: E402
 from framework.tui.modals import ConfirmModal, PickerModal  # noqa: E402
 from framework.tui.screens.paramify import ParamifyPage  # noqa: E402
 from framework.tui.screens.paramify_events import latest_run_scoped  # noqa: E402
 from framework.tui.screens.pipelines import PipelinesPage  # noqa: E402
 from framework.tui.screens.run import RunPage  # noqa: E402
 
+SCAN = "wiz_issues_report"
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # Run fixtures shared with test_run_selection, loaded by path: tests/ is not a
@@ -121,9 +124,8 @@ def test_shift_c_closes_a_manifest_assessment_after_a_warning(tmp_path, monkeypa
     )
 
     async def body(app, pilot):
-        app.manifest["run"]["fetchers"][0]["config"] = {
-            "assessment_id": "A-1", "assessment_name": "Monthly Scan",
-        }
+        app.manifest["run"]["fetchers"] = [{"use": SCAN, "config": {
+            "assessment_id": "A-1", "assessment_name": "Monthly Scan"}}]
         await pilot.press("6")
         await pilot.pause()
         await pilot.press("C")
@@ -137,6 +139,74 @@ def test_shift_c_closes_a_manifest_assessment_after_a_warning(tmp_path, monkeypa
         await pilot.press("y")
         await _settle(app, pilot)
         assert closed == ["A-1"]
+
+    run_tui(body, _write_manifest(tmp_path))
+
+
+def test_the_close_list_is_where_the_reports_really_go(tmp_path, monkeypatch, run_tui):
+    monkeypatch.setenv("SCAN_ASSESSMENT", "A-env")
+    monkeypatch.setenv("TARGET_ASSESSMENT", "A-target")
+    monkeypatch.delenv("NOT_SET", raising=False)
+
+    async def body(app, pilot):
+        run = app.manifest["run"]
+        run["platforms"] = {"wiz": {"config": {"assessment_id": "A-default"}}}
+        run["fetchers"] = [
+            {"use": SCAN, "config": {"assessment_id": "${env:SCAN_ASSESSMENT}"}},
+            {"use": SCAN, "config": {"assessment_id": "A-1", "assessment_name": "Monthly Scan"},
+             "targets": [{"assessment_id": "${env:TARGET_ASSESSMENT}"}, {"assessment_id": "${env:NOT_SET}"}, {}]},
+        ]
+        page = app.screen.query_one(PipelinesPage)
+        # Not A-default: every entry overrides it, so closing it would touch another cycle.
+        assert page._manifest_assessments() == [
+            ("A-env", "A-env"), ("A-target", "A-target"), ("A-1", "Monthly Scan")]
+        run["fetchers"] = [{"use": SCAN}]
+        assert page._manifest_assessments() == [("A-default", "A-default")]
+        run["fetchers"] = [{"use": SCAN, "targets": [{"assessment_id": "A-target"}]}]
+        page.rebuild()
+        cell = page.query_one("#pipelines-fetchers", DataTable).get_row_at(0)[1]
+        assert "set per target" in cell.plain
+
+    run_tui(body, _write_manifest(tmp_path))
+
+
+def test_a_manifest_that_cant_be_read_stops_neither_the_app_nor_the_jobs_list(tmp_path, monkeypatch, run_tui):
+    monkeypatch.setattr(api, "issues_jobs", lambda root, **kw: [{"job_id": "j1", "assessment_id": "A-1"}])
+
+    def broken(*a, **kw):
+        raise ValueError("bad config")
+
+    async def body(app, pilot):
+        app.manifest["run"]["fetchers"] = [{"use": SCAN, "config": {"assessment_id": "A-1"}}]
+        await pilot.press("6")
+        monkeypatch.setattr(api, "effective_config", broken)
+        await pilot.press("C")
+        await pilot.pause()
+        assert not isinstance(app.screen, PickerModal)
+        await pilot.press("j")
+        await _settle(app, pilot)
+        assert isinstance(app.screen, PickerModal) and "A-1" in _options(app.screen)[0]
+
+    run_tui(body, _write_manifest(tmp_path))
+
+
+def test_a_failed_close_does_not_leave_the_banner_on_closing(tmp_path, monkeypatch, run_tui):
+    def refuse(root, aid, **kw):
+        raise RuntimeError("HTTP 500")
+
+    monkeypatch.setattr(api, "issues_close", refuse)
+
+    async def body(app, pilot):
+        app.manifest["run"]["fetchers"] = [{"use": SCAN, "config": {"assessment_id": "A-1"}}]
+        await pilot.press("6")
+        await pilot.pause()
+        await pilot.press("C")
+        await pilot.pause()
+        app.screen.dismiss("A-1")
+        await pilot.pause()
+        await pilot.press("y")
+        await _settle(app, pilot)
+        assert str(app.screen.query_one("#pipelines-banner", Static).render()) == "close failed: HTTP 500"
 
     run_tui(body, _write_manifest(tmp_path))
 

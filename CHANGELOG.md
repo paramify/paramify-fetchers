@@ -400,6 +400,10 @@ schemas and the `paramify` CLI — not the internal code.
   `_issue_reports.json` are written to a new temp file and renamed into place, so an interrupted write leaves the
   previous file whole and a link at that name is replaced. An upload whose `_upload.lock` is a symlink stops and names
   the file to delete. A run directory that is itself reached through a link works as before.
+- **Close cycle on the Pipelines tab lists only the assessments the manifest's scan reports go to.** It could offer a
+  platform default that every entry overrides, or one that belongs to another kind of fetcher, and it left out
+  assessments set per target. It passed a `${env:}` reference as if it were the assessment ID. The list now follows
+  the same rules as a run. After a close that fails, the banner says so; it stayed on "Closing…".
 
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking
