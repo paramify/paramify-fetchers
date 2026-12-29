@@ -1,0 +1,83 @@
+name: paramify_authentication_activity
+version: 0.1.0
+description: >-
+  Lists who signed in to the Paramify workspace and who changed its
+  authentication settings over a recent window, from the workspace's audit log.
+category: paramify
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 900
+
+output:
+  type: json
+  path: paramify_authentication_activity.json
+
+secrets:
+  - name: api_token
+    env: PARAMIFY_API_TOKEN
+    description: >-
+      Paramify API key (Settings → API Keys) with read access to the audit log.
+
+config_schema:
+  lookback_days:
+    type: integer
+    default: 30
+    env: PARAMIFY_AUTH_LOOKBACK_DAYS
+    description: Days of audit log to read, back from the run date.
+  # Overrides the category's required VER report field, which this fetcher never reads.
+  cert_package_uri:
+    type: string
+    required: false
+    description: Not read by this fetcher; only the VER report fetchers need it.
+
+evidence_set:
+  reference_id: EVD-PARAMIFY-AUTHENTICATION-ACTIVITY
+  name: Paramify Sign-ins and Authentication Changes
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/paramify/authentication_activity/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/paramify/_shared/paramify_read.py — retried Paramify API reads and their failure entries
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/paramify/_shared/ver_common.py — the run timestamp and the request timeout
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides whether the run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the status file the runner reads
+
+    Access: A Paramify API key with read access to the audit log.
+
+    Commands Executed:
+    - GET /audit-logs (activity type AUTHENTICATION) — lists every sign-in to the workspace in the window
+    - GET /audit-logs (activity type HISTORY, per setting area) — lists every change to the authentication, Okta, SAML, SCIM and general workspace settings in the window
+
+    Output: paramify_authentication_activity.json — one record per sign-in and per settings change, with its time and who made it, and one record per person who signed in with their role, number of sign-ins and latest sign-in. The old and new values of a change are kept only for the general authentication settings; for Okta, SAML, SCIM and workspace settings only the number of values is kept, because those settings can hold credentials. This is the activity log, not the settings themselves: it does not show the current session timeout, allowed sign-in methods or IP restrictions, and it holds no failed sign-ins.
+
+    Summary fields:
+
+    Which period does this cover?
+    - lookback_days — Number of days of audit log read (the lookback_days setting)
+    - window_start — Date of the first day read, in UTC
+    - window_end — Time of the run, in UTC
+
+    Who signed in?
+    - sign_ins — Number of completed sign-ins in the window; null if they couldn't be read
+    - users_signed_in — Number of different people who signed in; null if sign-ins couldn't be read
+    - sign_ins_by_role — Number of sign-ins for each workspace role the log gives, such as ADMIN or EDITOR, with UNKNOWN when it gives none; null if sign-ins couldn't be read
+    - newest_sign_in — Time of the latest sign-in; null if there was none or sign-ins couldn't be read
+
+    Were the authentication settings changed?
+    - authentication_setting_changes — Number of changes recorded under the four authentication setting areas; null if any of them couldn't be read
+    - changes_by_setting_area — Number of changes for each setting area; null for an area that couldn't be read:
+      - AUTHENTICATION_SETTINGS (session timeout, allowed sign-in methods and IP address restrictions)
+      - OKTA_SETTINGS (Okta single sign-on)
+      - SAML_SETTINGS (SAML single sign-on)
+      - SCIM_SETTINGS (automatic user provisioning)
+    - workspace_setting_changes — Number of changes recorded under the general workspace type, which can be authentication changes or other workspace settings; null if they couldn't be read
+
+    Does the log say who did it?
+    - unattributed_entries — Number of sign-ins and changes, workspace changes included, that don't name who acted: a user, API key or OAuth client with no id, or a removed user, automation or SCIM connection with no name. Null if there was no sign-in in the window or any read failed, so a log that proves nothing never reads 0
+    - limitations — List of what this evidence doesn't prove
+
+ksis:
+  - KSI-MLA-LET

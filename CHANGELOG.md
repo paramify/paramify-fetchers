@@ -23,6 +23,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`paramify_authentication_activity` and `paramify_trust_center_deliverables`, each with a validator.** The first
+  reads the workspace's audit log over `lookback_days` (30 by default): every sign-in, and every change to the
+  authentication, Okta, SAML, SCIM and general workspace settings, with who made it. Its validator
+  `paramify_sign_ins_and_auth_changes_attributed` requires every entry to name who acted, and fails on a log with no
+  sign-in. It shows activity, not the current settings, which the Paramify API doesn't return. The second asks for each
+  Document Robot deliverable of a program and records which are published to its Trust Center, with size and SHA-256.
+  Its validator `paramify_trust_center_expected_deliverables_published` requires every type named in
+  `expected_deliverables` to be published. `paramify programs target` now adds its targets too, and
+  `collection_succeeded` covers both evidence sets.
 - **`zendesk_help_center_category` 0.1.0 lists the public articles in one Help Center category and reports publication freshness.** It follows `next_page` for sections and articles, fails when the collected count differs from the API `count`, and writes `articles_created_in_window` from `created_at` against `freshness_window_days`, leaving out dates after the collection time. Each article's text is recorded as its length and SHA-256; `include_article_text` adds the text itself. `zendesk_category_recent_article_created` passes when that count is at least 1. The evidence set is listed under `collection_succeeded`. Maps to KSI-CMT-LMC.
 
 - **Four validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`, `source: community`), and the set listed under
