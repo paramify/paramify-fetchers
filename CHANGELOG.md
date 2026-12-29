@@ -24,6 +24,16 @@ schemas and the `paramify` CLI — not the internal code.
 ### Added
 
 - **`paramify_issues_past_sla` 0.1.0 (beta) counts open issues past their remediation SLA.** It pages `GET /issues` with `limit=1000` and `cursor` until `hasMore` is false, and compares each open issue's age to the SLA for its severity. A hand-set due date later than that SLA is counted as a mismatch. An unmapped severity is counted and does not drop the issue. A failed or short read keeps the issues already read and writes the summary counts as null.
+- **`paramify_authentication_activity` and `paramify_trust_center_deliverables`, each with a validator.** The first
+  reads the workspace's audit log over `lookback_days` (30 by default): every sign-in, and every change to the
+  authentication, Okta, SAML, SCIM and general workspace settings, with who made it. Its validator
+  `paramify_sign_ins_and_auth_changes_attributed` requires every entry to name who acted, and fails on a log with no
+  sign-in. It shows activity, not the current settings, which the Paramify API doesn't return. The second asks for each
+  Document Robot deliverable of a program and records which are published to its Trust Center, with size and SHA-256.
+  Its validator `paramify_trust_center_expected_deliverables_published` requires every type named in
+  `expected_deliverables` to be published. `paramify programs target` now adds its targets too, and
+  `collection_succeeded` covers both evidence sets.
+- **`zendesk_help_center_category` 0.1.0 lists the public articles in one Help Center category and reports publication freshness.** It follows `next_page` for sections and articles, fails when the collected count differs from the API `count`, and writes `articles_created_in_window` from `created_at` against `freshness_window_days`, leaving out dates after the collection time. Each article's text is recorded as its length and SHA-256; `include_article_text` adds the text itself. `zendesk_category_recent_article_created` passes when that count is at least 1. The evidence set is listed under `collection_succeeded`. Maps to KSI-CMT-LMC.
 
 - **Four validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`, `source: community`), and the set listed under
   `collection_succeeded`.** `wiz_enabled_connectors_healthy` fails when any enabled connector reports a status other
@@ -344,6 +354,10 @@ schemas and the `paramify` CLI — not the internal code.
   calls. The evidence and exit code are unchanged. The new versions:
   `splunk_alert_delivery`, `splunk_alert_rules`, `splunk_data_inputs`, `splunk_index_activity`,
   `splunk_index_retention`, `splunk_log_source_freshness` and `splunk_role_index_access`, each 0.1.1.
+- **The Run tab shows each entry of the manifest on its own row.** Two entries of one fetcher shared a row, so a
+  failed entry could show as OK when the other one passed. After a run that dies, rows no longer stay on RUNNING or
+  QUEUED: they show STOPPED. The summary bar always shows some red when something failed. Events from `api.run` now
+  carry `entry_key`, and `run_start` carries `entry_keys`.
 - **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
   one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
   `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks
