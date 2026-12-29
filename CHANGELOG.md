@@ -32,6 +32,8 @@ schemas and the `paramify` CLI — not the internal code.
   Its validator `paramify_trust_center_expected_deliverables_published` requires every type named in
   `expected_deliverables` to be published. `paramify programs target` now adds its targets too, and
   `collection_succeeded` covers both evidence sets.
+- **`zendesk_help_center_category` 0.1.0 lists the public articles in one Help Center category and reports publication freshness.** It follows `next_page` for sections and articles, fails when the collected count differs from the API `count`, and writes `articles_created_in_window` from `created_at` against `freshness_window_days`, leaving out dates after the collection time. Each article's text is recorded as its length and SHA-256; `include_article_text` adds the text itself. `zendesk_category_recent_article_created` passes when that count is at least 1. The evidence set is listed under `collection_succeeded`. Maps to KSI-CMT-LMC.
+
 - **Four validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`, `source: community`), and the set listed under
   `collection_succeeded`.** `wiz_enabled_connectors_healthy` fails when any enabled connector reports a status other
   than `CONNECTED` or `INITIAL_SCANNING`, a null status included; `wiz_connector_status_fields_present` is its

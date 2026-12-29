@@ -262,7 +262,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `au-2`, `cm-3`, `cm-3.2`, `cm-4.2`, `cm-6`, `cm-8.3`, `ma-2`
 
-*23 fetchers:* [`aws_cloudtrail_configuration`](../fetchers/aws/cloudtrail_configuration), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`aws_detect_new_aws_resource`](../fetchers/aws/detect_new_aws_resource), [`aws_eks_update_events`](../fetchers/aws/eks_update_events), [`azure_activity_log_alerts`](../fetchers/azure/activity_log_alerts), [`azure_change_work_items`](../comparators/azure/change_work_items), [`azure_devops_work_items`](../fetchers/azure/devops_work_items), [`azure_diagnostic_settings`](../fetchers/azure/diagnostic_settings), [`azure_pim_activations`](../fetchers/azure/pim_activations), [`crowdstrike_filevantage`](../fetchers/crowdstrike/filevantage), [`gcp_cloud_logging_configuration`](../fetchers/gcp/cloud_logging_configuration), [`github_branch_protection`](../fetchers/github/branch_protection), [`github_deployment_controls`](../fetchers/github/deployment_controls), [`github_pull_request_checks`](../fetchers/github/pull_request_checks), [`github_significant_change_notifications`](../fetchers/github/significant_change_notifications), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`gitlab_merge_request_sast_results`](../fetchers/gitlab/merge_request_sast_results), [`gitlab_merge_request_summary`](../fetchers/gitlab/merge_request_summary), [`gitlab_project_settings`](../fetchers/gitlab/project_settings), [`gitlab_significant_change_notifications`](../fetchers/gitlab/significant_change_notifications), [`jira_audit_records`](../fetchers/jira/audit_records), [`jira_change_requests`](../fetchers/jira/change_requests), [`jira_site_inventory`](../fetchers/jira/site_inventory)
+*24 fetchers:* [`aws_cloudtrail_configuration`](../fetchers/aws/cloudtrail_configuration), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`aws_detect_new_aws_resource`](../fetchers/aws/detect_new_aws_resource), [`aws_eks_update_events`](../fetchers/aws/eks_update_events), [`azure_activity_log_alerts`](../fetchers/azure/activity_log_alerts), [`azure_change_work_items`](../comparators/azure/change_work_items), [`azure_devops_work_items`](../fetchers/azure/devops_work_items), [`azure_diagnostic_settings`](../fetchers/azure/diagnostic_settings), [`azure_pim_activations`](../fetchers/azure/pim_activations), [`crowdstrike_filevantage`](../fetchers/crowdstrike/filevantage), [`gcp_cloud_logging_configuration`](../fetchers/gcp/cloud_logging_configuration), [`github_branch_protection`](../fetchers/github/branch_protection), [`github_deployment_controls`](../fetchers/github/deployment_controls), [`github_pull_request_checks`](../fetchers/github/pull_request_checks), [`github_significant_change_notifications`](../fetchers/github/significant_change_notifications), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`gitlab_merge_request_sast_results`](../fetchers/gitlab/merge_request_sast_results), [`gitlab_merge_request_summary`](../fetchers/gitlab/merge_request_summary), [`gitlab_project_settings`](../fetchers/gitlab/project_settings), [`gitlab_significant_change_notifications`](../fetchers/gitlab/significant_change_notifications), [`jira_audit_records`](../fetchers/jira/audit_records), [`jira_change_requests`](../fetchers/jira/change_requests), [`jira_site_inventory`](../fetchers/jira/site_inventory), [`zendesk_help_center_category`](../fetchers/zendesk/help_center_category)
 
 #### `KSI-CMT-RMV` — Redeploying vs Modifying
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-394 of 434 fetchers carry a mapping.
+395 of 435 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -963,6 +963,12 @@ python tools/gen_ksi_mapping.py
 | [`wiz_scan_coverage`](../fetchers/wiz/scan_coverage) | `KSI-CNA-EIS`, `KSI-PIY-GIV` |
 | [`wiz_tenant_security_settings`](../fetchers/wiz/tenant_security_settings) | `KSI-CNA-RNT`, `KSI-IAM-SNU` |
 | [`wiz_threat_detections`](../fetchers/wiz/threat_detections) | `KSI-IAM-SUS`, `KSI-INR-RPI`, `KSI-MLA-OSM` |
+
+### zendesk  (1)
+
+| Fetcher | Indicators |
+|---|---|
+| [`zendesk_help_center_category`](../fetchers/zendesk/help_center_category) | `KSI-CMT-LMC` |
 
 ### Unmapped
 
