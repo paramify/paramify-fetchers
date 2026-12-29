@@ -143,8 +143,6 @@ def collect(run: aws.Run) -> None:
     name = role_name(asked)
     # Two roles in one account must not overwrite each other's file.
     run.target_id += "_" + re.sub(r"[^A-Za-z0-9._-]", "_", name)
-    # A failed identity call fails the run but is not one of the role's own failures.
-    run.api_failures.clear()
     try:
         run.results.append(role_record(run, name))
     finally:

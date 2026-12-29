@@ -250,10 +250,8 @@ def collect(run: aws.Run) -> None:
     answer = run.call("organizations", "describe_organization", label=False)
     if answer is None:
         if run.service_unavailable:
-            # Valid evidence, not a failure: a standalone account has no SCPs. This
-            # answer ends the run well, whatever failed before it.
+            # Valid evidence, not a failure: a standalone account has no SCPs.
             run.results.append(not_in_use(wanted))
-            run.failures.clear()
             return
         run.fail(f"aws organizations describe-organization failed: {run.error}")
     organization = (answer or {}).get("Organization")

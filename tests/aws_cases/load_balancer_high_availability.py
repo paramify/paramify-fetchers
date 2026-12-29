@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a list that was not read is null"
+
 LIST = ("elbv2", "describe_load_balancers")
 
 

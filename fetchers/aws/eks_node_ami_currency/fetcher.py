@@ -67,12 +67,12 @@ def is_at_least(release: str, other: str) -> bool:
     """Releases carry two shapes. Bottlerocket's 1.37.0-6a2d0e4e ends in a build hash,
     so two builds of one release are equal; AL2023's 1.32.0-20250301 ends in a date
     stamp, which is the whole point. So the dotted part always counts, and the
-    suffix only when both are numbers."""
+    suffix only when both are dates: a build hash can be all digits too."""
     def split(text: str) -> Tuple[List[Tuple[int, int, str]], Optional[int]]:
         dotted, *suffix = text.split("-")
         # A part that is not a number sorts after every number.
         key = [(0, int(p), "") if re.fullmatch("[0-9]+", p) else (1, 0, p) for p in dotted.split(".")]
-        return key, int(suffix[0]) if suffix and re.fullmatch("[0-9]+", suffix[0]) else None
+        return key, int(suffix[0]) if suffix and re.fullmatch("20[0-9]{6}", suffix[0]) else None
 
     (ours, our_suffix), (theirs, their_suffix) = split(release), split(other)
     if ours != theirs:

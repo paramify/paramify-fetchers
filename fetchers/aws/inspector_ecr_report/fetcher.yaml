@@ -1,8 +1,12 @@
 name: aws_inspector_ecr_report
-version: 0.3.0
+version: 0.3.1
 description: Converts active Inspector ECR findings to a complete CSV for a Paramify vulnerability assessment, preserving finding and image identity, package details, severity and observation dates.
 category: aws
 kind: issue_report
+pipeline:
+  type: vulnerability
+  id_scheme: aws-ecr-image
+  asset_id_field: Asset ID
 supports_targets: true
 runtime:
   type: python

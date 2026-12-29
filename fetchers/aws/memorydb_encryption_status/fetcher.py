@@ -25,8 +25,6 @@ def collect(run: aws.Run) -> None:
         if run.service_unavailable:
             run.results["summary"] = {"total_clusters": 0, "encrypted_clusters": 0, "encryption_percentage": 0,
                                       "status": "not_enabled"}
-            # This answer has always been a success, even when the identity call failed.
-            run.failures.clear()
             return
         run.fail("aws memorydb describe-clusters (list) failed")
     rows = [{

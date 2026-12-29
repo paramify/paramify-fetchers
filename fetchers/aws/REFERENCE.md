@@ -48,6 +48,7 @@ This is the full list for AWS, made from the fetchers themselves. To set up AWS,
 | [`aws_ebs_snapshot_status`](ebs_snapshot_status) | Lists EBS volumes in the target region and whether each has at least one snapshot, plus per-snapshot encryption, age, and public-exposure status, as recovery/backup evidence. | `EVD-EBS-SNAPSHOT` | RPL-ABO, SVC-SIN |
 | [`aws_ec2_instance_inventory`](ec2_instance_inventory) | Lists EC2 instances in the target region with their state, type, platform, network, boot and metadata service configuration, and the AMI that each one was launched from. | `EVD-AWS-EC2-INVENTORY` | CNA-OFA |
 | [`aws_ec2_public_exposure`](ec2_public_exposure) | Lists EC2 instances with their public IP/DNS, IMDSv2 metadata options (http_tokens, http_endpoint), and attached security groups. | `EVD-EC2-PUBLIC-EXPOSURE` | CNA-MAT |
+| [`aws_ecr_image_inventory`](ecr_image_inventory) | Lists every container image in the private ECR repositories of one AWS account and region, one record per image digest in a repository, for a Paramify inventory pipeline. | `EVD-AWS-ECR-IMAGE-INVENTORY` | PIY-GIV |
 | [`aws_ecr_image_scanning`](ecr_image_scanning) | Lists ECR repositories, effective scanning configuration and latest-image findings across basic, manual and enhanced scanning, preserving scan status, timestamps and every severity. | `EVD-ECR-IMAGE-SCANNING` | SCR-MON |
 | [`aws_efs_encryption_status`](efs_encryption_status) | For each EFS file system in the account/region, reports encryption at rest (Encrypted flag, KMS key). Aggregates a per-account encryption-coverage percentage. | `EVD-EFS-ENC` | SVC-SIN |
 | [`aws_efs_high_availability`](efs_high_availability) | For the configured AWS account/region, lists EFS file systems and their mount targets (per-AZ distribution evidence for high availability). | `EVD-EFS-HA` | CNA-OFA |
@@ -152,6 +153,7 @@ The permissions that each fetcher needs. The most common ones are first.
 | config:DescribeConfigurationAggregators, config:DescribeConfigurationAggregatorSourcesStatus, config:SelectAggregateResourceConfig on the aggregator account. | `aws_config_inventory` |
 | Read access in the region to sts:GetCallerIdentity, ec2:DescribeVpnConnections, ec2:DescribeCustomerGateways, directconnect:DescribeConnections, directconnect:DescribeLags, directconnect:DescribeVirtualInterfaces, directconnect:DescribeDirectConnectGateways and directconnect:DescribeDirectConnectGatewayAssociations. The fetcher also needs ssm:GetParametersByPath on the public parameters under /aws/service/global-infrastructure/ to show that a region does not offer Direct Connect. The fetcher makes no write call. If a call fails, its list is null, the failure is listed in metadata.api_failures, and the run fails. An empty list means that the account has none of that resource in the region. | `aws_direct_connect_vpn` |
 | ec2:DescribeInstances and ec2:DescribeImages. The AWS managed policies AmazonEC2ReadOnlyAccess, SecurityAudit and ReadOnlyAccess include both. sts:GetCallerIdentity needs no permission. Without ec2:DescribeImages, the AMI details are null, ImageStatus is read_failed and the run fails. | `aws_ec2_instance_inventory` |
+| ecr:DescribeRepositories, ecr:ListTagsForResource, ecr:DescribeImages and ecr:BatchGetImage. The AWS managed policies AmazonEC2ContainerRegistryReadOnly and ReadOnlyAccess include all four. sts:GetCallerIdentity needs no permission. | `aws_ecr_image_inventory` |
 | sts:GetCallerIdentity, ecr:GetRegistryScanningConfiguration, ecr:DescribeRepositories, ecr:BatchGetRepositoryScanningConfiguration, ecr:DescribeImages and ecr:DescribeImageScanFindings. With enhanced scanning, also inspector2:ListCoverage and inspector2:ListFindings; without them, AWS denies the scan findings read. | `aws_ecr_image_scanning` |
 | sts:GetCallerIdentity, eks:ListClusters, eks:DescribeCluster, eks:ListAddons, eks:DescribeAddon and eks:DescribeAddonVersions. Read-only; the fetcher makes no write call. | `aws_eks_addon_currency` |
 | sts:GetCallerIdentity, eks:ListClusters, eks:DescribeCluster and eks:DescribeClusterVersions. Read-only; the fetcher makes no write call. | `aws_eks_cluster_version_support` |
@@ -253,8 +255,8 @@ A target is one thing that a fetcher reads, for example one account or one serve
 
 | Field | Used by | Default | Description |
 |---|---|---|---|
-| `region` | 117 fetchers | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
-| `profile` | 117 fetchers | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
+| `region` | 118 fetchers | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
+| `profile` | 118 fetchers | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
 | `rule_name` | `aws_detect_new_aws_resource` | None | Exact EventBridge rule name. Defaults to New-Resource-Launched-Alert-Rule. |
 | `topic_name` | `aws_detect_new_aws_resource` | None | Exact SNS topic name. Defaults to New_AWS_Resource_Launch_Detected. |
 | `role` | `aws_iam_role_detail` | Required | Role name or full role ARN, such as example-Role or arn:aws-us-gov:iam::111111111111:role/example-Role. An ARN is reduced to its role name, which is what the IAM API takes. |

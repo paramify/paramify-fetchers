@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "ClusterName is the cluster, and a cluster with no managed node group has a record"
+
 LIST, GROUPS = ("eks", "list_clusters"), ("eks", "list_nodegroups")
 
 
@@ -29,13 +31,13 @@ ONE = (on(*LIST, {"clusters": ["prod"]}), cluster("prod", ["s-a", "s-b"]))
 CASES = {
     "empty": case(on(*LIST, {"clusters": []})),
     "list_left_out": case(on(*LIST, {})),
-    # AWS answers the subnets in its own order. One record for each node group, named after the group.
+    # AWS answers the subnets in its own order. One record for each node group.
     "populated": case(
         on(*LIST, {"clusters": ["prod", "bare"]}, {"clusters": ["dev-é"]}),
         cluster("prod", ["s-a", "s-b"], tags={}), cluster("bare", []), cluster("dev-é", ["s-c"]),
         subnets("s-b", "s-a"), subnets("s-c"), nodegroups("prod", ["z", "a"], ["m"]), nodegroups("dev-é", ["d"]),
         nodegroup("z", labels={}), nodegroup("a", capacityType="SPOT"), nodegroup("m"), nodegroup("d")),
-    # A cluster with subnets but no node group (Fargate only) leaves no record.
+    # Fargate only, for example.
     "no_nodegroups": case(*ONE, subnets("s-a", "s-b"), nodegroups("prod", [])),
     "nodegroup_list_left_out": case(*ONE, subnets("s-a", "s-b"), on(*GROUPS, {})),
     "no_vpc_block": case(on(*LIST, {"clusters": ["prod"]}), cluster("prod")),

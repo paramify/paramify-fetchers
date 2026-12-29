@@ -39,11 +39,17 @@ def device_type(serial: Optional[str]) -> str:
 def root_account(run: aws.Run) -> Dict[str, Any]:
     # The account summary says whether root has any MFA device. A virtual one has a
     # serial number ending in ":mfa/root-account-mfa-device"; else it is hardware.
-    summary = (run.call("iam", "get_account_summary") or {}).get("SummaryMap") or {}
-    devices = (run.call("iam", "list_virtual_mfa_devices") or {}).get("VirtualMFADevices") or []
-    enabled = summary.get("AccountMFAEnabled") == 1
-    virtual = any(d["SerialNumber"].endswith(":mfa/root-account-mfa-device") for d in devices)
-    return {"RootMFAEnabled": enabled, "RootHardwareMFA": enabled and not virtual}
+    # What was not read is null.
+    summary = run.call("iam", "get_account_summary")
+    listed = run.call("iam", "list_virtual_mfa_devices")
+    enabled = None if summary is None else (summary.get("SummaryMap") or {}).get("AccountMFAEnabled") == 1
+    hardware: Optional[bool] = None
+    if enabled is False:
+        hardware = False
+    elif enabled and listed is not None:
+        hardware = not any(d["SerialNumber"].endswith(":mfa/root-account-mfa-device")
+                           for d in listed.get("VirtualMFADevices") or [])
+    return {"RootMFAEnabled": enabled, "RootHardwareMFA": hardware}
 
 
 def collect(run: aws.Run) -> None:

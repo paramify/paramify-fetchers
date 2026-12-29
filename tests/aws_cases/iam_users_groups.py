@@ -1,5 +1,7 @@
 from tests.aws_parity import ambient_cases, case, on
 
+SINCE_BASH = "what was not read is null, not none"
+
 USERS, GROUPS, DETAILS = ("iam", "list_users"), ("iam", "list_groups"), ("iam", "get_account_authorization_details")
 KEYS, DEVICES, LOGIN = ("iam", "list_access_keys"), ("iam", "list_mfa_devices"), ("iam", "get_login_profile")
 DATE = "2026-01-01T00:00:00+00:00"
@@ -61,7 +63,6 @@ CASES = {
     "one_user_denied": case(on(*USERS, {"Users": [user("ann"), user("bob"), user("cat")]}), NO_GROUPS, on(*DETAILS, *DETAIL_PAGES),
                             keys("bob", error="AccessDenied"), devices("bob", error="AccessDenied"), HAS_LOGIN,
                             keys("cat", [{**KEY, "UserName": "cat"}]), devices("cat", error="Throttling"), *NONE),
-    # The run passes and the login profile reads false: the bash did not tell a denied read from none.
     "login_profile_denied": case(on(*USERS, {"Users": [user("ann")]}), NO_GROUPS, on(*DETAILS, *DETAIL_PAGES),
                                  on(*LOGIN, error="AccessDenied"), *NONE),
     "no_region": case(NO_USERS, NO_GROUPS, region=""),
