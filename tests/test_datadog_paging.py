@@ -97,6 +97,10 @@ def by_offset(param: str) -> Callable[[Dict[str, Any], Dict[str, Any], int], int
     return index
 
 
+def by_last_id(params: Dict[str, Any], _body: Dict[str, Any], size: int) -> int:
+    return -(-params["id_offset"] // size)  # ids run from 1 without a gap
+
+
 def by_cursor(_params: Dict[str, Any], body: Dict[str, Any], _size: int) -> int:
     cursor = body["page"].get("cursor")
     return int(cursor[1:]) if cursor else 0
@@ -195,8 +199,8 @@ FETCHERS: Dict[str, Dict[str, Any]] = {
         "total": 250,
     },
     "monitors_list": {
-        "scheme": Scheme("GET", "/api/v1/monitor", 100, by_number("page"), lambda c, _i, _m: c),
-        "record": lambda i: {"id": i, "name": f"monitor-{i}", "type": "metric alert", "overall_state": "OK"},
+        "scheme": Scheme("GET", "/api/v1/monitor", 100, by_last_id, lambda c, _i, _m: c),
+        "record": lambda i: {"id": i + 1, "name": f"monitor-{i}", "type": "metric alert", "overall_state": "OK"},
         "total": 250,
     },
     "incidents_list": {
@@ -294,7 +298,8 @@ def test_full_walk_reports_success(short: str, env: Path, monkeypatch: pytest.Mo
     assert evidence["status"] == "success"
     assert evidence["record_count"] == FETCHERS[short]["total"]
     assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
-    assert fake.pages_served == [0, 1, 2]
+    # Paging by the last id ends on an empty page, not on a short one.
+    assert fake.pages_served == ([0, 1, 2, 3] if short == "monitors_list" else [0, 1, 2])
 
 
 # --- a failure part-way through ---------------------------------------------
@@ -314,7 +319,8 @@ def test_mid_pagination_error_is_partial_failure(short: str, env: Path, monkeypa
     [failure] = evidence["metadata"]["api_failures"]
     assert failure["status_code"] == 500
     assert failure["pages_completed"] == 1
-    assert failure["page"] in {"page 1", f"page[offset]={page_size}", f"start={page_size}", "page[cursor]=c1"}
+    assert failure["page"] in {
+        "page 1", f"page[offset]={page_size}", f"start={page_size}", "page[cursor]=c1", f"id_offset={page_size}"}
     assert failure["page"] in evidence["message"]
     assert status is not None and status["code"] == "partial_failure"
     assert failure["page"] in status["error"]
@@ -981,7 +987,7 @@ def test_429_on_a_later_page_is_retried_not_partial(env: Path, monkeypatch: pyte
 
     def once_429_on_page_1(method: str, url: str, headers: Any = None, params: Any = None,
                            json: Any = None, timeout: Any = None) -> FakeResponse:
-        if params and params.get("page") == 1 and not limited["done"]:
+        if params and params.get("id_offset") == 100 and not limited["done"]:
             limited["done"] = True
             return FakeResponse(429, {"errors": ["Rate limit exceeded"]}, {"X-RateLimit-Reset": "1"})
         return fake(method, url, headers, params, json, timeout)
