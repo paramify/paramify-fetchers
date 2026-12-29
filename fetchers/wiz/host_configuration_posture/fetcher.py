@@ -247,7 +247,10 @@ def fetch_slice(client: WizClient, filter_by: Dict[str, Any], depth: int, cap: i
     logger.warning("slice %s kept failing; splitting on %s", filter_by, field)
     split.append({"filter": dict(filter_by), "split_on": field})
     for v in values:
+        before_sub = len(client.api_failures)
         fetch_slice(client, {**filter_by, field: v}, depth + 1, cap, found, unreadable, split)
+        if any(f.get("status_code") == 400 for f in client.api_failures[before_sub:]):
+            break
 
 
 def body(client: WizClient) -> Dict[str, Any]:
@@ -262,12 +265,22 @@ def body(client: WizClient) -> Dict[str, Any]:
     unreadable: List[Dict[str, Any]] = []
     split: List[Dict[str, Any]] = []
     by_result_fetched: Dict[str, int] = {}
+    not_assessed_http_400: List[Dict[str, Any]] = []
     for result in RESULTS:
         before = len(found)
+        before_failures = len(client.api_failures)
         fetch_slice(client, {"result": result}, 0, cap, found, unreadable, split)
-        by_result_fetched[result] = len(found) - before
+        fetched = len(found) - before
+        by_result_fetched[result] = fetched
+        new_failures = client.api_failures[before_failures:]
+        if (result == "NOT_ASSESSED" and fetched == 0 and new_failures
+                and all(f.get("status_code") == 400 for f in new_failures)):
+            not_assessed_http_400.extend(new_failures)
     raw = list(found.values())
     missing = (expected - len(raw)) if expected is not None else None
+    if not_assessed_http_400 and missing == 0:
+        ignored = {id(f) for f in not_assessed_http_400}
+        client.api_failures[:] = [f for f in client.api_failures if id(f) not in ignored]
     if unreadable:
         client.api_failures.append({
             "operation": "hostConfigurationRuleAssessments",

@@ -91,6 +91,27 @@ MAX_BACKOFF_SECONDS = 60
 MAX_PAGES = 2000
 MIN_PAGE_SIZE = 10
 
+def _http_error_detail(response: Any) -> str:
+    """Extract a short diagnostic from a non-200 GraphQL response body."""
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict):
+        errors = payload.get("errors")
+        if isinstance(errors, list) and errors:
+            parts = [str(e.get("message", e) if isinstance(e, dict) else e) for e in errors[:3]]
+            detail = " ".join("; ".join(parts).split())
+            if detail:
+                return detail
+        for key in ("message", "error", "detail"):
+            val = payload.get(key)
+            if isinstance(val, str) and val.strip():
+                return " ".join(val.split())
+    text = getattr(response, "text", "")
+    return " ".join(text.split()) if isinstance(text, str) else ""
+
+
 def _is_transient(errors: List[Any]) -> bool:
     text = " ".join(str((e or {}).get("message", e)) for e in errors).lower()
     return "internal error" in text or "timeout" in text or "temporarily unavailable" in text
@@ -439,7 +460,8 @@ class WizClient:
 
             last_response = response
             if response.status_code != 200:
-                last_error = f"HTTP {response.status_code}"
+                detail = _http_error_detail(response)
+                last_error = f"HTTP {response.status_code}: {detail}" if detail else f"HTTP {response.status_code}"
                 break
 
             try:
@@ -522,6 +544,12 @@ class WizClient:
             failures_before = len(self.api_failures)
             data = self.graphql(operation, query, page_vars)
             if data is None:
+                # HTTP 400 rejects the request itself (for example an invalid
+                # filter value); shrinking the page or dropping fields will not
+                # make it valid.
+                new_failures = self.api_failures[failures_before:]
+                if new_failures and all(f.get("status_code") == 400 for f in new_failures):
+                    return nodes
                 # A heavy nested page can keep failing server-side at one size
                 # and succeed at a smaller one. Halve and retry the same cursor
                 # before giving up; the failure is only kept if even the

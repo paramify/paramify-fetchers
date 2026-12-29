@@ -432,6 +432,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`wiz_host_configuration_posture` keeps HTTP 400 error details and no longer fails a complete run when `NOT_ASSESSED` returns HTTP 400.** `WizClient.graphql` now includes the GraphQL `errors[]` message or response body on non-200 HTTP failures, stops retrying/splitting slices rejected with HTTP 400, and treats an empty `NOT_ASSESSED` HTTP 400 slice as non-fatal when the fetched count already matches Wiz's `totalCount`.
+
 - **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
   replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
   and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
