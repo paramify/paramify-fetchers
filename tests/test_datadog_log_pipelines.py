@@ -121,7 +121,15 @@ def test_a_pipeline_without_its_processors_makes_the_figures_unknown(bare, run_d
     assert (code, evidence["data"][-1]["processors"]) == (0, None)
     assert [evidence["summary"][f] for f in NEW_FIELDS] == [None] * 8
     assert evidence["summary"]["total_pipelines"] == 4
-    assert evidence["data"][-1]["processor_count"] == len(bare.get("processors", []))
+    assert evidence["data"][-1]["processor_count"] == (len(bare["processors"]) if "processors" in bare else None)
+
+
+@pytest.mark.parametrize("on, empty", [(False, None), (True, 1), (None, 1)])
+def test_a_pipeline_without_its_processors_is_not_called_empty(on, empty, run_datadog):
+    bare = without_processors(pipeline("bare", on, []))
+    _, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: [pipeline("off", False, []), BODY[1], bare]})
+    assert evidence["summary"]["disabled_pipelines_with_zero_processors"] == empty
+    assert [p["processor_count"] for p in evidence["summary"]["pipelines_summary"]] == [0, 2, None]
 
 
 @pytest.mark.parametrize("odd", [None, "SAMPLE-LOG-TEXT", {"type": ["SAMPLE-LOG-TEXT"]}], ids=["null", "text", "odd-type"])
