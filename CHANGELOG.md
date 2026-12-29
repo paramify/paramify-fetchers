@@ -399,6 +399,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_iam_identity_center` 0.3.0 reports Identity Center.** It looked for fields that AWS does not return, so it always
+  said that there were no instances and no permission sets, and the `Details` of each SAML and OIDC provider were `null`.
+  All three are now read. The role needs `sso:ListPermissionSets` and `sso:DescribePermissionSet` (in ReadOnlyAccess and
+  SecurityAudit); without them the run fails.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is

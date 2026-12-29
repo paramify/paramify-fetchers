@@ -1,5 +1,5 @@
 name: aws_iam_identity_center
-version: 0.2.1
+version: 0.3.0
 description: Collects federated identity providers (SAML and OIDC IAM providers) and IAM Identity Center configuration (instances and permission sets) for identity/SSO evidence.
 category: aws
 
@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-IAM-IDENTITY-CENTER
   name: IAM Identity Center
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_identity_center/fetcher.py. Commands executed: aws iam list-saml-providers, aws iam get-saml-provider, aws iam list-open-id-connect-providers, aws iam get-open-id-connect-provider, aws sso-admin list-instances, aws sso-admin list-permission-sets, aws sso-admin describe-permission-set'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_identity_center/fetcher.py. Commands executed: aws iam list-saml-providers, aws iam get-saml-provider, aws iam list-open-id-connect-providers, aws iam get-open-id-connect-provider, aws sso-admin list-instances, aws sso-admin list-permission-sets, aws sso-admin describe-permission-set. Details holds what AWS returns for the provider: the SAML metadata document and its expiry, or the URL, client IDs and thumbprints of an OIDC provider. Null Details could not be read, and the run fails. An Identity Center instance of one account has no permission sets; only an instance of an organization has them.'

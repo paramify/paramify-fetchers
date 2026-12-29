@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests import aws_fake, aws_parity
+from tests import aws_parity
 from tests.aws_fake import on
 
 INSTANCE = "arn:aws:sso:::instance/ssoins-1111111111111111"
@@ -19,17 +19,17 @@ PERMISSION_SET = "arn:aws:sso:::permissionSet/ssoins-1111111111111111/ps-2222222
 SAML_PROVIDER = "arn:aws:iam::111122223333:saml-provider/Okta"
 OIDC_PROVIDER = "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com"
 
-SAML_DOCUMENT = "<EntityDescriptor/>"
-OIDC_DOCUMENT = {"Url": "token.actions.githubusercontent.com"}
+SAML_DETAILS = {"SAMLMetadataDocument": "<EntityDescriptor/>", "ValidUntil": "2027-01-01T00:00:00+00:00"}
+OIDC_DETAILS = {"Url": "token.actions.githubusercontent.com", "ClientIDList": ["sts.amazonaws.com"]}
 # The ARN each read must be given, exactly: any other finds no rule and fails.
 RULES = [
     on("iam", "list_saml_providers", {"SAMLProviderList": [{"Arn": SAML_PROVIDER}]}),
-    on("iam", "get_saml_provider", {"SAMLProviderDocument": SAML_DOCUMENT}, when={"SAMLProviderArn": SAML_PROVIDER}),
+    on("iam", "get_saml_provider", SAML_DETAILS, when={"SAMLProviderArn": SAML_PROVIDER}),
     on("iam", "list_open_id_connect_providers", {"OpenIDConnectProviderList": [{"Arn": OIDC_PROVIDER}]}),
-    on("iam", "get_open_id_connect_provider", {"OpenIDConnectProviderDocument": OIDC_DOCUMENT},
+    on("iam", "get_open_id_connect_provider", OIDC_DETAILS,
        when={"OpenIDConnectProviderArn": OIDC_PROVIDER}),
     on("sso-admin", "list_instances", {"Instances": [{
-        "InstanceArn": INSTANCE, "InstanceId": "ssoins-1111111111111111",
+        "InstanceArn": INSTANCE,
         "IdentityStoreId": "d-1111111111", "OwnerAccountId": "111122223333", "Status": "ACTIVE",
     }]}),
     on("sso-admin", "list_permission_sets", {"PermissionSets": [PERMISSION_SET]}, when={"InstanceArn": INSTANCE}),
@@ -39,24 +39,19 @@ RULES = [
 ]
 
 
-def _run(tmp_path, monkeypatch, rules):
-    # AWS returns no SAMLProviderDocument, OpenIDConnectProviderDocument or InstanceId, and
-    # the fake refuses a field that the service model lacks. These tests show what the
-    # fetcher does with them, so they turn that check off. tests/aws_cases/iam_identity_center.py
-    # has the answers AWS does give.
-    monkeypatch.setattr(aws_fake, "_typed", lambda shape, value, path: value)
+def _run(tmp_path, rules):
     return aws_parity.run_python("iam_identity_center", aws_parity.case(*rules, region="us-east-1"), tmp_path)
 
 
-def test_providers_instance_and_permission_sets_are_read_without_failure(tmp_path, monkeypatch):
-    run = _run(tmp_path, monkeypatch, RULES)
+def test_providers_instance_and_permission_sets_are_read_without_failure(tmp_path):
+    run = _run(tmp_path, RULES)
     assert run["exit"] == 0, run["stderr"]
 
     (evidence,) = run["files"].values()
     results = evidence["results"]
     assert results["iam_providers"] == {
-        "saml": [{"Arn": SAML_PROVIDER, "Details": SAML_DOCUMENT}],
-        "oidc": [{"Arn": OIDC_PROVIDER, "Details": OIDC_DOCUMENT}],
+        "saml": [{"Arn": SAML_PROVIDER, "Details": SAML_DETAILS}],
+        "oidc": [{"Arn": OIDC_PROVIDER, "Details": OIDC_DETAILS}],
     }
     identity_center = results["identity_center"]
     assert [i["Status"] for i in identity_center["instances"]] == ["ACTIVE"]
@@ -69,10 +64,10 @@ def test_providers_instance_and_permission_sets_are_read_without_failure(tmp_pat
 
 
 @pytest.mark.parametrize("operation, reason", [
-    ("list_permission_sets", "aws sso-admin list-permission-sets (ssoins-1111111111111111) failed"),
+    ("list_permission_sets", f"aws sso-admin list-permission-sets ({INSTANCE}) failed"),
     ("describe_permission_set", f"aws sso-admin describe-permission-set ({PERMISSION_SET}) failed")])
-def test_unread_permission_sets_fail_the_run_and_keep_the_instance(tmp_path, monkeypatch, operation, reason):
-    run = _run(tmp_path, monkeypatch, [on("sso-admin", operation, error="AccessDenied"), *RULES])
+def test_unread_permission_sets_fail_the_run_and_keep_the_instance(tmp_path, operation, reason):
+    run = _run(tmp_path, [on("sso-admin", operation, error="AccessDenied"), *RULES])
     assert run["exit"] == 1
     assert run["failure"] == {"code": "not_authorized", "error": f"1 AWS API failure(s); first: {reason}"}
     (evidence,) = run["files"].values()
