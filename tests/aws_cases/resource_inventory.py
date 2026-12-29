@@ -1,0 +1,60 @@
+from tests.aws_parity import case, on
+
+INDEXES, VIEWS, VIEW, DEFAULT, SEARCH = (("resource-explorer-2", o) for o in (
+    "list_indexes", "list_views", "get_view", "get_default_view", "search"))
+
+
+def index(region: str, **extra) -> dict:
+    return {"Arn": f"arn:index/{region}", "Region": region, "Type": "LOCAL", **extra}
+
+
+def view(name: str, **extra) -> dict:
+    return on(*VIEW, {"View": {"ViewArn": name, "Owner": "111122223333", "Scope": "arn:root",
+                               "LastUpdatedAt": "2026-01-01T00:00:00+00:00", **extra}}, when={"ViewArn": name})
+
+
+def count(total: int) -> dict:
+    return on(*SEARCH, {"Count": {"Complete": False, "TotalResources": total}, "Resources": [], "ViewArn": "v"})
+
+
+ON = on(*INDEXES, {"Indexes": [index("us-gov-west-1", Type="AGGREGATOR")]})
+NO_VIEWS, NO_DEFAULT = on(*VIEWS, {"Views": []}), on(*DEFAULT, {})
+CASES = {
+    "empty": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, NO_DEFAULT, count(12)),
+    "count_of_zero": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, NO_DEFAULT, count(0)),
+    "count_left_out": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, NO_DEFAULT, on(*SEARCH, {})),
+    "count_without_total": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, NO_DEFAULT, on(*SEARCH, {"Count": {"Complete": False}})),
+    # Only the first page of the search is read.
+    "count_has_more_pages": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, NO_DEFAULT,
+                                 on(*SEARCH, {"Count": {"TotalResources": 7}}, {"Count": {"TotalResources": 9}})),
+    "later_count_page_fails": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, NO_DEFAULT,
+                                   on(*SEARCH, {"Count": {"TotalResources": 7}}, error="ThrottlingException", on_page=1)),
+    # With an index there is no count.
+    "populated": case(
+        on(*INDEXES, {"Indexes": [index("us-gov-west-1", Type="AGGREGATOR"), index("us-gov-east-1")]}, {"Indexes": [{"Arn": "a"}]}),
+        on(*VIEWS, {"Views": ["v-é", "v-1"]}, {"Views": ["v-2"]}),
+        view("v-é", Filters={"FilterString": ""}, IncludedProperties=[{"Name": "tags"}]), view("v-1"),
+        view("v-2", IncludedProperties=[]), on(*DEFAULT, {"ViewArn": "v-1"})),
+    "lists_left_out": case(on(*INDEXES, {}), on(*VIEWS, {}), NO_DEFAULT, count(3)),
+    "view_left_out": case(ON, on(*VIEWS, {"Views": ["v-1"]}), on(*VIEW, {}), on(*DEFAULT, {"ViewArn": ""})),
+    "not_in_use": case(on(*INDEXES, error="ResourceNotFoundException")),
+    "not_enabled": case(on(*INDEXES, error="AccessDeniedException", message="Resource Explorer is not enabled")),
+    # The run then succeeds even when the account could not be read.
+    "not_in_use_without_identity": case(on("sts", "get_caller_identity", error="AccessDenied"),
+                                        on(*INDEXES, error="ResourceNotFoundException")),
+    "indexes_denied": case(on(*INDEXES, error="AccessDeniedException"), on(*VIEWS, {"Views": ["v-1"]}), view("v-1"),
+                           on(*DEFAULT, {"ViewArn": "v-1"}), count(5)),
+    "views_denied": case(ON, on(*VIEWS, error="AccessDeniedException"), on(*DEFAULT, {"ViewArn": "v-1"})),
+    "view_denied": case(ON, on(*VIEWS, {"Views": ["v-1", "v-2"]}), on(*VIEW, when={"ViewArn": "v-1"}, error="AccessDeniedException"),
+                        view("v-2"), on(*DEFAULT, {"ViewArn": "v-2"})),
+    # No default view and no count are not failures.
+    "default_and_count_denied": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, on(*DEFAULT, error="AccessDeniedException"),
+                                     on(*SEARCH, error="AccessDeniedException")),
+    # Their text still takes part in the failure code.
+    "default_denied_with_a_failure": case(ON, on(*VIEWS, error="ThrottlingException"), on(*DEFAULT, error="AccessDeniedException")),
+    "second_page_fails": case(on(*INDEXES, {"Indexes": [index("us-gov-west-1")]}, error="ThrottlingException", on_page=1),
+                              on(*VIEWS, {"Views": ["v-1"]}, error="ThrottlingException", on_page=1), NO_DEFAULT, count(1)),
+    "no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken"), on(*INDEXES, error="ExpiredToken"),
+                        on(*VIEWS, error="ExpiredToken"), on(*DEFAULT, error="ExpiredToken"), on(*SEARCH, error="ExpiredToken")),
+    "no_region": case(region=""),
+}

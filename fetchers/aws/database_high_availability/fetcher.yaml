@@ -1,13 +1,13 @@
 name: aws_database_high_availability
-version: 0.2.0
+version: 0.2.1
 description: Collects RDS DB instances and Aurora DB clusters with their Multi-AZ deployment and availability-zone configuration as evidence of database high availability.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-DATABASE-HA
   name: Database High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/database_high_availability/fetcher.sh. Commands executed: aws rds describe-db-instances, aws rds describe-db-clusters'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/database_high_availability/fetcher.py. Commands executed: aws rds describe-db-instances, aws rds describe-db-clusters'

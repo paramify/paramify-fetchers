@@ -1,5 +1,5 @@
 name: aws_eks_cluster_version_support
-version: 0.1.1
+version: 0.1.2
 status: beta
 description: Reports each EKS cluster's Kubernetes version against the AWS support calendar, with its support status and the days left before standard support ends.
 category: aws
@@ -7,8 +7,8 @@ category: aws
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -56,7 +56,7 @@ evidence_set:
   reference_id: EVD-EKS-VERSION-SUPPORT
   name: EKS Cluster Version Support
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_cluster_version_support/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_cluster_version_support/fetcher.py
 
     Access: sts:GetCallerIdentity, eks:ListClusters, eks:DescribeCluster and eks:DescribeClusterVersions. Read-only; the fetcher makes no write call.
 
