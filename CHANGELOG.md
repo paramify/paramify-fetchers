@@ -392,6 +392,22 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`datadog_monitors_list` 0.4.0 no longer skips a monitor, or counts one twice, when the list changes during the
+  read.** It asked for the monitors by page number, so one deleted between two pages moved a live one onto a page
+  already read, and the run still passed. Each page now starts after the last id read. An answer that isn't in the order
+  of the ids fails the run. `notification_targets` now leaves out people named only for a re-notification or a recovery:
+  the first are in `escalation_targets`, and `message` is still kept whole.
+- **`datadog_log_indexes` 0.5.0 counts an index that has no Standard Tier retention.** One held only in the Flex Tier was
+  left out of `indexes_below_90_days` and the audit figures. It now counts as 0 days in the Standard Tier, so **a
+  validator on those figures can start to fail**. `flex_retention_days` in `indexes_summary` shows how long the logs are
+  kept in all. An index that gives no retention at all makes the figures that need it null, and with no index,
+  `min_retention_days` and `max_retention_days` are null, not 0.
+- **Datadog fetchers: a setting that Datadog leaves out is unknown, not none.** `datadog_log_pipelines` 0.5.0 gives a
+  pipeline that comes without its processors a null `processor_count`, not 0. `datadog_sensitive_data_scanner` 0.1.1
+  gives null, not an empty list, for `scans_only` and `excluded_attributes`. In `datadog_log_sources` 0.1.1, hourly counts
+  that stop short no longer add a source to the totals, and a run in which every read failed has `partial_failure: false`,
+  as in the other Datadog fetchers. `datadog_log_archives` 0.4.0 adds `custom_destinations_read`: `read`,
+  `not_permitted` or `failed`. A refused read still fails the run, and the failure now names the permission.
 - **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
