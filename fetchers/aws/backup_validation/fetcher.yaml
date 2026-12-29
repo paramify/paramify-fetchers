@@ -1,13 +1,13 @@
 name: aws_backup_validation
-version: 0.3.1
+version: 0.3.2
 description: Shows RDS and S3 backup settings, and for AWS Backup the vaults, recovery points, plan schedules, retention and coverage, unsuccessful backup jobs, restore testing plans and timed restore jobs.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
   timeout: 900          # a few calls for each bucket, vault, backup plan and selection
 
 output:
@@ -52,7 +52,7 @@ evidence_set:
   reference_id: EVD-BACKUP-VALIDATION
   name: Backup Validation
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/backup_validation/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/backup_validation/fetcher.py
 
     Access: sts:GetCallerIdentity, rds:DescribeDBInstances, s3:ListAllMyBuckets, s3:GetBucketVersioning, s3:GetReplicationConfiguration, s3:GetEncryptionConfiguration, backup:ListBackupVaults, backup:ListRecoveryPointsByBackupVault, backup:ListBackupPlans, backup:GetBackupPlan, backup:ListBackupSelections, backup:GetBackupSelection, backup:ListRestoreTestingPlans, backup:GetRestoreTestingPlan, backup:ListRestoreTestingSelections, backup:ListRestoreJobs and backup:ListBackupJobs. The AWS managed policy ReadOnlyAccess has all of the backup actions. SecurityAudit does not have backup:ListRestoreJobs, backup:ListRestoreTestingPlans, backup:GetRestoreTestingPlan and backup:ListRestoreTestingSelections; outside GovCloud, the run fails without any of the four. In GovCloud, see the rule for restore testing in Output; backup:ListRestoreJobs is required there too.
 

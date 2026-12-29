@@ -78,3 +78,7 @@ highlights:
     title: datadog_log_archives also reads custom log destinations
     fix: Give an account with a custom role logs_read_config or logs_read_data
     fetchers: [datadog_log_archives]
+  - tag: breaking
+    title: sentinelone_cloud_detection_rules fails when its data lake query fails
+    fix: Give the service user's role the Skylight Query API view permission
+    fetchers: [sentinelone_cloud_detection_rules]

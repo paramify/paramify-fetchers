@@ -45,6 +45,8 @@ The fetchers say "not active" only when Datadog says it. Datadog's list of conte
 | `all_indexes` | You did not set `audit_indexes`. All indexes count. |
 | `configured` | Only the named indexes count. A name that does not exist is in `audit_indexes_not_found`. |
 
+The retention numbers are for the Standard Tier. An index that is only in the Flex Tier counts as 0 days, so it is in `indexes_below_90_days`. `flex_retention_days` in `indexes_summary` shows how long both tiers keep its logs. If an index gives no retention, the numbers that need it are `null`.
+
 ## Log sources
 
 `datadog_log_sources` counts the logs in the indexes for each `source`.
@@ -52,7 +54,7 @@ The fetchers say "not active" only when Datadog says it. Datadog's list of conte
 - **Logs that it does not count:** logs that an exclusion filter removed, logs that go only to an archive, and logs that are only in the Flex Tier. `indexes_not_fully_counted` names an index that keeps logs for less time than the lookback period.
 - **No Log Management:** the run passes with `log_management_state: no_logs_in_window`. The message says that the evidence shows no logs.
 - **A failed count:** a query that timed out, gave a warning, repeated a source, or gave 1,000 sources (the maximum). The counts are `null` and the run fails.
-- **Two requests:** one for the totals and one for each hour. If only the hourly request fails, the totals stay, the last log and quiet numbers are `null`, and the run fails. If the hourly counts of one source are not complete, only its numbers are `null` and the run passes. The hourly counts can be more than the total, because logs arrive between the two requests.
+- **Two requests:** one for the totals and one for each hour. If only the hourly request fails, the totals stay, the last log and quiet numbers are `null`, and the run fails. Then a source that only the hourly counts show is not added. If the hourly counts of one source are not complete, only its numbers are `null` and the run passes. The hourly counts can be more than the total, because logs arrive between the two requests.
 - **`able_to_collect_logs`** means that Datadog's catalog says the integration can collect logs. It does not show that log collection is on.
 
 ## Organization settings
@@ -121,8 +123,8 @@ The fetchers say "not active" only when Datadog says it. Datadog's list of conte
 
 - If a later page fails, the status is `partial_failure` and the run fails. The records that the fetcher read stay in `data`. The summary numbers that depend on them are `null`.
 - An answer without its list is a failure. Only an empty list means "none found".
-- `datadog_log_archives` reads the archives and the custom destinations. If the second read fails, only the numbers for the destinations are `null`, and the run fails.
-- `datadog_monitors_list` also reads downtimes, notification rules and policies. If one of these fails, the numbers that depend on it are `null`, and the run fails. A `403` for the downtimes is the exception: the run passes, and `metadata.not_readable` names the permission. If the downtimes or the notification rules have more than one page, the fetcher reads them again until two reads agree, up to three times.
+- `datadog_log_archives` reads the archives and the custom destinations. If the second read fails, only the numbers for the destinations are `null`, and the run fails. `custom_destinations_read` shows if the account did not have permission.
+- `datadog_monitors_list` reads the monitors in the order of their ids. If a page is not in that order, the run fails. It also reads downtimes, notification rules and policies. If one of these fails, the numbers that depend on it are `null`, and the run fails. A `403` for the downtimes is the exception: the run passes, and `metadata.not_readable` names the permission. If the downtimes or the notification rules have more than one page, the fetcher reads them again until two reads agree, up to three times.
 - In `datadog_org_security_settings`, `datadog_users_roles`, `datadog_api_app_keys` and `datadog_audit_trail`, a read that Datadog refuses fails the run. After a `403`, the message starts with the permissions that the refused reads need, and `metadata.api_failures` has the permission of each one. Only `read_org_management` leaves out reads. A value that Datadog leaves out of its answer is unknown (`null`), not 0.
 - The two host fetchers compare the number of hosts with the total from Datadog. If hosts are missing, the run fails.
 - After a `429` (too many requests), a fetcher waits and tries again, up to three times. It waits for the time that Datadog gives, but not more than 60 seconds.

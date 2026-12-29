@@ -1,5 +1,5 @@
 name: datadog_log_indexes
-version: 0.4.0
+version: 0.5.0
 description: Shows how long each Datadog log index keeps logs, which logs it takes, and which logs its exclusion filters drop before they are indexed.
 category: datadog
 
@@ -72,17 +72,17 @@ evidence_set:
 
     How long are logs kept?
     - total_indexes — Number of log indexes
-    - min_retention_days — Days of Standard Tier retention of the index that keeps logs for the shortest time; 0 when no index gives a retention
-    - max_retention_days — Days of Standard Tier retention of the index that keeps logs for the longest time; 0 when no index gives a retention
-    - indexes_below_90_days — Number of indexes whose Standard Tier retention is under 90 days
-    - indexes_summary — List of the indexes with name, retention in days, filter, whether each counts as an audit index, and daily_limit_gb, which is the daily limit divided by one billion; Datadog's limit is a number of log events, not gigabytes, and dailyLimit under data holds it as sent
+    - min_retention_days — Days of Standard Tier retention of the index that keeps logs for the shortest time; 0 if an index is held only in the Flex Tier; null if there is no index, or one gives no retention
+    - max_retention_days — Days of Standard Tier retention of the index that keeps logs for the longest time; null if there is no index, or one gives no retention
+    - indexes_below_90_days — Number of indexes whose Standard Tier retention is under 90 days, counting an index held only in the Flex Tier as 0 days, however long that tier keeps its logs; null if an index gives no retention
+    - indexes_summary — List of the indexes with name, Standard Tier retention in days, flex_retention_days (days in both tiers together), filter, whether each counts as an audit index, and daily_limit_gb, which is the daily limit divided by one billion; Datadog's limit is a number of log events, not gigabytes, and dailyLimit under data holds it as sent
 
     How long are audit logs kept?
     - audit_index_selection — Whether the audit figures cover the named indexes or all: configured (the audit_indexes setting names them) or all_indexes (the setting is empty, because Datadog doesn't mark which index holds audit logs)
     - audit_indexes — List of the indexes the audit figures cover
     - audit_indexes_not_found — List of the names in the audit_indexes setting that match no index
-    - min_retention_days_audit_indexes — Days of Standard Tier retention of the audit index that keeps logs for the shortest time; null if none gives a retention
-    - audit_indexes_below_90_days — Number of audit indexes whose Standard Tier retention is under 90 days; null if none gives a retention
+    - min_retention_days_audit_indexes — Days of Standard Tier retention of the audit index that keeps logs for the shortest time; 0 if one is held only in the Flex Tier; null if there is no audit index, or one gives no retention
+    - audit_indexes_below_90_days — Number of audit indexes whose Standard Tier retention is under 90 days, counting one held only in the Flex Tier as 0 days; null if there is no audit index, or one gives no retention
 
     Which logs are dropped before they are indexed?
     - total_exclusion_filters — Number of exclusion filters on all indexes; null if an index came back without its filters

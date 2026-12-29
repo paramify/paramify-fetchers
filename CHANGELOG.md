@@ -12,6 +12,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Breaking
 
+- **`sentinelone_cloud_detection_rules` 0.2.0 moves to SentinelOne's Long Running Query API, and fails when that query
+  fails.** SentinelOne retires `/sdl/api/powerQuery`, which counted the events from each data source, on February 15, 2027.
+  The fetcher now uses `/sdl/v2/api/queries` with the same token. **Before you upgrade, check that the role of the service
+  user has the Skylight Query API view permission:** a failed query now fails the run as partial, where the run used to
+  pass. The rules are kept, and `data_sources` has the error message. The rows in `data_sources` keep their format. The
+  token must read each account you want counted, because the query covers every account it can read.
+
 - **`datadog_log_archives` 0.3.0 reads the custom log destinations too, and fails without permission to.** The new read
   needs `logs_read_config` or `logs_read_data`. The Datadog Read Only role has both, so an account with that role needs
   no change. **Before you upgrade, check an account with a custom role:** with neither permission, the run fails as
@@ -23,6 +30,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`wiz_vulnerability_findings` 0.5.0 can read only the findings on tagged assets.** New `finding_tag_inclusions` and
+  `finding_tag_exclusions` settings take `tag:<name>=<value>` patterns. Wiz applies the filter, so only matching
+  findings are downloaded. A pattern needs a value, takes no `*` or `?`, and must match the tag's case in Wiz. The run
+  shows the counts, and fails on a malformed pattern, an inclusion that no finding matches (unless `allow_empty` is
+  true), and a finding whose asset tags match no inclusion. `wiz_inventory`'s
+  `resource_inclusions` and `resource_exclusions` don't apply here, so a list set for all of Wiz changes nothing. With
+  neither new setting, every finding is read, as before. Also fixes `project_id`, which failed every run because it used a field that isn't in the Wiz schema.
 - **`rippling_vs_knowbe4_training` and `rippling_vs_okta_users` 0.1.0: two comparators on the Rippling roster.** The first
   compares active Rippling employees with KnowBe4 users and enrollments (`EVD-RIPPLING-VS-KNOWBE4-TRAINING`): who passed,
   who is overdue or within the grace period, who has no account, and which KnowBe4 accounts have no active employee. The
@@ -360,6 +374,13 @@ schemas and the `paramify` CLI — not the internal code.
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
   `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
   fails the run without them.
+- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher except
+  `aws_backup_recovery_high_availability`, and each one gets a patch version. The file name, every key and value, the
+  exit code and the failure code are unchanged. CI compares each fetcher with recordings of its bash version. Three
+  things differ. The error text in a failure reason is now boto3's. A target's region now wins over an `AWS_REGION` set
+  on the runner, which the AWS CLI let override it. The default install (`all`) now includes boto3, so the AWS fetchers
+  no longer need the AWS CLI or `jq`. A clone installed without extras needs `pip install -e '.[aws]'`.
+  The install also brings what boto3 needs to use a profile signed in with `aws login`.
 - **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
   stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
@@ -428,6 +449,27 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`datadog_monitors_list` 0.4.0 no longer skips a monitor, or counts one twice, when the list changes during the
+  read.** It asked for the monitors by page number, so one deleted between two pages moved a live one onto a page
+  already read, and the run still passed. Each page now starts after the last id read. An answer that isn't in the order
+  of the ids fails the run. It waits up to 120 seconds for an answer, not 30, because one answer can hold every monitor.
+  `notification_targets` now leaves out people named only for a re-notification or a recovery: the first are in
+  `escalation_targets`, and `message` is still kept whole.
+- **`datadog_log_indexes` 0.5.0 counts an index that has no Standard Tier retention.** One held only in the Flex Tier
+  was left out of `indexes_below_90_days` and the audit figures. It now counts as 0 days in the Standard Tier, so **a
+  validator on those figures can start to fail**. `flex_retention_days` in `indexes_summary` shows how long the logs are
+  kept in all. An index that gives no retention at all makes the figures that need it null, and with no index,
+  `min_retention_days` and `max_retention_days` are null, not 0.
+- **Datadog fetchers: a list that Datadog leaves out no longer reads as an empty one.** `datadog_log_pipelines` 0.5.0
+  gives a pipeline that comes without its processors a null `processor_count`, not 0. `datadog_sensitive_data_scanner`
+  0.1.1 gives null for a rule's `scans_only` or `excluded_attributes` when Datadog didn't send it. Datadog defines a
+  missing setting there as the same as an empty one, so what the rule scans is not in doubt. `datadog_log_pipelines`,
+  `datadog_log_indexes` and `datadog_log_archives` also no longer lose every record when one comes with a null filter,
+  processor list or attributes.
+- **`datadog_log_sources` 0.1.1 and `datadog_log_archives` 0.4.0 say more exactly what wasn't read.** In the first,
+  hourly counts that stop short no longer add a source to the totals, and a run in which every read failed has
+  `partial_failure: false`, as in the other Datadog fetchers. The second adds `custom_destinations_read`: `read`,
+  `not_permitted` or `failed`. A refused read still fails the run, and the failure now names the permission.
 - **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and

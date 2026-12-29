@@ -1,5 +1,5 @@
 name: datadog_log_pipelines
-version: 0.4.0
+version: 0.5.0
 description: Shows each Datadog log pipeline, whether it is on, what its processors do, and which of them remove or overwrite values in a log.
 category: datadog
 
@@ -64,8 +64,8 @@ evidence_set:
     - disabled_pipelines — Number of pipelines that are off
     - enabled_state_unknown_pipelines — Number of pipelines that don't say whether they are on; they are counted as neither on nor off
     - read_only_pipelines — Number of pipelines that can't be edited, such as the ones an integration installs
-    - disabled_pipelines_with_zero_processors — Number of pipelines that are off and have no processors
-    - pipelines_summary — List of the pipelines with their name, whether they are on, the number of processors directly in them and their filter
+    - disabled_pipelines_with_zero_processors — Number of pipelines that are off and have no processors; null if one that is off came without its processors
+    - pipelines_summary — List of the pipelines with their name, whether they are on, the number of processors directly in them (null if the pipeline came without them) and their filter
 
     What do the pipelines do to a log?
     - total_processors — Number of processors in all pipelines, counting the ones in nested pipelines and each nested pipeline itself; null if a pipeline or nested pipeline came without its processors

@@ -313,6 +313,17 @@ def test_a_source_in_only_the_hourly_answer_is_counted_from_it(run_datadog):
     assert summary["expected_sources_missing"] == []
 
 
+@pytest.mark.parametrize("hourly", [
+    page([bucket("nginx", {1: 9}), bucket("okta", {0: 2}), None]),
+    by_cursor({None: page([bucket("nginx", {1: 9}), bucket("okta", {0: 2})], page={"after": "c1"}), "c1": (500, {})}),
+], ids=["an-odd-source", "a-later-page-fails"])
+def test_an_hourly_read_that_stops_short_adds_nothing_to_the_totals(hourly, run_datadog):
+    code, evidence, _, _ = run_datadog("log_sources", routes(logs=page([bucket("nginx", {1: 9})]), hourly=hourly))
+    assert (code, evidence["status"], evidence["metadata"]["partial_failure"]) == (1, "partial_failure", True)
+    assert (evidence["summary"]["total_log_events"], evidence["summary"]["total_sources"]) == (9, 1)
+    assert [(s["source"], s["hours_with_logs"]) for s in evidence["data"]["log_sources"]] == [("nginx", 1)]
+
+
 @pytest.mark.parametrize("cloudtrail", [[], [{"by": {"source": "cloudtrail"}, "computes": {"c1": []}}]],
                          ids=["left-out", "no-hours"])
 def test_a_source_in_only_the_totals_has_no_last_log(cloudtrail, run_datadog):
@@ -385,6 +396,7 @@ def test_every_read_refused_is_an_error_with_its_code(run_datadog):
     code, evidence, status, _ = run_datadog(
         "log_sources", routes(logs=refused, integrations=refused, indexes=refused))
     assert (code, evidence["status"], status["code"]) == (1, "error", "not_authorized")
+    assert evidence["metadata"]["partial_failure"] is False  # nothing was read, so nothing is partial
     assert len(evidence["metadata"]["api_failures"]) == 3
 
 

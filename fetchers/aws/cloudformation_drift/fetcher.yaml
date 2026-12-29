@@ -1,13 +1,13 @@
 name: aws_cloudformation_drift
-version: 0.2.1
+version: 0.2.2
 description: Lists CloudFormation stacks with their drift status, last drift-check timestamp, and termination-protection setting for change-management evidence.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CLOUDFORMATION-DRIFT
   name: AWS CloudFormation Drift
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/cloudformation_drift/fetcher.sh. Commands executed: aws cloudformation describe-stacks.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/cloudformation_drift/fetcher.py. Commands executed: aws cloudformation describe-stacks.'
