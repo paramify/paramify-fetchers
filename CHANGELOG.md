@@ -12,6 +12,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Breaking
 
+- **`sentinelone_cloud_detection_rules` 0.2.0 moves to SentinelOne's Long Running Query API, and fails when that query
+  fails.** SentinelOne retires `/sdl/api/powerQuery`, which counted the events from each data source, on February 15, 2027.
+  The fetcher now uses `/sdl/v2/api/queries` with the same token. **Before you upgrade, check that the role of the service
+  user has the Skylight Query API view permission:** a failed query now fails the run as partial, where the run used to
+  pass. The rules are kept, and `data_sources` has the error message. The rows in `data_sources` keep their format. The
+  token must read each account you want counted, because the query covers every account it can read.
+
 - **`datadog_log_archives` 0.3.0 reads the custom log destinations too, and fails without permission to.** The new read
   needs `logs_read_config` or `logs_read_data`. The Datadog Read Only role has both, so an account with that role needs
   no change. **Before you upgrade, check an account with a custom role:** with neither permission, the run fails as
