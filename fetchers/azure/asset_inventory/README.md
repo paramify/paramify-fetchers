@@ -27,7 +27,7 @@ to its Inventory item.
 
 - **Azure:** an identity with Reader on the subscription. The fetcher uses
   `DefaultAzureCredential`, as every Azure fetcher does (see the
-  [Azure README](../README.md#credential-setup)). It needs no secret.
+  [Azure README](../README.md#create-access)). It needs no secret.
 - **Paramify:** an API key that can view and write evidence, and an inventory
   pipeline that you build and attach to `EVD-AZURE-ASSET-INVENTORY` before the
   first upload (below).

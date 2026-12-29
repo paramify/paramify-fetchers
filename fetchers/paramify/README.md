@@ -1,184 +1,202 @@
-# Paramify FedRAMP VER Report Fetchers
+# Paramify
 
-Unlike most categories (which pull evidence *from* a third-party system into
-Paramify), these fetchers read *from* Paramify's own REST API and generate the
-FedRAMP Consolidated Rules 2026 vulnerability-reporting artifacts:
+These fetchers read your own Paramify workspace. Three of them make the FedRAMP vulnerability reports from your issues. One checks the results of your validators. One lists the sign-ins and the changes to authentication settings. One checks what your Trust Center shares. They only read.
 
-| Fetcher | Report | Evidence set |
-|---|---|---|
-| `paramify_accepted_vulnerabilities`      | VER-RPT-AVI | `EVD-PARAMIFY-VER-RPT-AVI` |
-| `paramify_vulnerability_detail_report`   | VER-RPT-VDT | `EVD-PARAMIFY-VER-RPT-VDT` |
-| `paramify_historical_ver_activity`       | VER-TFR-MRH | `EVD-PARAMIFY-VER-TFR-MRH` |
+New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to Paramify.
 
-AVI and VDT are exact partition complements: every project issue is reported in
-exactly one of them (accepted vs. not-accepted). MRH is a point-in-time snapshot
-carrying both partitions in one document. All three share a single definition of
-"accepted" and one issue-fetch/mapping implementation in
-[`_shared/ver_common.py`](_shared/ver_common.py), so the reports cannot drift
-apart.
+**On this page:** [What you get](#what-you-get) · [Before you start](#before-you-start) · [Create access](#create-access) · [Test the key](#test-the-key) · [Add it and run it](#add-it-and-run-it) · [Settings and limits](#settings-and-limits) · [Change the key](#change-the-key)
 
-## Credentials
+## What you get
 
-A Paramify REST API Bearer token with **read** scope on the target project's
-issues and deviations. It is the only `secret` these fetchers declare; everything
-else is a `target` field or non-secret `config`.
-
-| Env var | Declared as | Required | Purpose |
+| Question | Fetcher | Evidence set | KSI |
 |---|---|---|---|
-| `PARAMIFY_API_TOKEN` | secret `api_token` | yes | Bearer token (falls back to `PARAMIFY_UPLOAD_API_TOKEN` when run standalone). |
-| `PARAMIFY_PROJECT_ID` | **target** `project_id` | yes | Project UUID to scope the report. One target per program. |
-| `PARAMIFY_PROGRAM_NAME` | **target** `program_name` | no | Readable program name; used for the evidence filename and artifact title. Falls back to the UUID. |
-| `PARAMIFY_REPORT_FROM` | fetcher config `report_from` | yes | ISO start of the report period. |
-| `PARAMIFY_REPORT_TO` | fetcher config `report_to` | no | ISO end; defaults to run time. |
-| `PARAMIFY_CERT_PACKAGE_URI` | **category** config `cert_package_uri` | yes | Certification Package Overview URI written into every report. |
-| `PARAMIFY_API_BASE_URL` | **category** config `api_base_url` | no | Defaults to `https://app.paramify.com/api/v0`. Point at stage for testing. |
-| `PARAMIFY_HTTP_TIMEOUT` | **category** config `http_timeout` | no | Per-request timeout (seconds). Default 300 — the unfiltered `/issues` call is large. |
+| Which vulnerabilities did we accept, and why? (FedRAMP report VER-RPT-AVI) | `paramify_accepted_vulnerabilities` | `EVD-PARAMIFY-VER-RPT-AVI` | SVC-EIS |
+| What are the details of all other vulnerabilities, and which are overdue? (VER-RPT-VDT) | `paramify_vulnerability_detail_report` | `EVD-PARAMIFY-VER-RPT-VDT` | SVC-EIS |
+| What is the state of all vulnerabilities today? (VER-TFR-MRH) | `paramify_historical_ver_activity` | `EVD-PARAMIFY-VER-TFR-MRH` | SVC-EIS |
+| Does a validator with a chosen tag fail? | `paramify_validator_results` | `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS` | PIY-RIS |
+| Who signed in to Paramify, and who changed its authentication settings? | `paramify_authentication_activity` | `EVD-PARAMIFY-AUTHENTICATION-ACTIVITY` | MLA-LET |
+| Are the documents that we must share published to our Trust Center? | `paramify_trust_center_deliverables` | `EVD-PARAMIFY-TRUST-CENTER-DELIVERABLES` | None |
 
-Three layers, by what the value actually varies with:
+The three reports are for FedRAMP's [Consolidated Rules for 2026](https://github.com/FedRAMP/rules/blob/main/fedramp-consolidated-rules.json). You get one report for each program. An issue is in the accepted report or in the detail report, but never in both.
 
-- **target** — differs per program, so it's per fanout iteration.
-- **category config** (`fetchers/_categories/paramify.yaml`, set under
-  `platforms.paramify.config`) — one value for the whole workspace, shared by all
-  three fetchers. The package URI belongs here: one workspace publishes one, and
-  copying it onto every target would mean editing N×3 places to change it.
-- **fetcher config** — the report period, which is a property of the report.
+For every fetcher and setting, see the [full list](REFERENCE.md).
 
-Nothing non-secret is declared under `secrets[]`, deliberately: every declared
-secret is **mandatory** (the runner raises when a manifest omits one), while
-config is optional and defaultable.
+## Before you start
 
-## Running across several programs
+- **A Paramify account that can create API keys**, or a person who can create a key for you.
+- **For the three reports:** issues in your Paramify program, and the public address (URL) of your FedRAMP Certification Package Overview. The reports contain this address.
+- **For the validator results:** a [custom tag](../../docs/validators_guide.md) on the validators that you want to check, for example `Security`.
+- **For the Trust Center:** a list of the documents that each program must share. They must come from Document Robot.
+- **Network access** from the computer that runs the fetchers to `app.paramify.com`, or to your own Paramify address, on port 443.
 
-All three fetchers fan out: one invocation per program, one evidence file per
-program, all files landing in that report's single evidence set. Fill the targets
-in from the workspace rather than by hand:
+## Create access
+
+> **For the Paramify administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need an API key with "View" permissions only. The fetchers do not change anything in Paramify.
+
+### 1. Create the key
+
+1. In Paramify, select the gear icon, then **API Keys**, then **+ API Key**.
+2. Name it `paramify-evidence-read`, and set an expiration time.
+3. Select the permissions for the fetchers that you use:
+
+   | To use | Permissions |
+   |---|---|
+   | The three vulnerability reports | View Issues, View Programs |
+   | `paramify_validator_results` | View Evidences, View Validators, View Custom Tags |
+   | `paramify_authentication_activity` | View Audit Logs |
+   | `paramify_trust_center_deliverables` | View Programs, View Trust Center |
+4. Select **Create**, and copy the key. Paramify does not show it again.
+
+Use a different key from the one that uploads evidence. That key can write.
+
+Paramify docs: [Create a Paramify API Key](https://support.paramify.com/hc/en-us/articles/43292803890451-Create-a-Paramify-API-Key)
+
+### 2. Send back the key
+
+Share it through your password manager, not by email or chat.
+
+## Test the key
+
+Do this on the computer that runs the fetchers. First, run this command by itself:
 
 ```bash
-paramify programs list            # readable name + project UUID
-paramify programs target          # pick programs, get targets on all three fetchers
+read -rs PARAMIFY_TEST_KEY
 ```
 
-It asks for the Certification Package Overview URI and the report period start,
-storing both as category config — no per-program bookkeeping. A later run shows
-both again with the stored values as the defaults, so adding a program is enter,
-enter, and moving the report window forward is typing a new date over the old one.
+It waits. Paste the key and press `enter`. The key does not show on the screen. Then run this command:
 
-`report_from` is declared per-fetcher (it's a property of the report, not the
-platform) but set once at the platform level: the runner merges *platform
-defaults ← platform values ← per-fetcher values*, so a manifest can set any
-declared field once under `platforms.paramify.config`. Override it for a single
-report by putting `report_from` in that fetcher entry's own `config`.
-
-Each program's file is named for its program (`..._Alpha_Cloud_Services_aaaaaaaa.json`,
-UUID prefix appended because program names are not guaranteed unique), and the
-uploader titles the artifact the same way.
-
-## Timestamps
-
-Every instant in a generated report uses one format — UTC, second precision,
-literal `Z`:
-
-```
-2026-07-30T09:00:00Z
+```bash
+for p in projects custom-tags validators evidence; do
+  curl -sS -o /dev/null -w "$p %{http_code}\n" -H "Authorization: Bearer $PARAMIFY_TEST_KEY" \
+    "https://app.paramify.com/api/v0/$p"
+done
 ```
 
-That holds regardless of source. Values the fetcher generates (`generatedAt`,
-a defaulted `reportPeriod.to`) are produced in it; values from the Paramify API
-(`detectedAt`, `evaluationCompletedAt`, the `dueDate` quoted in an overdue
-explanation) are **normalized on the way in**, since the API returns
-milliseconds; and a `report_from` / `report_to` supplied as a bare date is
-expanded. A non-UTC offset is converted rather than preserved, so
-`2026-02-01T09:00:00+02:00` is emitted as `2026-02-01T07:00:00Z`.
+For the three reports, you need `projects`. For the validator results, you need the other three. For the Trust Center, you need `projects`. This test does not check View Issues or View Trust Center, because they need a program. It also does not check View Audit Logs.
 
-A date-only `report_to` is reported as that day's **last second**
-(`2026-06-30` → `2026-06-30T23:59:59Z`), because a date-only end means "through
-the end of that day" to the coverage filter — reporting its midnight would
-understate the period by a day.
+| Result | Cause and fix |
+|---|---|
+| `200` | The key works. |
+| `401` | The key is wrong, it expired, or it is for a different Paramify address. |
+| `403` | The key does not have the permission. [Compare the permissions](#1-create-the-key). |
 
-A value the parser can't read is passed through unchanged rather than dropped or
-blanked; schema verification is the right place for a malformed source value to
-surface. `tests/test_ver_timestamps.py` pins all of this.
+## Add it and run it
 
-## Notes
+**In the TUI**
 
-- **Coverage:** the fetchers keep every OPEN issue regardless of when its status
-  last changed, plus anything whose status changed inside the report window.
-  This avoids silently dropping open issues with a missing/epoch `statusDate`.
-- **Epoch sentinel:** issues with a missing or pre-2000 (`1970-…`)
-  `evaluationDate` are treated as never-evaluated — they are not time-accepted
-  (the VER-TFR-MAV 192-day clock never started) and are surfaced in a
-  VER-TFR-EVU warning to stderr.
-- **`_summary`:** each report carries a top-level `_summary` object (count
-  breakdowns computed from the report's own arrays). It is a vendor extension —
-  the FedRAMP report arrays remain the source of truth.
-- **`_summary.collection`:** records the collection outcome and the API-failure
-  ledger *inside* the payload. `/issues` is the only call these fetchers make, so
-  a failure leaves the report arrays empty; without this block an empty **failed**
-  report would look identical to a genuinely clean one to anything reading the
-  payload alone (the uploader's `skip_failed` defaults to false, so failed
-  evidence is uploaded unless configured otherwise). A failed collection still
-  exits non-zero.
-- **Milestones** are read from the `milestones` array embedded in the `/issues`
-  response; there are no per-issue milestone calls.
+1. Open `paramify tui` and open your manifest.
+2. Press `/`, type `paramify_`, press `enter`, and select a fetcher. Press `a` to add it. Do this again for each one.
+3. For `paramify_validator_results`, press `tab` until the manifest list is active, select the fetcher, and press `e`. Enter the tag in `validator_tag`, and press `ctrl+s`. For `paramify_trust_center_deliverables`, do the same with `expected_deliverables`, for example `cpo,ocr,vdr`.
+4. Press `E`, then `enter`, to add the variable name to `.env`. Close the TUI and [enter the value](../../docs/getting_started.md#5-enter-the-credentials):
 
-## Tagged validator results
+   ```text
+   PARAMIFY_API_TOKEN=your-key
+   ```
+5. For the three reports and the Trust Center, choose the programs. Run this command and answer the questions:
 
-`paramify_validator_results` (evidence set `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`)
-is not a VER report. For every validator carrying the custom tag named in
-`validator_tag` (`PARAMIFY_VALIDATOR_TAG`), it records the result on each
-evidence set's latest upload, so one validator on this set can fail when any
-tagged validator fails and ignore the untagged ones.
+   ```bash
+   paramify programs target -f fedramp     # the name of your manifest
+   ```
 
-- **The latest upload** is the newest artifact of each file name that is the
-  set's newest artifact, is in that artifact's batch, or is still within the
-  set's collection frequency. Every target of a fanned-out run shares one
-  batch, and each channel uploads its own files, so reading only the newest
-  artifact would drop them. A file no longer uploaded drops out once it is
-  stale. A pair's result is the worst across those artifacts.
-- **URL artifacts** count only for a validator listed on them, so a link added
-  later can't hide a regex result.
-- **Workspace-wide, not per program:** it takes no targets and doesn't use
-  `cert_package_uri` or the report period.
-- **Unset tag:** the run writes evidence saying the tag isn't configured, with
-  every count null, and exits non-zero. A tag no workspace tag matches does the
-  same.
-- **Its own set is skipped,** so its validator never reads its own last result.
-  The skip matches the reference ID `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS`; a workspace
-  that holds this set under another reference ID would read its own last result, and one
-  FAIL would stay FAIL on every later run.
-- **A validator deleted mid-run fails the run closed, on purpose:** the 404 is recorded
-  as a failed read, so `failing_results` is null and the run exits non-zero.
-- **A stale PASS counts as passing.** `stale_results` counts those pairs; no validator
-  reads it.
-- **Results lag by one run:** Paramify evaluates an artifact after upload.
-- **Paging:** none of the five endpoints it reads pages in the 0.19.0 spec. A
-  response that reports more pages is walked with `page` and `pageSize`, as the
-  uploader walks `/evidence`; a cursor-style marker fails the run rather than
-  reporting part of the workspace.
+   It asks for the programs, the address of the Certification Package Overview, and the first day of the report period.
+6. Open the TUI again. Press `2`, then `ctrl+r` to run.
 
-## Sign-ins and authentication changes
+**With commands**
 
-`paramify_authentication_activity` (evidence set `EVD-PARAMIFY-AUTHENTICATION-ACTIVITY`) reads `GET /audit-logs`
-for the last `lookback_days` (`PARAMIFY_AUTH_LOOKBACK_DAYS`, 30 by default). It takes no targets.
+The three reports:
 
-- **Activity, not settings.** The API has no endpoint for the settings themselves, so the evidence can't show the
-  current session timeout, allowed sign-in methods or IP restrictions.
-- **Changes under `WORKSPACE`** can be authentication changes or other workspace changes, such as creating an
-  API key, and the log doesn't say which. They are listed and counted apart from the four authentication areas.
-- **Old and new values** are kept only for `AUTHENTICATION_SETTINGS`. Okta, SAML, SCIM and workspace settings can hold
-  credentials, so only the number of values is recorded.
-- **No sign-in in the window** makes `unattributed_entries` null, so the validator fails rather than passing on an
-  empty log. Raise `lookback_days` for a workspace people rarely open.
+```bash
+paramify manifest new fedramp     # skip this if you have the manifest
+paramify manifest add paramify_accepted_vulnerabilities -f fedramp
+paramify manifest set-secret paramify_accepted_vulnerabilities api_token PARAMIFY_API_TOKEN -f fedramp
+paramify manifest add paramify_vulnerability_detail_report -f fedramp
+paramify manifest set-secret paramify_vulnerability_detail_report api_token PARAMIFY_API_TOKEN -f fedramp
+paramify manifest add paramify_historical_ver_activity -f fedramp
+paramify manifest set-secret paramify_historical_ver_activity api_token PARAMIFY_API_TOKEN -f fedramp
+paramify env -m manifests/fedramp.yaml --write     # then enter the value in .env
+paramify programs target -f fedramp                # choose the programs
+paramify run manifests/fedramp.yaml
+```
 
-## Trust Center deliverables
+The validator results:
 
-`paramify_trust_center_deliverables` (evidence set `EVD-PARAMIFY-TRUST-CENTER-DELIVERABLES`) runs once per program and
-asks for each Document Robot deliverable with `GET /trust-center/deliverables/{programId}/{deliverableType}`.
+```bash
+paramify manifest add paramify_validator_results -f fedramp
+paramify manifest set-secret paramify_validator_results api_token PARAMIFY_API_TOKEN -f fedramp
+paramify manifest set-config paramify_validator_results validator_tag=Security -f fedramp
+```
 
-- **`expected_deliverables`** (`PARAMIFY_EXPECTED_DELIVERABLES`, required) names the types the validator requires, such
-  as `cpo,ocr,vdr`. The other types are still checked and recorded.
-- **Files are hashed, not kept.** Each run downloads every published deliverable.
-- **Not covered:** files and links added by hand, whether a deliverable is public or restricted, access requests, and
-  publish dates. The API doesn't return them.
-- **The program is read first.** An unknown program would also answer 404 to every deliverable, which would read as
-  nothing published.
+The sign-ins and authentication changes:
+
+```bash
+paramify manifest add paramify_authentication_activity -f fedramp
+paramify manifest set-secret paramify_authentication_activity api_token PARAMIFY_API_TOKEN -f fedramp
+```
+
+The Trust Center:
+
+```bash
+paramify manifest add paramify_trust_center_deliverables -f fedramp
+paramify manifest set-secret paramify_trust_center_deliverables api_token PARAMIFY_API_TOKEN -f fedramp
+paramify manifest set-config paramify_trust_center_deliverables expected_deliverables=cpo,ocr,vdr -f fedramp
+paramify programs target -f fedramp                # choose the programs
+```
+
+To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
+
+## Settings and limits
+
+### Another Paramify address
+
+If you do not use `app.paramify.com`, set the address for the fetchers:
+
+```bash
+paramify manifest set-platform-config paramify api_base_url=https://your-company.paramify.com/api/v0 -f fedramp
+```
+
+The fetchers do not use `PARAMIFY_API_BASE_URL` from `.env`. The other `paramify` commands do, so set both.
+
+### The vulnerability reports
+
+- **Which issues are in a report:** all open issues, and issues whose status changed in the report period.
+- **What "accepted" means:** the issue has an accepted deviation (operational requirement, vendor dependency or risk adjustment), or it is open for 192 days or more after its evaluation.
+- **An issue without an evaluation date** never becomes accepted by age. The log gives a warning with the number of these issues.
+- **The report period** starts at `report_from`. It ends at the time of the run, unless you set `report_to`. To change the first day, run `paramify programs target` again.
+- **An empty report is good only if the run passed.** After a failed read, the lists are also empty. Look at `_summary.collection` in the file.
+
+For the exact rules, see [the details](DETAILS.md).
+
+### The validator results
+
+- The results come from the last upload. Paramify evaluates evidence after the upload, so this evidence is one run late.
+- The run fails if `validator_tag` is empty, or if no tag in the workspace has that name.
+- An old PASS still counts as a PASS. The evidence shows the number of old results in `stale_results`.
+
+### The sign-ins and authentication changes
+
+- **It shows activity, not the settings.** Paramify's API does not return the current session timeout, sign-in methods or IP restrictions.
+- **Failed sign-ins** and the sign-in method are not in the log.
+- **The period** is the last 30 days. To change it, set `lookback_days`. If nobody signed in during the period, the validator fails.
+
+### The Trust Center
+
+- **`expected_deliverables`** is the list of documents that the validator requires. The choices are `oscal`, `cpo`, `ocr`, `avi`, `ver`, `vdr`, `ksi-automation-coverage-report`, `sdr` and `mini-sdr`. The fetcher also records the documents that are not on your list.
+- **Only documents from Document Robot count.** The API does not return files and links that you add by hand.
+- **It does not show** if a document is public, who has access, or when someone published it.
+
+For more about both, see [the details](DETAILS.md).
+
+### When a run fails
+
+| Message | Cause and fix |
+|---|---|
+| `401 Client Error: Unauthorized` or `the Paramify API key was rejected` | The key is wrong, it expired, or it is for a [different address](#another-paramify-address). |
+| `Paramify rejected the token (HTTP 401)` from `paramify programs` | The same causes. |
+| `supports_targets but no targets[] in manifest` | Run `paramify programs target` to choose the programs. |
+
+## Change the key
+
+1. [Create a second key](#1-create-the-key). Do not delete the old one yet.
+2. Change `PARAMIFY_API_TOKEN` in `.env` or in your secret manager.
+3. [Test the new key](#test-the-key).
+4. In **API Keys**, open the menu of the old key and select **Delete**.

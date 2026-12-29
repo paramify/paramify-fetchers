@@ -23,7 +23,7 @@ Qualys host list ──qualys_host_inventory──▶ qualys_host_inventory.json
 ## Before you start
 
 - **Qualys:** the same read-only API user as the other Qualys fetchers. See
-  [the API user](../README.md#the-api-user). Give it the All asset group. A
+  [the API user](../README.md#create-access). Give it the All asset group. A
   Reader sees only the hosts in its asset groups, and the inventory holds only
   those hosts.
 - **Settings:** `api_url` (`QUALYS_API_URL`), `username` (`QUALYS_USERNAME`)

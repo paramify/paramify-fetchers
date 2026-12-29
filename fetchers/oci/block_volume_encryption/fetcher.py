@@ -2,7 +2,7 @@
 """OCI block and boot volumes with the key encrypting each, its attachments' in-transit encryption, and its backups' keys."""
 # Ported from Prowler's OCI blockstorage checks (Apache-2.0,
 # prowler/providers/oraclecloud/services/blockstorage, commit 5fe1a67); the departures are
-# listed in fetchers/oci/README.md.
+# listed in fetchers/oci/DETAILS.md.
 
 import logging
 import os

@@ -32,6 +32,16 @@ schemas and the `paramify` CLI — not the internal code.
   Its validator `paramify_trust_center_expected_deliverables_published` requires every type named in
   `expected_deliverables` to be published. `paramify programs target` now adds its targets too, and
   `collection_succeeded` covers both evidence sets.
+- **Links to each platform's page.** `paramify describe` gives the web address of the page that says which access a
+  platform needs and how to test it. `paramify doctor` gives it for each platform with a missing secret, a manifest
+  error or a failed `--probe`. `paramify env` puts it above the platform's variables. With `--json`, it is
+  `setup_page` in `describe` and `env`, and `setup_help` in `doctor`.
+- **`paramify env` shows the whole note for each variable.** It cut notes at 100 characters, often before the part that
+  says where to create the credential.
+- **Corrected help text for seven platforms.** Rippling, Sophos and CrowdStrike notes name the current menu or scope.
+  Tenable notes and its `403` message name the role that exporting a scan needs, not only Can View. Alertmanager's says
+  that the fetcher cannot use basic authentication. Azure DevOps audit streams now has a short first sentence.
+  Checkov's `soft_fail` says that findings never fail the run.
 - **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
   DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
   target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`
@@ -321,6 +331,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
   was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so

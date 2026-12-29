@@ -53,6 +53,7 @@ from framework.update import (  # noqa: E402
     repo_web_url,
     temp_worktree,
 )
+from tools import gen_platform_reference  # noqa: E402
 
 BRANCH = "release/next"
 CHANGELOG = "CHANGELOG.md"
@@ -353,6 +354,9 @@ def _build(root: Path, base_sha: str, files: Dict[str, Optional[str]], doc: dict
         git(tree, "rm", "-q", UNRELEASED)
         (tree / "releases" / f"{version}.yaml").write_text(release_notes.dump_release(doc))
         (tree / UNRELEASED).write_text(_header(files[UNRELEASED]) + "version: unreleased\nhighlights: []\n")
+        # The lists of fetchers and settings match the release, and no fetcher PR has to regenerate them.
+        if gen_platform_reference.write(tree):
+            git(tree, "add", "-A", "fetchers/")
         git(tree, "add", CHANGELOG, PYPROJECT, "releases/")
         git(tree, "commit", "-q", "-m", f"chore(release): v{version}", "-m", f"Release-Base: {base_sha}")
         return git(tree, "rev-parse", "HEAD").strip()
