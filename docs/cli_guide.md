@@ -331,8 +331,9 @@ is deprecated. It hands the run to the same upload and prints a notice. Use
 `paramify upload`.
 
 The runner does not chain the two stages. That is the customer's job, and
-`deploy/run-and-upload.sh <manifest> [stack]` is a sample script for it. It
-uploads the run it just collected.
+`deploy/run-and-upload.sh [--with-issues] <manifest> [stack]` is a sample script
+for it. It uploads the run it just collected. With `--with-issues` it also
+[sends the run's scan reports](../deploy/README.md#send-scan-reports-too).
 
 A script that chains the stages needs the run directory. Two flags of
 `paramify run` give it:
@@ -520,7 +521,8 @@ its readable `program_name`. The command writes the shared values once, to
 `platforms.paramify.config`:
 
 - the Certification Package Overview URI, which is not in the Paramify API and
-  has one value for each workspace
+  has one value for each workspace. Use a link that opens without signing in,
+  such as the public download link from your Trust Center
 - the start of the report period
 
 Each interactive run shows the two values and uses the current manifest values as

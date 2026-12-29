@@ -70,8 +70,12 @@ target_schema:
     env: GITLAB_REDACT_KEYS
     description: >-
       Comma-separated key names or glob patterns (case-insensitive) whose
-      values are replaced with [REDACTED] in both content_raw and
-      content_parsed, e.g. "MAIL_USER,secrets,*_SECRET,*_TOKEN,*_PASSWORD".
+      values are replaced with [REDACTED] in content_parsed, including
+      key=value and key: value written inside strings, e.g.
+      "MAIL_USER,secrets,*_SECRET,*_TOKEN,*_PASSWORD". When set, content_raw is
+      null and content_raw_status is withheld_by_setting, because raw text can't
+      be redacted reliably. A file that is not valid YAML or JSON then keeps only
+      its commit and SHA-256.
 
 secrets:
 - name: api_token
@@ -92,6 +96,7 @@ evidence_set:
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/repository_file/fetcher.py
 
     Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/_shared/gitlab_api.py — the GET that waits out a rate limit
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
     Access: A GitLab project access token with read_api and the Reporter role (plus read_repository if the instance requires it).
@@ -99,14 +104,14 @@ evidence_set:
     Commands Executed:
     - GET /projects/<project_id>/repository/files/<file_path> — fetch each configured file's content, SHA-256 hash, and commit metadata for the configured ref
 
-    Output: gitlab_repository_file_<name>_<file_path>.json — the file's commit metadata, raw UTF-8 text, parsed YAML or JSON structure when applicable, redacted key list, and summary in the target's own evidence set EVD-<name>. With additional_file_paths, each file's record is listed under files and the summary covers all of them. Redaction of a file that is not valid YAML or JSON matches keys line by line.
+    Output: gitlab_repository_file_<name>_<file_path>.json — the file's commit metadata, raw UTF-8 text, parsed YAML or JSON structure when applicable, redacted key list, and summary in the target's own evidence set EVD-<name>. With additional_file_paths, each file's record is listed under files and the summary covers all of them. With redact_keys, content_raw is null and content_raw_status is withheld_by_setting. In content_parsed, values under a matching key, the value of a name/value pair with a matching name, the argument after a matching --flag, and the rest of a line inside a string that assigns a matching key are [REDACTED]. A file that is not valid YAML or JSON then keeps only its commit metadata and SHA-256. unmatched_redact_keys lists the patterns that matched nothing.
 
     Summary fields:
 
     Was the configured repository file retrieved, parsed, and scrubbed?
     - file_found — True if every configured file was retrieved from GitLab; false if any retrieval failed
     - size_bytes — Number of bytes in the decoded file content
-    - line_count — Number of lines in the recorded file content
+    - line_count — Number of lines in the file content
     - parsed_format — Whether the file was parsed as structured data or kept as plain text: yaml, json, or text; mixed when several files differ
     - parse_succeeded — True if structured YAML or JSON parsing succeeded; false if parsing failed; null if kept as plain text
     - redacted_fields — Number of field values redacted using redact_keys

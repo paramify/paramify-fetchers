@@ -330,7 +330,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
           cache-suffix: smoke
-      - run: uv pip install --system -e ".[dev]"
+      # The tui extra is for mypy: without textual installed, everything the TUI
+      # inherits from it has no type, and most mistakes there pass unseen.
+      - run: uv pip install --system -e ".[dev,tui]"
       # Lint and smoke share one job: each is short, and a pull request's run
       # has to fit beside another one under the org's 20 concurrent jobs. Every
       # check runs even if one before it failed (!cancelled()).
@@ -339,11 +341,14 @@ jobs:
       # intentionally not gated yet.
       - name: ruff (lint + import order)
         run: ruff check framework/
-      # Core framework. The TUI is suppressed via a pyproject override until it
-      # gets its own typing pass (see [tool.mypy] in pyproject.toml).
-      - name: mypy (core framework)
+      - name: mypy (framework and TUI)
         if: ${{ !cancelled() }}
-        run: mypy framework/
+        run: mypy framework/ tools/quality.py
+      # Fails on a function, class or file that is over its limit, or that grew
+      # past the number recorded for it in tools/quality_baseline.json.
+      - name: quality (nothing gets harder to change)
+        if: ${{ !cancelled() }}
+        run: python tools/quality.py check
       - name: paramify list / catalog / ksi
         if: ${{ !cancelled() }}
         run: |

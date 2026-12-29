@@ -230,7 +230,7 @@ def _config_descriptor(f: ConfigField) -> dict:
         "env": f.env,
     }
     if f.type == patterns.TYPE:
-        d.update(prefixes=list(f.prefixes), bare=f.bare, globs=f.globs)
+        d.update(prefixes=list(f.prefixes), bare=f.bare, globs=f.globs, case_sensitive=f.case_sensitive)
     return d
 
 
@@ -1897,6 +1897,8 @@ def run(
         "run_id": run_id,
         "run_dir": str(run_dir),
         "fetchers": [e.use for e in entries],
+        # Two entries can use one fetcher; the key (`x`, `x#1`) tells them apart, here and below.
+        "entry_keys": [keys[id(e)] for e in entries],
         "code": code.fields(),
         **({"code_note": code.note} if code.note else {}),
     }
@@ -1918,7 +1920,7 @@ def run(
 
     def skip(entry, key: str, reason: str) -> None:
         nonlocal overall_ok
-        emit({"event": "fetcher_skip", "fetcher": entry.use, "reason": reason})
+        emit({"event": "fetcher_skip", "fetcher": entry.use, "entry_key": key, "reason": reason})
         skipped.append({"entry_key": key, "fetcher": entry.use, "reason": reason})
         overall_ok = False
 
@@ -1936,6 +1938,7 @@ def run(
         start_event = {
             "event": "fetcher_start",
             "fetcher": entry.use,
+            "entry_key": key,
             "targets": n_targets,
             "fanout": fetcher.supports_targets,
         }
@@ -1947,15 +1950,15 @@ def run(
             _inputs_index(fetcher, run_id, run_dir, collected, in_manifest) if fetcher.is_comparator else None
         )
 
-        def on_line(line: str, _use=entry.use) -> None:
-            event = {"event": "log_line", "fetcher": _use, "line": line}
+        def on_line(line: str, _use=entry.use, _key=key) -> None:
+            event = {"event": "log_line", "fetcher": _use, "entry_key": _key, "line": line}
             send(lambda: emit(event))
 
         # Its own event, not a log_line: consumers drop log_line by default, and
         # a dropped credential has to reach the operator.
         def on_note(note: str, _use=entry.use, _key=key) -> None:
             def deliver() -> None:
-                emit({"event": "fetcher_note", "fetcher": _use, "note": note})
+                emit({"event": "fetcher_note", "fetcher": _use, "entry_key": _key, "note": note})
                 notes.append({"entry_key": _key, "fetcher": _use, "note": note})
             send(deliver)
 
@@ -2002,7 +2005,7 @@ def run(
         nonlocal overall_ok
         fetcher = fetchers[entry.use]
         if error is not None:
-            event = {"event": "fetcher_error", "fetcher": entry.use, "error": str(error)}
+            event = {"event": "fetcher_error", "fetcher": entry.use, "entry_key": key, "error": str(error)}
             send(lambda: emit(event))
             setup_errors.append({"entry_key": key, "fetcher": entry.use, "error": str(error)})
             overall_ok = False
@@ -2029,6 +2032,7 @@ def run(
             result_event = {
                 "event": "fetcher_result",
                 "fetcher": entry.use,
+                "entry_key": key,
                 "exit_code": r.exit_code,
                 "duration_sec": r.duration_sec,
                 "target": r.target,

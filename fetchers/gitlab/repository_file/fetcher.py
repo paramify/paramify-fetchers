@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
@@ -20,7 +21,9 @@ from dotenv import load_dotenv
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
+sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
+import gitlab_api  # noqa: E402
 from fetcher_status import error_text, report_failure  # noqa: E402
 
 logger = logging.getLogger("gitlab_repository_file")
@@ -34,12 +37,12 @@ HTTP_ERROR_CODES = {
     429: "rate_limited",
 }
 
-_KV_LINE_RE = re.compile(
-    r'^(?P<prefix>\s*(?:-\s+)?(?P<quote>["\']?)(?P<key>[A-Za-z0-9_.-]+)(?P=quote)\s*(?P<sep>[:=]))'
-    r'(?P<rest>.*)$'
+_ASSIGN_RE = re.compile(
+    r'(?<![A-Za-z0-9_.])(?P<quote>\\?["\'])?(?P<key>[A-Za-z0-9_][A-Za-z0-9_.-]*)(?:\\?["\'])?\s*(?P<sep>=>|:=|[:=])'
 )
-_NAME_LINE_RE = re.compile(r'^(?P<indent>\s*)-\s+name:\s*["\']?(?P<name>[A-Za-z0-9_.-]+)["\']?\s*(?:#.*)?$')
-_VALUE_LINE_RE = re.compile(r'^(?P<prefix>\s*value\s*:\s*)(?P<rest>.*)$')
+_HEREDOC_RE = re.compile(r'<<-?~?\s*["\']?(?P<end>[A-Za-z_][A-Za-z0-9_]*)["\']?')
+_NAME_RE = re.compile(r'(?:^|[\s{,-])["\']?name["\']?\s*:\s*["\']?(?P<name>[A-Za-z0-9_.-]+)["\']?')
+_VALUE_RE = re.compile(r'(?P<prefix>(?:^|[\s{,-])["\']?value["\']?\s*:\s*)')
 
 
 def current_timestamp() -> str:
@@ -64,11 +67,94 @@ def parse_redact_patterns(raw: str) -> List[str]:
 
 def _key_matches(key: str, patterns: Sequence[str]) -> bool:
     lowered = key.lower()
-    return any(fnmatch.fnmatch(lowered, pat) for pat in patterns)
+    return any(fnmatch.fnmatchcase(lowered, pat) for pat in patterns)
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" \t"))
+
+
+def _closing(value: str) -> Optional[str]:
+    """What ends a value that may run over several lines."""
+    heredoc = _HEREDOC_RE.match(value)
+    if heredoc:
+        return heredoc.group("end")
+    for mark in ('"""', "'''", '"', "'"):
+        if value.startswith(mark):
+            return None if mark in value[len(mark):] else mark
+    for opening, closing in (("{", "}"), ("[", "]"), ("(", ")")):
+        if value.startswith(opening) and value.count(opening) > value.count(closing):
+            return closing
+    return None
+
+
+def redact_text(content: str, patterns: Sequence[str]) -> Tuple[str, Set[str], int]:
+    """Replace the value of each matching `key=value` or `key: value` written inside a string."""
+    matched_keys: Set[str] = set()
+    count = 0
+    lines = content.splitlines(keepends=True)
+    out: List[str] = []
+    index = 0
+    env_name: Optional[Tuple[int, str]] = None
+
+    while index < len(lines):
+        line = lines[index]
+        index += 1
+        body = line.rstrip("\r\n")
+        ending = line[len(body):]
+        indent = _indent(body)
+
+        hit: Optional[Tuple[str, int]] = None
+        if env_name is not None:
+            found = _VALUE_RE.search(body)
+            if found and indent >= env_name[0]:
+                hit = (env_name[1], found.end())
+                env_name = None
+            elif body.strip() and indent <= env_name[0]:
+                env_name = None
+        if hit is None:
+            named = _NAME_RE.search(body)
+            if named and _key_matches(named.group("name"), patterns):
+                found = _VALUE_RE.search(body, named.end())
+                if found:
+                    hit = (named.group("name"), found.end())
+                else:
+                    env_name = (indent, named.group("name"))
+        if hit is None:
+            for assign in _ASSIGN_RE.finditer(body):
+                key = assign.group("key")
+                if _key_matches(key, patterns):
+                    hit = (key, assign.end())
+                    break
+        if hit is None:
+            out.append(line)
+            continue
+
+        key, start = hit
+        value = body[start:].strip()
+        closing = _closing(value)
+        while index < len(lines):
+            following = lines[index]
+            if closing is not None:
+                index += 1
+                if closing in following:
+                    break
+            elif value.endswith("\\"):
+                index += 1
+                value = following.strip()
+            elif not following.strip() or _indent(following) > indent:
+                index += 1
+            else:
+                break
+        matched_keys.add(key)
+        count += 1
+        out.append(f"{body[:start]} {REDACTED}{ending}")
+
+    return "".join(out), matched_keys, count
 
 
 def redact_parsed(obj: Any, patterns: Sequence[str]) -> Tuple[Any, Set[str], int]:
-    """Recursively replace scalar values under matching keys with [REDACTED]."""
+    """Recursively replace values under matching keys, and matching assignments inside strings."""
     if not patterns:
         return obj, set(), 0
 
@@ -87,6 +173,21 @@ def redact_parsed(obj: Any, patterns: Sequence[str]) -> Tuple[Any, Set[str], int
         count += 1
         return REDACTED
 
+    def _scrub_text(text: str) -> str:
+        nonlocal count
+        if text.lstrip()[:1] in ("{", "["):
+            try:
+                inner = json.loads(text)
+            except ValueError:
+                inner = None
+            if isinstance(inner, (dict, list)):
+                scrubbed = _walk(inner)
+                return text if scrubbed == inner else json.dumps(scrubbed)
+        scrubbed_text, keys, found = redact_text(text, patterns)
+        matched_keys.update(keys)
+        count += found
+        return scrubbed_text
+
     def _walk(node: Any) -> Any:
         nonlocal count
         if isinstance(node, dict):
@@ -98,13 +199,16 @@ def redact_parsed(obj: Any, patterns: Sequence[str]) -> Tuple[Any, Set[str], int
             ):
                 matched_keys.add(node["name"])
                 count += 1
-                return {k: (REDACTED if k == "value" else _walk(v)) for k, v in node.items()}
+                return {k: (REDACTED if k == "value" else v if k == "name" else _walk(v)) for k, v in node.items()}
             out = {}
             for k, v in node.items():
                 key_str = str(k)
                 if _key_matches(key_str, patterns):
                     if isinstance(v, (dict, list)):
+                        before = count
                         out[k] = _scrub_all_scalars(v, key_str)
+                        if count > before:
+                            matched_keys.add(key_str)
                     elif v is not None:
                         matched_keys.add(key_str)
                         count += 1
@@ -115,94 +219,27 @@ def redact_parsed(obj: Any, patterns: Sequence[str]) -> Tuple[Any, Set[str], int
                     out[k] = _walk(v)
             return out
         if isinstance(node, list):
-            return [_walk(item) for item in node]
+            items: List[Any] = []
+            flag: Optional[str] = None
+            for item in node:
+                if flag is not None and item is not None:
+                    matched_keys.add(flag)
+                    count += 1
+                    items.append(REDACTED)
+                    flag = None
+                    continue
+                flag = None
+                if isinstance(item, str) and re.fullmatch(r"--?[A-Za-z0-9_][A-Za-z0-9_.-]*", item):
+                    name = item.lstrip("-")
+                    if _key_matches(name, patterns):
+                        flag = name
+                items.append(_walk(item))
+            return items
+        if isinstance(node, str):
+            return _scrub_text(node)
         return node
 
     return _walk(obj), matched_keys, count
-
-
-def redact_raw_text(content: str, patterns: Sequence[str]) -> Tuple[str, Set[str], int]:
-    """Scrub values of matching keys (and matching YAML sections/block scalars) in raw text."""
-    if not patterns:
-        return content, set(), 0
-
-    matched_keys: Set[str] = set()
-    count = 0
-    out_lines: List[str] = []
-    lines = content.splitlines(keepends=True)
-
-    section_indent: Optional[int] = None
-    block_scalar_indent: Optional[int] = None
-    pending_env_name: Optional[Tuple[int, str]] = None
-
-    for line in lines:
-        ending = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
-        body = line[:-len(ending)] if ending else line
-        stripped = body.strip()
-        indent = len(body) - len(body.lstrip(" \t"))
-
-        if block_scalar_indent is not None:
-            if stripped == "" or indent > block_scalar_indent:
-                continue
-            block_scalar_indent = None
-
-        if section_indent is not None and stripped and not stripped.startswith("#"):
-            same_indent_item = indent == section_indent and stripped.startswith("- ")
-            if indent <= section_indent and not same_indent_item:
-                section_indent = None
-
-        if pending_env_name is not None:
-            env_indent, env_key = pending_env_name
-            m_val = _VALUE_LINE_RE.match(body)
-            if m_val and indent > env_indent:
-                matched_keys.add(env_key)
-                count += 1
-                out_lines.append(f'{m_val.group("prefix")}"{REDACTED}"{ending}')
-                pending_env_name = None
-                continue
-            if stripped and not stripped.startswith("#") and indent <= env_indent:
-                pending_env_name = None
-
-        if not stripped or stripped.startswith("#"):
-            out_lines.append(line)
-            continue
-
-        if section_indent is not None and stripped.startswith("- ") and not _KV_LINE_RE.match(body):
-            count += 1
-            out_lines.append(f'{body[:indent]}- "{REDACTED}"{ending}')
-            continue
-
-        m_name = _NAME_LINE_RE.match(body)
-        if m_name and _key_matches(m_name.group("name"), patterns):
-            pending_env_name = (len(m_name.group("indent")), m_name.group("name"))
-            out_lines.append(line)
-            continue
-
-        m_kv = _KV_LINE_RE.match(body)
-        if m_kv:
-            key = m_kv.group("key")
-            rest = m_kv.group("rest")
-            val_part = rest.strip()
-            in_redacted_section = section_indent is not None and indent > section_indent
-            key_hit = _key_matches(key, patterns)
-
-            if key_hit and (val_part == "" or val_part.startswith("#")):
-                if section_indent is None:
-                    section_indent = m_kv.start("key") - len(m_kv.group("quote"))
-                out_lines.append(line)
-                continue
-
-            if (key_hit or in_redacted_section) and val_part and not val_part.startswith("#"):
-                matched_keys.add(key)
-                count += 1
-                block_scalar_indent = m_kv.start("key") - len(m_kv.group("quote"))
-                trailing_comma = "," if val_part.rstrip().endswith(",") and m_kv.group("quote") == '"' else ""
-                out_lines.append(f'{m_kv.group("prefix")} "{REDACTED}"{trailing_comma}{ending}')
-                continue
-
-        out_lines.append(line)
-
-    return "".join(out_lines), matched_keys, count
 
 
 def _json_safe(node: Any) -> Any:
@@ -211,13 +248,6 @@ def _json_safe(node: Any) -> Any:
     if isinstance(node, (list, tuple, set)):
         return [_json_safe(item) for item in node]
     return node
-
-
-def render_redacted(original: str, parsed_format: str, content_parsed: Any) -> str:
-    if parsed_format == "json":
-        return json.dumps(content_parsed, indent=2, default=str) + "\n"
-    docs = content_parsed if len(list(yaml.safe_load_all(original))) > 1 else [content_parsed]
-    return yaml.safe_dump_all(docs, sort_keys=False, allow_unicode=True)
 
 
 def parse_content(file_path: str, content: str) -> Tuple[str, Any, Optional[bool], Optional[str]]:
@@ -249,6 +279,7 @@ def fetch_repository_file(
     file_path: str,
     branch: str,
     redact_patterns: Sequence[str] = (),
+    deadline: Optional[float] = None,
 ) -> Tuple[Dict[str, Any], Optional[str]]:
     normalized_path = file_path.lstrip("/")
     api_endpoint = f"{gitlab_url.rstrip('/')}/api/v4"
@@ -258,7 +289,7 @@ def fetch_repository_file(
     headers = {"PRIVATE-TOKEN": api_token, "Accept": "application/json"}
 
     try:
-        response = requests.get(url, headers=headers, params={"ref": branch}, timeout=30)
+        response = gitlab_api.http_get(url, headers, {"ref": branch}, deadline, log=logger)
     except requests.RequestException as exc:
         failure = {
             "operation": f"fetch repository file {normalized_path}",
@@ -292,29 +323,20 @@ def fetch_repository_file(
 
     parsed_format, content_parsed, parse_succeeded, parse_error = parse_content(normalized_path, content_raw)
 
+    line_count = len(content_raw.splitlines())
     redacted_keys: Set[str] = set()
     redacted_count = 0
+    content_fields: Dict[str, Any] = {"content_raw": content_raw}
     if redact_patterns:
-        original = content_raw
-        content_raw, raw_keys, raw_count = redact_raw_text(content_raw, redact_patterns)
-        redacted_keys |= raw_keys
+        # Raw text can't be redacted reliably, so redaction leaves it out.
+        content_fields = {"content_raw": None, "content_raw_status": "withheld_by_setting"}
         if content_parsed is not None:
-            content_parsed, parsed_keys, parsed_count = redact_parsed(content_parsed, redact_patterns)
-            redacted_keys |= parsed_keys
-            redacted_count = max(parsed_count, raw_count)
-            if parsed_count:
-                _, reparsed, ok, _ = parse_content(normalized_path, content_raw)
-                if not ok or reparsed != content_parsed:
-                    # The line scrubber missed a value, so write the raw text from the redacted structure.
-                    content_raw = render_redacted(original, parsed_format, content_parsed)
-        else:
-            redacted_count = raw_count
+            content_parsed, redacted_keys, redacted_count = redact_parsed(content_parsed, redact_patterns)
         if parse_error is not None:
             # A parser message can quote the line it failed on.
             parse_error = f"Could not parse the file as {parsed_format}"
 
     sha256 = file_data.get("content_sha256") or hashlib.sha256(raw_bytes).hexdigest()
-    line_count = len(content_raw.splitlines())
 
     payload: Dict[str, Any] = {
         "project_id": project_id,
@@ -330,7 +352,7 @@ def fetch_repository_file(
         "size_bytes": len(raw_bytes),
         "line_count": line_count,
         "redacted_keys": sorted(redacted_keys),
-        "content_raw": content_raw,
+        **content_fields,
         "content_parsed": content_parsed,
         "retrieved_at": current_timestamp(),
         "summary": {
@@ -438,6 +460,7 @@ def main() -> int:
     redact_patterns = parse_redact_patterns(os.environ.get("GITLAB_REDACT_KEYS", ""))
 
     extra = [part.strip() for part in os.environ.get("GITLAB_ADDITIONAL_FILE_PATHS", "").split(",") if part.strip()]
+    deadline = time.monotonic() + gitlab_api.COLLECTION_BUDGET_SECONDS
     results = [
         fetch_repository_file(
             gitlab_url=gitlab_url,
@@ -446,11 +469,15 @@ def main() -> int:
             file_path=path,
             branch=branch,
             redact_patterns=redact_patterns,
+            deadline=deadline,
         )
         for path in [file_path, *extra]
     ]
     error_code = next((code for _, code in results if code), None)
     payload = bundle_files([item for item, _ in results]) if extra else results[0][0]
+    if redact_patterns:
+        seen = {key for item, _ in results for key in item["redacted_keys"]}
+        payload["unmatched_redact_keys"] = [pat for pat in redact_patterns if not any(_key_matches(k, [pat]) for k in seen)]
 
     normalized_path = file_path.lstrip("/")
     output_path = (

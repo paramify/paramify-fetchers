@@ -7,6 +7,7 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
 import requests
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -99,10 +100,12 @@ def test_main_fetches_yaml_and_documents_summary(monkeypatch, tmp_path, assert_s
         "redacted_fields": 0,
     }
     assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
+    assert evidence["content_raw"] == yaml_body
+    assert "content_raw_status" not in evidence
     assert_summary_documented("gitlab/repository_file", evidence["summary"])
 
 
-def test_redact_keys_scrubs_raw_and_parsed_values(monkeypatch, tmp_path):
+def test_redact_keys_scrubs_parsed_values_and_withholds_raw(monkeypatch, tmp_path):
     mod = _load_module()
     yaml_body = (
         "configmaps:\n"
@@ -169,6 +172,9 @@ def test_redact_keys_scrubs_raw_and_parsed_values(monkeypatch, tmp_path):
     assert evidence["content_parsed"]["service"]["database"]["password"] == "[REDACTED]"
     assert evidence["summary"]["redacted_fields"] == 6
     assert "MAIL_USER" in evidence["redacted_keys"]
+    assert evidence["content_raw"] is None
+    assert evidence["content_raw_status"] == "withheld_by_setting"
+    assert evidence["unmatched_redact_keys"] == []
 
 
 def test_parse_content_handles_multidoc_yaml_json_and_text():
@@ -248,13 +254,13 @@ def test_redaction_covers_inline_json_and_yaml_lists(monkeypatch):
     mod = _load_module()
     payload = _fetch(monkeypatch, mod, "app.json", '{"password": "inline-secret", "host": "db"}', ["password"])
     assert "inline-secret" not in json.dumps(payload)
-    assert json.loads(payload["content_raw"])["host"] == "db"
+    assert payload["content_parsed"]["host"] == "db"
 
     body = "secrets:\n- first-secret\n- second-secret\nhost: db\n"
     payload = _fetch(monkeypatch, mod, "app.yaml", body, ["secrets"])
     assert "first-secret" not in json.dumps(payload)
     assert "second-secret" not in json.dumps(payload)
-    assert "host: db" in payload["content_raw"]
+    assert payload["content_parsed"]["host"] == "db"
 
     body = "kind: A\n---\nconfig: {password: flow-secret}\n"
     payload = _fetch(monkeypatch, mod, "app.yaml", body, ["password"])
@@ -302,3 +308,57 @@ def test_additional_files_share_one_evidence_file(monkeypatch, tmp_path, assert_
     evidence = json.loads(out.read_text())
     assert evidence["summary"]["file_found"] is False
     assert evidence["metadata"]["partial_failure"] is True
+
+
+PATTERNS = ["*password*", "*secret*", "*token*", "*_key"]
+
+
+@pytest.mark.parametrize("text", [
+    "DB_PASSWORD=hidden-one",
+    "db.host=example\ndb.password=hidden-one\n",
+    "export DB_PASSWORD=hidden-one",
+    "ENV DB_PASSWORD=hidden-one",
+    "# password: hidden-one",
+    "app --password=hidden-one --port=1",
+    'config = {"password": "hidden-one"}',
+    '{"password": "hidden-one", "host": "db"}',
+    "private_key = <<EOF\nhidden-one\nEOF\n",
+    'private_key="first\nhidden-one"\n',
+    "secrets:\n  inner: hidden-one\n",
+    "- name: API_TOKEN\n  value: hidden-one\n",
+])
+def test_secrets_written_inside_strings_are_redacted(monkeypatch, text):
+    mod = _load_module()
+    body = json.dumps({"environment": [text], "host": "db"})
+    payload = _fetch(monkeypatch, mod, "app.json", body, PATTERNS)
+    assert "hidden-one" not in json.dumps(payload)
+    assert payload["content_parsed"]["host"] == "db"
+    assert payload["redacted_keys"] and payload["summary"]["redacted_fields"] == 1
+
+
+def test_text_around_a_redacted_string_line_stays(monkeypatch):
+    mod = _load_module()
+    body = "data:\n  app.properties: |\n    db.host=example\n    db.password=hidden-one\n    db.port=5432\n"
+    payload = _fetch(monkeypatch, mod, "app.yaml", body, PATTERNS)
+    text = payload["content_parsed"]["data"]["app.properties"]
+    assert "db.host=example" in text and "db.port=5432" in text and "hidden-one" not in text
+
+
+def test_argument_after_a_matching_flag_is_redacted(monkeypatch):
+    mod = _load_module()
+    payload = _fetch(monkeypatch, mod, "app.json", json.dumps({"args": ["--password", "hidden-one"]}), PATTERNS)
+    assert payload["content_parsed"]["args"] == ["--password", "[REDACTED]"]
+
+
+@pytest.mark.parametrize("path, body", [
+    (".env", "export DB_PASSWORD=hidden-one\n"),
+    ("Dockerfile", "ENV DB_PASSWORD=hidden-one\n"),
+    ("main.tf", "private_key = <<EOF\nhidden-one\nEOF\n"),
+    ("app.yaml", "# password: hidden-one\nhost: db\n"),
+])
+def test_raw_text_is_withheld_when_redacting(monkeypatch, path, body):
+    mod = _load_module()
+    payload = _fetch(monkeypatch, mod, path, body, PATTERNS)
+    assert "hidden-one" not in json.dumps(payload)
+    assert (payload["content_raw"], payload["content_raw_status"]) == (None, "withheld_by_setting")
+    assert payload["commit_id"] == "abc123" and payload["content_sha256"] == "deadbeef"

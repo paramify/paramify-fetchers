@@ -21,6 +21,7 @@ from textual.screen import ModalScreen
 from framework import api
 from framework.tui.components.chrome import UPDATE_KEY, UpdateNotice
 from framework.tui.modals import EnvironmentModal, PickerModal
+from framework.tui.screens.manifest import ManifestPanel
 from framework.tui.screens.update import UpdateScreen
 from framework.tui.screens.welcome import ManifestSelected, WelcomeScreen
 from framework.tui.screens.workspace import WorkspaceScreen
@@ -58,7 +59,23 @@ class FetcherApp(App):
         self.manifest: Optional[dict] = None
         self.manifest_path: Optional[Path] = None
         self.update_waiting: Optional[str] = None  # "12 new commits on main", once the check is back
+        self.ask_claude_confirmed = False  # the user agreed once to send a report; asked once per session
         self._opening_update = False
+
+    @property
+    def root(self) -> Path:
+        """The repo root, for code that can't run without one. The workspace only opens inside a
+        repo (`launch` checks), so a missing root here is our mistake: say so, don't pass None on."""
+        if self.root_path is None:
+            raise RuntimeError("No repo root: the fetchers/ and framework/ folders were not found.")
+        return self.root_path
+
+    @property
+    def open_path(self) -> Path:
+        """The open manifest's file, for code that saves it."""
+        if self.manifest_path is None:
+            raise RuntimeError("No manifest is open.")
+        return self.manifest_path
 
     def on_mount(self) -> None:
         self.theme = "tokyo-night"
@@ -129,7 +146,7 @@ class FetcherApp(App):
     def _read_update_plan(self) -> None:
         try:
             try:
-                plan = api.update_plan(self.root_path)
+                plan = api.update_plan(self.root)
             except Exception as exc:
                 plan = {"ok": False, "errors": [str(exc)]}
             self.call_from_thread(self._show_update_screen, plan)
@@ -159,7 +176,7 @@ class FetcherApp(App):
 
     def refresh_catalog(self) -> None:
         try:
-            self.catalog_data = api.catalog(self.root_path)
+            self.catalog_data = api.catalog(self.root)
             self.notify("Catalog reloaded.")
         except Exception as exc:
             self.notify(f"Couldn't reload the catalog: {exc}", severity="error")
@@ -215,19 +232,19 @@ class FetcherApp(App):
         button and by a run that stopped on a missing one (`notice` says so)."""
         if self.root_path is None or self.manifest is None:
             return
-        root = self.root_path
+        root, manifest = self.root_path, self.manifest
 
         def done(_: None) -> None:
             # .env may have changed under the view: the manifest's env button and rows follow it.
-            for panel in self.screen.query("ManifestPanel"):
+            for panel in self.screen.query(ManifestPanel):
                 panel.rebuild()
 
         name = self.manifest_path.name if self.manifest_path else "manifest"
         self.push_screen(
             EnvironmentModal(
                 name,  # the manifest file name: "Everything <name> reads"
-                read=lambda: api.generate_env(root, self.manifest),
-                write=lambda: api.generate_env(root, self.manifest, write=True),
+                read=lambda: api.generate_env(root, manifest),
+                write=lambda: api.generate_env(root, manifest, write=True),
                 notice=notice,
             ),
             done,

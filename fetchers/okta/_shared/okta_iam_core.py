@@ -2692,6 +2692,18 @@ class OktaIAMEvidenceFetcher:
         except Exception as e:  # the reads record failed requests themselves, so this is something else
             self.client.record_unexpected("/logs", e)
         
+        users_by_id = {user["id"]: user for user in all_users if user.get("id")}
+        kept_admins = []
+        for admin in admins:
+            user = users_by_id.get(admin["id"]) or self.client.found_user(admin["id"])
+            status = (user or {}).get("status")
+            admin["status"] = status
+            # Locked-out or suspended admins keep their access, so only deprovisioned ones are left out.
+            if str(status or "").upper() == "DEPROVISIONED":
+                admin_user_ids.discard(admin["id"])
+                continue
+            kept_admins.append(admin)
+        admins = kept_admins
         evidence["data"]["admin_users"] = admins
         detection_failed = self.client.failed_since(detection_mark)
         

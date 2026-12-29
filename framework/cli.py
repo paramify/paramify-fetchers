@@ -2680,7 +2680,8 @@ def programs_target(
     all_programs: bool = typer.Option(False, "--all", help="Target every program in the workspace"),
     cert_uri: Optional[str] = typer.Option(
         None, "--cert-uri",
-        help="Certification Package Overview URI for the workspace. Set once as category "
+        help="Certification Package Overview URI for the workspace: a link that opens "
+             "without signing in, such as your Trust Center's download link. Set once as category "
              "config; shown for confirmation on every interactive run.",
     ),
     report_from: Optional[str] = typer.Option(

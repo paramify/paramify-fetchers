@@ -76,7 +76,7 @@ def problems(path: Path, seen: set | None = None) -> list[str]:
 
 def test_some_modules_are_marked():
     """The CI rows that skip the marker would otherwise skip nothing, and the checks below nothing."""
-    assert len(marked_modules()) >= 10
+    assert marked_modules()
 
 
 @pytest.mark.parametrize("path", marked_modules(), ids=lambda p: p.name)

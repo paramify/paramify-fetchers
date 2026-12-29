@@ -13,7 +13,6 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import yaml
 from rich.console import RenderableType
-from rich.text import Text
 from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -22,13 +21,11 @@ from textual.content import Content
 from textual.widgets import Button, Input, Static
 
 from framework import api, patterns
-from framework.contract import ManifestEntry
 from framework.envgen import EnvNameError
 from framework.issue_reports import CLOSE_AFTER_RUN, CLOSE_NEVER
-from framework.runner.manifest_loader import entry_keys
-from framework.tui import kinds, palette, render
+from framework.tui import kinds, manifest_forms, manifest_rows, palette, render
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.detail import FocusCatalog, ManifestChanged, ShowDetail
-from framework.tui.components.forms import env_name_from_ref
 from framework.tui.components.keys import BUTTON_ROW_BINDINGS, ButtonRowNav
 from framework.tui.components.table import DataTable
 from framework.tui.modals import (
@@ -38,12 +35,7 @@ from framework.tui.modals import (
     PreviewModal,
     TargetsModal,
 )
-from framework.tui.words import FREQUENCY_CHOICES, agree, frequency, plural
-
-APPROVALS = ("MANUAL", "SUBMISSION_WITH_PASSING_VALIDATORS", "SUBMISSION")
-NO_REQUESTS = ("direct", "evidence", "refuse")
-PIPELINE_NO_REQUESTS = ("evidence", "refuse")  # a pipeline file never goes direct
-DELIVERIES = ("auto", "direct")
+from framework.tui.words import FREQUENCY_CHOICES, frequency, plural
 
 
 def _cell(value) -> str:
@@ -82,7 +74,7 @@ class _ValueButton(Button):
         self.refresh(layout=True)
 
 
-class ManifestPanel(ButtonRowNav, Vertical):
+class ManifestPanel(UsesFetcherApp, ButtonRowNav, Vertical):
     """The manifest editor: settings row, entries table, and (with detail=True)
     the selected entry's detail beside the table.
 
@@ -160,6 +152,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         self._selected_key: Optional[str] = None  # its entry key: x, x#1
         self._key_use: Dict[str, str] = {}
         self._errors: List[str] = []
+        self._row_errors: Dict[str, List[str]] = {}  # {entry key: its problems}
         # {entry key: merged config view}, rebuilt with the table (api.effective_config)
         self._config_view: Dict[str, List[dict]] = {}
         # api.generate_env()'s variables: names, notes and whether each is set, never a value
@@ -239,86 +232,16 @@ class ManifestPanel(ButtonRowNav, Vertical):
         self.query_one("#manifest-owner", Button).label = (self._run().get("paramify") or {}).get("owner") or "—"
         self.query_one("#manifest-schedule", Button).label = frequency((self._run().get("schedule") or {}).get("every"))
 
-        descriptors = self._descriptors()
         entries = self._entries()
-        # One discovery pass shared by validate + effective_config: each would
-        # otherwise walk and schema-validate all ~125 fetcher.yaml files, and
-        # rebuild() runs on every mutation and tab switch.
-        try:
-            discovered = api.discover(self.app.root_path)
-        except Exception:  # never let a discovery failure kill the UI
-            discovered = {"fetchers": {}, "platforms": {}}
-        try:
-            api.refresh_env(self.app.root_path)  # a ${env:} reference reads .env, as the run does
-            self._errors = api.validate(self._manifest, self.app.root_path, **discovered)
-        except Exception as exc:  # never let a validation crash kill the UI
-            self._errors = [f"couldn't check the manifest: {exc}"]
         # One row per entry, keyed by entry key (`x`, `x#1`): two entries of one
         # fetcher used to share a key, which the table refuses. Everything a row
         # shows is read by that key too, so each row shows its own entry.
-        keys = entry_keys([ManifestEntry(use=str(e.get("use", "?"))) for e in entries])
-        by_key = self._bucket_errors(self._errors, entries)
-        try:
-            self._config_view = api.effective_config(self._manifest, keys, self.app.root_path, **discovered)
-        except Exception:  # never let a config-merge failure kill the UI
-            self._config_view = {}
-        try:
-            self._env_vars = api.generate_env(self.app.root_path, self._manifest, found=discovered)["variables"]
-        except EnvNameError as exc:  # the manifest's own mistake: shown under the table with its others
-            self._env_vars = []
-            self._errors = [*self._errors, str(exc)]
-        except Exception:  # an unreadable .env must not kill the UI either
-            self._env_vars = []
+        keys = manifest_rows.keys_of(entries)
+        self._key_use = {key: e.get("use", "?") for e, key in zip(entries, keys)}
+        self._read_state(self._manifest, keys)
         self._paint_env_button()
-
-        dt.clear()
-        row_keys: List[str] = []
-        self._key_use = {}
-        for e, ekey in zip(entries, keys):
-            use = e.get("use", "?")
-            self._key_use[ekey] = use
-            d = descriptors.get(use)
-            fanout = bool(d and d.get("supports_targets"))
-            sset, stot = self._secret_counts(d, e)
-            cset, ctot = self._config_counts(self._config_view.get(ekey))
-            ntargets = len(e.get("targets") or [])
-            errs = by_key.get(ekey, [])
-            status = self._status_cell(errs, render.env_missing(self._env_vars, use))
-            name = Text(use)
-            name.append_text(palette.fetcher_tags(d))
-            dt.add_row(
-                name,
-                render.kind_pill(kinds.kind_of(d)) if d else "—",
-                f"{sset}/{stot}" if stot else "—",
-                f"{cset}/{ctot}" if ctot else "—",
-                str(ntargets) if fanout else "—",
-                status,
-                render.destination_cell(d, self._config_view.get(ekey), e.get("targets")) if d else "—",
-                key=ekey,
-            )
-            row_keys.append(ekey)
-
-        empty = (
-            f"The manifest is empty. Press [bold {palette.ACCENT}]a[/] to add fetchers."
-            if self._has_detail
-            else f"Press [bold {palette.ACCENT}]a[/] on a fetcher to add it."
-        )
-        self._set_empty(None if entries else empty)
-
-        # preserve selection across rebuilds
-        if row_keys:
-            if self._selected_key in row_keys:
-                target = self._selected_key
-            else:
-                target = next((k for k in row_keys if self._key_use[k] == self._selected), row_keys[0])
-            self._selected_key = target
-            self._selected = self._key_use[target]
-            try:
-                dt.move_cursor(row=dt.get_row_index(target))
-            except Exception:
-                pass
-        else:
-            self._selected = self._selected_key = None
+        self._draw_rows(entries, keys)
+        self._restore_selection(keys)
 
         self._refresh_detail()
         run_missing = render.env_missing(self._env_vars, run=True)
@@ -328,6 +251,71 @@ class ManifestPanel(ButtonRowNav, Vertical):
             # Under the catalog, whose list is titled "fetchers", this one is the manifest.
             self.query_one("#manifest-entries-panel", Vertical).border_title = f"manifest ({len(entries)})"
         self.post_message(ManifestChanged(self.in_manifest()))
+
+    def _read_state(self, manifest: dict, keys: List[str]) -> None:
+        """Read what the rows show from the api: problems, merged config, and variables."""
+        # One discovery pass shared by validate + effective_config: each would
+        # otherwise walk and schema-validate all ~125 fetcher.yaml files, and
+        # rebuild() runs on every mutation and tab switch.
+        try:
+            discovered: Dict[str, Any] = api.discover(self.app.root)
+        except Exception:  # never let a discovery failure kill the UI
+            discovered = {"fetchers": {}, "platforms": {}}
+        try:
+            api.refresh_env(self.app.root)  # a ${env:} reference reads .env, as the run does
+            self._errors = api.validate(manifest, self.app.root, **discovered)
+        except Exception as exc:  # never let a validation crash kill the UI
+            self._errors = [f"couldn't check the manifest: {exc}"]
+        # The rows show these. A bad variable name, added below, shows only under the table.
+        self._row_errors = manifest_rows.bucket_errors(self._errors, self._entries())
+        try:
+            self._config_view = api.effective_config(manifest, keys, self.app.root, **discovered)
+        except Exception:  # never let a config-merge failure kill the UI
+            self._config_view = {}
+        try:
+            self._env_vars = api.generate_env(self.app.root, manifest, found=discovered)["variables"]
+        except EnvNameError as exc:  # the manifest's own mistake: shown under the table with its others
+            self._env_vars = []
+            self._errors = [*self._errors, str(exc)]
+        except Exception:  # an unreadable .env must not kill the UI either
+            self._env_vars = []
+
+    def _draw_rows(self, entries: List[dict], keys: List[str]) -> None:
+        dt = self.query_one("#manifest-entries", DataTable)
+        dt.clear()
+        descriptors = self._descriptors()
+        for e, key in zip(entries, keys):
+            use = self._key_use[key]
+            dt.add_row(
+                *manifest_rows.entry_cells(
+                    e, descriptors.get(use), self._config_view.get(key),
+                    self._row_errors.get(key, []), render.env_missing(self._env_vars, use),
+                ),
+                key=key,
+            )
+        empty = (
+            f"The manifest is empty. Press [bold {palette.ACCENT}]a[/] to add fetchers."
+            if self._has_detail
+            else f"Press [bold {palette.ACCENT}]a[/] on a fetcher to add it."
+        )
+        self._set_empty(None if entries else empty)
+
+    def _restore_selection(self, keys: List[str]) -> None:
+        """Keep the selected row across a rebuild: the same entry, else its fetcher's first, else the top."""
+        if not keys:
+            self._selected = self._selected_key = None
+            return
+        if self._selected_key in keys:
+            target = self._selected_key
+        else:
+            target = next((k for k in keys if self._key_use[k] == self._selected), keys[0])
+        self._selected_key = target
+        self._selected = self._key_use[target]
+        dt = self.query_one("#manifest-entries", DataTable)
+        try:
+            dt.move_cursor(row=dt.get_row_index(target))
+        except Exception:
+            pass
 
     def _set_empty(self, hint: Optional[str]) -> None:
         """Show the hatched placeholder (with the given message) instead of the
@@ -358,29 +346,18 @@ class ManifestPanel(ButtonRowNav, Vertical):
         d = self._descriptors().get(use)
         # Bucket against the full entry list so index-prefixed (entry[i]) errors
         # attribute correctly, then take this entry's slice.
-        errs = self._bucket_errors(self._errors, self._entries()).get(key, [])
+        errs = manifest_rows.bucket_errors(self._errors, self._entries()).get(key or "", [])
         freq = None
         if d and d.get("evidence_set"):
             if self._upload_cfg is None:
-                self._upload_cfg = api.default_upload_values(self.app.root_path)
+                self._upload_cfg = api.default_upload_values(self.app.root)
             freq = api.entry_frequency(self._manifest, entry, d["evidence_set"].get("frequency"),
-                                       self.app.root_path, upload_cfg=self._upload_cfg)
-        return render.entry_detail(d, entry, errs, self._config_view.get(key), frequency=freq)
+                                       self.app.root, upload_cfg=self._upload_cfg)
+        return render.entry_detail(d, entry, errs, self._config_view.get(key or ""), frequency=freq)
 
-    @staticmethod
-    def _status_cell(errors: List[str], missing: List[str]) -> Text:
-        """✓, or what stops the entry: manifest problems, and the variables it reads that have no value."""
-        if not errors and not missing:
-            return palette.pill("✓ ready", "ok")
-        cell = Text()
-        if errors:
-            cell.append_text(palette.pill(f"⚠ {len(errors)}", "warn"))
-        if missing:
-            if errors:
-                cell.append(" ")
-            more = f" +{len(missing) - 1}" if len(missing) > 1 else ""
-            cell.append_text(palette.pill(f"✗ needs {missing[0]}{more}", "fail"))
-        return cell
+    def _set_issues(self, errors: List[str], missing: Sequence[str] = (), upload_missing: Sequence[str] = ()) -> None:
+        line = manifest_rows.issues_line(errors, missing, upload_missing)
+        self.query_one("#manifest-issues", Static).update(line)
 
     def _paint_env_button(self) -> None:
         button = self.query_one("#manifest-env", Button)
@@ -393,145 +370,12 @@ class ManifestPanel(ButtonRowNav, Vertical):
             button.label = "✓ all set"
         button.set_class(bool(missing), "env-missing")
 
-    def _set_issues(self, errors: List[str], missing: Sequence[str] = (), upload_missing: Sequence[str] = ()) -> None:
-        """The line under the table: manifest problems first; otherwise the variables
-        a run needs, then those only an upload needs (the env button counts both)."""
-        issues = self.query_one("#manifest-issues", Static)
-        if not errors:
-            if missing:
-                n = len(missing)
-                head = Text(f"{plural(n, 'variable')} {agree(n, 'needs', 'need')} a value before a run:  ",
-                            style=palette.WARN)
-                head.append(", ".join(missing), style="dim")
-            else:
-                head = Text("✓ ready to run", style=palette.OK)
-            if upload_missing:
-                head.append("   ·   ", style="dim")
-                head.append(f"{', '.join(upload_missing)} before an upload", style=palette.WARN)
-            if missing or upload_missing:
-                head.append("   ·   E shows the environment", style="dim")
-            # One line, cut at the edge: a wrapped line takes a row from the catalog.
-            head.no_wrap, head.overflow = True, "ellipsis"
-            issues.update(head)
-            return
-        head = Text(f"{plural(len(errors), 'problem')}:  ", style=palette.WARN)
-        head.append("   ·   ".join(errors[:3]), style="dim")
-        if len(errors) > 3:
-            head.append(f"   (+{len(errors) - 3} more: p shows the manifest)", style="dim")
-        issues.update(head)
-
-    # -- per-entry summaries --------------------------------------------- #
-
-    @staticmethod
-    def _secret_counts(d: Optional[dict], e: dict) -> tuple:
-        if not d:
-            return (0, 0)
-        top = [s for s in d.get("secrets", []) if not s.get("per_target")]
-        have = e.get("secrets") or {}
-        return (sum(1 for s in top if s["name"] in have), len(top))
-
-    @staticmethod
-    def _config_counts(view: Optional[List[dict]]) -> tuple:
-        """(explicitly set, total applicable) from api.effective_config()'s view.
-
-        "Set" means a value was supplied — in the entry or at the category level.
-        Counting only the entry's own block reported category config as unset.
-        """
-        if not view:
-            return (0, 0)
-        return (sum(1 for c in view if c.get("source") not in (None, "default")), len(view))
-
-    @staticmethod
-    def _bucket_errors(errors: List[str], entries: List[dict]) -> Dict[str, List[str]]:
-        """{entry key: its errors}. api.validate() uses two prefix conventions:
-        "<entry key>: ..." / "<entry key> ..." for known entries, and
-        "entry[<i>] uses unknown fetcher: <use>" for undiscovered ones. Attribute
-        both so an unknown-fetcher row never shows a misleading ✓, and so an
-        error about `x#1` shows on that row only."""
-        keys = entry_keys([ManifestEntry(use=str(e.get("use", "?"))) for e in entries])
-        out: Dict[str, List[str]] = {}
-        for msg in errors or []:
-            target = None
-            if msg.startswith("entry[") and "]" in msg:
-                try:
-                    idx = int(msg[6 : msg.index("]")])
-                except ValueError:
-                    idx = -1
-                if 0 <= idx < len(keys):
-                    target = keys[idx]
-            if target is None:
-                target = next((k for k in keys if msg.startswith(f"{k}:") or msg.startswith(f"{k} ")), None)
-            if target:
-                out.setdefault(target, []).append(msg)
-        return out
-
-    @staticmethod
-    def _config_spec(field: dict, current) -> dict:
-        t = field.get("type")
-        kind = "bool" if t == "boolean" else "int" if t == "integer" else "text"
-        default = field.get("default")
-        if kind == "bool":
-            value = current if current is not None else bool(default)
-        else:
-            value = current
-        return {
-            "key": field["name"],
-            "label": field["name"],
-            "kind": kind,
-            "value": value,
-            "placeholder": "" if default is None else f"default: {default}",
-            "required": field.get("required", False),
-            "help": field.get("description") or "",
-        }
-
-    @staticmethod
-    def _patterns_spec(field: dict, cfg: dict, m: dict, category: Optional[str]) -> dict:
-        """A pattern list opens on the entry's own list, or on the category's, which it inherits until edited. A list
-        read from a ${env:VAR} reference, its own or the one it inherits, shows read-only: its patterns are in .env."""
-        name = field["name"]
-        where = f"platforms.{category}"
-        inherited = api.category_patterns(m, category, name)
-        n = len(inherited)
-        held = f"{n} pattern{'' if n == 1 else 's'}"
-        own_ref = name in cfg and patterns.is_reference(cfg[name])
-        ref = cfg[name] if own_ref else None if name in cfg else api.category_value(m, category, name)
-        readonly = patterns.is_reference(ref)
-        if readonly:
-            var = patterns.reference(ref)
-            value = ref.strip()
-            note = (f"{'this entry reads' if own_ref else f'inherits {where}, which reads'} ${{env:{var}}}: read-only "
-                    f"here; edit {var} in .env, comma-separated")
-        elif name in cfg:
-            value = patterns.to_lines(cfg[name])
-            note = "this entry's own list"
-            if inherited:
-                note = f"{note}; replaces {where}'s {held}" if value else f"empty here: {where}'s {held} don't apply"
-        elif inherited:
-            value = patterns.to_lines([it.as_manifest() for it in inherited])
-            note = f"inherits {where} ({held}) until edited here"
-        else:
-            value, note = "", ""
-        return {
-            "key": name,
-            "label": name,
-            "kind": "patterns",
-            "value": value,
-            "placeholder": "one per line: pattern  # reason",
-            "required": field.get("required", False),
-            "help": api.grammar_text(field.get("prefixes") or (), field.get("bare", True), field.get("globs", True)),
-            "prefixes": tuple(field.get("prefixes") or ()),
-            "bare": field.get("bare", True),
-            "globs": field.get("globs", True),
-            "note": note,
-            "readonly": readonly,
-        }
-
     # -- events ----------------------------------------------------------- #
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
         key = event.row_key.value
         self._selected_key = key
-        self._selected = self._key_use.get(key, key)
+        self._selected = self._key_use.get(key or "", key)
         self._refresh_detail()
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
@@ -579,7 +423,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
             return
         # upload_readiness loads `.env` first, as list_stacks does: a token kept
         # only there must not drop the picker to typed, unchecked text.
-        if api.upload_readiness(self.app.root_path)["token_present"]:
+        if api.upload_readiness(self.app.root)["token_present"]:
             self._pick_stack_online(m)
         else:
             self._type_stack(m)
@@ -644,7 +488,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         m = self._manifest
         if m is None:
             return
-        if api.upload_readiness(self.app.root_path)["token_present"]:
+        if api.upload_readiness(self.app.root)["token_present"]:
             self._pick_owner_online(m)
         else:
             self._type_owner(m)
@@ -772,7 +616,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
             return []
         descriptors = self._descriptors()
         try:
-            fetchers = api.discover(self.app.root_path)["fetchers"]
+            fetchers = api.discover(self.app.root)["fetchers"]
         except Exception:  # never let a discovery failure kill the UI
             fetchers = {}
         added = [a for name in names for a in api.add_entry(m, name, fetchers)]
@@ -827,66 +671,20 @@ class ManifestPanel(ButtonRowNav, Vertical):
         # Every write below targets this exact entry, not the first with this fetcher.
         ekey = self._selected_entry_key()
         entry = next((e for k, e in self._keyed() if k == ekey), None) or self._entry(use)
-        cfg = entry.get("config") or {}
-        secs = entry.get("secrets") or {}
         category = d.get("category")
-        config_specs = [self._patterns_spec(c, cfg, m, category) if c.get("type") == patterns.TYPE
-                        else self._config_spec(c, cfg.get(c["name"])) for c in d.get("config", [])]
-        lists = {c["name"] for c in d.get("config", []) if c.get("type") == patterns.TYPE}
-        secret_specs = [
-            {
-                "key": s["name"], "label": s["name"], "kind": "secret",
-                # Prefill with the current reference if set, else the fetcher's
-                # suggested env var name (the documented default).
-                "value": env_name_from_ref(secs.get(s["name"])) or (s.get("env") or ""),
-                "placeholder": s.get("env") or "", "required": True, "help": "",
-            }
-            for s in d.get("secrets", []) if not s.get("per_target")
-        ]
-        pf = entry.get("paramify") or {}
-        pipeline = bool(d.get("pipeline"))
-        no_requests = PIPELINE_NO_REQUESTS if pipeline else NO_REQUESTS
-        paramify_specs = [
-            {"key": "stack", "label": "stack", "kind": "text", "value": pf.get("stack"),
-             "placeholder": "inherit", "required": False, "help": "Stack id or name. Blank uses the manifest's."},
-            {"key": "owner", "label": "owner", "kind": "text", "value": pf.get("owner"),
-             "placeholder": "inherit", "required": False,
-             "help": "Paramify username, for a stack with one channel per owner. Blank uses the manifest's."},
-            {"key": "approval", "label": "approval", "kind": "select", "value": pf.get("approval") if pf.get("approval") in APPROVALS else None,
-             "options": [(v, v) for v in APPROVALS], "required": False,
-             "help": ("MANUAL waits for someone to approve the batch."
-                      if pipeline else "Blank uses the manifest's.")},
-            {"key": "no_request", "label": "no_request", "kind": "select",
-             "value": pf.get("no_request") if pf.get("no_request") in no_requests else None,
-             "options": [(v, v) for v in no_requests], "required": False,
-             "help": ("If the set has no artifact request: evidence (or blank) still sends a batch, refuse stops."
-                      if pipeline else "Blank uses the manifest's.")},
-            {"key": "delivery", "label": "delivery", "kind": "select", "value": pf.get("delivery") if pf.get("delivery") in DELIVERIES else None,
-             "options": [(v, v) for v in DELIVERIES], "required": False, "help": "Blank uses the manifest's."},
-            {"key": "frequency", "label": "frequency", "kind": "select",
-             "value": pf.get("frequency") if pf.get("frequency") in dict(FREQUENCY_CHOICES) else None,
-             "options": [(words, value) for value, words in FREQUENCY_CHOICES], "required": False,
-             "help": self._schedule_words()},
-        ]
-        if pipeline:
-            # A pipeline file always goes in a batch, so `delivery` does not apply (and
-            # no_request offers no `direct`). The save leaves a key the form hides alone.
-            paramify_specs = [s for s in paramify_specs if s["key"] != "delivery"]
-        shown = [s["key"] for s in paramify_specs]
-        opened = {s["key"]: s["value"] for s in paramify_specs}
-        groups = {"config": config_specs, "secrets": secret_specs, "paramify": paramify_specs}
+        form = manifest_forms.entry_form(d, entry, m)
 
         def done(result: Optional[dict]) -> None:
             if result is None:
                 return
             for k, v in (result.get("config") or {}).items():
-                if k in lists:
+                if k in form.pattern_lists:
                     api.set_pattern_list(m, use, k, patterns.parse(v)[0], category, entry_key=ekey)
                 else:
                     api.set_fetcher_config(m, use, k, v, entry_key=ekey)
             for name, env in (result.get("secrets") or {}).items():
                 api.set_secret(m, use, name, env, entry_key=ekey)
-            self._set_entry_paramify(entry, result.get("paramify") or {}, shown, opened)
+            manifest_forms.apply_paramify(entry, result.get("paramify") or {}, form.paramify_opened)
             self._autosave()
             self.rebuild()
             self.notify(f"Updated {use}.")
@@ -900,40 +698,13 @@ class ManifestPanel(ButtonRowNav, Vertical):
         # The env-var rule is said once, on the secrets group's label.
         subtitle = "Targets are edited with t." if d.get("supports_targets") else ""
         self.app.push_screen(
-            FormModal(f"Edit {use}", groups, subtitle=subtitle),
+            FormModal(f"Edit {use}", form.groups, subtitle=subtitle),
             done,
         )
 
-    def _schedule_words(self) -> str:
-        every = (self._run().get("schedule") or {}).get("every")
-        return f"Blank follows the schedule ({frequency(every)})." if every else "Blank uses the fetcher's default."
-
     def _keyed(self) -> List[tuple]:
         entries = self._entries()
-        return list(zip(entry_keys([ManifestEntry(use=str(e.get("use", "?"))) for e in entries]), entries))
-
-    def _set_entry_paramify(self, entry: dict, values: dict, shown: Sequence[str],
-                            opened: Optional[Dict[str, Any]] = None) -> None:
-        """Write the entry's `paramify` block from the form; a blank field removes its key.
-
-        Only the keys the form `shown` are touched: one it hid keeps its value.
-        A field still at the value it `opened` with is left alone too, so a value
-        the form can't show (an older frequency NOT_SET) isn't removed unasked.
-        """
-        block = dict(entry.get("paramify") or {})
-        for key in shown:
-            if opened is not None and key in opened and (values.get(key) or None) == (opened[key] or None):
-                continue
-            if values.get(key):
-                block[key] = values[key]
-            else:
-                block.pop(key, None)
-        if block.get("stack") != (entry.get("paramify") or {}).get("stack"):
-            block.pop("stack_name", None)  # a name belongs to the id it was stored with
-        if block:
-            entry["paramify"] = block
-        else:
-            entry.pop("paramify", None)
+        return list(zip(manifest_rows.keys_of(entries), entries))
 
     def action_edit_targets(self) -> None:
         """Open the fanout targets of the selected fetcher as an editable table.
@@ -983,19 +754,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         targets = self._keyed_entry(key or use).get("targets") or []
         if m is None or not 0 <= index < len(targets):
             return
-        current = targets[index]
-        current_secrets = current.get("secrets") or {}
-        value_specs = [
-            self._config_spec(t, current.get(t["name"])) for t in d.get("target_schema", [])
-        ]
-        secret_specs = [
-            {
-                "key": s["name"], "label": s["name"], "kind": "secret",
-                "value": env_name_from_ref(current_secrets.get(s["name"])) or (s.get("env") or ""),
-                "placeholder": s.get("env") or "", "required": True, "help": "",
-            }
-            for s in d.get("secrets", []) if s.get("per_target")
-        ]
+        groups = manifest_forms.target_form(d, targets[index])
 
         def done(result: Optional[dict]) -> None:
             if result is None:
@@ -1013,7 +772,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         self.app.push_screen(
             FormModal(
                 f"Edit target {index} — {use}",
-                {"values": value_specs, "secrets": secret_specs},
+                groups,
                 subtitle="its fields, and any secrets just for this target",
             ),
             done,
@@ -1025,7 +784,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
             return
         summary = _target_summary((self._keyed_entry(key or use).get("targets") or [])[index])
 
-        def done(ok: bool) -> None:
+        def done(ok: bool | None) -> None:
             if ok:
                 api.remove_target(m, use, index, entry_key=key)
                 self._autosave()
@@ -1042,15 +801,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         if not d or not d.get("supports_targets"):
             self.notify("This fetcher does not support targets.", severity="warning")
             return
-        value_specs = [self._config_spec(t, None) for t in d.get("target_schema", [])]
-        secret_specs = [
-            {
-                "key": s["name"], "label": s["name"], "kind": "secret", "value": "",
-                "placeholder": s.get("env") or "", "required": True, "help": "",
-            }
-            for s in d.get("secrets", []) if s.get("per_target")
-        ]
-        groups = {"values": value_specs, "secrets": secret_specs}
+        groups = manifest_forms.target_form(d)
 
         def done(result: Optional[dict]) -> None:
             if result is None:
@@ -1062,11 +813,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
             self.rebuild()
             # api.validate() does not check required target fields, so warn here:
             # an empty/invalid required field would otherwise be dropped silently.
-            missing = [
-                t["name"]
-                for t in d.get("target_schema", [])
-                if t.get("required") and t.get("default") is None and t["name"] not in values
-            ]
+            missing = manifest_forms.missing_target_fields(d, values)
             if missing:
                 self.notify(
                     f"Target added. Still required: {', '.join(missing)}.",
@@ -1196,7 +943,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         # Only the selected entry; another entry of the same fetcher stays.
         key = self._selected_entry_key()
 
-        def done(ok: bool) -> None:
+        def done(ok: bool | None) -> None:
             if ok:
                 api.remove_entry(m, use, entry_key=key)
                 self._selected = None
@@ -1223,7 +970,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         if m is None:
             return
         try:
-            api.dump_manifest(m, self.app.manifest_path, self.app.root_path)
+            api.dump_manifest(m, self.app.open_path, self.app.root)
         except Exception as exc:  # noqa: BLE001 — every failure keeps the edit
             self.notify(
                 f"Change not saved: {exc}. Fix it, then press s.",
@@ -1236,7 +983,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         if m is None:
             return
         try:
-            api.dump_manifest(m, self.app.manifest_path, self.app.root_path)
+            api.dump_manifest(m, self.app.open_path, self.app.root)
         except ValueError as exc:
             self.notify(f"Couldn't save: {exc}", severity="error", timeout=12)
             return
@@ -1266,7 +1013,7 @@ class ManifestPanel(ButtonRowNav, Vertical):
         run = self._manifest.get("run") or {}
         out = run.get("output_dir")
         try:
-            sheet = api.preset_sheet(self.app.root_path, use, Path(out) if out else None)
+            sheet = api.preset_sheet(self.app.root, use, Path(out) if out else None)
         except (KeyError, ValueError) as exc:
             self.notify(str(exc), severity="warning")
             return

@@ -1,0 +1,26 @@
+key: paramify_sign_ins_and_auth_changes_attributed
+name: Paramify Sign-ins and Authentication Changes Name Who Acted
+type: AUTOMATED
+role: configuration
+statement: >
+  The Paramify audit log recorded at least one sign-in during the window, and every sign-in and
+  every change to the workspace's authentication, Okta, SAML, SCIM and general settings names the
+  user, API key or system that made it. Supports KSI-MLA-LET, AU-2 and AU-3. Fails when an entry
+  names nobody, when the window holds no sign-in, or when any part of the log couldn't be read.
+  Does not show the current authentication settings, the sign-in method, or failed sign-ins, and
+  does not judge whether a change was approved. Does not check whether the collection run succeeded.
+
+# unattributed_entries is written only in the summary, and is null whenever the
+# log proves nothing, so the presence rule fails an empty or unread log.
+regex: '"unattributed_entries":\s*(?<unattributed_entries>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # unattributed_entries
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-PARAMIFY-AUTHENTICATION-ACTIVITY

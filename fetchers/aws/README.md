@@ -28,7 +28,8 @@ Not sure which services an account uses? `aws_discovery_beta` lists them. It mak
 ## Before you start
 
 - **A person who can create an IAM role or a permission set** in the AWS account.
-- **The `aws` and `jq` commands** on the computer that runs the fetchers. Install [the AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2, and [jq](https://jqlang.org/download/).
+- **boto3.** The fetchers use it to call AWS. The default install includes it. If a fetcher says that boto3 is not installed, run `pip install -e '.[aws]'` in the clone.
+- **The `aws` command**, to sign in on a computer and to test the access. Install [the AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2. Two fetchers, `aws_config_inventory` and `aws_discovery_beta`, also need it to collect.
 - **The account numbers and regions** that are in scope for your program.
 
 ## Create access
@@ -47,11 +48,12 @@ Choose where the fetchers run:
 
 The AWS managed policy `ReadOnlyAccess` covers the fetchers. It is broader than necessary: it also lets the user read stored data, such as the objects in S3 buckets. For least privilege, make a custom policy with only the read actions of the services that you collect from. To see which AWS commands a fetcher runs, open its `fetcher.sh` or `fetcher.py` in this folder.
 
-Three fetchers need more than a policy in the account:
+Four fetchers need more than a policy in the account:
 
 - `aws_organizations_scp` needs access through the organization's management account. See [Organizations SCPs](organizations_scp/README.md).
 - `aws_config_inventory` needs AWS Config and an aggregator. See [AWS Config inventory](config_inventory/README.md).
 - `aws_centralized_config_rules` needs AWS Config and an aggregator too. The same [recording and aggregator steps](config_inventory/README.md) apply. `paramify describe aws_centralized_config_rules` lists its permissions.
+- `aws_securityhub_standards_findings` needs the Security Hub administrator account and its aggregation Region to cover every account. Add one target for each standard, not for each account.
 
 ### Option A: IAM Identity Center, on a computer
 
@@ -134,7 +136,8 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 
 **Targets.** `profile` and `region` are optional on almost all AWS fetchers.
 
-- For a global service, such as IAM, S3 encryption or Route 53, add one target for each account, not for each region. The region only selects the address that the fetcher calls. Set one anyway, because the AWS CLI needs it.
+- For a global service, such as IAM, S3 encryption or Route 53, add one target for each account, not for each region. The region only selects the address that the fetcher calls. Set one anyway, because AWS needs it to find the address.
+- `aws_ecr_image_inventory` lists the container images that AWS Config does not record. Add one target for each account and region that has private ECR repositories. See [ECR image inventory](ecr_image_inventory/README.md).
 - `aws_iam_role_detail` also needs `role`: the name or the ARN of one IAM role. Add one target for each role.
 - `paramify describe <fetcher>` shows the settings of a fetcher.
 

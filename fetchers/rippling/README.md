@@ -106,7 +106,7 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 - **Personal data.** The evidence contains each employee record as Rippling sends it. Look at the file before you upload it, and make sure that your organization permits it.
 - **No targets.** One token reads one company.
 - **If a page of results fails**, the run fails. The file then has only the employees that were read before the failure.
-- `base_url` changes the web address. Do not set it to Rippling's newer API (`rest.ripplingapis.com`): it uses other paths, and the fetchers fail.
+- `base_url` changes the web address. `rippling_current_employees` can read the roster from `https://rest.ripplingapis.com`: it collects the members of the supergroup named in `everyone_group` (default `Everyone`). `source` is `auto` by default; set `supergroups` or `platform` to force one. The other Rippling fetchers fail on that address.
 
 ## Change the token
 
