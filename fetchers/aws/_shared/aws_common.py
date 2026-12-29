@@ -178,6 +178,10 @@ class Run:
                 # AWS_REGION must not override it, but it does override the fetcher's default.
                 # botocore reads AWS_PROFILE by itself. Passed as profile_name it would
                 # also hide static keys, which the AWS CLI prefers to the variable.
+                # But botocore reads AWS_DEFAULT_PROFILE first and the CLI reads it last:
+                # left in place, it would collect from another account than the target's.
+                if os.environ.get("AWS_PROFILE"):
+                    os.environ.pop("AWS_DEFAULT_PROFILE", None)
                 self._session = boto3.Session(
                     region_name=os.environ.get("AWS_DEFAULT_REGION") or os.environ.get("AWS_REGION")
                     or self.region or None)

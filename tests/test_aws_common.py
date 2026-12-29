@@ -21,7 +21,7 @@ SHARED = Path(__file__).resolve().parent.parent / "fetchers" / "aws" / "_shared"
 
 @pytest.fixture
 def aws(monkeypatch, tmp_path):
-    for name in ("AWS_PROFILE", "AWS_REGION", "AWS_DEFAULT_REGION"):
+    for name in ("AWS_PROFILE", "AWS_DEFAULT_PROFILE", "AWS_REGION", "AWS_DEFAULT_REGION"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
     monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(tmp_path / "credentials"))
@@ -212,6 +212,37 @@ def test_a_default_region_can_depend_on_the_env_file(aws, monkeypatch):
 
 
 KEYS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN")
+
+
+@pytest.mark.parametrize("ambient, in_file, signer", [
+    ({"AWS_PROFILE": "audit", "AWS_DEFAULT_PROFILE": "other"}, "", "AUDIT"),
+    ({"AWS_PROFILE": "audit"}, "AWS_DEFAULT_PROFILE=other\n", "AUDIT"),
+    ({"AWS_DEFAULT_PROFILE": "other"}, "", "OTHER"),
+])
+def test_aws_profile_wins_over_aws_default_profile(aws, monkeypatch, tmp_path, ambient, in_file, signer):
+    """botocore reads the two in the other order. A parity case cannot show this:
+    the fake `aws` picks its profile through boto3 as well."""
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED", raising=False)
+    for name in KEYS:
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "config").write_text("".join(
+        f"[profile {name}]\naws_access_key_id = {name.upper()}\naws_secret_access_key = x\n" for name in ("audit", "other")))
+    (tmp_path / ".env").write_text(in_file)
+    signers = []
+
+    def answer(client, name, params):
+        signers.append(client._request_signer._credentials.access_key)
+        return {}
+
+    monkeypatch.setattr(botocore.client.BaseClient, "_make_api_call", answer)
+    monkeypatch.setattr(aws, "dotenv_path", lambda: tmp_path / ".env")
+    monkeypatch.setenv("AWS_DEFAULT_PROFILE", "")  # so that monkeypatch also removes what .env sets
+    monkeypatch.delenv("AWS_DEFAULT_PROFILE")
+    for name, value in ambient.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    aws.run_fetcher("aws_x", lambda run: run.call("sqs", "list_queues"), results=[])
+    assert signers and set(signers) == {signer}
 
 
 @pytest.mark.parametrize("ambient, in_file, kept", [
