@@ -223,7 +223,8 @@ def check(resp: requests.Response, what: str, scan_id: str) -> None:
     if status == 403:
         raise TenableError(
             f"{what}: the API keys do not have permission for scan {scan_id} (HTTP 403). "
-            "The user needs at least Can View on the scan", "not_authorized")
+            "The user needs a role that can export scans (a custom role, or Scan Operator), and Can View on the scan",
+            "not_authorized")
     if status == 404:
         raise TenableError(f"{what}: scan {scan_id} or its export was not found (HTTP 404)", "bad_config")
     raise TenableError(f"{what} failed (HTTP {status}): {_snippet(resp)}")

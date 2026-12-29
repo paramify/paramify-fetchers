@@ -1,96 +1,97 @@
 # FedRAMP Marketplace
 
-Third-party vendor risk: is each cloud service you depend on still FedRAMP
-certified? These fetchers read FedRAMP's own published marketplace data from
-[github.com/FedRAMP/marketplace-fedramp-gov-data](https://github.com/FedRAMP/marketplace-fedramp-gov-data)
-and report, per vendor package, its certification state, class, impact level,
-latest status change and a link to its listing at
-`https://www.fedramp.gov/marketplace/products/<PACKAGE_ID>/`.
+These fetchers read the public data of the FedRAMP Marketplace. They show if the cloud services that you depend on still have their FedRAMP certification. They only read.
 
-| Fetcher | Vendors come from | Credential |
-|---|---|---|
-| `fedramp_marketplace_vendor_certification_status` | `vendors` config: `Vendor Name=PACKAGE_ID, ...` | none |
-| `fedramp_marketplace_workspace_vendor_certification_status` | Paramify workspace elements of subtype `COM_FEDRAMP_SYSTEM` (configurable) | `PARAMIFY_API_TOKEN` with read access to `/elements` |
+New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to the FedRAMP Marketplace.
 
-## What a record says
+**On this page:** [What you get](#what-you-get) · [Before you start](#before-you-start) · [Create access](#create-access) · [Test the package IDs](#test-the-package-ids) · [Add it and run it](#add-it-and-run-it) · [Settings and limits](#settings-and-limits) · [Change the key](#change-the-key)
 
-- `certification_state`: `certified`, `in_process`, `ready`, `in_remediation`,
-  `delisted`, `not_listed` or `unknown`, from the changelog's latest transition, which is
-  what fedramp.gov/marketplace shows: a latest row of "No Status Found
-  (Delisted)" is delisted. `data.json` lags the changelog and omits some live
-  packages, so it decides only for a package the changelog has never recorded;
-  missing from `data.json` alone is not a delisting. `status_sources_disagree`
-  is true when `data.json` shows a different state or omits an active package.
-  A latest transition to a status this fetcher does not recognise reads as
-  `unknown` (counted in `vendors_status_unknown`), which fails both
-  certification validators rather than letting an older row decide. FedRAMP publishes no corrective action plan (CAP) status.
-- `certification_class` A–D and `class_source`: the CSO-PKG overview
-  (`cso_pkg`), else the changelog's `cert_class` (`changelog`), else derived
-  from impact level (`derived`: LI-SaaS B, Low B, Moderate C, High D).
-- `package_id_resolves` is false for an unknown ID, a delisted ID with a
-  re-issue the changelog shows as certified (FR2023864279 -> FR2023864279A,
-  named in `suggested_package_ids`, never substituted), and
-  a workspace element no listing matches.
-- `summary` holds the counts the validators read; `feed.feed_age_hours` is the
-  age of the status changelog, with the older of the two timestamps used
-  when any vendor needs the legacy lookup or is unresolved.
+## What you get
 
-## Matching workspace elements
+| Question | Fetcher | Evidence set | KSI |
+|---|---|---|---|
+| Are the vendors on my list still certified? | `fedramp_marketplace_vendor_certification_status` | `EVD-FEDRAMP-VENDOR-CERTIFICATION` | SCR-MIT, SCR-MON |
+| Are the FedRAMP systems in our Paramify workspace still certified? | `fedramp_marketplace_workspace_vendor_certification_status` | `EVD-FEDRAMP-WORKSPACE-VENDOR-CERTIFICATION` | SCR-MIT, SCR-MON |
+| Which products match a name? | `fedramp_marketplace_service_filter` | `EVD-FEDRAMP-SERVICE-FILTER` | SCR-MIT, SCR-MON |
 
-Paramify elements carry no package ID field, so each element is matched in
-this order, recorded in `match_method`:
+> **Caution:** `fedramp_marketplace_service_filter` does not work at this time. Each run stops with `Marketplace.feed() missing 1 required positional argument`. Use one of the other two.
 
-1. `package_id_overrides` config (`Element Name=PACKAGE_ID`).
-2. A package ID written in the element name, e.g. `Paramify Cloud (FR2428769635XL)`.
-3. The element name against each listing's **product** name (`cso`, the
-   service offering, or `<company> <product>`), never the company name alone
-   (a product named exactly like its company, such as `911inform`, still
-   matches as a product). If nothing matches, the name is retried without
-   exactly one trailing qualifier: a final `(<qualifier>)`, or else whatever
-   follows the last ` - ` (spaced hyphen or en/em dash) or `:`. So
-   `A - B (High)` is retried as `A - B`, and a product name that itself holds
-   a dash or parentheses keeps them. An unspaced hyphen such as `Cloud-Native`
-   is not a qualifier.
-4. **Impact level first.** A qualifier that names an impact level
-   (`X (High)`, `X - 20x Moderate`) names the offering, so only a listing at
-   exactly that level can match, even when it is the only candidate. If none
-   is at that level, the element is unmatched (`impact_level_mismatch`) rather
-   than resolved to a listing certified at a different level; `Moderate` and
-   `20x Moderate` count as different levels. Without such a qualifier, several
-   matches are narrowed to the most specific level the name mentions.
-5. **One level only.** If the listings left still span more than one impact
-   level, the element is ambiguous. For example, a bare `Paramify Cloud` is
-   listed at High (FedRAMP Ready) and at 20x Moderate (certified). Choosing
-   the certified one would claim certification for a level the customer may
-   not use, so name the level (`Paramify Cloud (20x Moderate)`) or set an
-   override.
-6. **Then certification state**, among listings at that one level, from the
-   changelog as fedramp.gov shows it: certified over in process over ready.
+For each vendor, the evidence gives the certification state, class, impact level, last status change, and a link to the marketplace page. For every setting, see the [full list](REFERENCE.md).
 
-A name that matches only a company, such as `Google LLC (Gmail)` or a bare
-`Salesforce`, is reported unmatched (`company_only`), because a company name
-says nothing about which product is in use. Unmatched elements carry their
-candidates in `suggested_package_ids`. Anything unmatched or still ambiguous
-fails the certification and package-ID validators until it is renamed or
-overridden.
+## Before you start
 
-## Settings
+- **Choose where the list of vendors comes from:**
+  - **Your own list.** Best for a first run. You need the package ID of each vendor, but no key.
+  - **Your Paramify workspace.** Best if your vendors are already in Paramify as FedRAMP systems. You need a Paramify API key.
+- **Network access** from the computer that runs the fetchers to `raw.githubusercontent.com`, port 443. FedRAMP publishes its data there. For the workspace fetcher, also to `app.paramify.com`.
 
-| Setting | Env | Default |
-|---|---|---|
-| `output_mode` (category) | `FEDRAMP_OUTPUT_MODE` | `combined`; `per_vendor` writes one file per vendor, all under the same evidence set |
-| `data_url` (category) | `FEDRAMP_MARKETPLACE_DATA_URL` | the FedRAMP repo's raw `main` branch |
-| `element_subtypes` (workspace) | `FEDRAMP_ELEMENT_SUBTYPES` | `COM_FEDRAMP_SYSTEM`; add `COM_SAAS`, `COM_IAAS` to opt in |
+## Create access
 
-## Validators
+**For your own list,** you need no account or key. The data is public.
 
-`validators/fedramp_marketplace/`: track **one** of `fedramp_vendor_certified`
-(strict) or `fedramp_vendor_certified_or_in_process` (Ready and In Process
-pass), plus `fedramp_vendor_not_delisted`, `fedramp_vendor_not_in_remediation`,
-`fedramp_vendor_package_id_resolves` and, optionally, `fedramp_feed_fresh`
-(data under 72 hours old).
+**For your Paramify workspace,** make an API key:
 
-By default, a manifest entry tracks all of these validators, so both
-certification validators run. To track only one, untick the other with `space`
-on the TUI's **Validators** tab, or list the validators under the entry's
-`validators:` ([choosing validators](../../docs/run_manifest_guide.md#choose-the-validators-each-fetcher-tracks)).
+1. In Paramify, open **Settings** → **API Keys** and create a key. If you are not a Paramify administrator, send this section to the person who is.
+2. Give it only the permission **View Elements**. The fetcher reads the list of elements, and does not change anything.
+3. Copy the key immediately, because Paramify does not show it again. Share it through a password manager, not by email or chat.
+4. Save it as `PARAMIFY_API_TOKEN` in `.env`. See [Enter the credentials](../../docs/getting_started.md#5-enter-the-credentials).
+
+## Test the package IDs
+
+Find each vendor in the [FedRAMP Marketplace](https://www.fedramp.gov/marketplace/products/) and open its page. The package ID is the last part of the address. For example, it is `FR2131856836` in `fedramp.gov/marketplace/products/FR2131856836/`. Make sure that the page is for the product and the impact level that you use. One company can have many.
+
+These are messages that you can see in a run:
+
+| Message | Cause and fix |
+|---|---|
+| `is not 'Vendor Name=PACKAGE_ID'` | The list has a typing error. Write a name, `=`, then the ID. |
+| `HTTP 401: the Paramify API token was rejected` | The Paramify key is wrong or was deleted. |
+| `HTTP 403: the token cannot read elements` | The key does not have the permission View Elements. |
+| `The workspace has no elements of subtype` | Your workspace has no FedRAMP systems. Use your own list. |
+| `raw.githubusercontent.com` with `failed` | The computer cannot get to GitHub. Ask your network team to allow it. |
+
+A vendor that is not certified does not fail the run. Read `certification_state` in the evidence, or use the validators, to find it.
+
+## Add it and run it
+
+**In the TUI**
+
+1. Open `paramify tui` and open your manifest.
+2. Press `/`, type `fedramp`, press `enter`, and select a fetcher. Press `a` to add it.
+3. Press `tab` until the manifest list is active, and select the fetcher.
+4. For your own list, press `e`. In **vendors**, enter a name and an ID for each vendor, with commas between them: `Okta=FR2131856836, AWS GovCloud=F1603047866`. Press `ctrl+s` to save.
+5. Press `2`, then `ctrl+r` to run.
+
+**With commands**
+
+Your own list:
+
+```bash
+paramify manifest new public     # skip this if you have the manifest
+paramify manifest add fedramp_marketplace_vendor_certification_status -f public
+paramify manifest set-config fedramp_marketplace_vendor_certification_status vendors="Okta=FR2131856836, AWS GovCloud=F1603047866" -f public
+paramify run manifests/public.yaml
+```
+
+Your Paramify workspace:
+
+```bash
+paramify manifest add fedramp_marketplace_workspace_vendor_certification_status -f public
+paramify manifest set-secret fedramp_marketplace_workspace_vendor_certification_status api_token PARAMIFY_API_TOKEN -f public
+paramify run manifests/public.yaml
+```
+
+To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
+
+## Settings and limits
+
+- **Names in the workspace.** The workspace fetcher finds each system by its name. The best name has the package ID in it, for example `Paramify Cloud (FR2428769635XL)`. A company name alone, such as `Salesforce`, does not match. You can also set **package_id_overrides**: `Element Name=PACKAGE_ID`.
+- **Which elements it reads.** The default is FedRAMP systems only. To include other services, set **element_subtypes** to `COM_FEDRAMP_SYSTEM, COM_SAAS`.
+- **Certification validators.** There is a strict one (certified only) and one that also accepts In Process and Ready. A new fetcher uses both. Keep only one. See [Choose the validators](../../docs/run_manifest_guide.md#choose-the-validators-each-fetcher-tracks).
+- **Not in the data.** FedRAMP does not publish corrective action plans, so the evidence cannot show them.
+
+For the meaning of each state, and how names are matched, see [the details](DETAILS.md).
+
+## Change the key
+
+Only the workspace fetcher has a key. Make a new key in Paramify with the same permission, change `PARAMIFY_API_TOKEN`, and run the fetcher. Then delete the old key.

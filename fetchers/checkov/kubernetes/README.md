@@ -10,7 +10,7 @@ pass/fail/skip counts plus repo + commit provenance. The runner fans out across
 repos.
 
 ## Runner dependencies
-`git`, `checkov`, and `jq` on PATH (`checkov` via the top-level `requirements.txt`).
+`git`, `checkov`, and `jq` on PATH (`checkov` with `pipx install checkov`).
 
 ## Target (per repo)
 Same as `checkov_terraform`: `repo_url` (`CHECKOV_REPO_URL`, required),

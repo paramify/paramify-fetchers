@@ -21,7 +21,7 @@ There are more than 100 AWS fetchers. Start with a few for the KSIs that you nee
 | What traffic do the security groups let in? | `aws_security_groups` | `EVD-SECURITY-GROUPS` | CNA-RNT, CNA-MAT |
 | Are the backups set up, and are they tested? | `aws_backup_validation` | `EVD-BACKUP-VALIDATION` | RPL-ABO |
 
-To see them all, open `paramify tui`, press `/` and type `aws`. To start from a KSI, see [Find the fetchers for a KSI](../../docs/ksi_mapping_guide.md).
+To see them all, open the [full list](REFERENCE.md), or open `paramify tui`, press `/` and type `aws`. To start from a KSI, see [Find the fetchers for a KSI](../../docs/ksi_mapping_guide.md).
 
 Not sure which services an account uses? `aws_discovery_beta` lists them. It makes no evidence. See [Discovery](../../docs/discovery.md).
 
