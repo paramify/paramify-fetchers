@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -38,15 +38,19 @@ def collect(run: aws.Run) -> None:
                                       "encryption_percentage": 0}
             return
         run.fail("aws redshift describe-clusters (list) failed")
-    clusters = (listed or {}).get("Clusters") or []
+        run.results["clusters"] = None
+        run.results["summary"] = dict.fromkeys(
+            ("service_enabled", "total_clusters", "encrypted_clusters", "encryption_percentage"))
+        return
+    clusters = listed.get("Clusters") or []
 
     # Clusters commonly share a parameter group, so each is read once. A group whose
-    # parameters cannot be read gives require_ssl false, beside the recorded failure.
-    require_ssl: Dict[str, bool] = {}
+    # parameters cannot be read gives require_ssl null.
+    require_ssl: Dict[str, Optional[bool]] = {}
     for name in sorted({group_name(c) for c in clusters} - {""}):
         answer = run.call("redshift", "describe_cluster_parameters", ParameterGroupName=name,
-                          label=f"aws redshift describe-cluster-parameters ({name}) failed") or {}
-        require_ssl[name] = requires_ssl(answer.get("Parameters") or [])
+                          label=f"aws redshift describe-cluster-parameters ({name}) failed")
+        require_ssl[name] = None if answer is None else requires_ssl(answer.get("Parameters") or [])
 
     rows = [{
         "cluster_identifier": c.get("ClusterIdentifier"),

@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, and an API with no stage list is kept"
+
 APIS, STAGES = ("apigateway", "get_rest_apis"), ("apigateway", "get_stages")
 DOMAINS = ("apigateway", "get_domain_names")
 NO_DOMAINS = on(*DOMAINS, {"items": []})
@@ -22,7 +24,6 @@ def settings(**methods) -> dict:
 
 CASES = {
     "empty": case(on(*APIS, {"items": []}), NO_DOMAINS),
-    # No list at all in the answers: no APIs, and null for the domains.
     "lists_absent": case(on(*APIS, {}), on(*DOMAINS, {})),
     "populated": case(
         on(*APIS, {"items": [api("pub", "REGIONAL", disableExecuteApiEndpoint=True, minimumCompressionSize=0),
@@ -42,7 +43,6 @@ CASES = {
         stages("a", settings(), settings(a_GET={}), settings(a_GET={"loggingLevel": "OFF"}, b_GET={"loggingLevel": "ERROR"}),
                settings(a_GET={"loggingLevel": ""}), settings(a_GET={"cacheDataEncrypted": False}, b_GET={"cacheDataEncrypted": True}),
                {"stageName": "blank", "clientCertificateId": "", "webAclArn": ""})),
-    # Kept from the bash: an API whose answer has no stage list is left out of the evidence.
     "stage_list_absent": case(on(*APIS, {"items": [api("a", "EDGE"), api("b", "EDGE")]}), NO_DOMAINS,
                               on(*STAGES, {}, when={"restApiId": "a"}), stages("b", {"stageName": "prod"})),
     "apis_denied": case(on(*APIS, error="AccessDenied"), on(*DOMAINS, {"items": [{"domainName": "d"}]})),

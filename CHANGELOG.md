@@ -447,6 +447,12 @@ schemas and the `paramify` CLI — not the internal code.
   group; it now holds the cluster, and the new `NodeGroupName` holds the node group. A cluster with no managed node group
   (Fargate, Auto Mode or self-managed nodes) had no record and now has one. Subnets or a node group that could not be
   read are `null`, not empty. **A validator that matches a node group name in `ClusterName` must read `NodeGroupName`.**
+- **When a run fails, its evidence no longer says "no" for what it could not read.** The value is now `null` or `UNKNOWN`:
+  the MFA of the root user (`aws_iam_mfa_status` 0.3.0), snapshots and whether they are public (`aws_ebs_snapshot_status`
+  0.3.0), `require_ssl` and the totals (`aws_redshift_encryption_status` 0.3.0), `health_status` and the counts
+  (`aws_cloudtrail_configuration` 0.3.0), the checks and lists (`aws_detect_new_aws_resource` 0.4.0), and stages, APIs
+  and domain names (`aws_apigateway_tls_enforcement` 0.3.0, which also keeps an API that has no stage). These runs
+  already failed. `aws_iam_role_detail` 0.1.3 lists a failed identity call with the other failures.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
