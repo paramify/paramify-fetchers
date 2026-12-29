@@ -16,7 +16,7 @@ a Wiz tenant where you can add a service account
 
 Create one service account for all three: **Custom Integration (GraphQL API)**,
 all projects, `read:` scopes only
-([scopes per fetcher](../fetchers/wiz/README.md#issue-reports)). The fetchers
+([scopes per fetcher](../fetchers/wiz/README.md#required-scopes)). The fetchers
 never write to Wiz, so two things are yours to make:
 
 - an **Issues** report named `Paramify-Wiz-Issues`, covering the projects and
@@ -138,7 +138,7 @@ close it ([pipelines guide, step 5](pipelines_guide.md#5-watch-jobs-and-close-cy
 |---|---|
 | A fetcher shows `[FAIL] exit=1` | Its reason is the `error` in the run's `issue-reports/_issue_reports.json`. Match it below. |
 | `auth_failed` | Check the service account's ID and secret, and set `auth_url` if your Wiz is commercial. |
-| `not_authorized` | The service account lacks that fetcher's scope ([scopes](../fetchers/wiz/README.md#issue-reports)). If `wiz_issues_report` still fails, also grant `read:issues`. |
+| `not_authorized` | The service account lacks that fetcher's scope ([scopes](../fetchers/wiz/README.md#required-scopes)). If `wiz_issues_report` still fails, also grant `read:issues`. |
 | `no Wiz report is named …`, or two are | Create or rename the report in Wiz, or set `report_id`. |
 | `… hours old (limit 26 …)` | The report's schedule lapsed. Fix it in Wiz, or raise `max_report_age_hours`. |
 | `… not COMPLETED` | The report's last run hasn't finished. Run again once it has. |

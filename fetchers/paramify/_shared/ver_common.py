@@ -51,9 +51,7 @@ OPEN_ISSUE_STATUSES = ("OPEN",)
 CLOSED_ISSUE_STATUSES = ("CLOSED",)
 ACCEPTED_ISSUE_STATUSES = ("ACCEPTED",)
 
-# GET /issues returns only OPEN issues unless a status is sent, so every call
-# asks for all of them. 1000 is the endpoint's largest page (its default is 500).
-ALL_ISSUE_STATUSES = "ALL"
+# 1000 is the endpoint's largest page (its default is 500).
 ISSUES_PAGE_SIZE = 1000
 
 # Potential Agency Impact N-rating. The issue's own PAIN rating (painRating,
@@ -244,13 +242,18 @@ def _window_bounds(status_start: str, status_end: str) -> Tuple[Optional[datetim
     return start, end
 
 
-def list_issues(base_url: str, token: str, params: Dict[str, Any]) -> List[Dict]:
-    """Every issue GET /issues has for `params`, in every status, page by page.
+def list_issues(
+    base_url: str, token: str, statuses: Tuple[str, ...], params: Dict[str, Any]
+) -> List[Dict]:
+    """Every issue GET /issues has in `statuses` for `params`, page by page.
+
+    The statuses are required because the endpoint returns only OPEN issues when
+    none is sent.
 
     Raises RequestException when a call fails and ValueError when a response is
     not a readable page, so a caller never mistakes part of a list for all of it.
     """
-    query = {**params, "status": ALL_ISSUE_STATUSES, "limit": ISSUES_PAGE_SIZE}
+    query = {**params, "status": list(statuses), "limit": ISSUES_PAGE_SIZE}
     issues: List[Dict] = []
     seen_cursors = set()
     while True:
@@ -276,21 +279,34 @@ def fetch_all_issues(
     status_end: str,
     api_failures: List[Dict[str, Any]],
 ) -> List[Dict]:
-    """Fetch every issue in the project, then keep those that are OPEN or an
-    accepted vulnerability (both are ongoing, regardless of when their status last
+    """Fetch the issues the reports cover: those that are OPEN or an accepted
+    vulnerability (both are ongoing, regardless of when their status last
     changed) OR whose statusDate falls in the report window (captures
     closures/changes in the period).
 
-    The window is applied here, not in the query: filtering the query by
-    statusDate silently excluded open issues whose statusDate is missing or an
-    epoch sentinel."""
+    Only CLOSED issues are asked for by date, so a long history isn't downloaded.
+    Filtering the others by statusDate silently excluded open issues whose
+    statusDate is missing or an epoch sentinel."""
+    start, end = _window_bounds(status_start, status_end)
+    project = {"projectId": project_id}
+    closed: List[Dict] = []
     try:
-        issues = list_issues(base_url, token, {"projectId": project_id})
+        issues = list_issues(base_url, token, OPEN_ISSUE_STATUSES + ACCEPTED_ISSUE_STATUSES, project)
+        if start is not None and end is not None:
+            # The endpoint takes whole days, so ask for one more on each side;
+            # in_window() below applies the exact bounds.
+            closed = list_issues(base_url, token, CLOSED_ISSUE_STATUSES, {
+                **project,
+                "statusDateStart": (start - timedelta(days=1)).date().isoformat(),
+                "statusDateEnd": (end + timedelta(days=1)).date().isoformat(),
+            })
     except (requests.exceptions.RequestException, ValueError) as e:
         api_failures.append({"query": "all_issues", "type": type(e).__name__, "message": error_text(e)})
         return []
 
-    start, end = _window_bounds(status_start, status_end)
+    # An issue closed between the two calls is in both; the closed copy is newer.
+    closed_ids = {i.get("id") for i in closed}
+    issues = [i for i in issues if i.get("id") not in closed_ids] + closed
 
     def in_window(issue: Dict) -> bool:
         sd = _parse_iso(issue.get("statusDate"))
@@ -317,12 +333,13 @@ def fetch_all_issues(
 def fetch_kev_issue_ids(
     base_url: str, token: str, project_id: str, api_failures: List[Dict[str, Any]]
 ) -> Optional[set]:
-    """Ids of the project's issues whose CVE IDs are in CISA's KEV catalog, from
+    """Ids of the project's open issues whose CVE IDs are in CISA's KEV catalog, from
     GET /issues?kev=true. None (and an api_failures entry) when the call fails or
     returns something other than an issues list, so no issue reads as not-KEV
     by mistake."""
     try:
-        issues = list_issues(base_url, token, {"projectId": project_id, "kev": "true"})
+        issues = list_issues(
+            base_url, token, OPEN_ISSUE_STATUSES, {"projectId": project_id, "kev": "true"})
     except (requests.exceptions.RequestException, ValueError) as e:
         api_failures.append({"query": "kev_issues", "type": type(e).__name__, "message": error_text(e)})
         return None
@@ -426,7 +443,11 @@ def is_192_day_accepted(issue: Dict, now: Optional[datetime] = None) -> bool:
 
 
 def is_accepted(issue: Dict) -> bool:
-    """Accepted deviation OR 192-day-open. The single partition test."""
+    """Accepted deviation OR 192-day-open, and not closed. The single partition
+    test. FRD-ACV: an accepted vulnerability is one that isn't fixed, so a closed
+    issue is remediated whatever deviation it still carries."""
+    if issue.get("status") in CLOSED_ISSUE_STATUSES:
+        return False
     return accepted_deviation(issue) is not None or is_192_day_accepted(issue)
 
 

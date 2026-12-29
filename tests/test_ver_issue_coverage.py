@@ -1,7 +1,7 @@
 """The VER reports cover every issue they should, not just the open ones.
 
-GET /issues returns only OPEN issues unless a status is sent, and one page at a
-time. The fake API here does both, so a fetcher that forgets either loses issues
+GET /issues returns only OPEN issues unless a status is sent, filters by whole
+days, and answers one page at a time. The fake API here does all three, so a fetcher that forgets one loses issues
 in these tests the way it would against Paramify.
 
 Run: ``pytest tests/test_ver_issue_coverage.py``
@@ -41,8 +41,9 @@ class _Api:
 
     def __call__(self, base_url, token, path, params):
         self.calls.append(dict(params))
-        status = params.get("status", "OPEN")
-        matches = [i for i in self.issues if status == "ALL" or i["status"] == status]
+        statuses = params.get("status", ["OPEN"])
+        first, last = params.get("statusDateStart", ""), params.get("statusDateEnd", "9999")
+        matches = [i for i in self.issues if i["status"] in statuses and first <= i["statusDate"][:10] <= last]
         start = int(params.get("cursor", 0))
         end = start + min(self.page, params.get("limit", 500))
         more = end < len(matches)
@@ -77,14 +78,17 @@ def test_issues_closed_in_the_period_are_reported_as_remediated(vc, monkeypatch)
     ("historical_ver_activity", "activeVulnerabilities", "acceptedVulnerabilities"),
 ])
 def test_each_report_places_closed_and_accepted_issues(vc, monkeypatch, fetcher, active, accepted):
-    api = _Api([_issue("open"), _issue("closed", "CLOSED"),
+    # An issue keeps its accepted deviation after it is closed; it is remediated all the same.
+    closed = [_issue(kind, "CLOSED", deviation=kind) for kind in vc.ACCEPTED_DEVIATION_TYPES]
+    api = _Api([_issue("open"), _issue("closed", "CLOSED"), *closed,
                 _issue("accepted", "ACCEPTED", BEFORE_PERIOD, "ACCEPTED_VULNERABILITY")])
     issues, _ = _fetch(vc, monkeypatch, api)
     module = _load(PARAMIFY / fetcher / "fetcher.py", f"{fetcher}_coverage")
     period = ("2026-10-01",) if fetcher == "historical_ver_activity" else ("2026-10-01", "2026-10-31")
     report = module.build_report(issues, TRUST_CENTER, *period)
     if active:
-        assert [v["providerTrackingId"] for v in report[active]] == ["open", "closed"]
+        assert [v["providerTrackingId"] for v in report[active]] == ["open", "closed", *vc.ACCEPTED_DEVIATION_TYPES]
+        assert all(v["finalDisposition"] == "Remediated" for v in report[active][1:])
     if accepted:
         assert [a["vulnerabilityDetail"]["providerTrackingId"] for a in report[accepted]] == ["accepted"]
 
@@ -102,8 +106,46 @@ def test_every_page_is_read(vc, monkeypatch):
     api = _Api([_issue(str(n)) for n in range(5)], page=2)
     issues, failures = _fetch(vc, monkeypatch, api)
     assert [i["id"] for i in issues] == ["0", "1", "2", "3", "4"] and failures == []
-    assert [c.get("cursor") for c in api.calls] == [None, "2", "4"]
-    assert all(c["status"] == "ALL" and c["projectId"] == "project" for c in api.calls)
+    ongoing = [c for c in api.calls if c["status"] == ["OPEN", "ACCEPTED"]]
+    assert [c.get("cursor") for c in ongoing] == [None, "2", "4"]
+    assert all(c["projectId"] == "project" for c in api.calls)
+
+
+def test_only_closed_issues_are_asked_for_by_date(vc, monkeypatch):
+    api = _Api([_issue("no-date", status_date=""),
+                _issue("first-moment", "CLOSED", "2026-10-01T00:00:00.000Z"),
+                _issue("last-moment", "CLOSED", "2026-10-31T23:59:59.000Z"),
+                _issue("day-before", "CLOSED", "2026-09-30T23:59:59.000Z"),
+                _issue("day-after", "CLOSED", "2026-11-01T00:00:00.000Z")])
+    issues, _ = _fetch(vc, monkeypatch, api)
+    assert [i["id"] for i in issues] == ["no-date", "first-moment", "last-moment"]
+    ongoing, closed = api.calls
+    assert "statusDateStart" not in ongoing and "statusDateEnd" not in ongoing
+    assert closed["status"] == ["CLOSED"]
+
+
+def test_an_issue_closed_between_the_two_calls_is_reported_once(vc, monkeypatch):
+    api = _Api([_issue("moving")])
+
+    def closes_after_the_first_call(*args):
+        page = api(*args)
+        api.issues = [_issue("moving", "CLOSED")]
+        return page
+
+    issues, _ = _fetch(vc, monkeypatch, closes_after_the_first_call)
+    assert [(i["id"], i["status"]) for i in issues] == [("moving", "CLOSED")]
+
+
+def test_a_failed_closed_call_fails_the_report(vc, monkeypatch):
+    api = _Api([_issue("open")])
+
+    def flaky(base_url, token, path, params):
+        if params["status"] == ["CLOSED"]:
+            raise requests.exceptions.ConnectionError("down")
+        return api(base_url, token, path, params)
+
+    issues, failures = _fetch(vc, monkeypatch, flaky)
+    assert issues == [] and [f["query"] for f in failures] == ["all_issues"]
 
 
 def test_a_failed_later_page_fails_the_report_instead_of_shortening_it(vc, monkeypatch):

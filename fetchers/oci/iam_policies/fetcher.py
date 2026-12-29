@@ -2,7 +2,7 @@
 """OCI IAM policies with every statement parsed and the broad grants counted, plus dynamic groups."""
 # Ported from Prowler's OCI identity checks (Apache-2.0,
 # prowler/providers/oraclecloud/services/identity, commit c0fdd5b); the departures are
-# listed in fetchers/oci/README.md.
+# listed in fetchers/oci/DETAILS.md.
 
 import logging
 import os
