@@ -85,7 +85,7 @@ CI cannot check if the steps are correct. Do them on a real account, or say in t
 
 ## The full list of fetchers and settings
 
-`fetchers/<platform>/REFERENCE.md` is generated from the `fetcher.yaml` and category files. Do not edit it. The [weekly release](releasing_guide.md) updates it, so a fetcher pull request does not have to. To see the result of a change now, run:
+`fetchers/<platform>/REFERENCE.md` is generated from the `fetcher.yaml` and category files. Do not edit it. The [weekly release](releasing_guide.md) updates it, so a fetcher pull request does not have to. CI does not fail when the file is behind, or when a new platform does not have one yet. To see the result of a change now, run:
 
 ```bash
 python tools/gen_platform_reference.py
