@@ -37,6 +37,14 @@ highlights:
     detail: Needs s3:GetBucketVersioning, GetReplicationConfiguration and GetEncryptionConfiguration
     fetchers: [aws_backup_validation]
   - tag: fix
+    title: GuardDuty is healthy only when every detector was read and is on
+    detail: An account with no detector was HEALTHY. It now needs attention, so a validator can start to fail
+    fetchers: [aws_guard_duty]
+  - tag: fix
+    title: GuardDuty findings are read past 2,450, and critical ones are counted
+    detail: Critical findings counted as high. A limit on high alone no longer covers them
+    fetchers: [aws_guard_duty_findings]
+  - tag: fix
     title: Bash fetchers collect all evidence on runners without /dev/fd
     detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
     fetchers: [aws_access_analyzer_findings, aws_alb_waf_coverage, aws_apigateway_tls_enforcement,
