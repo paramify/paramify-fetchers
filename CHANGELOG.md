@@ -23,6 +23,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_securityhub_standards_findings` 0.1.0 (beta): Security Hub findings for one standard at a time.** One target per
+  standard (`fsbp`, `nist-800-53`, `cis-5.0.0`, `cis-3.0.0`, `cis-1.4.0` or `cis-1.2.0`), each with its own evidence set,
+  such as `EVD-AWS-SECURITYHUB-FSBP`. Run from the Security Hub administrator account in the aggregation Region, it
+  covers every member account and linked Region. Passed, failed and suppressed findings are counted by account, control
+  and control severity, and each suppressed finding is listed with its control ID, account, resources and note.
+  Accounts with no findings are named. A failed call, no findings at all, a Region other than the aggregation Region, or
+  an account that administers no members (unless `allow_single_account` is true) fails the run. Maps to KSI-MLA-EVC
+  and KSI-CNA-IBP. It replaces `aws_securityhub_fsbp_findings`, which counts every enabled standard together and leaves
+  out suppressed findings and most passed ones; that fetcher still works, and its description now says so.
 - **`paramify_issues_past_sla` 0.1.0 (beta) counts open issues past their remediation SLA.** It pages `GET /issues` with `limit=1000` and `cursor` until `hasMore` is false, and compares each open issue's age to the SLA for its severity. A hand-set due date later than that SLA is counted as a mismatch. An unmapped severity is counted and does not drop the issue. A failed or short read keeps the issues already read and writes the summary counts as null.
 - **`aws_s3_inventory`, `aws_s3_vulnerability_report` and `aws_s3_nessus_report` 0.1.0: S3 exports for Paramify
   pipelines.** The S3 versions of the Splunk data feeds, for a tool that writes exports to a bucket. Each target is one
