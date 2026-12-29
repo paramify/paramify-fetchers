@@ -32,6 +32,15 @@ schemas and the `paramify` CLI — not the internal code.
   Its validator `paramify_trust_center_expected_deliverables_published` requires every type named in
   `expected_deliverables` to be published. `paramify programs target` now adds its targets too, and
   `collection_succeeded` covers both evidence sets.
+- **Four validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`, `source: community`), and the set listed under
+  `collection_succeeded`.** `wiz_enabled_connectors_healthy` fails when any enabled connector reports a status other
+  than `CONNECTED` or `INITIAL_SCANNING`, a null status included; `wiz_connector_status_fields_present` is its
+  integrity partner. `wiz_stale_scan_threshold_within_cadence` requires `stale_scan_threshold_days` of 3 or less, for
+  the FedRAMP 20x Class C VDR cadence; the fetcher's default is 7, so a run on defaults fails it until
+  `WIZ_STALE_SCAN_DAYS` is set. The threshold is written into the regex rather than compared by an ordering rule,
+  which may compare as strings. `wiz_no_stale_scans` requires `stale_scan_count` of 0, so the set fails when any
+  cloud account is past that threshold.
+
 - **Links to each platform's page.** `paramify describe` gives the web address of the page that says which access a
   platform needs and how to test it. `paramify doctor` gives it for each platform with a missing secret, a manifest
   error or a failed `--probe`. `paramify env` puts it above the platform's variables. With `--json`, it is
