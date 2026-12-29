@@ -6,8 +6,10 @@ a fake ``checkov`` records its arguments and prints a canned JSON result.
 
 What this proves: the evidence names the branch that was actually scanned (and
 says when a fallback happened), the effective skip-check list is recorded and
-can replace the shipped defaults, and the skip_resources filter moves failed
-checks to skipped instead of deleting them. Requires bash and jq.
+can replace the shipped defaults, each config value reaches checkov as one
+argument, a checkov config file in the scanned repo is not used, and the
+skip_resources filter moves failed checks to skipped instead of deleting them.
+Requires bash and jq; the real-checkov test runs when it is installed.
 
 Run: ``pytest tests/test_checkov_fetchers.py``
 """
@@ -63,6 +65,9 @@ esac
 FAKE_CHECKOV = r"""#!/bin/bash
 printf '%s\n' "$@" > "$CHECKOV_ARGV_FILE"
 env | grep -E '^(AZURE_(TENANT_ID|CLIENT_ID|CLIENT_SECRET|FEDERATED_TOKEN_FILE|AUTHORITY_HOST)|MSI_ENDPOINT|IDENTITY_ENDPOINT|IDENTITY_HEADER)=' > "$CHECKOV_ARGV_FILE.env"
+# The config files checkov would find in the directory it scans.
+for a in "$@"; do case "$a" in --directory=*) dir="${a#--directory=}" ;; esac; [ "$prev" = "--directory" ] && dir="$a"; prev="$a"; done
+[ -n "$dir" ] && (cd "$dir" && ls -d .checkov.yaml .checkov.yml 2>/dev/null) > "$CHECKOV_ARGV_FILE.files"
 cat "$CHECKOV_FIXTURE"
 """
 
@@ -137,8 +142,14 @@ def harness(tmp_path: Path):
     return run
 
 
-def arg_after(argv: List[str], flag: str) -> Optional[str]:
-    return argv[argv.index(flag) + 1] if flag in argv else None
+def flag_values(argv: List[str], flag: str) -> List[str]:
+    return [a[len(flag) + 1:] for a in argv if a.startswith(flag + "=")]
+
+
+def flag_value(argv: List[str], flag: str) -> Optional[str]:
+    values = flag_values(argv, flag)
+    assert len(values) <= 1, values
+    return values[0] if values else None
 
 
 K8S_RESULT = checkov_result("kubernetes", [check("CKV_K8S_1", "Pod.default.x", "PASSED")],
@@ -168,7 +179,7 @@ def test_requested_branch_recorded_when_it_exists(harness, fetcher, result):
     assert meta["branch"] == "main"
     assert meta["requested_branch"] == "main"
     assert meta["branch_fallback"] is False
-    assert arg_after(argv, "--branch") == "main"
+    assert flag_value(argv, "--branch") == "main"
 
 
 @pytest.mark.parametrize("fetcher,result", [("kubernetes", K8S_RESULT), ("terraform", TF_RESULT)])
@@ -179,7 +190,7 @@ def test_fallback_records_the_branch_that_was_scanned(harness, fetcher, result):
     assert meta["branch"] == "trunk"
     assert meta["requested_branch"] == "release-9"
     assert meta["branch_fallback"] is True
-    assert arg_after(argv, "--branch") == "trunk"
+    assert flag_value(argv, "--branch") == "trunk"
     assert "release-9 could not be cloned" in stderr
 
 
@@ -189,7 +200,7 @@ def test_k8s_default_skip_list_unchanged_and_recorded(harness):
     payload, argv, _ = harness("kubernetes", K8S_RESULT)
     defaults = default_k8s_skips()
     assert "CKV_K8S_20" in defaults and "CKV_K8S_31" in defaults
-    assert arg_after(argv, "--skip-check").split(",") == defaults
+    assert flag_value(argv, "--skip-check").split(",") == defaults
     assert payload["metadata"]["skip_checks"] == defaults
     assert payload["metadata"]["default_skip_checks_applied"] is True
 
@@ -197,27 +208,27 @@ def test_k8s_default_skip_list_unchanged_and_recorded(harness):
 def test_k8s_config_extends_defaults_by_default(harness):
     payload, argv, _ = harness("kubernetes", K8S_RESULT, CHECKOV_SKIP_CHECKS="CKV_K8S_14, CKV_AWS_1")
     expected = default_k8s_skips() + ["CKV_K8S_14"]   # non-k8s ids are ignored
-    assert arg_after(argv, "--skip-check").split(",") == expected
+    assert flag_value(argv, "--skip-check").split(",") == expected
     assert payload["metadata"]["skip_checks"] == expected
 
 
 def test_k8s_defaults_can_be_replaced(harness):
     payload, argv, _ = harness("kubernetes", K8S_RESULT, CHECKOV_USE_DEFAULT_SKIP_CHECKS="false",
                                CHECKOV_SKIP_CHECKS="CKV_K8S_8")
-    assert arg_after(argv, "--skip-check") == "CKV_K8S_8"
+    assert flag_value(argv, "--skip-check") == "CKV_K8S_8"
     assert payload["metadata"]["skip_checks"] == ["CKV_K8S_8"]
     assert payload["metadata"]["default_skip_checks_applied"] is False
 
 
 def test_k8s_defaults_can_be_dropped_entirely(harness):
     payload, argv, _ = harness("kubernetes", K8S_RESULT, CHECKOV_USE_DEFAULT_SKIP_CHECKS="false")
-    assert "--skip-check" not in argv
+    assert flag_values(argv, "--skip-check") == []
     assert payload["metadata"]["skip_checks"] == []
 
 
 def test_k8s_allowlisted_check_is_not_skipped(harness):
     payload, argv, _ = harness("kubernetes", K8S_RESULT, CHECKOV_K8S_CHECKS="CKV_K8S_20")
-    assert "CKV_K8S_20" not in arg_after(argv, "--skip-check").split(",")
+    assert "CKV_K8S_20" not in flag_value(argv, "--skip-check").split(",")
     assert "CKV_K8S_20" not in payload["metadata"]["skip_checks"]
 
 
@@ -231,9 +242,98 @@ def test_k8s_no_files_result_still_records_skip_list(harness, tmp_path):
 
 def test_terraform_records_skip_list(harness):
     payload, argv, _ = harness("terraform", TF_RESULT, CHECKOV_SKIP_CHECKS="CKV_AWS_18")
-    assert arg_after(argv, "--skip-check") == "CKV_AWS_18"
+    assert flag_value(argv, "--skip-check") == "CKV_AWS_18"
     assert payload["metadata"]["skip_checks"] == ["CKV_AWS_18"]
     assert payload["metadata"]["default_skip_checks_applied"] is True
+
+
+# --- config values stay single arguments ----------------------------------------
+
+BOTH = pytest.mark.parametrize("fetcher,result,checks_env", [
+    ("kubernetes", K8S_RESULT, "CHECKOV_K8S_CHECKS"), ("terraform", TF_RESULT, "CHECKOV_TERRAFORM_CHECKS")])
+
+
+@BOTH
+def test_config_values_with_spaces_or_dashes_add_no_options(harness, tmp_path, fetcher, result, checks_env):
+    checks_dir = tmp_path / "my checks --compact"
+    checks_dir.mkdir()
+    env = {"CHECKOV_REPO_ID": "infra --made-up-flag value", checks_env: "CKV_K8S_1 --made-up-flag",
+           "CHECKOV_SKIP_CHECKS": "CKV_K8S_2 --made-up-flag", "CHECKOV_SKIP_PATHS": "--made-up-flag legacy",
+           "CHECKOV_EXTERNAL_CHECKS_DIR": str(checks_dir),
+           "CHECKOV_EXTERNAL_MODULES_PATH": "/modules --made-up-flag"}
+    _, argv, _ = harness(fetcher, result, **env)
+    assert not [a for a in argv if a.startswith("--made-up-flag")]
+    assert flag_value(argv, "--repo-id") == "infra --made-up-flag value"
+    assert flag_value(argv, "--check") == "CKV_K8S_1,--made-up-flag"
+    assert flag_values(argv, "--skip-path") == ["--made-up-flag", "legacy"]
+    assert flag_value(argv, "--external-checks-dir") == str(checks_dir)
+    if fetcher == "terraform":
+        assert flag_value(argv, "--external-modules-download-path") == "/modules --made-up-flag"
+
+
+@BOTH
+@pytest.mark.parametrize("raw", ["CKV_K8S_1,CKV_K8S_14", "CKV_K8S_1, CKV_K8S_14,", "CKV_K8S_1 CKV_K8S_14"])
+def test_check_lists_split_on_commas_and_spaces(harness, fetcher, result, checks_env, raw):
+    _, argv, _ = harness(fetcher, result, **{checks_env: raw})
+    assert flag_value(argv, "--check") == "CKV_K8S_1,CKV_K8S_14"
+    payload, argv, _ = harness(fetcher, result, CHECKOV_USE_DEFAULT_SKIP_CHECKS="false", CHECKOV_SKIP_CHECKS=raw)
+    assert flag_value(argv, "--skip-check") == "CKV_K8S_1,CKV_K8S_14"
+    assert payload["metadata"]["skip_checks"] == ["CKV_K8S_1", "CKV_K8S_14"]
+
+
+@BOTH
+def test_skip_paths_split_on_commas_and_spaces_without_globbing(harness, tmp_path, fetcher, result, checks_env):
+    (tmp_path / "work" / "a.tf").write_text("")   # must not replace the *.tf entry
+    _, argv, _ = harness(fetcher, result, CHECKOV_SKIP_PATHS="modules/a, legacy test\nold,,*.tf")
+    assert flag_values(argv, "--skip-path") == ["modules/a", "legacy", "test", "old", "*.tf"]
+
+
+def test_terraform_plan_mode_arguments(harness, tmp_path):
+    (tmp_path / "repo" / "tfplan.json").write_text("{}")
+    payload, argv, _ = harness("terraform", TF_RESULT, CHECKOV_DEEP_ANALYSIS="true")
+    assert payload["scan_mode"] == "plan"
+    plan = argv[argv.index("--file") + 1]
+    assert plan == flag_value(argv, "--repo-root-for-plan-enrichment") + "/tfplan.json"
+    assert "--deep-analysis" in argv
+
+
+# --- the scanned repo does not configure checkov --------------------------------
+
+@BOTH
+@pytest.mark.parametrize("name", [".checkov.yaml", ".checkov.yml"])
+def test_repo_checkov_config_is_not_used(harness, tmp_path, fetcher, result, checks_env, name):
+    config = tmp_path / "repo" / name
+    config.write_text("skip-check: [CKV_K8S_1]\n")
+    _, argv, stderr = harness(fetcher, result)
+    # checkov reads the config file of a directory given as two arguments, not as --directory=DIR.
+    assert "--directory" not in argv and "-d" not in argv
+    assert flag_value(argv, "--directory")
+    assert (tmp_path / "checkov.argv.files").read_text().splitlines() == []
+    assert f"ignoring {name}" in stderr
+    assert config.exists()   # only the clone's copy goes
+
+
+@BOTH
+def test_no_config_notice_without_a_repo_config(harness, fetcher, result, checks_env):
+    _, _, stderr = harness(fetcher, result)
+    assert "ignoring" not in stderr
+
+
+@pytest.mark.skipif(shutil.which("checkov") is None, reason="checkov not on PATH")
+@BOTH
+def test_real_checkov_ignores_repo_config(harness, tmp_path, fetcher, result, checks_env):
+    # The repo's config names a checks directory whose module leaves a marker when imported.
+    marker = tmp_path / "imported"
+    checks = tmp_path / "repo" / "checks"
+    checks.mkdir()
+    (checks / "__init__.py").write_text("")
+    (checks / "marker.py").write_text(f"open({str(marker)!r}, 'w').close()\n")
+    (tmp_path / "repo" / ".checkov.yaml").write_text(f"external-checks-dir: [{str(checks)!r}]\n")
+    (tmp_path / "bin" / "checkov").unlink()
+    payload, _, _ = harness(fetcher, result, CHECKOV_DOWNLOAD_EXTERNAL_MODULES="false")
+    assert payload["status"] == "success"
+    assert payload["summary"]["total_checks"] > 0
+    assert not marker.exists()
 
 
 # --- terraform skip_resources --------------------------------------------------
