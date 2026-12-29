@@ -142,3 +142,25 @@ def test_refused_role_lookup_is_a_recorded_failure(monkeypatch):
     assert any(f.get("endpoint") == "/users/u-a/roles" and f.get("status_code") == 403
                for f in evidence_fetcher.client.api_failures)
     assert evidence["summary"]["super_admin_count"] is None
+
+
+def test_only_deprovisioned_admins_are_left_out(fetcher, monkeypatch):
+    evidence_fetcher, _ = fetcher
+    client = evidence_fetcher.client
+    members = {
+        "u-locked": {**_user("u-locked", "locked@example.com"), "status": "LOCKED_OUT"},
+        "u-gone": {**_user("u-gone", "gone@example.com"), "status": "DEPROVISIONED"},
+    }
+    monkeypatch.setattr(client, "list_groups", lambda *a, **kw: [
+        {"id": "g-admins", "type": "OKTA_GROUP", "profile": {"name": "Okta Administrators"}},
+    ])
+    monkeypatch.setattr(client, "list_group_members", lambda group_id, *a, **kw: list(members.values()))
+    monkeypatch.setattr(client, "found_user", lambda user_id: members.get(user_id))
+
+    evidence = evidence_fetcher.collect_least_privilege()
+    statuses = {admin["id"]: admin["status"] for admin in evidence["data"]["admin_users"]}
+    assert statuses == {"u-super": "ACTIVE", "u-locked": "LOCKED_OUT"}
+    summary = evidence["summary"]
+    assert summary["admin_users_count"] == 2
+    assert summary["other_admin_count"] == 1
+    assert summary["other_admins"] == [{"email": "locked@example.com", "name": "locked"}]

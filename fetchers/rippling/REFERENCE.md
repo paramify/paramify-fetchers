@@ -28,3 +28,5 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 |---|---|---|---|---|
 | `base_url` | Platform | All | `https://api.rippling.com` | Rippling API base URL. Override for non-default API hosts. |
 | `page_size` | Platform | All | `100` | Pagination page size for list endpoints. |
+| `everyone_group` | Fetcher | `rippling_current_employees` | `Everyone` | Supergroup display name containing active employees when querying the rest.ripplingapis.com supergroups API. |
+| `source` | Fetcher | `rippling_current_employees` | `auto` | Collection mode: auto (supergroups on rest.ripplingapis.com, platform API on api.rippling.com), supergroups, or platform. |
