@@ -29,6 +29,10 @@ highlights:
     try: paramify describe qualys_was_findings_csv
     fetchers: [qualys_was_findings_csv]
   - tag: fix
+    title: IAM Identity Center instances and permission sets are reported
+    detail: The evidence always said there were none. The role needs sso:ListPermissionSets and sso:DescribePermissionSet
+    fetchers: [aws_iam_identity_center]
+  - tag: fix
     title: Bash fetchers collect all evidence on runners without /dev/fd
     detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
     fetchers: [aws_access_analyzer_findings, aws_alb_waf_coverage, aws_apigateway_tls_enforcement,
