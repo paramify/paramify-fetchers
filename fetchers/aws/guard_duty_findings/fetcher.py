@@ -13,6 +13,7 @@ Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_RE
 
 from __future__ import annotations
 
+import itertools
 import os
 import re
 import sys
@@ -26,8 +27,6 @@ import aws_common as aws  # noqa: E402
 DEFAULT_LOOKBACK_DAYS = 7
 #: The most ids get-findings takes in one call, and the page size of list-findings.
 BATCH = 50
-#: Pages of ids read for each detector.
-MAX_PAGES = 49
 
 
 def lookback_days() -> int:
@@ -35,19 +34,12 @@ def lookback_days() -> int:
     return int(text) if re.fullmatch(r"[0-9]+", text) else DEFAULT_LOOKBACK_DAYS
 
 
-def window_days(days: int) -> int:
-    """The days the window covers. A setting written with a leading 0 has always been
-    read as octal here, "010" as 8 days, while the metadata says 10."""
-    text = os.environ.get("GUARD_DUTY_FINDINGS_LOOKBACK_DAYS", "")
-    return int(text, 8) if re.fullmatch(r"0[0-7]+", text) else days
-
-
 def finding_ids(run: aws.Run, detector: str, since_epoch_ms: int) -> List[str]:
     """The ids of the detector's findings updated since then. When a page fails, the
     failure is recorded and the pages before it are kept."""
     idents: List[str] = []
     token: Dict[str, str] = {}
-    for number in range(1, MAX_PAGES + 1):
+    for number in itertools.count(1):
         page = run.call("guardduty", "list_findings", paginate=False, DetectorId=detector,
                         FindingCriteria={"Criterion": {"updatedAt": {"Gte": since_epoch_ms}}}, MaxResults=BATCH, **token,
                         label=f"aws guardduty list-findings ({detector} page {number}) failed")
@@ -55,9 +47,8 @@ def finding_ids(run: aws.Run, detector: str, since_epoch_ms: int) -> List[str]:
             return idents
         idents += page.get("FindingIds") or []
         if not page.get("NextToken"):
-            return idents
+            break
         token = {"NextToken": page["NextToken"]}
-    run.logger.info("Reached maximum page limit for detector %s", detector)
     return idents
 
 
@@ -80,7 +71,7 @@ def summarize(findings: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 def collect(run: aws.Run) -> None:
     days = lookback_days()
-    since_epoch_ms = (int(run.now.timestamp()) - window_days(days) * 86400) * 1000
+    since_epoch_ms = (int(run.now.timestamp()) - days * 86400) * 1000
 
     # Not subscribed means not enabled, as in aws_guard_duty.
     listed = run.call("guardduty", "list_detectors", label=False)

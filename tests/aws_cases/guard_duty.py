@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "health_status is HEALTHY only when every detector was read and is enabled"
+
 LIST, GET = ("guardduty", "list_detectors"), ("guardduty", "get_detector")
 ROLE = "arn:aws:iam::111122223333:role/aws-service-role/guardduty.amazonaws.com/AWSServiceRoleForAmazonGuardDuty"
 SOURCES = {"CloudTrail": {"Status": "ENABLED"}, "DNSLogs": {"Status": "ENABLED"}, "FlowLogs": {"Status": "DISABLED"},
@@ -23,6 +25,8 @@ CASES = {
                       detector("d3")),
     "one_disabled": case(on(*LIST, {"DetectorIds": ["d1", "d2"]}), detector("d1", "DISABLED", **FULL),
                          detector("d2", **FULL, DataSources=SOURCES | KUBERNETES)),
+    "one_disabled_one_denied": case(on(*LIST, {"DetectorIds": ["d1", "d2"]}), detector("d1", "DISABLED", **FULL),
+                                    on(*GET, error="AccessDenied", when={"DetectorId": "d2"})),
     "kubernetes_disabled": case(on(*LIST, {"DetectorIds": ["d1"]}), detector(
         "d1", DataSources=SOURCES | {"Kubernetes": {"AuditLogs": {"Status": "DISABLED"}}})),
     "not_subscribed": case(on(*LIST, error="SubscriptionRequiredException")),
