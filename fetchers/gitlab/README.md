@@ -15,6 +15,7 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md). Th
 | Which rules protect the main branch and the deployments? | `gitlab_project_settings` | `EVD-GITLAB-PROJECT-SETTINGS` | CMT-VTD, CMT-LMC, IAM-JIT, PIY-RSD, IAM-SNU, SVC-ASM |
 | What was built and deployed, and was it scanned? | `gitlab_build_provenance` | `EVD-GITLAB-BUILD-PROVENANCE` | CMT-VTD, SCR-MIT, CMT-LMC, SVC-VRI, SVC-EIS, CMT-RMV, CNA-EIS |
 | Which configuration files does a project have, and are its build inputs pinned? | `gitlab_project_summary` | `EVD-GITLAB-PROJECT-SUMMARY` | PIY-GIV |
+| What does a chosen file in a repository contain? | `gitlab_repository_file` | `EVD-{name}` | CMT-RMV, PIY-GIV |
 | Were access requests approved? | `gitlab_access_tickets` | `EVD-GITLAB-ACCESS-TICKETS` | IAM-ELP, IAM-JIT, IAM-AAM, IAM-APM |
 | Did each incident get a review, and were its actions closed? | `gitlab_incidents` | `EVD-GITLAB-INCIDENTS` | INR-RIR, INR-AAR, INR-RPI |
 | Which merge requests are FedRAMP significant changes? | `gitlab_significant_change_notifications` | `EVD-GITLAB-SCN` | CMT-LMC |

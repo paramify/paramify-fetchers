@@ -270,7 +270,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `cm-2`, `cm-3`, `cm-5`, `cm-6`, `cm-7`, `cm-8.1`, `si-3`
 
-*11 fetchers:* [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift), [`aws_codepipeline_config`](../fetchers/aws/codepipeline_config), [`azure_app_service_deployments`](../fetchers/azure/app_service_deployments), [`azure_change_provenance`](../fetchers/azure/change_provenance), [`azure_change_work_items`](../comparators/azure/change_work_items), [`azure_container_workloads_configuration`](../fetchers/azure/container_workloads_configuration), [`azure_devops_pipelines`](../fetchers/azure/devops_pipelines), [`github_deployment_controls`](../fetchers/github/deployment_controls), [`github_workflow_runs`](../fetchers/github/workflow_runs), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`gitlab_ci_cd_pipeline_config`](../fetchers/gitlab/ci_cd_pipeline_config)
+*12 fetchers:* [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift), [`aws_codepipeline_config`](../fetchers/aws/codepipeline_config), [`azure_app_service_deployments`](../fetchers/azure/app_service_deployments), [`azure_change_provenance`](../fetchers/azure/change_provenance), [`azure_change_work_items`](../comparators/azure/change_work_items), [`azure_container_workloads_configuration`](../fetchers/azure/container_workloads_configuration), [`azure_devops_pipelines`](../fetchers/azure/devops_pipelines), [`github_deployment_controls`](../fetchers/github/deployment_controls), [`github_workflow_runs`](../fetchers/github/workflow_runs), [`gitlab_build_provenance`](../fetchers/gitlab/build_provenance), [`gitlab_ci_cd_pipeline_config`](../fetchers/gitlab/ci_cd_pipeline_config), [`gitlab_repository_file`](../fetchers/gitlab/repository_file)
 
 #### `KSI-CMT-RVP` — Reviewing Change Procedures
 
@@ -330,7 +330,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `cm-2.2`, `cm-7.5`, `cm-8`, `cm-8.1`, `cm-12`, `cm-12.1`, `cp-2.8`
 
-*26 fetchers:* [`aws_config_inventory`](../fetchers/aws/config_inventory), [`aws_detect_new_aws_resource`](../fetchers/aws/detect_new_aws_resource), [`aws_ecr_image_inventory`](../fetchers/aws/ecr_image_inventory), [`aws_resource_inventory`](../fetchers/aws/resource_inventory), [`azure_asset_inventory`](../fetchers/azure/asset_inventory), [`azure_entra_service_principals`](../fetchers/azure/entra_service_principals), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`azure_sql_managed_instance_configuration`](../fetchers/azure/sql_managed_instance_configuration), [`azure_storage_encryption_status`](../fetchers/azure/storage_encryption_status), [`crowdstrike_host_inventory`](../fetchers/crowdstrike/host_inventory), [`crowdstrike_hosts`](../fetchers/crowdstrike/hosts), [`datadog_agent_hosts`](../fetchers/datadog/agent_hosts), [`datadog_apm_services`](../fetchers/datadog/apm_services), [`datadog_containers`](../fetchers/datadog/containers), [`github_repository_inventory`](../fetchers/github/repository_inventory), [`gitlab_project_summary`](../fetchers/gitlab/project_summary), [`k8s_eks_pod_inventory`](../fetchers/k8s/eks_pod_inventory), [`qualys_host_inventory`](../fetchers/qualys/host_inventory), [`rippling_devices`](../fetchers/rippling/devices), [`sentinelone_agents`](../fetchers/sentinelone/agents), [`sentinelone_xdr_assets`](../fetchers/sentinelone/xdr_assets), [`servicenow_cmdb_summary`](../fetchers/servicenow/cmdb_summary), [`sophos_endpoint_inventory`](../fetchers/sophos/endpoint_inventory), [`splunk_inventory`](../fetchers/splunk/inventory), [`wiz_inventory`](../fetchers/wiz/inventory), [`wiz_scan_coverage`](../fetchers/wiz/scan_coverage)
+*27 fetchers:* [`aws_config_inventory`](../fetchers/aws/config_inventory), [`aws_detect_new_aws_resource`](../fetchers/aws/detect_new_aws_resource), [`aws_ecr_image_inventory`](../fetchers/aws/ecr_image_inventory), [`aws_resource_inventory`](../fetchers/aws/resource_inventory), [`azure_asset_inventory`](../fetchers/azure/asset_inventory), [`azure_entra_service_principals`](../fetchers/azure/entra_service_principals), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`azure_sql_managed_instance_configuration`](../fetchers/azure/sql_managed_instance_configuration), [`azure_storage_encryption_status`](../fetchers/azure/storage_encryption_status), [`crowdstrike_host_inventory`](../fetchers/crowdstrike/host_inventory), [`crowdstrike_hosts`](../fetchers/crowdstrike/hosts), [`datadog_agent_hosts`](../fetchers/datadog/agent_hosts), [`datadog_apm_services`](../fetchers/datadog/apm_services), [`datadog_containers`](../fetchers/datadog/containers), [`github_repository_inventory`](../fetchers/github/repository_inventory), [`gitlab_project_summary`](../fetchers/gitlab/project_summary), [`gitlab_repository_file`](../fetchers/gitlab/repository_file), [`k8s_eks_pod_inventory`](../fetchers/k8s/eks_pod_inventory), [`qualys_host_inventory`](../fetchers/qualys/host_inventory), [`rippling_devices`](../fetchers/rippling/devices), [`sentinelone_agents`](../fetchers/sentinelone/agents), [`sentinelone_xdr_assets`](../fetchers/sentinelone/xdr_assets), [`servicenow_cmdb_summary`](../fetchers/servicenow/cmdb_summary), [`sophos_endpoint_inventory`](../fetchers/sophos/endpoint_inventory), [`splunk_inventory`](../fetchers/splunk/inventory), [`wiz_inventory`](../fetchers/wiz/inventory), [`wiz_scan_coverage`](../fetchers/wiz/scan_coverage)
 
 #### `KSI-PIY-RES` — Reviewing Executive Support
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-400 of 444 fetchers carry a mapping.
+401 of 445 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -771,7 +771,7 @@ python tools/gen_ksi_mapping.py
 | [`github_vulnerability_disclosure`](../fetchers/github/vulnerability_disclosure) | `KSI-PIY-RVD` |
 | [`github_workflow_runs`](../fetchers/github/workflow_runs) | `KSI-CMT-RMV`, `KSI-CMT-VTD` |
 
-### gitlab  (9)
+### gitlab  (10)
 
 | Fetcher | Indicators |
 |---|---|
@@ -783,6 +783,7 @@ python tools/gen_ksi_mapping.py
 | [`gitlab_merge_request_summary`](../fetchers/gitlab/merge_request_summary) | `KSI-CMT-LMC` |
 | [`gitlab_project_settings`](../fetchers/gitlab/project_settings) | `KSI-CMT-LMC`, `KSI-CMT-VTD`, `KSI-IAM-JIT`, `KSI-IAM-SNU`, `KSI-PIY-RSD`, `KSI-SVC-ASM` |
 | [`gitlab_project_summary`](../fetchers/gitlab/project_summary) | `KSI-PIY-GIV` |
+| [`gitlab_repository_file`](../fetchers/gitlab/repository_file) | `KSI-CMT-RMV`, `KSI-PIY-GIV` |
 | [`gitlab_significant_change_notifications`](../fetchers/gitlab/significant_change_notifications) | `KSI-CMT-LMC` |
 
 ### istio  (2)

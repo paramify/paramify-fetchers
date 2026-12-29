@@ -30,6 +30,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`gitlab_repository_file`: GitLab repository files as evidence.** Records each file's content with its commit and
+  SHA-256, parses YAML and JSON, and sends each target's files to its own evidence set. `redact_keys` replaces the values of
+  matching keys with `[REDACTED]` and leaves out the raw text.
 - **`aws_ecr_image_inventory` 0.1.0 (beta): every container image in private ECR, as Inventory records.** AWS Config does
   not record images, so `aws_config_inventory` cannot list them. This fetcher writes one record for each image digest in
   each repository (`EVD-AWS-ECR-IMAGE-INVENTORY`), untagged and archived images included. A multi-architecture image has
