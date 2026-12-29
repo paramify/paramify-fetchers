@@ -27,8 +27,8 @@
 #                                        secretmanager.secrets.getIamPolicy
 #                                        (roles/secretmanager.viewer — NOT
 #                                        secretAccessor: nothing here reads a value)
-# These four fetchers have NOT yet had a live-tenant run — expect to reconcile
-# the permission list on your first one.
+# See fetchers/gcp/README.md for the read-only roles, which cover all the GCP
+# fetchers. Those roles have not been tested live: a 403 names the missing call.
 #
 # Fanout is per PROJECT. Each fetcher lists one target per project; `environment`
 # labels that project's evidence (prod / preprod) and is written into the payload

@@ -24,6 +24,14 @@ This is the full list for Wiz, made from the fetchers themselves. To set up Wiz,
 | [`wiz_threat_detections`](threat_detections) | Summarizes Wiz Defend detections in a look-back window and the Threat issues that group them: severity, rules, resources and ticket linkage. NOT YET RUN against a tenant with this Wiz module's data; fields are checked against the tenant schema at run time and any missing field is listed in scope.fields_not_available. | `EVD-WIZ-THREAT-DETECTIONS` | MLA-OSM, IAM-SUS, INR-RPI |
 | [`wiz_vulnerability_findings`](vulnerability_findings) | Pulls every Wiz vulnerability finding via GraphQL (cursor pagination) and writes one CSV in the column layout of the legacy Paramify Wiz vulnerabilities fetcher, for a Paramify VULNERABILITY assessment pipeline, followed by SLA columns (finding-level internet reachability, CISA SSVC Automatable / Technical Impact, KEV due date, exploitability signals) where the tenant's schema has them. Read-only. Full export every run; any read failure writes no file. | None | None |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| A Wiz service account (Custom Integration, GraphQL API) with the read-only scope read:resources. | `wiz_inventory` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

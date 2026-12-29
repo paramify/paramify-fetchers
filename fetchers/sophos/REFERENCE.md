@@ -14,13 +14,21 @@ This is the full list for Sophos Central, made from the fetchers themselves. To 
 | [`sophos_endpoint_protection`](endpoint_protection) | Shows, for every computer and server in Sophos Central, whether its protection services run, tamper protection is on, and Intercept X or Endpoint Protection is installed. | `EVD-SOPHOS-ENDPOINT-PROTECTION` | CNA-RVP, SVC-EIS |
 | [`sophos_threat_protection_policies`](threat_protection_policies) | Shows what every Sophos Central threat protection policy, for computers and servers, sets for scheduled scans and on-access scanning. | `EVD-SOPHOS-THREAT-PROTECTION-POLICIES` | SVC-EIS, CNA-RVP |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| A Sophos Central API credential with the Service Principal Read-Only role. | `sophos_agent_updates`, `sophos_endpoint_check_in`, `sophos_endpoint_inventory`, `sophos_endpoint_protection`, `sophos_threat_protection_policies` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Variable | Used by | Description |
 |---|---|---|
-| `SOPHOS_CLIENT_ID` | All | Client ID of a Sophos Central API credential with the Service Principal Read-Only role (Global Settings > API Credentials Management; a Super Admin creates it). |
+| `SOPHOS_CLIENT_ID` | All | Client ID of a Sophos Central API credential with the Service Principal Read-Only role (Global Settings > Access Control > API Credentials; a Super Admin creates it). |
 | `SOPHOS_CLIENT_SECRET` | All | Client secret of the same API credential. Sophos shows it once. |
 
 ## Settings

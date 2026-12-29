@@ -8,13 +8,22 @@ This is the full list for SentinelOne, made from the fetchers themselves. To set
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`sentinelone_activities`](activities) | Pulls SentinelOne activity records for a curated set of FedRAMP-relevant activity types and summarizes by type, time, and description. | `EVD-S1-ACTIVITY` | MLA-RVL |
+| [`sentinelone_activities`](activities) | Collects SentinelOne audit activities, alert status changes, and analyst verdicts, and reports alerts not yet picked up for review within the review window. | `EVD-S1-ACTIVITY` | MLA-RVL |
 | [`sentinelone_agents`](agents) | Pulls SentinelOne agent records (one per managed endpoint) and reports cluster, container, and scan-coverage metrics. | `EVD-S1-AGENT` | PIY-GIV, CNA-EIS |
 | [`sentinelone_cloud_detection_rules`](cloud_detection_rules) | Pulls SentinelOne custom cloud detection rules with last-alert/update timestamps; enriches with a powerQuery summary of recent data-source activity. | `EVD-S1-CLOUD-RULE` | MLA-RVL |
 | [`sentinelone_policies`](policies) | Shows whether the SentinelOne policy on every group blocks and quarantines threats with its detection engines on, and whether agents upgrade automatically. | `EVD-S1-POLICY` | CNA-EIS |
 | [`sentinelone_sites`](sites) | Lists each SentinelOne site with its license, data retention settings and groups, and shows which groups inherit the site's policy. | `EVD-S1-SITE` | None |
 | [`sentinelone_user_config`](user_config) | Pulls SentinelOne user accounts with 2FA enrollment status, admin role counts, and last-login metadata. | `EVD-S1-USER` | IAM-APM, IAM-ELP |
 | [`sentinelone_xdr_assets`](xdr_assets) | Pulls SentinelOne XDR asset inventory with health and region breakdowns. | `EVD-S1-XDR-ASSET` | PIY-GIV |
+
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| The Viewer role at Account scope in SentinelOne. | `sentinelone_activities`, `sentinelone_policies` |
+| The Viewer role at Account scope in SentinelOne. A token with a narrower scope lists only the sites it can see. | `sentinelone_sites` |
 
 ## Credentials
 
@@ -24,3 +33,11 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 |---|---|---|
 | `SENTINELONE_API_TOKEN` | All | API token of a SentinelOne service user with the Viewer role at Account scope (Settings → Users → Service Users → Generate API Token). |
 | `SENTINELONE_API_URL` | All | SentinelOne console base URL, no trailing slash (e.g. https://your-instance.s1gov.net). |
+
+## Settings
+
+**Platform** settings apply to all the fetchers that use them. Set **Fetcher** settings on each fetcher in the manifest.
+
+| Setting | Set on | Used by | Default | Description |
+|---|---|---|---|---|
+| `review_window_days` | Fetcher | `sentinelone_activities` | `7` | Maximum age in days before an unresolved SentinelOne threat or cloud-detection alert that nobody has picked up is flagged as overdue for review. An in-progress alert is never overdue. Must be a positive integer. |

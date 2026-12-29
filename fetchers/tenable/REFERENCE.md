@@ -20,7 +20,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 |---|---|---|
 | `TENABLE_ACCESS_KEY` | `tenable_vuln_export` | Tenable VM API access key. The user needs the Basic [16] role with Can View on the assets to export (Administrator [64] sees all assets). A key with less access exports fewer assets silently. |
 | `TENABLE_SECRET_KEY` | All | The matching Tenable VM API secret key. |
-| `TENABLE_ACCESS_KEY` | `tenable_vuln_scan`, `tenable_vuln_scan_csv` | Tenable VM API access key of a user with at least Can View on the scans. |
+| `TENABLE_ACCESS_KEY` | `tenable_vuln_scan`, `tenable_vuln_scan_csv` | Tenable VM API access key of a user with a role that can export scans (a custom role, or Scan Operator) and Can View on the scans. |
 
 ## Settings
 

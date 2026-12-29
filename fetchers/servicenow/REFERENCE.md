@@ -16,6 +16,18 @@ This is the full list for ServiceNow, made from the fetchers themselves. To set 
 | [`servicenow_rro`](rro) | Pulls RRO recovery targets and RTO/RPO review records from a ServiceNow scripted REST API and writes both responses as a single combined JSON artifact. | `EVD-SERVICENOW-RRO` | RPL-RRO, RPL-TRC |
 | [`servicenow_scripted_rest`](scripted_rest) | Lists the records that one ServiceNow Scripted REST endpoint serves, with one target and one evidence set for each endpoint. | `EVD-SERVICENOW-{name}` | None |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| Network access to the ServiceNow instance and a user with read access to the Paramify ITSM scoped app's after action reports endpoint. Credentials are sent as HTTP basic auth. The fetcher never creates or modifies records. | `servicenow_after_action_reports` |
+| A ServiceNow user with read access to the Paramify ITSM scoped app's change attachments endpoint and its content endpoint. The fetcher never creates or modifies records. | `servicenow_change_attachments` |
+| Network access to the ServiceNow instance and a user with read access to the Paramify CMDB export scoped app's summary endpoint. Credentials are sent as HTTP basic auth. The fetcher never creates or modifies records. | `servicenow_cmdb_summary` |
+| Network access to the ServiceNow instance and a user with read access to the RRO scripted REST API scope (&lt;scope>). Credentials are sent as HTTP basic auth; Accept: application/json is sent on every request to prevent ServiceNow returning XML instead of JSON. | `servicenow_rro` |
+| A ServiceNow service account, over basic auth, with the role that the endpoint's Scripted REST API requires. | `servicenow_scripted_rest` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

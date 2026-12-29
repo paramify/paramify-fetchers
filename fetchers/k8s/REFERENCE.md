@@ -13,6 +13,15 @@ This is the full list for Kubernetes, made from the fetchers themselves. To set 
 | [`k8s_eks_pod_inventory`](eks_pod_inventory) | For each EKS cluster in the account/region, lists all pods with their namespace, node, status, and container images. Evidence for pod inventory. | `EVD-EKS-POD-INVENTORY` | PIY-GIV |
 | [`k8s_kubectl_security`](kubectl_security) | Shows the security settings of every pod and container in each EKS cluster, with what containers inherit from the pod, plus validating webhooks, network policies and least-privilege counts. | `EVD-KUBECTL-SECURITY` | CNA-DFP, CNA-MAT, CNA-ULN |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| AWS eks:ListClusters and eks:DescribeCluster, and an EKS access entry for the identity on each cluster. In each cluster, a ClusterRole that allows list on validatingadmissionpolicies and validatingadmissionpolicybindings (admissionregistration.k8s.io), clusterpolicies, policies and policyexceptions (kyverno.io), validatingpolicies, namespacedvalidatingpolicies, imagevalidatingpolicies, namespacedimagevalidatingpolicies and policyexceptions (policies.kyverno.io), constrainttemplates (templates.gatekeeper.sh), all resources in constraints.gatekeeper.sh, and namespaces, and get on the non-resource URLs /apis, /apis/* and /version. Kubernetes gives every signed-in user the discovery URLs and /version by default. The fetcher makes no write call and reads no Secret. It does not copy Kyverno generate or mutate rules, or Kyverno context entries, because they can hold secret values. A list that the role does not allow reads null and the run fails. | `k8s_admission_policies` |
+| An AWS identity with eks:ListClusters and eks:DescribeCluster, and an EKS access entry or aws-auth mapping that gives it Kubernetes RBAC to list pods, validatingwebhookconfigurations (admissionregistration.k8s.io) and networkpolicies (networking.k8s.io). It reads no Secrets and writes nothing to the cluster. | `k8s_kubectl_security` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

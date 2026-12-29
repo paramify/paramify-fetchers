@@ -10,6 +10,14 @@ This is the full list for NIST CMVP, made from the fetchers themselves. To set u
 |---|---|---|---|
 | [`nist_cmvp_module_validation_status`](module_validation_status) | Shows whether each listed cryptographic module certificate is currently FIPS 140-2 or FIPS 140-3 validated, with its status, sunset date and module details. | `EVD-NIST-CMVP-MODULE-VALIDATION` | SVC-SIN, SVC-VRI |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| None. The certificate pages on csrc.nist.gov are public. | `nist_cmvp_module_validation_status` |
+
 ## Settings
 
 **Platform** settings apply to all the fetchers that use them. Set **Fetcher** settings on each fetcher in the manifest.

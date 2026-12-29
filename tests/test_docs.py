@@ -26,6 +26,14 @@ _spec.loader.exec_module(gen)
 PLATFORMS = gen.platforms(ROOT)
 
 
+def test_access_is_the_fetchers_own_paragraph():
+    """A platform page sends its reader to this column for permissions, so it must not run on or lose text."""
+    doc = {"evidence_set": {"instructions": "Script: x\n\nAccess: Reader on\nthe subscription.\n\nCommands Executed:\n- a"}}
+    assert gen._access(doc) == "Reader on the subscription."
+    assert gen._access({"evidence_set": {"instructions": "Access: Reader.\nCommands Executed:\n- a"}}) == "Reader."
+    assert gen._access({"evidence_set": {"instructions": "Script: x"}}) == ""
+
+
 def _prose(text):
     """The text with code removed, so that an example link is not checked."""
     text = re.sub(r"^( *)(```+|~~~+).*?^ *\2`*\s*?$", "", text, flags=re.S | re.M)
@@ -75,6 +83,15 @@ def test_links_between_pages_resolve():
         if path.is_file() and (found := _bad_links(path, _prose(path.read_text()))):
             bad[page] = found
     assert not bad, "\n".join(f"{page}: {', '.join(found)}" for page, found in bad.items())
+
+
+def test_index_lists_every_guide_and_platform():
+    index = ROOT / "docs" / "README.md"
+    targets = re.findall(r"\]\(([^)#\s]+)", _prose(index.read_text()))
+    listed = {(index.parent / target).resolve() for target in targets}
+    pages = {*(ROOT / "docs").glob("*.md"), *(ROOT / "fetchers" / p / "README.md" for p in PLATFORMS)}
+    missing = sorted(str(p.relative_to(ROOT)) for p in pages - {index} if p.resolve() not in listed)
+    assert not missing, f"docs/README.md does not link to: {', '.join(missing)}. Add a line for each."
 
 
 def _missing(platform):

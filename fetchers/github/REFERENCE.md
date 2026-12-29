@@ -29,6 +29,14 @@ This is the full list for GitHub, made from the fetchers themselves. To set up G
 | [`github_vulnerability_disclosure`](vulnerability_disclosure) | Whether outsiders can report a vulnerability privately and whether reports are handled: private vulnerability reporting per repository, whether GitHub shows a security policy (repository or organization SECURITY.md), and every repository security advisory with its state, whether it came in as a private report, and how long it has been open or took to resolve. | `EVD-GITHUB-VULNERABILITY-DISCLOSURE` | PIY-RVD |
 | [`github_workflow_runs`](workflow_runs) | GitHub Actions run history: every workflow run in the window with its workflow, trigger, branch, commit, who started it and its result, and the artifacts each run kept (metadata only, never the contents). | `EVD-GITHUB-WORKFLOW-RUNS` | CMT-VTD, CMT-RMV |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| a GitHub App or fine-grained token with Metadata and Contents read on the repositories. Optional: Actions read, for how the signing workflows ran; without it, set include_runs false and every run field reads null. | `github_image_signing` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

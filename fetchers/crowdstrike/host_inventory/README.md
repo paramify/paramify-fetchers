@@ -66,7 +66,7 @@ The fetcher does not keep the last login user or the email address.
 ## Set up and run
 
 1. Make a Falcon API client with READ on the Hosts scope. See
-   [the category README](../README.md#creating-an-api-client).
+   [the category README](../README.md#1-create-the-api-client).
 2. Add the fetcher to a manifest. Set `cloud_region` as manifest config, for
    example `us-gov-1`.
 3. Do the steps in [Running an inventory fetcher](../../../docs/inventory_fetchers_guide.md).
@@ -79,7 +79,7 @@ By default the fetcher lists every host in the Falcon tenant. Set `host_filter` 
 any [Falcon Query Language (FQL)](https://developer.crowdstrike.com/api-reference/falcon-query-language/#using-fql-in-a-filter)
 expression to list only some of them, for example by platform, host type, hostname,
 domain, tag, cloud provider or last seen time. See
-[Limiting the hosts](../README.md#limiting-the-hosts) for examples. The output records the
+[Limit the hosts](../DETAILS.md#limit-the-hosts) for examples. The output records the
 expression as `filter` (`null` when it is not set).
 
 The inventory is then complete for the filter only. A host that does not match is

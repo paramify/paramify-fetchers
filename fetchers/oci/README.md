@@ -1,352 +1,184 @@
-# Oracle Cloud Infrastructure
+# Oracle Cloud (OCI)
 
-Fifteen evidence fetchers over one OCI tenancy. Each resolves credentials, walks
-the compartment tree beneath a chosen root, collects one evidence set, and writes
-a JSON file to `$EVIDENCE_DIR`.
+These fetchers read the configuration of your Oracle Cloud tenancy: access, network, encryption, logging and vulnerabilities. They only read.
 
-| Fetcher | What it answers | KSIs |
-|---|---|---|
-| `oci_audit_logging_events` | Audit retention, log inventory, which change categories are monitored — and which actually notify a person | MLA-LET, MLA-OSM |
-| `oci_bastion_sessions` | Whether administrative access is genuinely just-in-time: session TTL, CIDR allow-list, static jump hosts | IAM-JIT, IAM-ELP |
-| `oci_block_volume_encryption` | Whose key encrypts each volume and its backups, and whether the wire is encrypted | SVC-SIN |
-| `oci_certificates` | Certificate validity and whether renewal is automated | SVC-VCM, SVC-SIN |
-| `oci_cloud_guard_posture` | Whether the tenancy continuously assesses itself, and enforces | CNA-EIS, MLA-EVC |
-| `oci_compute_instances` | Instance hardening, boot integrity, and what is reachable from outside | CNA-MAT, SVC-VRI, SVC-SIN |
-| `oci_data_service_exposure` | Databases, file systems and integration instances: who can reach the data, whose key encrypts it | SVC-SIN, CNA-MAT, CNA-RNT |
-| `oci_dependency_vulnerabilities` | Application Dependency Management audits, and whether findings were fixed or suppressed | SCR-MIT, SCR-MON |
-| `oci_iam_password_policy` | Every identity domain's password rules against the CIS thresholds | IAM-APM |
-| `oci_iam_policies` | Every policy statement parsed; broad and unguarded grants counted | IAM-ELP, IAM-SNU |
-| `oci_iam_users_credentials` | MFA, tenancy administrators, and every standing credential with its age | IAM-APM, IAM-SNU, IAM-ELP |
-| `oci_network_exposure` | What the rules allow, and whether anything can actually reach it | CNA-RNT, CNA-MAT, MLA-LET |
-| `oci_object_storage_buckets` | Bucket access including pre-authenticated requests, keys, and data logging | SVC-SIN, IAM-ELP, MLA-LET |
-| `oci_vault_keys` | How each key is held and whether it is actually rotated | SVC-ASM, SVC-SIN |
-| `oci_zpr_policies` | Zero Trust Packet Routing: network intent as policy, and how loose it is | CNA-ULN, CNA-RNT |
+New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to Oracle Cloud.
 
-## Collect with a dedicated read-only user, not the tenancy administrator
+**On this page:** [What you get](#what-you-get) · [Before you start](#before-you-start) · [Create access](#create-access) · [Test the access](#test-the-access) · [Add it and run it](#add-it-and-run-it) · [Settings and limits](#settings-and-limits) · [Change the key](#change-the-key)
 
-This matters more here than it looks. `oci_iam_users_credentials` reports which
-tenancy administrators hold API signing keys, and Cloud Guard raises
-`USER_HAS_API_KEYS` for the same thing. If you collect as an administrator, the
-key these fetchers authenticate with **is itself a finding in the evidence they
-produce**. It is also more privilege than they need: every call is a read.
+## What you get
+
+| Question | Fetcher | Evidence set | KSI |
+|---|---|---|---|
+| Do users have MFA, and how old are their keys and passwords? | `oci_iam_users_credentials` | `EVD-OCI-IAM-USERS-CREDENTIALS` | IAM-APM, IAM-SNU, IAM-ELP |
+| Do the password rules meet the CIS limits? | `oci_iam_password_policy` | `EVD-OCI-IAM-PASSWORD-POLICY` | IAM-APM |
+| Which policies give too much access? | `oci_iam_policies` | `EVD-OCI-IAM-POLICIES` | IAM-ELP, IAM-SNU |
+| Is administrator access temporary? | `oci_bastion_sessions` | `EVD-OCI-BASTION-JIT` | IAM-JIT, IAM-ELP |
+| What can the internet reach? | `oci_network_exposure` | `EVD-OCI-NETWORK-EXPOSURE` | CNA-RNT, CNA-MAT, MLA-LET |
+| Do Zero Trust Packet Routing policies limit the network? | `oci_zpr_policies` | `EVD-OCI-ZPR` | CNA-ULN, CNA-RNT |
+| Who can read the storage buckets, and whose key encrypts them? | `oci_object_storage_buckets` | `EVD-OCI-OBJECT-STORAGE-BUCKETS` | SVC-SIN, IAM-ELP, MLA-LET |
+| Whose key encrypts the block volumes and their backups? | `oci_block_volume_encryption` | `EVD-OCI-BLOCK-VOLUME-ENCRYPTION` | SVC-SIN |
+| Who can reach the databases and file systems, and whose key encrypts them? | `oci_data_service_exposure` | `EVD-OCI-DATA-SERVICE-EXPOSURE` | SVC-SIN, CNA-MAT, CNA-RNT |
+| Are encryption keys rotated? | `oci_vault_keys` | `EVD-OCI-VAULT-KEYS` | SVC-ASM, SVC-SIN |
+| Are certificates valid, and do they renew automatically? | `oci_certificates` | `EVD-OCI-CERTIFICATES` | SVC-VCM, SVC-SIN |
+| How are the compute instances hardened? | `oci_compute_instances` | `EVD-OCI-COMPUTE-INSTANCES` | CNA-MAT, SVC-VRI, SVC-SIN |
+| Is Cloud Guard on, and does it act on problems? | `oci_cloud_guard_posture` | `EVD-OCI-CLOUD-GUARD` | CNA-EIS, MLA-EVC |
+| Which vulnerabilities do code dependencies have, and were they fixed? | `oci_dependency_vulnerabilities` | `EVD-OCI-DEP-VULNS` | SCR-MIT, SCR-MON |
+| How long are audit logs kept, and which changes notify a person? | `oci_audit_logging_events` | `EVD-OCI-AUDIT-LOGGING-EVENTS` | MLA-LET, MLA-OSM |
+
+For what each fetcher collects, see the [full list](REFERENCE.md).
+
+## Before you start
+
+- **A tenancy administrator** to create the access. This is often not you, so the next section is written for that person.
+- **The regions** that are in scope, for example `us-ashburn-1`.
+- **The Oracle package.** The usual install does not include it. Add it one time:
+
+  ```bash
+  cd ~/paramify-fetchers
+  .venv/bin/pip install -e '.[all,oci]'
+  ```
+
+## Create access
+
+> **For the Oracle Cloud administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need an API key for a separate user that can only read. The fetchers do not change anything. Do not use the key of an administrator: an administrator with an API key is itself a finding in the evidence.
+
+### 1. Create the user and the group
+
+In **Identity & Security → Domains**, open the domain. Create a group named `EvidenceCollectors`, then a user for the fetchers in that group.
+
+Oracle docs: [Create a group](https://docs.oracle.com/en-us/iaas/Content/Identity/groups/create-groups.htm)
+
+### 2. Create the policy
+
+In **Identity & Security → Policies**, open the root compartment and select **Create Policy**. Select **Show manual editor** and enter these statements:
 
 ```
-# Strictly read-only. Verified: all fifteen collect what a tenancy administrator
-# collects, except the audit retention period (see below).
 Allow group EvidenceCollectors to inspect all-resources in tenancy
 Allow group EvidenceCollectors to read all-resources in tenancy where all {request.permission != 'OBJECT_READ', request.permission != 'SECRET_BUNDLE_READ'}
 ```
 
-and set `skip_audit_retention: true` (`OCI_SKIP_AUDIT_RETENTION`) on
-`oci_audit_logging_events`. To collect retention as well, add
+If the group is not in the default domain, write the name of the domain first: `Allow group MyDomain/EvidenceCollectors to …`.
 
-```
-Allow group EvidenceCollectors to {AUDIT_CONFIGURATION} in tenancy
-```
+Keep the `where` part. Without it, the user can download stored files and read the values of secrets. No fetcher needs this. We tested these statements on a live tenancy.
 
-knowing what it grants — see below.
+Oracle docs: [Create a policy](https://docs.oracle.com/en-us/iaas/Content/Identity/policymgmt/managingpolicies_topic-To_create_a_policy.htm), [Policy syntax](https://docs.oracle.com/en-us/iaas/Content/Identity/policysyntax/policy-syntax.htm)
 
-**Why the `where` clause.** Plain `read all-resources` includes `read objects`
-(`GetObject`) and `read secret-bundles` (the secret contents). Tested live: a
-collector on the unconditioned statement downloaded an object and read a vault
-secret. No fetcher calls either, and with the clause both are denied while every
-fetcher's evidence is unchanged.
+### 3. Decide about the audit retention period
 
-**`{AUDIT_CONFIGURATION}` is NOT read-only — tested.** The audit retention
-period is tenancy-level and no verb on any resource type grants reading it —
-`all-resources`, `inspect tenancies` and `read audit-events` each still 404.
-Only the named permission does, and the same permission lets the holder
-*change* retention: the collector's `UpdateConfiguration` returned 202 (tested
-with the value it already had). Scoping it with `where request.operation =
-'GetConfiguration'` does not work — Audit then denies the read as well. So a
-collector that can report retention can also shorten it to 90 days and lose the
-rest of the audit history. Grant it only if that trade is acceptable. Without
-it, set `skip_audit_retention`: the call is recorded in
-`metadata.skipped_calls`, retention is reported as null with
-`audit_retention_skipped_by_configuration: true`, and the run succeeds. Without
-the grant AND without the setting, the denied call fails the run, which is what
-a missing grant should do.
+`oci_audit_logging_events` can also report how long Oracle keeps the audit log. Oracle has no read-only permission for this. The only permission that can read the period can also change it.
 
-`read` is needed over `inspect` because several fetchers read resource detail,
-not just names — Bastion TTLs, Cloud Guard recipe rules, key rotation settings,
-bucket access types. No service-specific `read cloud-guard-family`, `vaults` or
-`keys` statement is needed; `all-resources` covers them (verified by removing
-them). A missing grant is a 404, not a 403 — see "OCI answers 404 for no
-permission" below.
+- **Recommended: do not give it.** The person who collects sets `skip_audit_retention` to `true` on that fetcher. The evidence then says that the period was not read.
+- If you accept the risk, add this statement: `Allow group EvidenceCollectors to {AUDIT_CONFIGURATION} in tenancy`
 
-## Authentication — four paths
+### 4. Create the API key
 
-`_shared/oci_common.load_config()` resolves, in order:
+1. Open the new user. Under **Resources**, select **API keys**, then **Add API key**.
+2. Select **Generate API key pair**, then **Download private key**. You cannot download it again.
+3. Select **Add**. Copy the **Configuration file preview**.
 
-1. **API signing key from the environment.** The deployed path. All five of
-   `OCI_TENANCY_OCID`, `OCI_USER_OCID`, `OCI_FINGERPRINT`, `OCI_PRIVATE_KEY`
-   and `OCI_REGION` must be set. If any of the first four is set and the rest
-   are not, the run fails with `bad_config` naming the missing variables,
-   rather than falling through to the config file and collecting as whoever
-   `~/.oci/config` names. `OCI_REGION` alone is fine: the other paths use it to
-   pick the region.
-2. **Instance principal** — a compute instance's own identity. Select with
-   `OCI_CLI_AUTH=instance_principal`.
-3. **Resource principal** — Functions or OKE workload identity. Selected
-   automatically by the presence of `OCI_RESOURCE_PRINCIPAL_VERSION`.
-4. **`~/.oci/config`** — local development. `OCI_CONFIG_FILE` relocates it.
+Oracle docs: [Add an API signing key](https://docs.oracle.com/en-us/iaas/Content/Identity/access/to_upload_an_API_signing_key.htm)
 
-`OCI_PRIVATE_KEY` carries the PEM **content**, not a path. That works because
-the SDK accepts `key_content` in a config *dict* and explicitly refuses the same
-key in a config *file* (`config.CONFIG_FILE_BLACKLISTED_KEYS`), so the runner can
-inject the key as a secret with nothing touching disk — and a secret can never be
-smuggled in through a file.
+### 5. Send back two things
 
-### Trap: `OCI_CLI_PROFILE` is read by the CLI and never by the SDK
+- **The private key file.** Share it through your password manager, not by email or chat.
+- **The configuration file preview.** It has no secret in it.
 
-`oci.config.from_file()` defaults to the literal `DEFAULT` profile and takes the
-profile as an argument. Setting the environment variable and expecting the SDK to
-honour it silently collects from the wrong profile. `oci_common` reads it
-explicitly, so the documented spelling works here.
+### 6. Put the key on the computer
 
-Verified from the SDK source rather than the docs: the SDK's own variables are
-`OCI_CONFIG_FILE`, `OCI_REGION` and the `OCI_RESOURCE_PRINCIPAL_*` family. Every
-`OCI_CLI_*` name in Oracle's documentation is CLI-only.
+**On a person's computer.** This is the easy way:
 
-## Configuration
+1. Make the folder `~/.oci`, and put the private key file in it.
+2. Make the file `~/.oci/config`. Paste the configuration file preview into it.
+3. In that file, change `key_file` to the full path of the private key, for example `/Users/ada/.oci/paramify.pem`.
+4. Let only your account read the files:
 
-Every fetcher takes these, all optional:
+   ```bash
+   chmod 700 ~/.oci && chmod 600 ~/.oci/*
+   ```
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `OCI_COMPARTMENT_ID` | tenancy root | Collect from this compartment. Set one target per compartment to fan out. |
-| `OCI_INCLUDE_SUBCOMPARTMENTS` | `true` | Walk compartments beneath the root. Off collects the named compartment only. |
-| `OCI_ENVIRONMENT` | unset | A label (`prod`, `preprod`) written into the evidence metadata. |
-| `OCI_REGION` (target `region`) | the credential's region | Region to collect from. Not on the three IAM fetchers, which are tenancy-wide. |
+There is nothing to put in `.env`. A run then shows a note that optional secrets are not set. This is correct.
 
-**One region per run.** Every list call outside IAM answers for a single
-region, so a tenancy subscribed to several needs one target per region — the
-same shape as the AWS fetchers' `region`. Each evidence file says what it did
-not cover: `metadata.regions_subscribed` and `metadata.regions_not_collected`,
-so "no public buckets" is never read as more than "none in this region".
-Each target's file is named `<fetcher>_<compartment>_<region>.json`, so
-per-region targets over one compartment never overwrite each other. The three
-IAM fetchers answer tenancy-wide and leave the region out.
+**On a server, with a secret manager.** Set these five variables instead. If you set some and not all, the run fails and names what is missing.
 
-Four fetchers are tenancy-scoped whatever compartment a target names, because
-the resources are: `oci_iam_users_credentials`, `oci_iam_password_policy`, and
-the audit and ZPR configuration halves of their fetchers.
+| Variable | Value |
+|---|---|
+| `OCI_TENANCY_OCID` | `tenancy` from the preview |
+| `OCI_USER_OCID` | `user` from the preview |
+| `OCI_FINGERPRINT` | `fingerprint` from the preview |
+| `OCI_REGION` | `region` from the preview |
+| `OCI_PRIVATE_KEY` | The text of the key file, not its path |
 
-## Traps worth knowing before you debug one
+If you put `OCI_PRIVATE_KEY` in `.env`, write quotation marks around it, because the key has more than one line:
 
-**OCI answers 404 for no permission.** A missing policy statement and a missing
-resource look identical, so an unexpected 404 is usually a policy gap. The
-failure lands in `metadata.api_failures` with the operation named.
-
-**Subtree compartment listing only works from the tenancy root.**
-`compartment_id_in_subtree=True` is a 400 from any child compartment
-(`compartmentId must be tenancy ocid`). `walk_compartments()` uses the one-call
-subtree listing from the root and walks breadth-first by hand below it, so a
-target scoped to a child compartment still collects.
-
-**IAM is eventually consistent, and slow.** A just-created compartment 404s from
-other services for roughly a minute. A fetcher pointed at a brand-new
-compartment records that as a collection failure, which is correct but
-surprising.
-
-**A resource and the things it depends on can sit in different compartments.**
-A subnet, its route table, the gateway that route targets, its security lists
-and the log group holding its flow log may each live in a different compartment,
-and landing zones put logs in a separate security compartment on purpose. The
-fetchers gather across the whole walked scope before joining, so this is handled
-inside one target. Across targets it is not: a fanout target scoped to an
-application compartment cannot see a log group in a logging compartment, and
-will report that subnet's flow log, or that bucket's access log, as absent. Point
-a target at a common parent for `oci_network_exposure` and
-`oci_object_storage_buckets`.
-
-**The IAM API sees one identity domain.** `identity.list_users` answers for
-the Default domain only; a user in any other domain is simply absent, with the
-run exiting 0. `oci_iam_users_credentials` walks every domain and reads the
-others through their SCIM endpoints (verified against a second, staged domain).
-One SCIM trap: `attributes=` *replaces* the default attribute set rather than
-adding to it, so asking for `groups` that way returns users without `active`.
-Missing state reads as UNKNOWN and is counted in `users_with_unknown_state`,
-never as inactive.
-
-**One failing call can fail its neighbours.** The SDK's default circuit breaker
-opens after ten failures on a client — one call exhausting its retries on a 500
-is enough — and for 30 seconds every call on that client fails at once with
-`CircuitBreakerError`, the original status inside its message. The run exits 1
-either way; expect several failures in the ledger where one call was the cause.
-It stays on: without it, an outage retries each call for up to ten minutes.
-
-**Summary and detail disagree about which fields exist, in both directions.**
-Bastion's TTL and allow-list are only on `get_bastion`; a certificate's whole
-validity window is only on the *list* summary and absent from `get_certificate`.
-Both are pinned in `tests/test_oci_model_shapes.py`, which asserts facts about
-Oracle's models rather than about this code.
-
-## Departures from the Prowler checks these port
-
-Ten fetchers port Prowler's `oraclecloud` checks (Apache-2.0, attributed in each
-module). Prowler was read as a specification to check rather than code to trust,
-and each port handles cases the original passes. Kept here rather than in the
-fetchers, whose docstrings are one line by convention.
-
-- **`oci_network_exposure`** (network): Prowler compares `source == "0.0.0.0/0"`,
-  so IPv6 `::/0` is invisible; it checks only SSH and RDP, never egress, and
-  reads `tcp_options` only, so a UDP rule is skipped. Every internet-open port
-  range is recorded here, egress is judged, and a rule nothing can reach (a list
-  attached to no subnet, a subnet prohibiting ingress, no default route to an
-  enabled gateway) is counted apart from one a packet could arrive through.
-- **`oci_compute_instances`** (compute): Prowler fails secure boot on shapes whose
-  `platform_config` is None, which is hardware that cannot offer it. Boot
-  integrity is counted over capable shapes only; measured boot, TPM, memory
-  encryption, agent and plugin state, and VNIC exposure are added. Metadata
-  values are never read, only key names.
-- **`oci_data_service_exposure`** (database, filestorage, integration): a live
-  Autonomous Database returns the literal string `ORACLE_MANAGED_KEY` in
-  `kms_key_id`, which `kms_key_id is not None` reads as a customer key. mTLS,
-  NFS export options (source, access, identity squash) and DB systems are added.
-- **`oci_object_storage_buckets`** (objectstorage): a bucket with NoPublicAccess
-  is still readable by anyone holding a pre-authenticated request URL, which
-  Prowler never looks at. Read logging is reported beside write logging (Prowler
-  computes it and never uses it); retention and replication are added.
-- **`oci_block_volume_encryption`** (blockstorage): backups carry a key of their
-  own, so a customer-managed volume can have Oracle-managed backups; attachments
-  carry in-transit encryption; unattached volumes still hold data. All added.
-- **`oci_vault_keys`** (kms): Prowler passes a key when the rotation interval is
-  within 365 days *or* auto-rotation is on, so an interval left behind after
-  auto-rotation was switched off passes forever. Automatic rotation counts only
-  with the flag on and the interval in range; manual rotation is reported apart;
-  keys in a DEFAULT vault, where OCI refuses auto-rotation, are counted apart;
-  disabled and pending-deletion keys are collected.
-- **`oci_iam_users_credentials`** (identity): Prowler tests
-  `"Administrators" in group.name`, so NetworkAdministrators are tenancy admins.
-  The group is matched exactly. SMTP and OAuth2 client credentials are added, a
-  console capability is not read as a password, and users in non-Default
-  identity domains are read through each domain's SCIM endpoint (the IAM API
-  answers for the Default domain only).
-- **`oci_iam_policies`** (identity): Prowler matches substrings of upper-cased
-  statements starting with ALLOW GROUP, so `any-user`, dynamic groups and a
-  WHERE in capitals are missed, and the default admin policy is exempted by name
-  alone. Statements are parsed against the documented grammar; the default
-  policy must sit in the tenancy root and hold exactly Oracle's one statement.
-- **`oci_iam_password_policy`** (identity): lockout settings are added, and every
-  SCIM page is read (Prowler reads the first).
-- **`oci_audit_logging_events`** (audit, logging, events): Prowler tests
-  `required_type in event_types`, so a wildcard condition (`*bucket`, which
-  Oracle documents) and a single-string `eventType` read as monitoring nothing.
-  Rules, actions and topics are joined end to end: an enabled rule with an ONS
-  action to a topic with no ACTIVE subscription notifies nobody, a PENDING
-  subscription is not a subscriber, and Streaming or Functions actions are not
-  notification.
-
-## Testing without a tenancy
-
-`tests/test_oci_fetchers.py` runs all fifteen as subprocesses against recorded
-HTTP responses — no credentials, no network, about 11 seconds. Recording happens
-at the HTTP layer and replays through the real SDK, so deserialization, enum
-validation, pagination and the SDK's error classes all still run.
-
-```
-python tools/oci_capture.py                # re-record every cassette (needs a tenancy)
-python tools/oci_capture.py vault_keys     # or just one
-pytest tests/test_oci_fetchers.py tests/test_oci_cross_check.py
+```text
+OCI_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----
+…
+-----END PRIVATE KEY-----"
 ```
 
-Re-record after changing which calls a fetcher makes: an unmatched request
-raises rather than returning an empty body, so drift fails the suite instead of
-quietly collecting nothing.
+**In Oracle Cloud, without a key.** A compute instance can use its own identity: set `OCI_CLI_AUTH=instance_principal`. Functions and OKE workloads use theirs automatically. The policy must then name a dynamic group. See [How the fetchers sign in](DETAILS.md#authentication--four-paths).
 
-`tools/oci_fault_sweep.py` replays every recorded call once as each of a 401,
-404, 429, 500 and a connect timeout — about 1,800 runs, two minutes on twelve
-cores — and fails if any run exits 0 without recording the call, or tolerates
-one that is evidence rather than context. Run it after changing how a fetcher
-handles errors.
+## Test the access
 
-`tests/test_oci_pagination.py` replays every cassette a second time with each
-multi-item list re-served one item per page (`opc-next-page` for OCI's APIs,
-`startIndex` for SCIM) and requires identical evidence. The trial tenancy's
-lists nearly all fit on one page, so without it a call that read only the first
-page would pass everything else and truncate a real estate.
+The fastest test is to run one small fetcher, `oci_vault_keys`. Add it as the next section shows, and run it.
 
-`tests/test_oci_missing_fields.py` covers the other half: a field Oracle's models
-mark optional, left out of a real recorded response, must never make the
-evidence read better — a missing console-capability block must not drop a user
-from the MFA finding, and a missing `isEnabled` must not hide an internet
-gateway's SSH exposure. Missing reads as Oracle's default when that is the
-conservative answer, and is otherwise counted as unknown beside the finding.
-The cases were found by nulling every field of every cassette in turn.
+| Message | Cause and fix |
+|---|---|
+| `[OK]` | The access works. |
+| `Could not find config file` | The file `~/.oci/config` is not there, and the variables are not set. |
+| `API signing key is partly configured` | Some of the five variables are missing. The message names them. |
+| `The provided key is not a private key` | `OCI_PRIVATE_KEY` has no quotation marks in `.env`, or it has the wrong text. |
+| `401` with `NotAuthenticated` | The user, tenancy, fingerprint and key do not match, or the key was deleted. This also occurs for a region that the tenancy does not use. |
+| `404` | Usually, a policy statement is missing. Oracle answers `404`, not `403`, when there is no permission. |
+| `No module named 'oci'` | The Oracle package is not installed. See [Before you start](#before-you-start). |
 
-Note for anyone reaching for an HTTP mocking library: **the SDK vendors its own
-copy of requests** at `oci._vendor.requests`, so `responses`, `requests-mock` and
-`vcrpy` all patch a module the SDK never calls.
+## Add it and run it
 
-### Checking field names against Oracle's own models
+**In the TUI**
 
-`tools/oci_schema_check.py` AST-walks each record function for `.get("field")`
-and checks the name against the `swagger_types` of the SDK model that function
-normalizes, then flags any nested object read in a boolean context. The `oci`
-package is already a declared dependency, so there is nothing to download and no
-snapshot to drift.
+1. Open `paramify tui` and open your manifest.
+2. Press `/`, type `oci_`, press `enter`, and select a fetcher. Press `a` to add it.
+3. Press `tab` until the manifest list is active, and select the fetcher.
+4. For each region in scope, press `t`, then `a`, and enter the **region**. Select **Save**, then press `esc`. The three `oci_iam_` fetchers read the whole tenancy, so they need no region.
+5. For `oci_audit_logging_events`, also set **skip_audit_retention** to `true` in the target, unless the administrator gave the permission in step 3.
+6. Press `2`, then `ctrl+r` to run.
 
-```
-python tools/oci_schema_check.py    # exits non-zero on a finding
+**With commands**
+
+```bash
+paramify manifest new oci     # skip this if you have the manifest
+paramify manifest add oci_vault_keys -f oci
+paramify manifest add-target oci_vault_keys region=us-ashburn-1 -f oci
+paramify manifest add oci_audit_logging_events -f oci
+paramify manifest add-target oci_audit_logging_events region=us-ashburn-1 skip_audit_retention=true -f oci
+paramify run manifests/oci.yaml
 ```
 
-A companion test fails if a record function is not registered, so the check
-cannot pass by having nothing left to check.
+If you use the five variables, also connect each fetcher to the four that are credentials. The runner passes `OCI_REGION` by itself:
 
-### Cross-checking against Oracle's own detector
+```bash
+paramify manifest set-secret oci_vault_keys private_key OCI_PRIVATE_KEY -f oci
+paramify manifest set-secret oci_vault_keys user_ocid OCI_USER_OCID -f oci
+paramify manifest set-secret oci_vault_keys tenancy_ocid OCI_TENANCY_OCID -f oci
+paramify manifest set-secret oci_vault_keys fingerprint OCI_FINGERPRINT -f oci
+```
 
-`tests/test_oci_cross_check.py` asserts that what these fetchers report agrees,
-name for name, with the problems Cloud Guard raised on the same tenancy — the
-public bucket, the user without MFA, the administrator's API keys, the weak
-password policy, the unattached volume, the VNIC with no NSG, the internet
-gateway. Activity problems like INTERNET_GATEWAY_CREATED name the user who
-acted, not the resource, so those are checked by direction rather than name,
-and the recording replaces that person's name. No other category
-in this repo has an independent detector to check itself against.
+To add many fetchers at one time, copy an example to the `manifests` folder: [encryption](../../examples/oci_data_at_rest.yaml), [identity](../../examples/oci_identity_and_access.yaml), or [platform](../../examples/oci_platform_posture.yaml).
 
-## Verification status, precisely
+To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
 
-**Verified live by the contributor** (an Always Free tenancy in us-phoenix-1,
-before review): every fetcher ran green, with zero API failures, scoped both to
-the tenancy root and to a child compartment, deterministic across runs, and
-exiting non-zero with `code=auth_failed` on bad credentials. It also ran as a
-restricted user under the two-statement policy above, with evidence identical
-to an administrator's apart from the deliberately skipped retention period, and
-with object and secret contents denied. That tenancy was populated (a public
-bucket, a pre-authenticated request, Vault keys, a Bastion, ZPR policies, ADM
-audits), and the recorded cassettes come from it. Every judgement has a
-mutation proven to fail its test, and every claimed KSI ID exists in the live
-FedRAMP catalog.
+## Settings and limits
 
-**Re-run live after review** (a second, new Always Free tenancy in
-us-phoenix-1, as the restricted collector): all fifteen ran green through
-`paramify run` with zero failed calls, and every OCI validator was evaluated
-against the real envelopes. A target compartment that does not exist failed
-with `bad_config`, and a region the tenancy does not subscribe to failed with
-`auth_failed`, each into its own file. That tenancy held only users and
-policies, so the three IAM fetchers were checked against real data and the
-other twelve only against services with nothing in them.
+- **One region for each target.** Except for the three `oci_iam_` fetchers, a fetcher reads one region. The evidence lists the regions that it did not read in `regions_not_collected`. An empty result means "none in this region".
+- **Compartments.** A fetcher reads the whole tenancy by default. To read one compartment and those below it, set **compartment_id** in the target. For `oci_network_exposure` and `oci_object_storage_buckets`, choose a compartment that also contains the log groups. If not, the evidence can say that a log is off when it is on.
+- **New compartments.** A compartment that is less than about a minute old can cause a `404`. Run again.
 
-**Not verified**: scale, and multi-region. A trial tenancy has one region and a
-handful of resources. Pagination is exercised on every list call by re-paging
-the recorded responses, not against thousands of real records.
+For more unusual cases, and how the fetchers were tested, see [the details](DETAILS.md).
 
-**Changed after the contributor's live runs, not yet verified against populated resources:** three
-behaviours were corrected in review and are covered by the recorded-response
-and unit tests only until the next live run. `oci_vault_keys` now lists keys
-for every compartment in scope against each vault, since a key may live in a
-different compartment from its vault. `oci_audit_logging_events` lists
-subscriptions per compartment and joins them to topics by `topic_id`, since a
-subscription is created in a compartment of its own choosing.
-`oci_data_service_exposure` joins mount targets to file systems by export set
-across the whole scope. Re-record the cassettes (`python tools/oci_capture.py`)
-on the next tenancy that is available.
+## Change the key
 
-Application Dependency Management IS verified live, against three real Maven
-audits (Log4Shell, Text4Shell, a vulnerable jackson-databind): one plain, one
-with an exclusion that hides a finding but not the headline, and one whose CVSS
-ceiling lowers the headline from CRITICAL to MEDIUM. Note that Oracle's
-`is_success` means "passed the team's own thresholds", not "the scan ran":
-completion is read from the audit's lifecycle state, and the threshold result
-is reported separately.
+1. Add a second API key to the same user, as in [step 4](#4-create-the-api-key). Do not delete the old key yet.
+2. Replace the key file and the `fingerprint` in `~/.oci/config`, or change `OCI_PRIVATE_KEY` and `OCI_FINGERPRINT`.
+3. Run one fetcher to [test the access](#test-the-access).
+4. Delete the old key in Oracle Cloud.

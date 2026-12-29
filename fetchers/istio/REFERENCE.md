@@ -11,6 +11,15 @@ This is the full list for Istio, made from the fetchers themselves. To set up Is
 | [`istio_encryption_coverage`](encryption_coverage) | Checks Istio encryption and workload enrollment, recording raw findings and exact customer-supplied exceptions. | `EVD-ISTIO-ENCRYPTION-COVERAGE` | SVC-SIN |
 | [`istio_mesh_security`](mesh_security) | Shows how an Istio mesh is secured: mTLS policy and weaker overrides, default-deny authorization, plaintext or weak-TLS ingress, TLS turned off by destination rules, egress policy and certificates. | `EVD-ISTIO-MESH-SECURITY` | SVC-SIN, CNA-MAT, CNA-ULN, IAM-ELP, SVC-VCM |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| kubectl and a kubeconfig. Allow list on core namespaces, pods, and replicationcontrollers; apps deployments, statefulsets, daemonsets, and replicasets; batch jobs and cronjobs; security.istio.io peerauthentications and authorizationpolicies; networking.istio.io gateways and destinationrules; gateway.networking.k8s.io gatewayclasses and gateways when installed. Allow get on the selected mesh ConfigMap in the Istio control-plane namespace and Kubernetes API discovery. | `istio_encryption_coverage` |
+| A Kubernetes identity, through a kubeconfig or the in-cluster service account, with a ClusterRole allowing list on namespaces, on peerauthentications and authorizationpolicies (security.istio.io), and on gateways, virtualservices and destinationrules (networking.istio.io); and a Role in the control-plane namespace allowing get on the mesh config ConfigMap (istio, or istio-&lt;revision>) and istio-ca-root-cert and list on deployments. Nothing else: it reads no secrets and writes nothing. On AKS with Microsoft Entra ID, the kubeconfig can sign in through kubelogin. | `istio_mesh_security` |
+
 ## Settings
 
 **Platform** settings apply to all the fetchers that use them. Set **Fetcher** settings on each fetcher in the manifest.

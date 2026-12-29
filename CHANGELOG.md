@@ -23,6 +23,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Links to each platform's page.** `paramify describe` gives the web address of the page that says which access a
+  platform needs and how to test it. `paramify doctor` gives it for each platform with a missing secret, a manifest
+  error or a failed `--probe`. `paramify env` puts it above the platform's variables. With `--json`, it is
+  `setup_page` in `describe` and `env`, and `setup_help` in `doctor`.
+- **`paramify env` shows the whole note for each variable.** It cut notes at 100 characters, often before the part that
+  says where to create the credential.
+- **Corrected help text for seven platforms.** Rippling, Sophos and CrowdStrike notes name the current menu or scope.
+  Tenable notes and its `403` message name the role that exporting a scan needs, not only Can View. Alertmanager's says
+  that the fetcher cannot use basic authentication. Azure DevOps audit streams now has a short first sentence.
+  Checkov's `soft_fail` says that findings never fail the run.
 - **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
   DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
   target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`

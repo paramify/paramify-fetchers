@@ -1,29 +1,2 @@
 # Platforms whose page is from before docs/platform_page_guide.md, or that have no page yet.
 # When a page has the standard sections, remove its line. Do not add one.
-alertmanager
-azure
-checkov
-cornerstone
-crowdstrike
-datadog
-fedramp_marketplace
-gcp
-github
-gitlab
-istio
-jira
-k8s
-keycloak
-knowbe4
-kubernetes
-loki
-nist_cmvp
-oci
-openscap
-paramify
-qualys
-rippling
-sentinelone
-servicenow
-sophos
-wiz

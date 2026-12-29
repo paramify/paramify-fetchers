@@ -9,7 +9,32 @@ This is the full list for Web, made from the fetchers themselves. To set up Web,
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
 | [`web_page_text`](page_text) | Fetches one public web page and records the text it served: the visible text of an HTML page, a JSON document parsed and verbatim, or plain text as served. Credential-free. | `EVD-WEB-PAGE-TEXT` | None |
+| [`web_tls_scan`](tls_scan) | Shows the TLS grade, certificate expiry, protocol support, and vulnerability posture of every configured public host, as scanned by the Qualys SSL Labs API. | `EVD-WEB-TLS-SCAN` | SVC-SIN |
 | [`web_vulnerability_disclosure`](vulnerability_disclosure) | Fetches a site's security.txt (RFC 9116) and follows its Policy and Encryption links: the vulnerability disclosure policy's text and the facts of the published OpenPGP key. Credential-free. | `EVD-WEB-VULNERABILITY-DISCLOSURE` | None |
+
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| A public email registered with Qualys SSL Labs API v4 (https://api.ssllabs.com/api/v4/register), sent in the email header. The fetcher works by sending assessment requests to remote SSL Labs servers, so the host names, the email and the results are shared with Qualys. The Qualys terms of use (https://www.ssllabs.com/downloads/Qualys_SSL_Labs_Terms_of_Use.pdf) allow scans only of hosts whose owner has given permission, use in freely downloadable, non-commercial open source tools such as this one, and commercial use only with Qualys's express permission. | `web_tls_scan` |
+
+## Credentials
+
+Put the values in `.env` or in your secret manager, not in the manifest.
+
+| Variable | Used by | Description |
+|---|---|---|
+| `WEB_TLS_SCAN_EMAIL` | `web_tls_scan` | Email address registered with the Qualys SSL Labs API v4 (https://api.ssllabs.com/api/v4/register). An identity, not a token. Sent in the `email` request header. |
+
+## Settings
+
+**Platform** settings apply to all the fetchers that use them. Set **Fetcher** settings on each fetcher in the manifest.
+
+| Setting | Set on | Used by | Default | Description |
+|---|---|---|---|---|
+| `hosts` | Fetcher | `web_tls_scan` | Required | Comma-separated list of public hostnames to scan via Qualys SSL Labs API v4 (e.g. app.example.com,proxy.example.com). |
 
 ## Target fields
 

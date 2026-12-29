@@ -24,6 +24,25 @@ This is the full list for Oracle Cloud, made from the fetchers themselves. To se
 | [`oci_vault_keys`](vault_keys) | Shows every Vault key's protection mode, whether its vault can rotate it automatically, and whether its current version is within the rotation window. | `EVD-OCI-VAULT-KEYS` | SVC-ASM, SVC-SIN |
 | [`oci_zpr_policies`](zpr_policies) | Shows whether Zero Trust Packet Routing is on, every policy statement parsed with the permissive shapes counted, and which VCNs carry an enforced ZPR attribute. | `EVD-OCI-ZPR` | CNA-ULN, CNA-RNT |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| inspect and read all-resources in the compartments in scope. | `oci_bastion_sessions`, `oci_block_volume_encryption`, `oci_data_service_exposure`, `oci_dependency_vulnerabilities` |
+| inspect and read all-resources in the compartments in scope. Optional: AUDIT_CONFIGURATION on the tenancy to read audit retention (it also allows changing retention); without it, set skip_audit_retention and the retention fields read null. | `oci_audit_logging_events` |
+| inspect and read all-resources in the compartments in scope. No certificate bundle or private key is read. | `oci_certificates` |
+| inspect and read all-resources in the tenancy; Security Zone recipes and policies are read at the tenancy root whatever compartment the target names. | `oci_cloud_guard_posture` |
+| inspect and read all-resources in the compartments in scope. Instance metadata values are never read, only their key names. | `oci_compute_instances` |
+| inspect and read all-resources in the tenancy; identity domains can live in any compartment, so the whole tenancy is walked whatever target is set. | `oci_iam_password_policy` |
+| inspect and read all-resources in the compartments in scope; dynamic groups are read at the tenancy root. | `oci_iam_policies` |
+| inspect and read all-resources in the tenancy; users are tenancy-scoped, so the tenancy root is read whatever target is set. No credential secret is read. | `oci_iam_users_credentials` |
+| inspect and read all-resources in the compartments in scope. A route table, gateway or flow log in a compartment outside the scope reads as unknown, so point the target at a common parent. | `oci_network_exposure` |
+| inspect and read all-resources in the compartments in scope, without OBJECT_READ; no object content is read and no pre-authenticated request URL is retrievable. | `oci_object_storage_buckets` |
+| inspect and read all-resources in the compartments in scope. No key material is read. | `oci_vault_keys` |
+| inspect and read all-resources in the compartments in scope; the ZPR configuration and security attribute definitions are read at the tenancy root. | `oci_zpr_policies` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.

@@ -18,6 +18,14 @@ This is the full list for CrowdStrike, made from the fetchers themselves. To set
 | [`crowdstrike_spotlight_vulnerability_report`](spotlight_vulnerability_report) | Builds a CSV of every open CrowdStrike Falcon Spotlight finding, one row per vulnerability per host, for a Paramify vulnerability assessment. | None | None |
 | [`crowdstrike_zero_trust_assessment`](zero_trust_assessment) | Pulls the CrowdStrike Zero Trust Assessment audit report for the tenant — per-CID sensor and OS posture scores showing how far managed endpoints meet CrowdStrike's security-configuration baseline. | `EVD-CS-ZERO-TRUST-ASSESSMENT` | CNA-IBP |
 
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| A Falcon API client with READ on the Hosts scope. | `crowdstrike_host_inventory` |
+
 ## Credentials
 
 Put the values in `.env` or in your secret manager, not in the manifest.
@@ -27,7 +35,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 | `CROWDSTRIKE_CLIENT_ID` | 7 fetchers | Client ID of a Falcon API client with READ on the scopes in fetchers/crowdstrike/README.md (Support and resources → API clients and keys). |
 | `CROWDSTRIKE_CLIENT_SECRET` | All | Client secret of the same Falcon API client. Falcon shows it once. |
 | `CROWDSTRIKE_CLIENT_ID` | `crowdstrike_host_inventory` | Client ID of a Falcon API client with READ on the Hosts scope (Support and resources → API clients and keys). |
-| `CROWDSTRIKE_CLIENT_ID` | `crowdstrike_spotlight_vulnerability_report` | Client ID of a Falcon API client with READ on the Spotlight vulnerabilities scope (Support and resources → API clients and keys). |
+| `CROWDSTRIKE_CLIENT_ID` | `crowdstrike_spotlight_vulnerability_report` | Client ID of a Falcon API client with READ on the Vulnerabilities scope (Support and resources → API clients and keys). |
 
 ## Settings
 
