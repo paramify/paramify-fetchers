@@ -399,6 +399,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_component_ssl_enforcement_status` 0.3.0 says that a bucket enforces TLS only when every plain HTTP request is
+  denied.** A rule for some users, some actions or only the objects counted before. It now counts only if it covers
+  everyone, all actions, the bucket and its objects. Valid rules that were missed now count: `BoolIfExists`, a value in a
+  list, or a policy with a single statement. **A bucket that passed before can now fail.** A policy or parameter group
+  that could not be read is `null`, not "not enforced", and a denied bucket policy now fails the run.
 - **A setting that AWS refused to show is `null`, not "off" or "none", and the run fails.** This changes
   `aws_s3_encryption_status` 0.3.0 (a denied bucket counted as not encrypted), `aws_iam_users_groups` 0.4.0 (a denied
   login profile, key list, MFA list or group list read as none) and `aws_glacier_encryption_status` 0.3.0 (a denied
