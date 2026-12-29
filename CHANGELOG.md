@@ -439,6 +439,10 @@ schemas and the `paramify` CLI — not the internal code.
 - **`aws_ssm_compliance_summary` 0.3.0 works.** Every run failed, because AWS lists compliance items only for a resource
   the request names. The fetcher now asks for each resource that is not compliant. A list that could not be read is
   `null`, with its totals, where it read as empty and 0.
+- **`aws_backup_vault_encryption` 0.2.0 counts the default AWS key as AWS-managed.** The default key is listed by its ID,
+  so every vault counted as customer-managed. KMS now says who manages each key, in the new field `KeyManager`.
+  **Before you upgrade, give the role `kms:DescribeKey`** (in ReadOnlyAccess and SecurityAudit). Without it the run fails
+  and the two counts are `null`.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
