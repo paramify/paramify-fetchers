@@ -1,6 +1,6 @@
 # Paramify
 
-These fetchers read your own Paramify workspace. Three of them make the FedRAMP vulnerability reports from your issues. One checks the results of your validators. They only read.
+These fetchers read your own Paramify workspace. Three of them make the FedRAMP vulnerability reports from your issues. One checks the results of your validators. One lists the sign-ins and the changes to authentication settings. One checks what your Trust Center shares. They only read.
 
 New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to Paramify.
 
@@ -14,6 +14,8 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md). Th
 | What are the details of all other vulnerabilities, and which are overdue? (VER-RPT-VDT) | `paramify_vulnerability_detail_report` | `EVD-PARAMIFY-VER-RPT-VDT` | SVC-EIS |
 | What is the state of all vulnerabilities today? (VER-TFR-MRH) | `paramify_historical_ver_activity` | `EVD-PARAMIFY-VER-TFR-MRH` | SVC-EIS |
 | Does a validator with a chosen tag fail? | `paramify_validator_results` | `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS` | PIY-RIS |
+| Who signed in to Paramify, and who changed its authentication settings? | `paramify_authentication_activity` | `EVD-PARAMIFY-AUTHENTICATION-ACTIVITY` | MLA-LET |
+| Are the documents that we must share published to our Trust Center? | `paramify_trust_center_deliverables` | `EVD-PARAMIFY-TRUST-CENTER-DELIVERABLES` | None |
 
 The three reports are for FedRAMP's [Consolidated Rules for 2026](https://github.com/FedRAMP/rules/blob/main/fedramp-consolidated-rules.json). You get one report for each program. An issue is in the accepted report or in the detail report, but never in both.
 
@@ -24,6 +26,7 @@ For every fetcher and setting, see the [full list](REFERENCE.md).
 - **A Paramify account that can create API keys**, or a person who can create a key for you.
 - **For the three reports:** issues in your Paramify program, and the public address (URL) of your FedRAMP Certification Package Overview. The reports contain this address.
 - **For the validator results:** a [custom tag](../../docs/validators_guide.md) on the validators that you want to check, for example `Security`.
+- **For the Trust Center:** a list of the documents that each program must share. They must come from Document Robot.
 - **Network access** from the computer that runs the fetchers to `app.paramify.com`, or to your own Paramify address, on port 443.
 
 ## Create access
@@ -40,6 +43,8 @@ For every fetcher and setting, see the [full list](REFERENCE.md).
    |---|---|
    | The three vulnerability reports | View Issues, View Programs |
    | `paramify_validator_results` | View Evidences, View Validators, View Custom Tags |
+   | `paramify_authentication_activity` | View Audit Logs |
+   | `paramify_trust_center_deliverables` | View Programs, View Trust Center |
 4. Select **Create**, and copy the key. Paramify does not show it again.
 
 Use a different key from the one that uploads evidence. That key can write.
@@ -67,7 +72,7 @@ for p in projects custom-tags validators evidence; do
 done
 ```
 
-For the three reports, you need `projects`. For the validator results, you need the other three. This test does not check View Issues, because that needs a program.
+For the three reports, you need `projects`. For the validator results, you need the other three. For the Trust Center, you need `projects`. This test does not check View Issues or View Trust Center, because they need a program. It also does not check View Audit Logs.
 
 | Result | Cause and fix |
 |---|---|
@@ -81,13 +86,13 @@ For the three reports, you need `projects`. For the validator results, you need 
 
 1. Open `paramify tui` and open your manifest.
 2. Press `/`, type `paramify_`, press `enter`, and select a fetcher. Press `a` to add it. Do this again for each one.
-3. For `paramify_validator_results`, press `tab` until the manifest list is active, select the fetcher, and press `e`. Enter the tag in `validator_tag`, and press `ctrl+s`.
+3. For `paramify_validator_results`, press `tab` until the manifest list is active, select the fetcher, and press `e`. Enter the tag in `validator_tag`, and press `ctrl+s`. For `paramify_trust_center_deliverables`, do the same with `expected_deliverables`, for example `cpo,ocr,vdr`.
 4. Press `E`, then `enter`, to add the variable name to `.env`. Close the TUI and [enter the value](../../docs/getting_started.md#5-enter-the-credentials):
 
    ```text
    PARAMIFY_API_TOKEN=your-key
    ```
-5. For the three reports, choose the programs. Run this command and answer the questions:
+5. For the three reports and the Trust Center, choose the programs. Run this command and answer the questions:
 
    ```bash
    paramify programs target -f fedramp     # the name of your manifest
@@ -121,6 +126,22 @@ paramify manifest set-secret paramify_validator_results api_token PARAMIFY_API_T
 paramify manifest set-config paramify_validator_results validator_tag=Security -f fedramp
 ```
 
+The sign-ins and authentication changes:
+
+```bash
+paramify manifest add paramify_authentication_activity -f fedramp
+paramify manifest set-secret paramify_authentication_activity api_token PARAMIFY_API_TOKEN -f fedramp
+```
+
+The Trust Center:
+
+```bash
+paramify manifest add paramify_trust_center_deliverables -f fedramp
+paramify manifest set-secret paramify_trust_center_deliverables api_token PARAMIFY_API_TOKEN -f fedramp
+paramify manifest set-config paramify_trust_center_deliverables expected_deliverables=cpo,ocr,vdr -f fedramp
+paramify programs target -f fedramp                # choose the programs
+```
+
 To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
 
 ## Settings and limits
@@ -150,6 +171,20 @@ For the exact rules, see [the details](DETAILS.md).
 - The results come from the last upload. Paramify evaluates evidence after the upload, so this evidence is one run late.
 - The run fails if `validator_tag` is empty, or if no tag in the workspace has that name.
 - An old PASS still counts as a PASS. The evidence shows the number of old results in `stale_results`.
+
+### The sign-ins and authentication changes
+
+- **It shows activity, not the settings.** Paramify's API does not return the current session timeout, sign-in methods or IP restrictions.
+- **Failed sign-ins** and the sign-in method are not in the log.
+- **The period** is the last 30 days. To change it, set `lookback_days`. If nobody signed in during the period, the validator fails.
+
+### The Trust Center
+
+- **`expected_deliverables`** is the list of documents that the validator requires. The choices are `oscal`, `cpo`, `ocr`, `avi`, `ver`, `vdr`, `ksi-automation-coverage-report`, `sdr` and `mini-sdr`. The fetcher also records the documents that are not on your list.
+- **Only documents from Document Robot count.** The API does not return files and links that you add by hand.
+- **It does not show** if a document is public, who has access, or when someone published it.
+
+For more about both, see [the details](DETAILS.md).
 
 ### When a run fails
 

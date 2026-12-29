@@ -1,0 +1,24 @@
+name: gitleaks
+description: Scan the full git history for credentials. The checkout needs fetch-depth 0 and an x64 Linux runner.
+
+# The OSS binary, not the marketplace action (which requires an org license).
+# `gitleaks git` scans the full commit history and exits 1 on any finding.
+runs:
+  using: composite
+  steps:
+    - name: install gitleaks
+      shell: bash
+      run: |
+        set -euo pipefail
+        VERSION=8.30.1
+        # From gitleaks_${VERSION}_checksums.txt on the release. Change both together.
+        SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        cd "$RUNNER_TEMP"
+        curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o gitleaks.tar.gz
+        echo "${SHA256}  gitleaks.tar.gz" | sha256sum -c -
+        tar -xzf gitleaks.tar.gz gitleaks
+        sudo install gitleaks /usr/local/bin/gitleaks
+        gitleaks version
+    - name: scan the full history
+      shell: bash
+      run: gitleaks git --verbose --redact
