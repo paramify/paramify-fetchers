@@ -25,8 +25,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **`wiz_vulnerability_findings` 0.5.0 can read only the findings on tagged assets.** New `finding_tag_inclusions` and
   `finding_tag_exclusions` settings take `tag:<name>=<value>` patterns. Wiz applies the filter, so only matching
-  findings are downloaded. A pattern needs a value, takes no `*` or `?`, and must match the tag's case in Wiz. A
-  malformed pattern fails the run, and so does a finding whose asset tags match no inclusion. `wiz_inventory`'s
+  findings are downloaded. A pattern needs a value, takes no `*` or `?`, and must match the tag's case in Wiz. The run
+  shows the counts, and fails on a malformed pattern, an inclusion that no finding matches (unless `allow_empty` is
+  true), and a finding whose asset tags match no inclusion. `wiz_inventory`'s
   `resource_inclusions` and `resource_exclusions` don't apply here, so a list set for all of Wiz changes nothing. With
   neither new setting, every finding is read, as before. Also fixes `project_id`, which failed every run because it used a field that isn't in the Wiz schema.
 - **`rippling_vs_knowbe4_training` and `rippling_vs_okta_users` 0.1.0: two comparators on the Rippling roster.** The first
