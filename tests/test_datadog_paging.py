@@ -107,6 +107,10 @@ def by_query_cursor(params: Dict[str, Any], _body: Dict[str, Any], _size: int) -
     return int(cursor[1:]) if cursor else 0
 
 
+# datadog_monitors_list reads these beside its monitors; tests/test_datadog_monitors_list.py covers them.
+MONITOR_EXTRAS = {f"{BASE_URL}/api/v2/{path}" for path in ("downtime", "monitor/notification_rule", "monitor/policy")}
+
+
 class FakeDatadog:
     """Serves `total` records; page `fail_at` answers `fail_status` or raises `fail_exc`."""
 
@@ -133,6 +137,8 @@ class FakeDatadog:
 
     def __call__(self, method: str, url: str, headers: Any = None, params: Any = None,
                  json: Any = None, timeout: Any = None) -> FakeResponse:
+        if url in MONITOR_EXTRAS:
+            return FakeResponse(200, {"data": [], "meta": {"page": {"total_filtered_count": 0}}})
         assert url == BASE_URL + self.scheme.path, url
         assert method == self.scheme.method
         assert headers["DD-API-KEY"] == "test-api-key"
@@ -628,6 +634,8 @@ def test_a_page_without_its_record_list_is_a_failed_page(
 
     def without_records(*args: Any, **kwargs: Any) -> FakeResponse:
         params = kwargs.get("params") or {}
+        if args[1] in MONITOR_EXTRAS:
+            return fake(*args, **kwargs)
         if params != {"count": 1} and scheme.index(params, kwargs.get("json") or {}, scheme.page_size) == bad_page:
             return FakeResponse(200, body)
         return fake(*args, **kwargs)

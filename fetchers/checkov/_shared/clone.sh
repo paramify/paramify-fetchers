@@ -29,6 +29,29 @@ checkov_require_tools() {
     return "$missing"
 }
 
+# Split a list of check IDs or paths on commas and whitespace into _WORDS. Empty entries are
+# dropped and wildcards are not expanded.
+checkov_split_words() {
+    local -a raw; local w
+    _WORDS=()
+    IFS=$', \t\n' read -r -d '' -a raw <<< "$1"
+    for w in "${raw[@]}"; do [ -n "$w" ] && _WORDS+=("$w"); done
+    return 0
+}
+
+# Remove the checkov config file from a clone's root: the scanned repo must not choose what checkov
+# runs or skips. Only ever call this on a clone this run made, never on a user's own directory.
+_checkov_drop_repo_config() {
+    local dir="$1" component="$2" f
+    for f in .checkov.yaml .checkov.yml; do
+        [ -e "$dir/$f" ] || [ -L "$dir/$f" ] || continue
+        rm -rf "${dir:?}/$f" || return 1
+        printf '%s WARN %s ignoring %s from the scanned repo; use the manifest config to set skips\n' \
+            "$(date -u +'%Y-%m-%d %H:%M:%S')" "$component" "$f" >&2
+    done
+    return 0
+}
+
 # Inject basic-auth creds into an http(s) URL. Token optional (public repos clone
 # as-is). Non-http URLs (ssh/scp-like) pass through untouched.
 _checkov_auth_url() {
@@ -69,5 +92,5 @@ checkov_clone_repo() {
             "$(date -u +'%Y-%m-%d %H:%M:%S')" "$component" "$branch" "$SCANNED_BRANCH" >&2
     fi
     COMMIT_SHA="$(git -C "$CLONE_DIR" rev-parse HEAD 2>/dev/null || echo unknown)"
-    return 0
+    _checkov_drop_repo_config "$CLONE_DIR" "$component"
 }
