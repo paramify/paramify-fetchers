@@ -23,6 +23,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`gitlab_repository_file`: GitLab repository files as evidence.** Records each file's content with its commit and
+  SHA-256, parses YAML and JSON, and sends each target's files to its own evidence set. `redact_keys` replaces the values of
+  matching keys with `[REDACTED]`.
 - **Four validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`, `source: community`), and the set listed under
   `collection_succeeded`.** `wiz_enabled_connectors_healthy` fails when any enabled connector reports a status other
   than `CONNECTED` or `INITIAL_SCANNING`, a null status included; `wiz_connector_status_fields_present` is its
