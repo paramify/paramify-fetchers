@@ -200,7 +200,7 @@ def direct_connect_list(run: aws.Run, operation: str, key: str,
     rows: List[Row] = []
     token = ""
     while True:
-        page = run.call("directconnect", operation, label=label, **params, **({"nextToken": token} if token else {}))
+        page = run.call("directconnect", operation, label=label, paginate=False, **params, **({"nextToken": token} if token else {}))
         if page is None:
             return None
         if token and page.get("nextToken") == token:

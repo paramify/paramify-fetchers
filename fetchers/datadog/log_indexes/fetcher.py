@@ -20,7 +20,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
@@ -45,6 +45,30 @@ from fetcher_run import run_fetcher  # noqa: E402
 from fetcher_status import error_text  # noqa: E402
 
 logger = logging.getLogger("datadog_log_indexes")
+
+
+def _first_present(mapping: Dict[str, Any], *keys: str) -> Any:
+    """The value of the first key that is present, so a real 0 is kept."""
+    for key in keys:
+        if key in mapping:
+            return mapping[key]
+    return None
+
+
+def standard_tier_days(index: Dict[str, Any]) -> Optional[int]:
+    """Days in the Standard Tier: 0 for an index held only in the Flex Tier, None when Datadog gave no retention at all."""
+    if index["numRetentionDays"] is None and index["numFlexLogsRetentionDays"]:
+        return 0
+    return index["numRetentionDays"]
+
+
+def retention_figures(indexes: List[Dict[str, Any]]) -> Tuple[Optional[int], Optional[int], Optional[int]]:
+    """The lowest and highest Standard Tier retention, and how many are under 90 days: None when one isn't known."""
+    days = [standard_tier_days(idx) for idx in indexes]
+    known = [d for d in days if d is not None]
+    if len(known) < len(days):
+        return None, None, None
+    return min(known, default=None), max(known, default=None), sum(1 for d in known if d < 90)
 
 
 def extract_exclusion_filters(index: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
@@ -94,15 +118,15 @@ def summarize_exclusion_filters(extracted: List[Dict[str, Any]]) -> Dict[str, An
 
 def extract_index_fields(index: Dict[str, Any]) -> Dict[str, Any]:
     # Real API returns snake_case; mocks use camelCase — handle both
-    retention = index.get("num_retention_days") or index.get("numRetentionDays")
-    flex_retention = index.get("num_flex_logs_retention_days") or index.get("numFlexLogsRetentionDays")
+    retention = _first_present(index, "num_retention_days", "numRetentionDays")
+    flex_retention = _first_present(index, "num_flex_logs_retention_days", "numFlexLogsRetentionDays")
     daily_limit = index.get("daily_limit") or index.get("dailyLimit")
     is_rate_limited = index.get("is_rate_limited") if "is_rate_limited" in index else index.get("isRateLimited")
     return {
         "name": index.get("name"),
         "numRetentionDays": retention,
         "numFlexLogsRetentionDays": flex_retention,
-        "filter_query": index.get("filter", {}).get("query"),
+        "filter_query": (index.get("filter") or {}).get("query"),
         "dailyLimit": daily_limit,
         "isRateLimited": is_rate_limited,
         "tags": index.get("tags") or [],
@@ -137,17 +161,17 @@ def summarize_audit_indexes(extracted: List[Dict[str, Any]], audit_names: List[s
         idx["is_audit_index"] = (idx.get("name") in wanted) if configured else True
 
     audit = [idx for idx in extracted if idx["is_audit_index"]]
-    retentions = [idx["numRetentionDays"] for idx in audit if idx.get("numRetentionDays") is not None]
+    shortest, _, below_90 = retention_figures(audit)
     present = {idx.get("name") for idx in extracted}
     return {
         "audit_index_selection": "configured" if configured else "all_indexes",
         "audit_indexes": [idx.get("name") for idx in audit],
         "audit_indexes_not_found": [n for n in audit_names if n not in present],
-        "min_retention_days_audit_indexes": min(retentions) if retentions else None,
+        "min_retention_days_audit_indexes": shortest,
         # Null, not 0, when no audit index has a retention to check (none
         # matched, or the organization has no indexes): 0 would read as "all
         # audit indexes keep logs 90 days or more".
-        "audit_indexes_below_90_days": sum(1 for v in retentions if v < 90) if retentions else None,
+        "audit_indexes_below_90_days": below_90 if audit else None,
     }
 
 
@@ -174,15 +198,7 @@ def get_log_indexes() -> Dict[str, Any]:
         for record, found in zip(extracted, filters, strict=True):
             record["exclusion_filters"] = found
 
-        retention_values = [
-            idx["numRetentionDays"]
-            for idx in extracted
-            if idx.get("numRetentionDays") is not None
-        ]
-
-        min_retention = min(retention_values) if retention_values else 0
-        max_retention = max(retention_values) if retention_values else 0
-        indexes_below_90 = sum(1 for v in retention_values if v < 90)
+        min_retention, max_retention, indexes_below_90 = retention_figures(extracted)
 
         audit = summarize_audit_indexes(extracted, parse_audit_index_names(os.environ.get(AUDIT_INDEXES_ENV)))
         min_retention_audit = audit["min_retention_days_audit_indexes"]
@@ -192,6 +208,7 @@ def get_log_indexes() -> Dict[str, Any]:
             {
                 "name": idx["name"],
                 "retention_days": idx["numRetentionDays"],
+                "flex_retention_days": idx["numFlexLogsRetentionDays"],
                 "filter": idx["filter_query"],
                 "daily_limit_gb": round(idx["dailyLimit"] / 1_000_000_000, 2) if idx.get("dailyLimit") else None,
                 "is_audit_index": idx["is_audit_index"],
