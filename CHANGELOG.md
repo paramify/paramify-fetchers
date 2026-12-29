@@ -30,6 +30,25 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_ecr_image_inventory` 0.1.0 (beta): every container image in private ECR, as Inventory records.** AWS Config does
+  not record images, so `aws_config_inventory` cannot list them. This fetcher writes one record for each image digest in
+  each repository (`EVD-AWS-ECR-IMAGE-INVENTORY`), untagged and archived images included. A multi-architecture image has
+  one record for each platform, with the tags of its index. Image indexes, attestations, signatures, SBOMs and other
+  artifacts get no record and are listed under `left_out`. The unique ID is `<account>/<region>/<repository>@<digest>`,
+  the same value as the `Asset ID` column of `aws_inspector_ecr_report` (ID scheme `aws-ecr-image`). A repository that
+  cannot be read fails the run, and no records are written. **ECR counts the read of an image index as a pull of that
+  index:** see the README if a lifecycle policy expires images by their last pull. Maps to KSI-PIY-GIV.
+- **`aws_inspector_ecr_report` 0.3.1 names its asset ID column.** Its new `pipeline:` block has the ID scheme
+  `aws-ecr-image` and the column `Asset ID`, so `paramify preset` shows it as linked to `aws_ecr_image_inventory`. The
+  CSV does not change. `paramify validate` now refuses `delivery: direct` or `no_request: direct` on its manifest entry,
+  as for every pipeline fetcher. Remove the setting: it has no effect on a scan report.
+- **`deploy/run-and-upload.sh --with-issues` sends scan reports too.** After the evidence and inventory, it runs
+  `paramify issues upload` on the run it just collected, so one scheduled command sends everything. A run with only scan
+  reports is not a failure. Every upload is tried, and the script exits non-zero when any step fails. It is off by
+  default because an upload with `close_cycle: after_run` closes the assessment's cycle. **If you already schedule a
+  manifest that collects scan reports,** nothing new is sent: the log now has a `WARN` that they were not sent. The API key
+  needs the pipeline permissions ([Send scan reports too](deploy/README.md#send-scan-reports-too)). An unknown option is
+  now a usage error.
 - **`wiz_vulnerability_findings` 0.5.0 can read only the findings on tagged assets.** New `finding_tag_inclusions` and
   `finding_tag_exclusions` settings take `tag:<name>=<value>` patterns. Wiz applies the filter, so only matching
   findings are downloaded. A pattern needs a value, takes no `*` or `?`, and must match the tag's case in Wiz. The run
@@ -374,13 +393,13 @@ schemas and the `paramify` CLI — not the internal code.
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
   `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
   fails the run without them.
-- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher except
-  `aws_backup_recovery_high_availability`, and each one gets a patch version. The file name, every key and value, the
-  exit code and the failure code are unchanged. CI compares each fetcher with recordings of its bash version. Three
-  things differ. The error text in a failure reason is now boto3's. A target's region now wins over an `AWS_REGION` set
-  on the runner, which the AWS CLI let override it. The default install (`all`) now includes boto3, so the AWS fetchers
-  no longer need the AWS CLI or `jq`. A clone installed without extras needs `pip install -e '.[aws]'`.
-  The install also brings what boto3 needs to use a profile signed in with `aws login`.
+- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher, and each one
+  gets a patch version. The file name, every key and value, the exit code and the failure code are unchanged. CI
+  compares each fetcher with recordings of its bash version. Three things differ. The error text in a failure reason is
+  now boto3's. A target's region now wins over an `AWS_REGION` set on the runner, which the AWS CLI let override it.
+  The default install (`all`) now includes boto3, so the AWS fetchers no longer need `jq`, and only
+  `aws_config_inventory` and `aws_discovery_beta` need the AWS CLI. A clone installed without extras needs `pip install
+  -e '.[aws]'`. The install also brings what boto3 needs to use a profile signed in with `aws login`.
 - **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
   stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
@@ -452,6 +471,37 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
+  replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
+  and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
+- **A setting that AWS refused to show is `null`, not "off" or "none", and the run fails.** This changes
+  `aws_s3_encryption_status` 0.3.0 (a denied bucket counted as not encrypted), `aws_iam_users_groups` 0.4.0 (a denied
+  login profile, key list, MFA list or group list read as none) and `aws_glacier_encryption_status` 0.3.0 (a denied
+  policy or lock read as none). **A run that passed before can now fail:** for example, when a bucket policy denies
+  `s3:GetEncryptionConfiguration`. The failure names the bucket, user or vault.
+- **`aws_waf_all_rules`, `aws_waf_dos_rules` and `aws_athena_encryption_status` 0.2.2 read every page.** They read only
+  the first page: 100 web ACLs or 50 workgroups. A later page that fails now fails the run. The fix is in the shared AWS
+  library, so any other list that boto3 cannot page by itself is read whole too.
+- **`aws_ssm_compliance_summary` 0.3.0 works.** Every run failed, because AWS lists compliance items only for a resource
+  the request names. The fetcher now asks for each resource that is not compliant. A list that could not be read is
+  `null`, with its totals, where it read as empty and 0.
+- **`aws_backup_vault_encryption` 0.2.0 counts the default AWS key as AWS-managed.** The default key is listed by its ID,
+  so every vault counted as customer-managed. KMS now says who manages each key, in the new field `KeyManager`.
+  **Before you upgrade, give the role `kms:DescribeKey`** (in ReadOnlyAccess and SecurityAudit). Without it the run fails
+  and the two counts are `null`.
+- **`aws_eks_high_availability` 0.2.0 names the cluster and leaves none out.** `ClusterName` held the name of the node
+  group; it now holds the cluster, and the new `NodeGroupName` holds the node group. A cluster with no managed node group
+  (Fargate, Auto Mode or self-managed nodes) had no record and now has one. Subnets or a node group that could not be
+  read are `null`, not empty. **A validator that matches a node group name in `ClusterName` must read `NodeGroupName`.**
+- **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
+  GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
+  `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
+  `null` with `detectors` when the list could not be read. **A validator that looks for `HEALTHY` can now fail on an
+  account that passed before.**
+- **`aws_guard_duty_findings` 0.4.0 counts critical findings apart.** `by_severity` has a new `critical` count, for a
+  severity of 9.0 and up. They counted as `high`. **A limit on `high` alone no longer covers them.**
+- **`aws_guard_duty_findings` 0.3.0 reads every finding.** It stopped at 2,450 for each detector and did not say so. A
+  look-back of `010` now covers 10 days, as the metadata said, not 8.
 - **`datadog_monitors_list` 0.4.0 no longer skips a monitor, or counts one twice, when the list changes during the
   read.** It asked for the monitors by page number, so one deleted between two pages moved a live one onto a page
   already read, and the run still passed. Each page now starts after the last id read. An answer that isn't in the order
@@ -577,6 +627,10 @@ schemas and the `paramify` CLI — not the internal code.
   `_issue_reports.json` are written to a new temp file and renamed into place, so an interrupted write leaves the
   previous file whole and a link at that name is replaced. An upload whose `_upload.lock` is a symlink stops and names
   the file to delete. A run directory that is itself reached through a link works as before.
+- **`sentinelone_cloud_detection_rules` 0.2.1 fails when SentinelOne leaves events out of the data source counts.** An
+  empty list of data sources still passes, but the run now prints a notice. When the query succeeds, the new
+  `data_sources_query` field shows the scope and the hour that it covered. The setup steps now name the Skylight Query
+  API view permission.
 
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking

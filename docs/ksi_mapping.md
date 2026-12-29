@@ -330,7 +330,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `cm-2.2`, `cm-7.5`, `cm-8`, `cm-8.1`, `cm-12`, `cm-12.1`, `cp-2.8`
 
-*25 fetchers:* [`aws_config_inventory`](../fetchers/aws/config_inventory), [`aws_detect_new_aws_resource`](../fetchers/aws/detect_new_aws_resource), [`aws_resource_inventory`](../fetchers/aws/resource_inventory), [`azure_asset_inventory`](../fetchers/azure/asset_inventory), [`azure_entra_service_principals`](../fetchers/azure/entra_service_principals), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`azure_sql_managed_instance_configuration`](../fetchers/azure/sql_managed_instance_configuration), [`azure_storage_encryption_status`](../fetchers/azure/storage_encryption_status), [`crowdstrike_host_inventory`](../fetchers/crowdstrike/host_inventory), [`crowdstrike_hosts`](../fetchers/crowdstrike/hosts), [`datadog_agent_hosts`](../fetchers/datadog/agent_hosts), [`datadog_apm_services`](../fetchers/datadog/apm_services), [`datadog_containers`](../fetchers/datadog/containers), [`github_repository_inventory`](../fetchers/github/repository_inventory), [`gitlab_project_summary`](../fetchers/gitlab/project_summary), [`k8s_eks_pod_inventory`](../fetchers/k8s/eks_pod_inventory), [`qualys_host_inventory`](../fetchers/qualys/host_inventory), [`rippling_devices`](../fetchers/rippling/devices), [`sentinelone_agents`](../fetchers/sentinelone/agents), [`sentinelone_xdr_assets`](../fetchers/sentinelone/xdr_assets), [`servicenow_cmdb_summary`](../fetchers/servicenow/cmdb_summary), [`sophos_endpoint_inventory`](../fetchers/sophos/endpoint_inventory), [`splunk_inventory`](../fetchers/splunk/inventory), [`wiz_inventory`](../fetchers/wiz/inventory), [`wiz_scan_coverage`](../fetchers/wiz/scan_coverage)
+*26 fetchers:* [`aws_config_inventory`](../fetchers/aws/config_inventory), [`aws_detect_new_aws_resource`](../fetchers/aws/detect_new_aws_resource), [`aws_ecr_image_inventory`](../fetchers/aws/ecr_image_inventory), [`aws_resource_inventory`](../fetchers/aws/resource_inventory), [`azure_asset_inventory`](../fetchers/azure/asset_inventory), [`azure_entra_service_principals`](../fetchers/azure/entra_service_principals), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`azure_sql_managed_instance_configuration`](../fetchers/azure/sql_managed_instance_configuration), [`azure_storage_encryption_status`](../fetchers/azure/storage_encryption_status), [`crowdstrike_host_inventory`](../fetchers/crowdstrike/host_inventory), [`crowdstrike_hosts`](../fetchers/crowdstrike/hosts), [`datadog_agent_hosts`](../fetchers/datadog/agent_hosts), [`datadog_apm_services`](../fetchers/datadog/apm_services), [`datadog_containers`](../fetchers/datadog/containers), [`github_repository_inventory`](../fetchers/github/repository_inventory), [`gitlab_project_summary`](../fetchers/gitlab/project_summary), [`k8s_eks_pod_inventory`](../fetchers/k8s/eks_pod_inventory), [`qualys_host_inventory`](../fetchers/qualys/host_inventory), [`rippling_devices`](../fetchers/rippling/devices), [`sentinelone_agents`](../fetchers/sentinelone/agents), [`sentinelone_xdr_assets`](../fetchers/sentinelone/xdr_assets), [`servicenow_cmdb_summary`](../fetchers/servicenow/cmdb_summary), [`sophos_endpoint_inventory`](../fetchers/sophos/endpoint_inventory), [`splunk_inventory`](../fetchers/splunk/inventory), [`wiz_inventory`](../fetchers/wiz/inventory), [`wiz_scan_coverage`](../fetchers/wiz/scan_coverage)
 
 #### `KSI-PIY-RES` — Reviewing Executive Support
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-403 of 447 fetchers carry a mapping.
+404 of 448 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -426,7 +426,7 @@ python tools/gen_ksi_mapping.py
 |---|---|
 | [`alertmanager_alert_delivery`](../fetchers/alertmanager/alert_delivery) | `KSI-INR-RIR`, `KSI-MLA-OSM` |
 
-### aws  (112)
+### aws  (113)
 
 | Fetcher | Indicators |
 |---|---|
@@ -468,6 +468,7 @@ python tools/gen_ksi_mapping.py
 | [`aws_ebs_snapshot_status`](../fetchers/aws/ebs_snapshot_status) | `KSI-RPL-ABO`, `KSI-SVC-SIN` |
 | [`aws_ec2_instance_inventory`](../fetchers/aws/ec2_instance_inventory) | `KSI-CNA-OFA` |
 | [`aws_ec2_public_exposure`](../fetchers/aws/ec2_public_exposure) | `KSI-CNA-MAT` |
+| [`aws_ecr_image_inventory`](../fetchers/aws/ecr_image_inventory) | `KSI-PIY-GIV` |
 | [`aws_ecr_image_scanning`](../fetchers/aws/ecr_image_scanning) | `KSI-SCR-MON` |
 | [`aws_efs_encryption_status`](../fetchers/aws/efs_encryption_status) | `KSI-SVC-SIN` |
 | [`aws_efs_high_availability`](../fetchers/aws/efs_high_availability) | `KSI-CNA-OFA` |

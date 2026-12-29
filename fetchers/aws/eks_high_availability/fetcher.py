@@ -3,11 +3,8 @@
 
 For each EKS cluster in the account and region: one record per node group, with
 the cluster, the availability zones of its subnets and the node group. A cluster
-without subnets has one record of the cluster alone.
-
-Kept as this evidence has always been: ClusterName holds the name of
-the node group in a node group's record, and a cluster that has subnets but no
-managed node group (Fargate only, for example) has no record.
+without a managed node group (Fargate, Auto Mode or self-managed nodes) has one
+record, with an empty NodeGroupInfo. A null SubnetDetails or NodeGroupInfo was not read.
 
 Output: $EVIDENCE_DIR/aws_eks_high_availability_<target>.json
 Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_REGION
@@ -26,9 +23,8 @@ import aws_common as aws  # noqa: E402
 def subnet_zones(run: aws.Run, cluster: str, subnet_ids: List[str]) -> Optional[List[List[Any]]]:
     answer = run.call("ec2", "describe_subnets", SubnetIds=subnet_ids,
                       label=f"aws ec2 describe-subnets ({cluster}) failed")
-    subnets = [] if answer is None else answer.get("Subnets")
-    return None if subnets is None else [
-        [subnet.get(key) for key in ("SubnetId", "AvailabilityZone", "SubnetArn")] for subnet in subnets]
+    return None if answer is None else [
+        [subnet.get(key) for key in ("SubnetId", "AvailabilityZone", "SubnetArn")] for subnet in answer.get("Subnets") or []]
 
 
 def collect(run: aws.Run) -> None:
@@ -44,13 +40,16 @@ def collect(run: aws.Run) -> None:
             continue
         subnets = subnet_zones(run, name, subnet_ids)
         groups = run.call("eks", "list_nodegroups", clusterName=name,
-                          label=f"aws eks list-nodegroups ({name}) failed") or {}
-        for group in groups.get("nodegroups") or []:
+                          label=f"aws eks list-nodegroups ({name}) failed")
+        record = {"Type": "EKS_Cluster", "ClusterName": name, "ClusterInfo": cluster, "SubnetDetails": subnets}
+        names = (groups or {}).get("nodegroups") or []
+        if not names:
+            run.results.append({**record, "NodeGroupName": None, "NodeGroupInfo": None if groups is None else {}})
+        for group in names:
             answer = run.call("eks", "describe_nodegroup", clusterName=name, nodegroupName=group,
                               label=f"aws eks describe-nodegroup ({name}/{group}) failed")
-            run.results.append({"Type": "EKS_Cluster", "ClusterName": group, "ClusterInfo": cluster,
-                                "SubnetDetails": subnets,
-                                "NodeGroupInfo": {} if answer is None else answer.get("nodegroup")})
+            run.results.append({**record, "NodeGroupName": group,
+                                "NodeGroupInfo": None if answer is None else answer.get("nodegroup")})
 
 
 if __name__ == "__main__":

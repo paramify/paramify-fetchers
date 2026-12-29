@@ -104,7 +104,7 @@ class FakeAws:
         if model.input_shape is not None:
             validate_parameters(params, model.input_shape)
         paging = client.get_paginator(operation)._pagination_cfg if client.can_paginate(operation) else None
-        tokens = _as_list(paging["input_token"]) if paging else ["NextToken", "nextToken"]
+        tokens = _as_list(paging["input_token"]) if paging else ["NextToken", "nextToken", "NextMarker"]
         token = next((params[t] for t in tokens if t in params), None)
         page = int(str(token).removeprefix("page-")) if token else 0
         region = client.meta.region_name

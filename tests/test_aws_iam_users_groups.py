@@ -95,8 +95,8 @@ def test_denied_details_read_as_null_and_fail_the_run(tmp_path):
     assert _new(user) == [None, None, None, None]
     # The evidence from the other calls is still written, as before.
     assert user["AccessKeys"] == [["AKIAEXAMPLE", "Active", "2026-01-01T00:00:00+00:00"]]
-    assert user["Groups"] == []
-    assert [(g["Policies"], g["InlinePolicies"]) for g in results["groups"]] == [([], None), ([], None)]
+    assert user["Groups"] is None
+    assert [(g["Policies"], g["InlinePolicies"]) for g in results["groups"]] == [(None, None), (None, None)]
 
 
 def test_user_or_group_absent_from_the_details_reads_as_null(tmp_path):

@@ -10,6 +10,11 @@ code, failure code, failed calls, and the requests sent.
     python -m tests.aws_parity record efs_encryption_status [...]   # needs bash and jq
     python -m tests.aws_parity check efs_encryption_status [...]
 
+A fetcher that no longer writes what its bash wrote, because a bug was fixed, says
+so in its case file: SINCE_BASH = "what changed". `record` then runs the Python
+fetcher and names the cases whose recording changed. Each case is one line of the
+recording, so a review shows every change of the evidence.
+
 The clock is fixed at NOW on both sides, so ages and look-back windows compare too.
 """
 from __future__ import annotations
@@ -44,7 +49,7 @@ SHARED = REPO_ROOT / "fetchers" / "aws" / "_shared"
 #: The last commit of main with every fetcher still in bash.
 BASH_BASE = "ef5bf03e"
 #: Fetchers that joined main in bash after it: the last commit with their bash.
-LATER_BASES = {"ses_email_identities": "7edfe2e8"}
+LATER_BASES = {"ses_email_identities": "7edfe2e8", "backup_recovery_high_availability": "f6f0a9a02"}
 NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 _AWS = '#!/bin/sh\nexec "{python}" "{fake}" "$@"\n'
@@ -95,6 +100,11 @@ def ambient_cases(like: dict) -> dict[str, dict]:
 
 def cases(fetcher: str) -> dict[str, dict]:
     return importlib.import_module(f"tests.aws_cases.{fetcher}").CASES
+
+
+def since_bash(fetcher: str) -> str:
+    """How the fetcher is meant to differ from its bash version, "" when it is not."""
+    return getattr(importlib.import_module(f"tests.aws_cases.{fetcher}"), "SINCE_BASH", "")
 
 
 def names() -> list[str]:
@@ -232,7 +242,38 @@ def differences(expected: dict, actual: dict, same_requests: bool) -> str:
     return "\n".join(list(difflib.unified_diff(old, new, "bash", "python", lineterm="", n=4))[:120])
 
 
+def committed(fetcher: str) -> dict[str, Any]:
+    """The recording in the last commit: the file on disk can hold changes already."""
+    shown = subprocess.run(["git", "show", f"HEAD:tests/goldens/aws/{fetcher}.json"], cwd=REPO_ROOT, capture_output=True, text=True)
+    return json.loads(shown.stdout) if shown.returncode == 0 else {}
+
+
+def record_python(fetcher: str) -> None:
+    """Record a fetcher whose evidence was changed on purpose, and say what changed since the last commit."""
+    before = committed(fetcher)
+    out = {}
+    for name, spec in cases(fetcher).items():
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_python(fetcher, spec, Path(directory).resolve())
+        out[name] = {k: v for k, v in result.items() if k not in ("stderr", "calls")}
+        state = "new" if name not in before else "same" if json.dumps(before[name]) == json.dumps(out[name]) else "CHANGED"
+        print(f"{fetcher} / {name}: {state}, exit {result['exit']}")
+        if result["unexpected"]:
+            print("   no rule for:", *result["unexpected"], sep="\n     ")
+    for name in before.keys() - out.keys():
+        print(f"{fetcher} / {name}: REMOVED")
+    (GOLDENS / f"{fetcher}.json").write_text(dump_golden(out))
+
+
 def record(fetchers: list[str]) -> None:
+    for fetcher in filter(since_bash, fetchers):
+        record_python(fetcher)
+    fetchers = [f for f in fetchers if not since_bash(f)]
+    if fetchers:
+        record_bash(fetchers)
+
+
+def record_bash(fetchers: list[str]) -> None:
     with tempfile.TemporaryDirectory() as directory, concurrent.futures.ThreadPoolExecutor(6) as pool:
         bases = {f: LATER_BASES.get(f, BASH_BASE) for f in fetchers}
         trees = {base: bash_tree(base, Path(directory) / base) for base in set(bases.values())}

@@ -388,3 +388,35 @@ def test_a_bad_window_fails_before_any_call(tmp_path, value):
     assert run.code == 1
     assert run.status["code"] == "bad_config" and "BACKUP_JOB_LOOKBACK_DAYS" in run.status["error"]
     assert run.operations == [] and run.evidence is None
+
+
+def s3_run(tmp_path, *rules):
+    run = aws_parity.run_python("backup_validation", aws_parity.case(
+        *rules, on("s3", "list_buckets", {"Buckets": [{"Name": "b"}]}), on("s3", "get_bucket_versioning", {"Status": "Enabled"}),
+        on("s3", "get_bucket_replication", error="ReplicationConfigurationNotFoundError"),
+        on("s3", "get_bucket_encryption", error="ServerSideEncryptionConfigurationNotFoundError"),
+        on("rds", "describe_db_instances", {"DBInstances": []}), on("backup", "list_backup_vaults", {"BackupVaultList": []}),
+        on("backup", "list_backup_plans", {"BackupPlansList": []}), on("backup", "list_restore_testing_plans", {"RestoreTestingPlans": []}),
+        on("backup", "list_restore_jobs", {"RestoreJobs": []}), on("backup", "list_backup_jobs", {"BackupJobs": []})), tmp_path)
+    (evidence,) = run["files"].values()
+    return run, evidence
+
+
+def test_a_setting_that_a_bucket_does_not_have_is_off(tmp_path):
+    run, evidence = s3_run(tmp_path)
+    (bucket,) = evidence["results"]
+    assert run["exit"] == 0, run["stderr"]
+    assert [bucket[k] for k in ("VersioningEnabled", "ReplicationEnabled", "EncryptionEnabled")] == [True, False, False]
+
+
+@pytest.mark.parametrize("operation, field, count", [
+    ("get_bucket_versioning", "VersioningEnabled", ("s3_versioning_coverage", "with_versioning")),
+    ("get_bucket_replication", "ReplicationEnabled", ("s3_replication_coverage", "with_replication")),
+    ("get_bucket_encryption", "EncryptionEnabled", ("s3_encryption_coverage", "with_encryption"))])
+def test_a_denied_bucket_setting_is_not_off(tmp_path, operation, field, count):
+    run, evidence = s3_run(tmp_path, on("s3", operation, error="AccessDenied"))
+    (bucket,) = evidence["results"]
+    assert run["exit"] == 1
+    assert run["failure"]["code"] == "not_authorized"
+    assert bucket[field] is None
+    assert evidence["summary"][count[0]] == {count[1]: None, "total": 1}
