@@ -413,6 +413,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
+  replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
+  and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
+- **A setting that AWS refused to show is `null`, not "off" or "none", and the run fails.** This changes
+  `aws_s3_encryption_status` 0.3.0 (a denied bucket counted as not encrypted), `aws_iam_users_groups` 0.4.0 (a denied
+  login profile, key list, MFA list or group list read as none) and `aws_glacier_encryption_status` 0.3.0 (a denied
+  policy or lock read as none). **A run that passed before can now fail:** for example, when a bucket policy denies
+  `s3:GetEncryptionConfiguration`. The failure names the bucket, user or vault.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
@@ -547,6 +555,10 @@ schemas and the `paramify` CLI — not the internal code.
   `_issue_reports.json` are written to a new temp file and renamed into place, so an interrupted write leaves the
   previous file whole and a link at that name is replaced. An upload whose `_upload.lock` is a symlink stops and names
   the file to delete. A run directory that is itself reached through a link works as before.
+- **`sentinelone_cloud_detection_rules` 0.2.1 fails when SentinelOne leaves events out of the data source counts.** An
+  empty list of data sources still passes, but the run now prints a notice. When the query succeeds, the new
+  `data_sources_query` field shows the scope and the hour that it covered. The setup steps now name the Skylight Query
+  API view permission.
 
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking
