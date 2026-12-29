@@ -214,7 +214,7 @@ class Run:
                                   "message": message or self.error or label})
 
     def call(self, service: str, operation: str, *, label: Union[str, None, Literal[False]] = None,
-             region: Optional[str] = None, paginate: bool = True, named: str = "",
+             region: Optional[str] = None, paginate: bool = True, named: str = "", absent: str = "",
              **params: Any) -> Optional[Dict[str, Any]]:
         """The whole answer to one read, every page merged, or None when it failed.
 
@@ -223,7 +223,8 @@ class Run:
         label=False when the caller decides whether the error is a failure (see
         `service_unavailable` and `error`). Pass paginate=False for a call that
         wants the first page only. `named` is the call's name in `api_failures`, when
-        it is not "<service>:<Operation>".
+        it is not "<service>:<Operation>". `absent` is the error code by which AWS says
+        that the setting does not exist: that is an answer, {}, and not a failure.
         """
         self.error = ""
         self.operation = named
@@ -237,6 +238,8 @@ class Run:
             else:
                 response = dict(getattr(client, operation)(**params))
         except Exception as exc:  # noqa: BLE001 -- recorded: one failed call never loses the rest
+            if absent and (getattr(exc, "response", None) or {}).get("Error", {}).get("Code") == absent:
+                return {}
             self.error = " ".join(str(exc).split())[:500] or type(exc).__name__
             self.errors.append(self.error)
             self.operation = self.operation or api_name(service, operation)

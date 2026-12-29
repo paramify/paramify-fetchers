@@ -105,6 +105,7 @@
           },
           "bare": { "type": "boolean", "default": true, "description": "For type patterns: whether a pattern may have no prefix." },
           "globs": { "type": "boolean", "default": true, "description": "For type patterns: whether a pattern may hold the wildcards * and ?. Set false for a list of literal values; validate then refuses a wildcard." },
+          "case_sensitive": { "type": "boolean", "default": false, "description": "For type patterns: whether the fetcher matches with case. Set true and validate and run take two spellings that differ in case as two patterns, and refuse only an exact repeat." },
           "exclusion": { "type": "boolean", "default": true, "description": "For type patterns: whether manifest exclude and unexclude may add to or remove from it. Set false for a list that widens what a fetcher shows, such as an allowlist, so an exclude never widens it." }
         }
       }

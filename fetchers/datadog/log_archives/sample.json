@@ -1,7 +1,7 @@
 {
   "sample_schema_version": "1.0",
   "fetcher_name": "datadog_log_archives",
-  "fetcher_version": "0.3.0",
+  "fetcher_version": "0.4.0",
   "source": "synthetic",
   "captured_on": "2026-12-28",
   "reviewed": false,
@@ -139,6 +139,7 @@
         "archive 1",
         "archive 3"
       ],
+      "custom_destinations_read": "read",
       "total_custom_destinations": 2,
       "enabled_custom_destinations": 1,
       "enabled_custom_destination_hosts": [

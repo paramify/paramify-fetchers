@@ -124,6 +124,9 @@ paramify issues upload -f manifests/pipelines.yaml
 In the TUI, press `i` on the **Pipelines** tab ([recording](demo/pipeline-send.gif)).
 The tab is marked `beta`: its layout and keys may still change.
 
+To collect and send on a schedule, use
+[`deploy/run-and-upload.sh --with-issues`](../deploy/README.md#send-scan-reports-too).
+
 ## 5. Watch jobs, and close cycles
 
 Each assessment runs one job at a time, and **a failed job holds every job

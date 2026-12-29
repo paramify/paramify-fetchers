@@ -3,7 +3,7 @@
 Usage (evidence_diff.py does this): python -I tools/evidence_diff_datadog.py <fetcher.py> <scenario>
 No network and no credentials: requests.request and requests.get are replaced before the
 fetcher runs. Covers /api/v1/hosts (start/count), /api/v2/containers (cursor), /api/v1/monitor
-(page/page_size) with its downtimes, notification rules and policies, the page[number] lists (service definitions, security rules, suppressions), the
+(id_offset or page, with page_size) with its downtimes, notification rules and policies, the page[number] lists (service definitions, security rules, suppressions), the
 incidents offset walk and each incident's timeline cells, the signals search (POST, cursor), and
 the single reads of the SIEM fetchers (notification rules, content pack states, webhooks) and the
 log configuration reads (archives, custom destinations, indexes, pipelines) and the log source reads (the integrations
@@ -62,7 +62,7 @@ MONITORS = [{"id": i, "name": f"m{i}", "type": "metric alert", "overall_state": 
              "message": "@pagerduty-ops" if i % 5 else "no one", "tags": [f"team:t{i % 3}"], "multi": False,
              "draft_status": "draft" if i % 50 == 7 else "published", "priority": 3, "options": {"renotify_interval": 60},
              "created": "2026-01-10T00:00:00.000000+00:00", "modified": "2026-06-10T00:00:00.000000+00:00"}
-            for i in range(250)]
+            for i in range(1, 251)]
 DOWNTIMES = [{"id": f"dt-{i}", "type": "downtime", "attributes": {
     "status": "active", "scope": ["*", "env:dev"][i % 2], "monitor_identifier": {"monitor_id": i} if i else {
         "monitor_tags": ["team:t2"]}, "schedule": {"start": "2026-12-01T00:00:00+00:00", "end": None},
@@ -221,9 +221,11 @@ def fake_datadog(scenario: str, calls: dict):
             return failure(page) or records(page, {"data": rows[page * size:(page + 1) * size],
                                                    "meta": {"pagination": {"next_cursor": f"c{page + 1}" if more else None}}})
         if path == "/api/v1/monitor":
-            page, size = int(params.get("page", 0)), int(params.get("page_size", 100))
+            size, after = int(params.get("page_size", 100)), params.get("id_offset")
             rows = [] if empty else MONITORS
-            return failure(page) or records(page, rows[page * size:(page + 1) * size], None)
+            first = int(params.get("page", 0)) * size if after is None else sum(m["id"] <= int(after) for m in rows)
+            page = -(-first // size)
+            return failure(page) or records(page, rows[first:first + size], None)
         if path == "/api/v2/downtime":
             rows = [] if empty else DOWNTIMES
             return failure(0) or records(0, {"data": rows, "meta": {"page": {"total_filtered_count": len(rows)}}})

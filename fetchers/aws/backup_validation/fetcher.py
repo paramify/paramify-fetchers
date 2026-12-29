@@ -25,6 +25,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
+from backup_plans import pick, read_rules, read_selections  # noqa: E402
 
 Row = Dict[str, Any]
 Rows = Optional[List[Row]]
@@ -45,10 +46,6 @@ def lookback_days() -> int:
     if not re.fullmatch(r"[1-9][0-9]{0,2}", text) or int(text) > 365:
         raise aws.Stop(f"BACKUP_JOB_LOOKBACK_DAYS must be a whole number from 1 to 365, got '{text}'")
     return int(text)
-
-
-def pick(source: Row, *keys: str) -> Row:
-    return {key: source.get(key) for key in keys}
 
 
 def rds_record(instance: Row) -> Row:
@@ -75,21 +72,32 @@ def rds_record(instance: Row) -> Row:
     }
 
 
-def read_buckets(run: aws.Run) -> List[Row]:
+def when_read(answer: Optional[Row], value: Any) -> Any:
+    """The value, or None when the call that it comes from failed."""
+    return None if answer is None else value
+
+
+def read_buckets(run: aws.Run) -> Rows:
     wanted = os.environ.get("BUCKETS_TO_INCLUDE", "").split()
-    listed = run.call("s3", "list_buckets", label="aws s3api list-buckets failed", named="s3:ListAllMyBuckets") or {}
+    listed = run.call("s3", "list_buckets", label="aws s3api list-buckets failed", named="s3:ListAllMyBuckets")
+    if listed is None:
+        return None
     records = []
     for bucket in listed.get("Buckets") or []:
         name = bucket["Name"]
         if wanted and name not in wanted:
             run.logger.info("Skipping bucket: %s", name)
             continue
-        # A bucket without the setting answers some of these with an error, so an
-        # error reads as {}: not configured.
-        versioning = run.call("s3", "get_bucket_versioning", Bucket=name, label=False) or {}
-        replication = run.call("s3", "get_bucket_replication", Bucket=name, label=False) or {}
-        encryption = run.call("s3", "get_bucket_encryption", Bucket=name, label=False) or {}
-        replicated = replication.get("ReplicationConfiguration")
+        versioning = run.call("s3", "get_bucket_versioning", Bucket=name,
+                              label=f"aws s3api get-bucket-versioning ({name}) failed")
+        # A bucket without one of these settings answers with an error of its own: {}.
+        replication = run.call("s3", "get_bucket_replication", Bucket=name, named="s3:GetReplicationConfiguration",
+                               absent="ReplicationConfigurationNotFoundError",
+                               label=f"aws s3api get-bucket-replication ({name}) failed")
+        encryption = run.call("s3", "get_bucket_encryption", Bucket=name, named="s3:GetEncryptionConfiguration",
+                              absent="ServerSideEncryptionConfigurationNotFoundError",
+                              label=f"aws s3api get-bucket-encryption ({name}) failed")
+        replicated = (replication or {}).get("ReplicationConfiguration")
         destination = ""
         if replicated is not None:
             rules = replicated.get("Rules") or [{}]
@@ -97,10 +105,10 @@ def read_buckets(run: aws.Run) -> List[Row]:
         records.append({
             "Type": "S3_Backup",
             "BucketName": name,
-            "VersioningEnabled": versioning.get("Status") == "Enabled",
-            "ReplicationEnabled": replicated is not None,
-            "ReplicationDestination": destination,
-            "EncryptionEnabled": encryption.get("ServerSideEncryptionConfiguration") is not None,
+            "VersioningEnabled": when_read(versioning, (versioning or {}).get("Status") == "Enabled"),
+            "ReplicationEnabled": when_read(replication, replicated is not None),
+            "ReplicationDestination": when_read(replication, destination),
+            "EncryptionEnabled": when_read(encryption, (encryption or {}).get("ServerSideEncryptionConfiguration") is not None),
             "VersioningInfo": versioning,
             "ReplicationInfo": replication,
             "EncryptionInfo": encryption,
@@ -108,9 +116,11 @@ def read_buckets(run: aws.Run) -> List[Row]:
     return records
 
 
-def read_vaults(run: aws.Run) -> List[Row]:
+def read_vaults(run: aws.Run) -> Rows:
+    listed = run.call("backup", "list_backup_vaults")
+    if listed is None:
+        return None
     records = []
-    listed = run.call("backup", "list_backup_vaults") or {}
     for vault in listed.get("BackupVaultList") or []:
         name = vault["BackupVaultName"]
         points = run.call("backup", "list_recovery_points_by_backup_vault", BackupVaultName=name,
@@ -120,51 +130,8 @@ def read_vaults(run: aws.Run) -> List[Row]:
             "VaultName": name,
             "VaultArn": vault.get("BackupVaultArn"),
             "CreationDate": vault.get("CreationDate"),
-            "RecoveryPoints": points or {"RecoveryPoints": []},
+            "RecoveryPoints": when_read(points, points or {"RecoveryPoints": []}),
         })
-    return records
-
-
-def lifecycle(source: Row) -> Row:
-    return pick(source.get("Lifecycle") or {}, "DeleteAfterDays", "MoveToColdStorageAfterDays", "DeleteAfterEvent")
-
-
-def rule_record(rule: Row) -> Row:
-    return {
-        **pick(rule, "RuleId", "RuleName", "ScheduleExpression", "ScheduleExpressionTimezone", "TargetBackupVaultName",
-               "TargetLogicallyAirGappedBackupVaultArn", "StartWindowMinutes", "CompletionWindowMinutes"),
-        "Lifecycle": lifecycle(rule),
-        "EnableContinuousBackup": rule.get("EnableContinuousBackup") is True,
-        "CopyActions": [{**pick(action, "DestinationBackupVaultArn"), "Lifecycle": lifecycle(action)}
-                        for action in rule.get("CopyActions") or []],
-    }
-
-
-def selection_record(selection: Row, detail: Optional[Row]) -> Row:
-    """What a plan covers. `detail` is None when it was not read: its lists are then null."""
-    record = pick(selection, "SelectionId", "SelectionName", "IamRoleArn")
-    if detail is None:
-        return {**record, "Resources": None, "NotResources": None, "ListOfTags": None, "Conditions": None}
-    conditions = detail.get("Conditions") or {}
-    return {
-        **record,
-        **{key: detail.get(key) or [] for key in ("Resources", "NotResources", "ListOfTags")},
-        "Conditions": {key: conditions.get(key) or []
-                       for key in ("StringEquals", "StringNotEquals", "StringLike", "StringNotLike")},
-    }
-
-
-def read_selections(run: aws.Run, plan: str) -> Rows:
-    listed = run.call("backup", "list_backup_selections", BackupPlanId=plan,
-                      label=f"aws backup list-backup-selections ({plan}) failed")
-    if listed is None:
-        return None
-    records = []
-    for selection in listed.get("BackupSelectionsList") or []:
-        ident = selection["SelectionId"]
-        detail = run.call("backup", "get_backup_selection", BackupPlanId=plan, SelectionId=ident,
-                          label=f"aws backup get-backup-selection ({plan} {ident}) failed") or {}
-        records.append(selection_record(selection, detail.get("BackupSelection")))
     return records
 
 
@@ -176,14 +143,10 @@ def read_backup_plans(run: aws.Run) -> Rows:
     records = []
     for plan in listed.get("BackupPlansList") or []:
         ident = plan["BackupPlanId"]
-        detail = run.call("backup", "get_backup_plan", BackupPlanId=ident,
-                          label=f"aws backup get-backup-plan ({ident}) failed")
-        rules = None if detail is None else [
-            rule_record(rule) for rule in (detail.get("BackupPlan") or {}).get("Rules") or []]
         records.append({
             **pick(plan, "BackupPlanId", "BackupPlanArn", "BackupPlanName", "CreationDate", "LastExecutionDate"),
-            "Rules": rules,
-            "Selections": read_selections(run, ident),
+            "Rules": read_rules(run, ident),
+            "Selections": read_selections(run, ident, "SelectionId", "SelectionName", "IamRoleArn"),
         })
     return records
 
@@ -288,8 +251,12 @@ def read_unsuccessful_jobs(run: aws.Run, since: str) -> Rows:
     return jobs if complete else None
 
 
-def coverage(rows: List[Row], name: str, key: str) -> Row:
-    return {name: sum(row[key] for row in rows), "total": len(rows)}
+def coverage(rows: Rows, name: str, key: str) -> Row:
+    """How many rows have it. The count is None when the list, or any row's setting, was not read."""
+    if rows is None:
+        return {name: None, "total": None}
+    known = all(row[key] is not None for row in rows)
+    return {name: sum(row[key] for row in rows) if known else None, "total": len(rows)}
 
 
 def size(rows: Rows) -> Optional[int]:
@@ -303,8 +270,8 @@ def collect(run: aws.Run) -> None:
         return (run.now - timedelta(days=window)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     restore_since, backup_since = since(days), since(min(days, BACKUP_JOB_HISTORY_DAYS))
-    databases = [rds_record(instance)
-                 for instance in (run.call("rds", "describe_db_instances") or {}).get("DBInstances") or []]
+    instances = run.call("rds", "describe_db_instances")
+    databases = None if instances is None else [rds_record(i) for i in instances.get("DBInstances") or []]
     buckets = read_buckets(run)
     vaults = read_vaults(run)
     backup_plans = read_backup_plans(run)
@@ -321,7 +288,7 @@ def collect(run: aws.Run) -> None:
             "backup_job_history_limit_days": BACKUP_JOB_HISTORY_DAYS,
             **run.failed_calls(),
         },
-        "results": databases + buckets + vaults,
+        "results": [*(databases or []), *(buckets or []), *(vaults or [])],
         "summary": {
             "rds_backup_coverage": coverage(databases, "with_backups", "BackupEnabled"),
             "rds_replication_coverage": coverage(databases, "with_replication", "CrossRegionReplication"),
@@ -330,7 +297,7 @@ def collect(run: aws.Run) -> None:
             "s3_versioning_coverage": coverage(buckets, "with_versioning", "VersioningEnabled"),
             "s3_replication_coverage": coverage(buckets, "with_replication", "ReplicationEnabled"),
             "s3_encryption_coverage": coverage(buckets, "with_encryption", "EncryptionEnabled"),
-            "backup_vaults": len(vaults),
+            "backup_vaults": size(vaults),
             "backup_plans": size(backup_plans),
             "restore_testing_plans": size(testing_plans),
             "restore_jobs": None if restore_jobs is None else {

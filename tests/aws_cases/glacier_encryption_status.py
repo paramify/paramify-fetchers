@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a policy or lock that was not read is null, not none"
+
 LIST, ACCESS, LOCK = ("glacier", "list_vaults"), ("glacier", "get_vault_access_policy"), ("glacier", "get_vault_lock")
 POLICY = '{"Version": "2012-10-17", "Statement": [{"Sid": "é", "Effect": "Deny", "Principal": "*", "Action": "glacier:DeleteArchive"}]}'
 NO_ACCESS, NO_LOCK = on(*ACCESS, error="ResourceNotFoundException"), on(*LOCK, error="ResourceNotFoundException")
@@ -29,7 +31,6 @@ CASES = {
                                        access("c", "null"), lock("c", State="", Policy="null"), access("d", '"text"'), lock("d", Policy="[]")),
     "missing_fields": case(on(*LIST, {"VaultList": [{}, {"VaultName": "no-arn"}, *vaults("None", "bare")["VaultList"]]}),
                            on(*ACCESS, {"policy": {}}, when={"vaultName": "bare"}), on(*ACCESS), lock("bare"), lock("no-arn")),
-    # The evidence reads the same as a vault with no policy, and the run succeeds.
     "policies_denied": case(on(*LIST, vaults("records")), on(*ACCESS, error="AccessDenied"), on(*LOCK, error="AccessDenied")),
     "policies_denied_no_identity": case(on("sts", "get_caller_identity", error="Throttling"), on(*LIST, vaults("records")),
                                         on(*ACCESS, error="AccessDenied"), NO_LOCK),

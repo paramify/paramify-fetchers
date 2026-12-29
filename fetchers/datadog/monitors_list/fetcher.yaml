@@ -1,5 +1,5 @@
 name: datadog_monitors_list
-version: 0.3.0
+version: 0.4.0
 description: Shows each Datadog monitor, what sets it off and whom it alerts, and which monitors are drafts, muted or alert nobody.
 category: datadog
 
@@ -51,12 +51,12 @@ evidence_set:
     Access: The Datadog Read Only role (monitors_read). Optional: monitors_downtime, which that role doesn't include and which also allows muting monitors; without it, whether a monitor is muted reads as unknown (null), metadata.not_readable names the missing permission, and the run still succeeds.
 
     Commands Executed:
-    - GET /api/v1/monitor — every monitor with its query, message, thresholds, draft status and older (v1) downtimes
+    - GET /api/v1/monitor — every monitor, in the order of their ids, with its query, message, thresholds, draft status and older (v1) downtimes
     - GET /api/v2/downtime — every downtime active now, to find the monitors it silences
     - GET /api/v2/monitor/notification_rule — the rules that send alerts to someone by tag, for monitors that name nobody
     - GET /api/v2/monitor/policy — the organization's policies on monitor tags and downtime length
 
-    Output: datadog_monitors_list.json — each monitor with its full query and message, thresholds, who it alerts, whether it is a draft and whether it is muted now and until when, plus the active downtimes, notification rules and policies. Datadog has no on/off switch for a monitor: a draft or a muted monitor is one that alerts nobody. For the downtimes, notification rules and policies, a 0 or an empty list means that Datadog answered and has none; null means that they were not all read. A read that fails or stops part way fails the run, and the figures that depend on it are null; only a refused downtime read (403) does not. A list of downtimes or notification rules that takes more than one page is read until two reads agree, so one that changes meanwhile isn't cut short. The monitors themselves are read once, so a monitor added or deleted during the read can be missed or counted twice. A record that can't be read fails the run too: the others are kept, and the figures that need it are null.
+    Output: datadog_monitors_list.json — each monitor with its full query and message, thresholds, who its first alert reaches (notification_targets) and who is named only for a re-notification (escalation_targets), whether it is a draft and whether it is muted now and until when, plus the active downtimes, notification rules and policies. Datadog has no on/off switch for a monitor: a draft or a muted monitor is one that alerts nobody. For the downtimes, notification rules and policies, a 0 or an empty list means that Datadog answered and has none; null means that they were not all read. A read that fails or stops part way fails the run, and the figures that depend on it are null; only a refused downtime read (403) does not. A list of downtimes or notification rules that takes more than one page is read until two reads agree, so one that changes meanwhile isn't cut short. A record that can't be read fails the run too: the others are kept, and the figures that need it are null.
 
     Summary fields:
 
