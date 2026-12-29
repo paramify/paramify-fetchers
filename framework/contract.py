@@ -275,6 +275,8 @@ class ConfigField:
     bare: bool = True
     #: For type `patterns`: whether a pattern may hold the wildcards * and ?; False takes literal patterns only.
     globs: bool = True
+    #: For type `patterns`: whether the fetcher matches with case, so two spellings of a pattern are two patterns.
+    case_sensitive: bool = False
     #: For type `patterns`: whether `manifest exclude`/`unexclude` may change it. An allowlist sets False.
     exclusion: bool = True
 
