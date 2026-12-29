@@ -1,0 +1,89 @@
+name: datadog_sensitive_data_scanner
+version: 0.1.0
+description: Shows which Datadog data is scanned for sensitive values, which scanning groups and rules are on, and whether a match is redacted, hashed, masked or left readable.
+category: datadog
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: datadog_sensitive_data_scanner.json
+
+secrets:
+- name: api_key
+  env: DATADOG_API_KEY
+  description: >-
+    Datadog API key, which identifies the organization (Organization Settings → API
+    Keys).
+- name: app_key
+  env: DATADOG_APP_KEY
+  description: >-
+    Datadog application key of a service account whose role has data_scanner_read,
+    which the Datadog Read Only role doesn't include (Organization Settings →
+    Service Accounts → the account → New Key).
+- name: base_url
+  env: DATADOG_BASE_URL
+  required: false
+  description: >-
+    Datadog API base URL. Defaults to https://api.ddog-gov.com (Datadog for Government);
+    set https://api.datadoghq.com for commercial US1, or your site's API host.
+
+ksis:
+  - KSI-SVC-SIN
+
+evidence_set:
+  reference_id: EVD-DD-SENSITIVE-DATA-SCANNER
+  name: Datadog Sensitive Data Scanner
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/sensitive_data_scanner/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors and retries; a failed read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_records.py — reads records one by one; one that can't be read fails the run and the others stay
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A role with data_scanner_read. The Datadog Read Only role doesn't include it, so add it through a custom role. It also lets the account view scanning results; this fetcher doesn't read them.
+
+    Commands Executed:
+    - GET /api/v2/sensitive-data-scanner/config — every scanning group and rule, with what they scan and what they do to a match
+
+    Output: datadog_sensitive_data_scanner.json — each scanning group (on or off, the data it covers, any sampling) and each rule (on or off, where it looks, what happens to a match). No matched data is read. Patterns, keywords, suppressed values and replacement text can quote real data, so they are left out, and only the number of keywords and suppressed values is kept (null when the rule uses Datadog's recommended list, or Datadog didn't send the setting). A suppressed match stays readable. This evidence covers logs, APM spans, RUM events and events. It doesn't cover the scanner's other targets: this fetcher doesn't read the groups for code, Agent Observability and AI Guard, and Datadog's API has no route for the ones for cloud storage. A group or rule that is missing or can't be read fails the run: the others are kept, and every figure is null.
+
+    Summary fields:
+
+    Is sensitive data being scanned?
+    - scanner_state — Whether anything is scanned: scanning (at least one rule and its group are on), nothing_active (groups or rules exist, but no rule is on in a group that is on), unknown (no rule is known to be on, and at least one doesn't say, or its group doesn't) or not_set_up (no scanning group exists)
+    - products_scanned — List of the products (logs, apm, rum, events) that at least one active rule scans; an active rule is one that is on in a group that is on; null if a rule that doesn't say whether it is on, or a group that doesn't name its products, could add one
+    - products_not_scanned — List of the products (logs, apm, rum, events) that no active rule scans, whether or not the organization uses them; null when products_scanned is
+
+    Which scanning groups are on?
+    - total_groups — Number of scanning groups
+    - enabled_groups — Number of scanning groups that are on; null if one doesn't say
+    - disabled_groups — List of the scanning groups that are off, so none of their rules run; null if one doesn't say
+    - groups_with_unknown_state — Number of scanning groups that don't say whether they are on
+    - enabled_groups_without_active_rules — List of the scanning groups that are on but have no rule that is on; null if a group or rule doesn't say whether it is on
+    - groups_scanning_a_sample — List of the scanning groups that are on and scan less than 100% of a product's data; Datadog can't redact in a group that samples; null if a group doesn't say whether it is on, or one that is on came without its products or its sampling settings
+
+    Which rules are on?
+    - total_rules — Number of scanning rules
+    - active_rules — Number of rules that are on in a group that is on; null if rules_with_unknown_state is not 0
+    - inactive_rules — Number of rules that are off, or whose group is off; null if rules_with_unknown_state is not 0
+    - rules_with_unknown_state — Number of rules for which it isn't known whether they run, because they or their group don't say whether they are on
+
+    What happens to a match?
+    - active_rules_by_match_action — Number of active rules for each action on a match; null if rules_with_unknown_state is not 0:
+      - redact (the whole match is replaced with fixed text, and Datadog says the match isn't saved or leaves should_save_match out)
+      - partially_redact (some characters of the match are replaced)
+      - hash (the match is replaced with an identifier: Datadog calls it non-reversible, and documents it as a 64-bit FarmHash fingerprint, which is not a cryptographic hash)
+      - mask (the match is hidden, and users with the Data Scanner Unmask permission can show it again)
+      - no_change (the match is tagged and stays readable)
+      - unknown (Datadog gave no action, one this fetcher doesn't know, or an unreadable should_save_match)
+    - active_rules_leaving_matches_readable — List of the active rules whose action is no_change; null if rules_with_unknown_state is not 0, or Datadog gave an active rule no action or one this fetcher doesn't know
+    - active_rules_saving_matches — List of the active rules whose action is mask (should_save_match is true), so the original value can be shown again; null if rules_with_unknown_state is not 0, or an active rule's action is unknown
