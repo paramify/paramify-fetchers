@@ -144,6 +144,7 @@ close it ([pipelines guide, step 5](pipelines_guide.md#5-watch-jobs-and-close-cy
 | `… hours old (limit 26 …)` | The report's schedule lapsed. Fix it in Wiz, or raise `max_report_age_hours`. |
 | `… not COMPLETED` | The report's last run hasn't finished. Run again once it has. |
 | `header and no rows`, or zero findings | Set `allow_empty: "true"` only if zero is the real answer. |
+| `no finding matches tag:...` | Write the tag's name and value exactly as they appear in Wiz: case matters. Set `allow_empty: "true"` only if that tag rightly has no findings. |
 | STIG fetcher `bad_config` | The framework is unknown or not enabled ([STIG failures](../fetchers/wiz/stig_compliance_report/README.md#failure-behavior)). |
 | HTTP 400 or 409, or a failed job | [Pipelines guide troubleshooting](pipelines_guide.md#troubleshooting). |
 
