@@ -47,6 +47,8 @@ def read(run: aws.Run, operation: str, repository: str, **params: Any) -> Dict[s
     answer = run.call("ecr", operation, label=False, **params)
     if answer is None:
         if "RepositoryNotFoundException" in run.error:
+            # Not a failure: the reason for one quotes run.errors.
+            run.errors.pop()
             raise Deleted
         raise fail(run, repository, f"aws ecr {operation.replace('_', '-')} failed", run.error)
     return answer

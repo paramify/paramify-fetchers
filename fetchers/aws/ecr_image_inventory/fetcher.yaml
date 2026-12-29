@@ -1,5 +1,5 @@
 name: aws_ecr_image_inventory
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: Lists every container image in the private ECR repositories of one AWS account and region, one record per image digest in a repository, for a Paramify inventory pipeline.
 category: aws

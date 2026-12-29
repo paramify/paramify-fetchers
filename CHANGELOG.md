@@ -40,8 +40,7 @@ schemas and the `paramify` CLI — not the internal code.
   index:** see the README if a lifecycle policy expires images by their last pull. Maps to KSI-PIY-GIV.
 - **`aws_inspector_ecr_report` 0.3.1 names its asset ID column.** Its new `pipeline:` block has the ID scheme
   `aws-ecr-image` and the column `Asset ID`, so `paramify preset` shows it as linked to `aws_ecr_image_inventory`. The
-  CSV does not change. `paramify validate` now refuses `delivery: direct` or `no_request: direct` on its manifest entry,
-  as for every pipeline fetcher. Remove the setting: it has no effect on a scan report.
+  CSV does not change. `paramify validate` is stricter for it: see Changed.
 - **`deploy/run-and-upload.sh --with-issues` sends scan reports too.** After the evidence and inventory, it runs
   `paramify issues upload` on the run it just collected, so one scheduled command sends everything. A run with only scan
   reports is not a failure. Every upload is tried, and the script exits non-zero when any step fails. It is off by
@@ -346,6 +345,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`paramify validate` refuses `delivery: direct` and `no_request: direct` on `aws_inspector_ecr_report` 0.3.1.** The
+  fetcher now has a `pipeline:` block, and no pipeline fetcher can have these settings. **A manifest that passed before
+  can now fail:** remove the setting from the entry. It has no effect on a scan report.
 - **`okta_least_privilege` 0.3.3 records each admin row's status and leaves out deprovisioned accounts.** A deactivated account found from an old log event is no longer listed or counted as an admin. Admins who are locked out, suspended or resetting a password stay listed with their status.
 - **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
@@ -425,6 +427,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_ecr_image_inventory` 0.1.1: a repository deleted during the run is no longer in the failure reason.** When another
+  repository failed, the reason could quote the deleted one's error first. The records do not change.
 - **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
   replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
   and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
