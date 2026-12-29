@@ -57,11 +57,12 @@ def summarize(findings: List[Dict[str, Any]]) -> Dict[str, Any]:
     archived = sum((finding.get("Service") or {}).get("Archived") is True for finding in findings)
     return {
         "total": len(findings),
-        # AWS severity: 0.1-3.9 low, 4.0-6.9 medium, 7.0 and up high.
+        # AWS severity: 1.0-3.9 low, 4.0-6.9 medium, 7.0-8.9 high, 9.0-10.0 critical.
         "by_severity": {
             "low": sum(severity < 4 for severity in severities),
             "medium": sum(4 <= severity < 7 for severity in severities),
-            "high": sum(severity >= 7 for severity in severities),
+            "high": sum(7 <= severity < 9 for severity in severities),
+            "critical": sum(severity >= 9 for severity in severities),
         },
         "by_type": dict(sorted(Counter(finding["Type"] for finding in findings).items())),
         "archived": archived,

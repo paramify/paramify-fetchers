@@ -1,7 +1,7 @@
 {
   "sample_schema_version": "1.0",
   "fetcher_name": "datadog_monitors_list",
-  "fetcher_version": "0.3.0",
+  "fetcher_version": "0.4.0",
   "source": "synthetic",
   "captured_on": "2026-12-28",
   "reviewed": false,

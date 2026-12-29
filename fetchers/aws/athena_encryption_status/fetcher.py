@@ -34,7 +34,6 @@ def workgroup_record(group: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def collect(run: aws.Run) -> None:
-    # boto3 has no paginator for this list: only its first page is read.
     listed = run.call("athena", "list_work_groups", label="aws athena list-work-groups (list) failed") or {}
     names = [group["Name"] for group in listed.get("WorkGroups") or [] if "Name" in group]
     if names == ["None"]:  # A lone workgroup of this name has always read as an empty list.

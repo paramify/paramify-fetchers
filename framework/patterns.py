@@ -84,14 +84,17 @@ def parse(value: Any) -> Tuple[List[Item], List[str]]:
     return items, problems
 
 
-def check(items: Sequence[Item], prefixes: Sequence[str] = (), bare: bool = True, globs: bool = True) -> List[str]:
-    """Each pattern the field's grammar refuses; the fetcher would fail the run on it, or it would never match."""
+def check(items: Sequence[Item], prefixes: Sequence[str] = (), bare: bool = True, globs: bool = True,
+          case_sensitive: bool = False) -> List[str]:
+    """Each pattern the field's grammar refuses; the fetcher would fail the run on it, or it would never match.
+    With case_sensitive, two spellings are two patterns: only an exact repeat is listed twice."""
     known = ", ".join(f"{p}:" for p in prefixes)
     problems: List[str] = []
     seen = set()
     for item in items:
         p = item.pattern
         kind, sep, glob = p.partition(":")
+        same = p if case_sensitive else p.lower()
         if "${env:" in p:
             problems.append(f"pattern {p!r} holds a ${{env:}} reference; a reference isn't read inside a pattern")
         elif p.count('"') % 2:
@@ -110,9 +113,9 @@ def check(items: Sequence[Item], prefixes: Sequence[str] = (), bare: bool = True
             problems.append(f"pattern {p!r} needs one of the prefixes {known}")
         elif not globs and WILDCARDS.search(glob if sep else p):
             problems.append(f"pattern {p!r} has a wildcard (* or ?); this field takes literal patterns only")
-        elif p.lower() in seen:
+        elif same in seen:
             problems.append(f"pattern {p!r} is listed twice")
-        seen.add(p.lower())
+        seen.add(same)
     return problems
 
 
@@ -128,7 +131,8 @@ def _tag_name(body: str) -> str:
     return body.replace('"', "").strip()
 
 
-def problems(value: Any, prefixes: Sequence[str] = (), bare: bool = True, globs: bool = True) -> List[str]:
+def problems(value: Any, prefixes: Sequence[str] = (), bare: bool = True, globs: bool = True,
+             case_sensitive: bool = False) -> List[str]:
     """Everything wrong with a value for a patterns field; empty when the runner can hand it over. A whole ${env:VAR}
     reference has none of its own: the runner reads it (see read) and checks what it holds here."""
     if is_reference(value):
@@ -137,7 +141,7 @@ def problems(value: Any, prefixes: Sequence[str] = (), bare: bool = True, globs:
     if problem:
         return [problem]
     items, shape = parse(value)
-    return shape + check(items, prefixes, bare, globs)
+    return shape + check(items, prefixes, bare, globs, case_sensitive)
 
 
 def reference(value: Any) -> Optional[str]:
