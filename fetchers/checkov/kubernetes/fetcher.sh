@@ -75,7 +75,8 @@ OUTPUT_JSON="$OUTPUT_DIR/${COMPONENT}_${_TARGET_ID}.json"
 # checks. A check passed to --skip-check is absent from checkov's output (not
 # even under skipped_checks), so the effective list is recorded in metadata.
 SKIP_CHECKS_LIST=""
-REQUESTED_CHECKS="${CHECKOV_K8S_CHECKS:-}"
+checkov_split_words "${CHECKOV_K8S_CHECKS:-}"
+REQUESTED_CHECKS="$(IFS=,; printf '%s' "${_WORDS[*]}")"
 add_skip() {
     local c="$1"; [ -z "$c" ] && return
     case ",$REQUESTED_CHECKS," in *",$c,"*) return ;; esac
@@ -93,7 +94,7 @@ if [ "$DEFAULT_SKIPS_APPLIED" = "true" ] && [ -f "$DEFAULT_SKIP_CHECKS_FILE" ]; 
     done < "$DEFAULT_SKIP_CHECKS_FILE"
 fi
 if [ -n "${CHECKOV_SKIP_CHECKS:-}" ]; then
-    IFS=',' read -ra _U <<< "$CHECKOV_SKIP_CHECKS"
+    IFS=$', \t' read -ra _U <<< "$CHECKOV_SKIP_CHECKS"
     for c in "${_U[@]}"; do
         c="$(printf '%s' "$c" | xargs)"
         case "$c" in CKV_K8S_*|CKV2_K8S_*) add_skip "$c" ;; esac
@@ -145,24 +146,26 @@ if [ -z "$(find "$CLONE_DIR" \( -name '*.yaml' -o -name '*.yml' \) -type f -prin
 fi
 
 # --- build checkov args ---
-CHECKOV_ARGS="--framework kubernetes --output json --quiet --repo-id $REPO_ID --branch $SCANNED_BRANCH"
-[ "${CHECKOV_SOFT_FAIL:-true}" = "true" ] && CHECKOV_ARGS="$CHECKOV_ARGS --soft-fail"
-[ "${CHECKOV_COMPACT:-true}" = "true" ]   && CHECKOV_ARGS="$CHECKOV_ARGS --compact"
-[ -n "${CHECKOV_K8S_CHECKS:-}" ]          && CHECKOV_ARGS="$CHECKOV_ARGS --check $CHECKOV_K8S_CHECKS"
+# An array of --flag=value elements, so a configured value stays one argument whatever it contains.
+CHECKOV_ARGS=(--framework kubernetes --output json --quiet "--repo-id=$REPO_ID" "--branch=$SCANNED_BRANCH")
+[ "${CHECKOV_SOFT_FAIL:-true}" = "true" ] && CHECKOV_ARGS+=(--soft-fail)
+[ "${CHECKOV_COMPACT:-true}" = "true" ]   && CHECKOV_ARGS+=(--compact)
+[ -n "$REQUESTED_CHECKS" ]                && CHECKOV_ARGS+=("--check=$REQUESTED_CHECKS")
 if [ -n "${CHECKOV_EXTERNAL_CHECKS_DIR:-}" ] && [ -d "$CHECKOV_EXTERNAL_CHECKS_DIR" ]; then
-    CHECKOV_ARGS="$CHECKOV_ARGS --external-checks-dir $CHECKOV_EXTERNAL_CHECKS_DIR"
+    CHECKOV_ARGS+=("--external-checks-dir=$CHECKOV_EXTERNAL_CHECKS_DIR")
 fi
 
-[ -n "$SKIP_CHECKS_LIST" ] && CHECKOV_ARGS="$CHECKOV_ARGS --skip-check $SKIP_CHECKS_LIST"
+[ -n "$SKIP_CHECKS_LIST" ] && CHECKOV_ARGS+=("--skip-check=$SKIP_CHECKS_LIST")
 
-if [ -n "${CHECKOV_SKIP_PATHS:-}" ]; then
-    for p in $(echo "$CHECKOV_SKIP_PATHS" | tr ',' ' '); do CHECKOV_ARGS="$CHECKOV_ARGS --skip-path $p"; done
-fi
+checkov_split_words "${CHECKOV_SKIP_PATHS:-}"
+for p in "${_WORDS[@]}"; do CHECKOV_ARGS+=("--skip-path=$p"); done
 
 # --- run checkov ---
+# --directory=DIR in one argument: given as two, checkov also reads a .checkov.yaml/.yml in DIR
+# (--config-file adds to that file, it does not replace it). The operator's own one in $HOME still applies.
 RAW="$(mktemp)"; ERR="$(mktemp)"; NORM="$(mktemp)"
 log_info "Scanning Kubernetes manifests"
-checkov --directory "$CLONE_DIR" $CHECKOV_ARGS > "$RAW" 2> "$ERR"
+checkov "--directory=$CLONE_DIR" "${CHECKOV_ARGS[@]}" > "$RAW" 2> "$ERR"
 
 if ! jq -e '(if type=="array" then (.[0] // {}) else . end) | has("summary")' "$RAW" >/dev/null 2>&1; then
     ERR_HEAD="$(head -c 500 "$ERR" | tr '\n' ' ')"
