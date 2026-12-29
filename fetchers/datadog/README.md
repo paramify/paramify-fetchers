@@ -13,10 +13,12 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md). Th
 | Which security detection rules did we make, and are they on? | `datadog_siem_detection_rules` | `EVD-DD-SIEM-RULES` | MLA-OSM, MLA-RVL |
 | Which security signals did Datadog raise, and did someone look at them? | `datadog_siem_signals` | `EVD-DD-SIEM-SIGNALS` | MLA-RVL |
 | Is Cloud SIEM active, and who gets its notifications? | `datadog_siem_configuration` | `EVD-DD-SIEM-CONFIG` | MLA-OSM |
-| Which monitors send alerts? | `datadog_monitors_list` | `EVD-DD-MONITORS` | MLA-RVL |
-| Which logs does Datadog process? | `datadog_log_pipelines` | `EVD-DD-LOG-PIPELINES` | MLA-LET |
-| How long does Datadog keep our logs? | `datadog_log_indexes` | `EVD-DD-LOG-INDEXES` | MLA-LET |
-| Do we keep a long-term copy of our logs? | `datadog_log_archives` | `EVD-DD-LOG-ARCHIVES` | MLA-OSM |
+| Which monitors send alerts, and who gets them? | `datadog_monitors_list` | `EVD-DD-MONITORS` | MLA-RVL |
+| Which sources send logs, and did one of them stop? | `datadog_log_sources` | `EVD-DD-LOG-SOURCES` | MLA-LET, MLA-OSM |
+| How does Datadog process our logs, and what does it remove from them? | `datadog_log_pipelines` | `EVD-DD-LOG-PIPELINES` | MLA-LET |
+| How long does Datadog keep our logs, and which logs does it leave out? | `datadog_log_indexes` | `EVD-DD-LOG-INDEXES` | MLA-LET |
+| Do we keep a long-term copy of our logs, and is it encrypted? | `datadog_log_archives` | `EVD-DD-LOG-ARCHIVES` | MLA-OSM, SVC-SIN |
+| Does Datadog find and hide sensitive data? | `datadog_sensitive_data_scanner` | `EVD-DD-SENSITIVE-DATA-SCANNER` | SVC-SIN |
 | Which hosts does Datadog see? | `datadog_agent_hosts` | `EVD-DD-AGENT-HOSTS` | PIY-GIV |
 | Do the Datadog Agent checks pass on each host? | `datadog_infra_agent_checks` | `EVD-DD-INFRA-CHECKS` | MLA-EVC |
 | Which containers does Datadog see? | `datadog_containers` | `EVD-DD-CONTAINERS` | PIY-GIV |
@@ -58,7 +60,18 @@ If your company has its own address, your site is at the top of **My Preferences
 2. Name it `paramify-evidence`, and enter an email address.
 3. In **Assign Roles**, select **Datadog Read Only Role**. Select **Create Service Account**.
 
-This role is sufficient, with one exception. `datadog_siem_configuration` also reads the webhooks that get security notifications. That needs **Integrations Read**, which the role does not have. If your detection rules notify a webhook, make a custom role with only **Integrations Read** and add it to the account.
+This role is sufficient for most of the fetchers. These fetchers need one more permission:
+
+| Fetcher | Permission to add | Without it |
+|---|---|---|
+| `datadog_log_sources` | `integrations_read` | The run fails. |
+| `datadog_sensitive_data_scanner` | `data_scanner_read` | The run fails. |
+| `datadog_siem_configuration` | `integrations_read`, only if your detection rules notify a webhook | The run fails. |
+| `datadog_monitors_list` | `monitors_downtime` (optional) | The run passes, but it does not show which monitors are muted. |
+
+If you use one of them, make a custom role with only the permissions that you need, and add it to the account. Do not give the account a higher standard role.
+
+> **Caution:** `monitors_downtime` also lets the account mute monitors. The fetchers do not do this. Leave it out if the account must only read.
 
 For the permission of each fetcher, see [Permissions](DETAILS.md#permissions).
 
@@ -109,7 +122,7 @@ This test does not check the permissions. A fetcher that does not have a permiss
 
 1. Open `paramify tui` and open your manifest.
 2. Press `/`, type `datadog`, press `enter`, and select a fetcher. Press `a` to add it. Do this again for each one.
-3. Press `E`, then `enter`, to add the variable names to `.env`. Close the TUI and [enter the values](../../docs/getting_started.md#5-enter-the-credentials). Add the line for the site yourself, if you do not use US1-FED:
+3. Press `E`, then `enter`, to add the variable names to `.env`. Close the TUI and [enter the values](../../docs/getting_started.md#5-enter-the-credentials). If you do not use US1-FED, also remove the `#` before `DATADOG_BASE_URL` and enter the address of [your site](#before-you-start):
 
    ```text
    DATADOG_API_KEY=your-api-key
@@ -125,28 +138,54 @@ paramify manifest new monitoring     # skip this if you have the manifest
 paramify manifest add datadog_monitors_list -f monitoring
 paramify manifest set-secret datadog_monitors_list api_key DATADOG_API_KEY -f monitoring
 paramify manifest set-secret datadog_monitors_list app_key DATADOG_APP_KEY -f monitoring
+paramify manifest set-secret datadog_monitors_list base_url DATADOG_BASE_URL -f monitoring     # not for US1-FED
 paramify env -m manifests/monitoring.yaml --write     # then enter the values in .env
 paramify run manifests/monitoring.yaml
 ```
 
-For another fetcher, use the same three `manifest` commands with its name.
+For another fetcher, use the same `manifest` commands with its name.
+
+> **Important:** if your site is not US1-FED, do the `base_url` command for each fetcher. Without it, a value in your environment or secret manager has no effect, and the fetcher sends your keys to the US1-FED address. Then remove the `#` before `DATADOG_BASE_URL` in `.env` and enter the address. If your site is US1-FED, do not do this command. `paramify doctor` reports a connected variable that has no value.
 
 To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
 
 ## Settings and limits
 
-Put these settings in `.env`:
+### The number of days to read
 
-| Variable | Default | For |
+| Fetcher | Variable | Default |
 |---|---|---|
-| `DATADOG_SIGNALS_LOOKBACK_DAYS` | 30 | `datadog_siem_signals`: the number of days to read |
-| `DATADOG_INCIDENTS_LOOKBACK_DAYS` | 90 | `datadog_incidents_list` and `datadog_incident_timelines`: the number of days to read |
+| `datadog_siem_signals` | `DATADOG_SIGNALS_LOOKBACK_DAYS` | 30 |
+| `datadog_incidents_list`, `datadog_incident_timelines` | `DATADOG_INCIDENTS_LOOKBACK_DAYS` | 90 |
+
+The TUI connects these variables to the fetchers. With commands, connect each one that you change. If you do not, the fetcher uses the default and shows no message:
+
+```bash
+paramify manifest set-secret datadog_siem_signals signals_lookback_days DATADOG_SIGNALS_LOOKBACK_DAYS -f monitoring
+paramify manifest set-secret datadog_incidents_list incidents_lookback_days DATADOG_INCIDENTS_LOOKBACK_DAYS -f monitoring
+paramify manifest set-secret datadog_incident_timelines incidents_lookback_days DATADOG_INCIDENTS_LOOKBACK_DAYS -f monitoring
+```
+
+Then set the variable in `.env` or in your secret manager, for example `DATADOG_SIGNALS_LOOKBACK_DAYS=90`.
+
+### Log sources
+
+`datadog_log_sources` counts the logs of the last 7 days, and shows a source as quiet after 24 hours without a log. Give it the names of the sources that must send logs. Then the evidence shows which ones are missing:
+
+```bash
+paramify manifest set-config datadog_log_sources expected_sources="cloudtrail,nginx" -f monitoring
+```
+
+It counts only the logs that the account can see in the indexes. Datadog gives no message when a restriction hides some logs, so give the account access to all logs. To change the number of days, set `lookback_days` in the same way, from 1 to 90. For the other limits, see [Log sources](DETAILS.md#log-sources).
+
+### Limits
 
 - **Log retention for audit logs.** Datadog does not mark which log indexes hold audit logs. So `datadog_log_indexes` includes all indexes in the retention numbers. To count only some of them, name them:
 
   ```bash
   paramify manifest set-config datadog_log_indexes audit_indexes="audit,security" -f monitoring
   ```
+- **Archives:** Datadog leaves out an archive that is restricted to other roles, and gives no message. Give the account a role that can read all of them.
 - **Detection rules:** the evidence contains only the rules that your organization made, not Datadog's default rules.
 - **Hosts:** Datadog lists the hosts that it saw in the last three hours.
 - **Cloud SIEM:** if it is not active, the evidence says so and the run passes. If the fetcher cannot check this, the run fails.
@@ -157,7 +196,7 @@ Put these settings in `.env`:
 
 | Message contains | Cause and fix |
 |---|---|
-| `401 Client Error` | A key is wrong, or the site is wrong. [Test the keys](#test-the-keys). |
+| `401 Client Error` | A key is wrong, or the site is wrong. Look at the address in the message. If it is `api.ddog-gov.com` and that is not your site, do the [`base_url` command](#add-it-and-run-it). If the address is correct, [test the keys](#test-the-keys). |
 | `403 Client Error` | A permission is missing, or your organization does not have that product. See [Permissions](DETAILS.md#permissions). |
 | `partial_failure` | Some data is missing. The summary numbers are `null`. Run it again. |
 | An upload fails with `403` | A firewall can refuse text such as `<script`. Look for it in the monitor messages, rules or timelines. |
