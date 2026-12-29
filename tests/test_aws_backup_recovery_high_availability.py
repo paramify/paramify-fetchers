@@ -1,50 +1,15 @@
-"""aws_backup_recovery_high_availability: EBS snapshots, DLM, and AWS Backup.
-
-The fake `aws` below answers from a response table keyed by the operation and
-its ID arguments, and applies the `--query 'Name[*]'` projection the fetcher
-uses, as the real CLI does.
-"""
+"""aws_backup_recovery_high_availability: EBS snapshots, DLM, and AWS Backup."""
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-FETCHER = REPO_ROOT / "fetchers" / "aws" / "backup_recovery_high_availability" / "fetcher.sh"
+from tests import aws_parity
+from tests.aws_fake import on
 
-pytestmark = [pytest.mark.shell_only, pytest.mark.skipif(
-    not (shutil.which("bash") and shutil.which("jq")), reason="requires bash and jq"
-)]
-
-FAKE_AWS = r"""#!/usr/bin/env python3
-import json, os, sys
-args = sys.argv[1:]
-with open(os.environ["FAKE_AWS_LOG"], "a") as f:
-    f.write(" ".join(args) + "\n")
-state = json.load(open(os.environ["FAKE_AWS_STATE"]))
-op = " ".join(args[:2])
-opt = lambda name: args[args.index(name) + 1] if name in args else None
-key = " ".join([op] + [v for v in map(opt, ("--backup-plan-id", "--selection-id")) if v])
-for denied in state["denied"]:
-    if key == denied or op == denied:
-        sys.stderr.write("An error occurred (AccessDeniedException) when calling the operation: "
-                         "User is not authorized to perform: " + op + "\n")
-        sys.exit(254)
-if key not in state["responses"]:
-    sys.stderr.write("fake aws: no response for " + key + "\n")
-    sys.exit(254)
-body = state["responses"][key]
-query = opt("--query")
-if query:
-    body = body.get(query.removesuffix("[*]"), [])
-print(json.dumps(body))
-"""
-
+FETCHER = "backup_recovery_high_availability"
 ACCOUNT = "111111111111"
 REGION = "us-east-2"
 DB = f"arn:aws:rds:{REGION}:{ACCOUNT}:db:example-db"
@@ -104,39 +69,32 @@ def _full_responses() -> dict:
 
 
 class Result:
-    def __init__(self, proc, evidence, calls, status):
-        self.proc, self.evidence, self.calls, self.status = proc, evidence, calls, status
+    def __init__(self, run: dict):
+        (self.evidence,) = run["files"].values()
+        self.exit, self.status, self.stderr = run["exit"], run["failure"], run["stderr"]
+        self.operations = [operation for _, operation, *_ in run["requests"]]
 
     def records(self, record_type: str) -> list[dict]:
         return [r for r in self.evidence["results"] if r["Type"] == record_type]
 
 
 def _run(tmp_path: Path, responses: dict, denied: tuple[str, ...] = ()) -> Result:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(parents=True)
-    exe = bin_dir / "aws"
-    exe.write_text(FAKE_AWS)
-    exe.chmod(0o755)
-    (tmp_path / "state.json").write_text(json.dumps({"responses": responses, "denied": list(denied)}))
-    log = tmp_path / "calls.log"
-    log.touch()
-    status = tmp_path / "status.json"
-    environ = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")} | {
-        "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_AWS_STATE": str(tmp_path / "state.json"),
-        "FAKE_AWS_LOG": str(log), "EVIDENCE_DIR": str(tmp_path / "evidence"),
-        "FETCHER_STATUS_FILE": str(status), "AWS_DEFAULT_REGION": REGION,
-    }
-    # cwd is tmp_path so the fetcher's `[ -f .env ]` never sources the repo's.
-    proc = subprocess.run(["bash", str(FETCHER)], cwd=tmp_path, env=environ, capture_output=True, text=True)
-    written = list((tmp_path / "evidence").glob("*.json"))
-    return Result(proc, json.loads(written[0].read_text()) if written else None, log.read_text().splitlines(),
-                  json.loads(status.read_text()) if status.exists() else None)
+    """`responses` and `denied` name a call as the CLI does, with its ID arguments."""
+    rules = []
+    for call in (*denied, *responses):
+        service, operation, *ids = call.split()
+        when = dict(zip(("BackupPlanId", "SelectionId"), ids))
+        answer = {"error": "AccessDeniedException"} if call in denied else {}
+        rules.append(on(service, operation.replace("-", "_"), responses.get(call, {}), when=when, **answer))
+    run = aws_parity.run_python(FETCHER, aws_parity.case(*rules, region=REGION), tmp_path)
+    assert run["unexpected"] == []
+    return Result(run)
 
 
 @pytest.fixture(scope="module")
 def full(tmp_path_factory) -> Result:
     run = _run(tmp_path_factory.mktemp("full"), _full_responses())
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.exit == 0, run.stderr
     return run
 
 
@@ -168,7 +126,7 @@ def test_vaults_come_from_the_list_with_their_lock_settings(full):
     (vault,) = full.records("Backup_Vault")
     assert vault["VaultInfo"]["Locked"] is True and vault["VaultInfo"]["MinRetentionDays"] == 7
     assert "Described" not in vault
-    assert not any("describe-backup-vault" in c for c in full.calls)
+    assert "describe_backup_vault" not in full.operations
 
 
 def test_jobs_keep_what_shows_they_ran(full):
@@ -187,7 +145,7 @@ def test_a_complete_run_has_an_empty_failure_ledger(full):
 
 def test_an_account_without_aws_backup_reads_empty_and_succeeds(tmp_path):
     run = _run(tmp_path, _empty_responses())
-    assert run.proc.returncode == 0, run.proc.stderr
+    assert run.exit == 0, run.stderr
     assert run.evidence["results"] == []
     assert run.evidence["metadata"]["partial_failure"] is False
     assert run.evidence["metadata"]["api_failures"] == []
@@ -195,7 +153,7 @@ def test_an_account_without_aws_backup_reads_empty_and_succeeds(tmp_path):
 
 def test_a_denied_selection_list_reads_null_and_fails(tmp_path):
     run = _run(tmp_path, _full_responses(), denied=("backup list-backup-selections plan-1",))
-    assert run.proc.returncode == 1
+    assert run.exit == 1
     assert run.status["code"] == "not_authorized"
     daily, unused = (r["PlanInfo"] for r in run.records("Backup_Plan"))
     assert daily["Selections"] is None and daily["Rules"] is not None
@@ -212,7 +170,7 @@ def test_a_denied_selection_list_reads_null_and_fails(tmp_path):
 def test_a_denied_detail_call_nulls_only_that_detail(tmp_path):
     run = _run(tmp_path, _full_responses(),
                denied=("backup get-backup-plan plan-1", "backup get-backup-selection plan-1 sel-2"))
-    assert run.proc.returncode == 1
+    assert run.exit == 1
     daily = run.records("Backup_Plan")[0]["PlanInfo"]
     assert daily["Rules"] is None
     databases, tagged = daily["Selections"]
@@ -226,7 +184,7 @@ def test_a_denied_detail_call_nulls_only_that_detail(tmp_path):
 def test_a_denied_list_call_is_told_apart_from_an_empty_account(tmp_path):
     run = _run(tmp_path, _empty_responses(),
                denied=("backup list-backup-plans", "backup list-backup-vaults", "backup list-backup-jobs"))
-    assert run.proc.returncode == 1
+    assert run.exit == 1
     assert run.evidence["results"] == []
     metadata = run.evidence["metadata"]
     assert metadata["partial_failure"] is True

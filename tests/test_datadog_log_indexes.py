@@ -16,6 +16,16 @@ def exclusion(name: str, on: Any, query: Any, rate: float, **extra: Any) -> Dict
     return {"name": name, "is_enabled": on, "filter": {"query": query, "sample_rate": rate, **extra}}
 
 
+RETENTION = ("min_retention_days", "max_retention_days", "indexes_below_90_days",
+             "min_retention_days_audit_indexes", "audit_indexes_below_90_days")
+
+
+def kept(name: str, days: Any, flex: Any = None) -> Dict[str, Any]:
+    """An index with this retention; None leaves the field out, as Datadog may."""
+    given = {"num_retention_days": days, "num_flex_logs_retention_days": flex}
+    return {"name": name, "filter": {"query": "*"}, "exclusion_filters": [], **{k: v for k, v in given.items() if v is not None}}
+
+
 def index(name: str, *filters: Dict[str, Any]) -> Dict[str, Any]:
     return {"name": name, "filter": {"query": "*"}, "num_retention_days": 15, "daily_limit": 300000000,
             "is_rate_limited": False, "tags": [], "exclusion_filters": list(filters)}
@@ -85,10 +95,47 @@ def test_one_odd_filter_fails_the_run_and_keeps_the_indexes(odd, run_datadog):
     assert "PRIVATE-TEXT" not in str(evidence)
 
 
+@pytest.mark.parametrize("indexes, figures", [
+    ([kept("a", 90), kept("b", 15)], [15, 90, 1, 15, 1]),
+    ([kept("a", 90), kept("flex", 0, 360)], [0, 90, 1, 0, 1]),
+    ([kept("a", 90), kept("flex", None, 360)], [0, 90, 1, 0, 1]),
+    ([kept("a", 90), kept("both", 90, 360)], [90, 90, 0, 90, 0]),
+    ([kept("a", 90), kept("unknown", None)], [None] * 5),
+    ([kept("a", 90), kept("unknown", None, 0)], [None] * 5),
+    ([kept("unknown", None)], [None] * 5),
+    ([], [None, None, 0, None, None]),
+], ids=["standard", "flex-only-as-0", "flex-only-left-out", "both-tiers", "one-unknown", "no-flex-either", "all-unknown", "none"])
+def test_an_index_without_standard_tier_retention_is_not_left_out(indexes, figures, run_datadog):
+    code, evidence, status, _ = run_datadog("log_indexes", {INDEXES: {"indexes": indexes}})
+    assert (code, status) == (0, None)
+    assert [evidence["summary"][f] for f in RETENTION] == figures
+
+
+def test_only_the_named_audit_indexes_need_a_known_retention(run_datadog):
+    body = {"indexes": [kept("audit", 90), kept("unknown", None), kept("flex", 0, 360)]}
+    for names, figures in (("audit", [90, 0]), ("flex", [0, 1]), ("audit unknown", [None, None])):
+        _, evidence, _, _ = run_datadog("log_indexes", {INDEXES: body}, {"DATADOG_AUDIT_INDEXES": names})
+        assert [evidence["summary"][f] for f in RETENTION] == [None, None, None, *figures]
+
+
+def test_a_null_in_one_index_keeps_every_index(run_datadog):
+    odd = {**kept("null", 30), "filter": None, "num_flex_logs_retention_days": None, "exclusion_filters": None}
+    code, evidence, status, _ = run_datadog("log_indexes", {INDEXES: {"indexes": [kept("a", 90), odd]}})
+    assert (code, status, evidence["data"][1]["filter_query"]) == (0, None, None)
+    assert [evidence["summary"][f] for f in RETENTION] == [30, 90, 1, 30, 1]
+
+
+def test_a_retention_of_0_days_is_shown_as_sent(run_datadog):
+    _, evidence, _, _ = run_datadog("log_indexes", {INDEXES: {"indexes": [kept("flex", 0, 360), kept("bare", None, 0)]}})
+    assert [(i["numRetentionDays"], i["numFlexLogsRetentionDays"]) for i in evidence["data"]] == [(0, 360), (None, 0)]
+    assert [(i["retention_days"], i["flex_retention_days"]) for i in evidence["summary"]["indexes_summary"]] == [(0, 360), (None, 0)]
+
+
 def test_the_fields_that_were_there_did_not_change(run_datadog):
     _, evidence, _, _ = run_datadog("log_indexes", {INDEXES: BODY})
     record = {k: v for k, v in evidence["data"][3].items() if k != "exclusion_filters"}
     assert record == {"name": "audit", "numRetentionDays": 15, "numFlexLogsRetentionDays": None, "filter_query": "*",
                       "dailyLimit": 300000000, "isRateLimited": False, "tags": [], "is_audit_index": True}
     assert evidence["summary"]["indexes_summary"][3] == {
-        "name": "audit", "retention_days": 15, "filter": "*", "daily_limit_gb": 0.3, "is_audit_index": True}
+        "name": "audit", "retention_days": 15, "flex_retention_days": None, "filter": "*", "daily_limit_gb": 0.3,
+        "is_audit_index": True}

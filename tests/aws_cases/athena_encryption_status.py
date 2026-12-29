@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "every page of the list is read, not only the first"
+
 LIST, GET = ("athena", "list_work_groups"), ("athena", "get_work_group")
 
 
@@ -33,8 +35,9 @@ CASES = {
     "lone_group_named_none": case(on(*LIST, names("None"))),
     "group_named_none": case(on(*LIST, names("None", "b")), group("None", "SSE_S3"), group("b")),
     "list_denied": case(on(*LIST, error="AccessDenied")),
-    # Kept from the bash: botocore has no paginator for this list, so only its first page is read.
-    "only_the_first_page_is_read": case(on(*LIST, names("a"), names("b")), group("a", "SSE_S3")),
+    # boto3 has no paginator for this list.
+    "several_pages": case(on(*LIST, names("a"), names("b"), names("c")), group("a", "SSE_S3"), group("b", "SSE_KMS"), group("c")),
+    "second_page_fails": case(on(*LIST, names("a"), error="ThrottlingException", on_page=1)),
     "one_group_denied": case(on(*LIST, names("a", "b", "c")), group("a", "SSE_S3"),
                              on(*GET, error="AccessDenied", when={"WorkGroup": "b"}), group("c", "SSE_KMS")),
     "no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken"), on(*LIST, error="ExpiredToken")),
