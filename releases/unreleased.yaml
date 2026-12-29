@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: Every container image in ECR, as Inventory records
+    detail: One record per image digest, with the same ID as the Inspector ECR report
+    try: paramify describe aws_ecr_image_inventory
+    fetchers: [aws_ecr_image_inventory]
+  - tag: fetcher
     title: Security Hub findings, one evidence set per standard
     detail: FSBP, NIST 800-53 and CIS apart, with passed counts and the note on each suppression
     try: paramify describe aws_securityhub_standards_findings

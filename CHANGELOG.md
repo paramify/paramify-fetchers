@@ -30,6 +30,18 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_ecr_image_inventory` 0.1.0 (beta): every container image in private ECR, as Inventory records.** AWS Config does
+  not record images, so `aws_config_inventory` cannot list them. This fetcher writes one record for each image digest in
+  each repository (`EVD-AWS-ECR-IMAGE-INVENTORY`), untagged and archived images included. A multi-architecture image has
+  one record for each platform, with the tags of its index. Image indexes, attestations, signatures, SBOMs and other
+  artifacts get no record and are listed under `left_out`. The unique ID is `<account>/<region>/<repository>@<digest>`,
+  the same value as the `Asset ID` column of `aws_inspector_ecr_report` (ID scheme `aws-ecr-image`). A repository that
+  cannot be read fails the run, and no records are written. **ECR counts the read of an image index as a pull of that
+  index:** see the README if a lifecycle policy expires images by their last pull. Maps to KSI-PIY-GIV.
+- **`aws_inspector_ecr_report` 0.3.1 names its asset ID column.** Its new `pipeline:` block has the ID scheme
+  `aws-ecr-image` and the column `Asset ID`, so `paramify preset` shows it as linked to `aws_ecr_image_inventory`. The
+  CSV does not change. `paramify validate` now refuses `delivery: direct` or `no_request: direct` on its manifest entry,
+  as for every pipeline fetcher. Remove the setting: it has no effect on a scan report.
 - **`deploy/run-and-upload.sh --with-issues` sends scan reports too.** After the evidence and inventory, it runs
   `paramify issues upload` on the run it just collected, so one scheduled command sends everything. A run with only scan
   reports is not a failure. Every upload is tried, and the script exits non-zero when any step fails. It is off by
