@@ -8,8 +8,11 @@ This is the full list for Paramify, made from the fetchers themselves. To set up
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`paramify_accepted_vulnerabilities`](accepted_vulnerabilities) | Generates the FedRAMP 20x Accepted Vulnerability Info (VER-RPT-AVI) report from Paramify issues: vulnerabilities with an accepted deviation (OPERATIONAL_REQUIREMENT / VENDOR_DEPENDENCY / RISK_ADJUSTMENT) or that are open 192+ days past a real completed evaluation (VER-TFR-MAV). | `EVD-PARAMIFY-VER-RPT-AVI` | SVC-EIS |
+| [`paramify_accepted_vulnerabilities`](accepted_vulnerabilities) | Generates the FedRAMP 20x Accepted Vulnerability Info (VER-RPT-AVI) report from Paramify issues: vulnerabilities with an accepted deviation (OPERATIONAL_REQUIREMENT / VENDOR_DEPENDENCY / RISK_ADJUSTMENT / ACCEPTED_VULNERABILITY) or that are open 192+ days past a real completed evaluation (VER-TFR-MAV). | `EVD-PARAMIFY-VER-RPT-AVI` | SVC-EIS |
+| [`paramify_authentication_activity`](authentication_activity) | Lists who signed in to the Paramify workspace and who changed its authentication settings over a recent window, from the workspace's audit log. | `EVD-PARAMIFY-AUTHENTICATION-ACTIVITY` | MLA-LET |
 | [`paramify_historical_ver_activity`](historical_ver_activity) | Generates the FedRAMP 20x Historical VER Activity (VER-TFR-MRH) snapshot from Paramify issues: a point-in-time document containing both active (non-accepted) and accepted vulnerabilities, partitioned by the shared accepted definition so the two arrays are consistent by construction. | `EVD-PARAMIFY-VER-TFR-MRH` | SVC-EIS |
+| [`paramify_issues_past_sla`](issues_past_sla) | Open Paramify issues measured against the remediation timeline for their severity, computed from each issue's detection date rather than from the due date stored on the issue. | `EVD-PARAMIFY-ISSUES-PAST-SLA` | SVC-EIS |
+| [`paramify_trust_center_deliverables`](trust_center_deliverables) | Shows whether the deliverables a Paramify program is expected to share are published to its Trust Center, with each file's size and hash. | `EVD-PARAMIFY-TRUST-CENTER-DELIVERABLES` | None |
 | [`paramify_validator_results`](validator_results) | Shows the latest result of every Paramify validator carrying a chosen custom tag, on each evidence set it is paired with, and whether any is failing. | `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS` | PIY-RIS |
 | [`paramify_vulnerability_detail_report`](vulnerability_detail_report) | Generates the FedRAMP 20x Vulnerability Detail Report (VER-RPT-VDT) from Paramify issues: all non-accepted vulnerabilities (the exact partition complement of VER-RPT-AVI), with derived overdue status and final disposition. | `EVD-PARAMIFY-VER-RPT-VDT` | SVC-EIS |
 
@@ -19,6 +22,9 @@ The permissions that each fetcher needs. The most common ones are first.
 
 | Access | Fetchers |
 |---|---|
+| A Paramify API key with read access to the audit log. | `paramify_authentication_activity` |
+| Paramify REST API bearer token with read scope on the program's issues and deviations. Read-only; the fetcher makes no write call. | `paramify_issues_past_sla` |
+| A Paramify API key with read access to projects and the Trust Center. | `paramify_trust_center_deliverables` |
 | A Paramify API key with read access to evidence sets and their artifacts, validators and custom tags. | `paramify_validator_results` |
 
 ## Credentials
@@ -28,6 +34,9 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 | Variable | Used by | Description |
 |---|---|---|
 | `PARAMIFY_API_TOKEN` | `paramify_accepted_vulnerabilities`, `paramify_historical_ver_activity`, `paramify_vulnerability_detail_report` | Paramify API key (Settings → API Keys) with read access to what the fetcher reads: issues and deviations for the VER reports, elements for workspace_vendor_certification_status. |
+| `PARAMIFY_API_TOKEN` | `paramify_authentication_activity` | Paramify API key (Settings → API Keys) with read access to the audit log. |
+| `PARAMIFY_API_TOKEN` | `paramify_issues_past_sla` | Paramify API key (Settings -> API Keys) with read access to the program's issues and deviations. |
+| `PARAMIFY_API_TOKEN` | `paramify_trust_center_deliverables` | Paramify API key (Settings → API Keys) with read access to projects and the Trust Center. |
 | `PARAMIFY_API_TOKEN` | `paramify_validator_results` | Paramify API key (Settings → API Keys) with read access to evidence sets and their artifacts, validators and custom tags. |
 
 ## Settings
@@ -36,16 +45,25 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Setting | Set on | Used by | Default | Description |
 |---|---|---|---|---|
-| `cert_package_uri` | Platform | All | Required | Public Certification Package Overview URI, written into every VER report as certificationPackageOverviewUri. One workspace publishes one such URI, so it lives here rather than per fetcher or per program — set it once and all three reports, across every program, carry it. |
+| `cert_package_uri` | Platform | All | Required | Public Certification Package Overview URI, written into every VER report as certificationPackageOverviewUri. One workspace publishes one such URI, so it lives here rather than per fetcher or per program — set it once and all three reports, across every program, carry it. Use a link that opens without signing in, such as the public download link from your Trust Center. The fetchers warn when it is a cloud storage address (S3, for example), because those often refuse readers. |
 | `api_base_url` | Platform | All | `https://app.paramify.com/api/v0` | Paramify REST API base URL. Point at a non-production instance for testing. |
-| `http_timeout` | Platform | All | `300` | Per-request timeout in seconds. The unfiltered /issues call is large (~1.9 MB / ~75-120 s on a ~2k-issue project), hence the high default. |
+| `http_timeout` | Platform | All | `300` | Per-request timeout in seconds. A full /issues page is large (~1.9 MB / ~75-120 s on a ~2k-issue project), hence the high default. |
 | `report_from` | Fetcher | `paramify_accepted_vulnerabilities`, `paramify_vulnerability_detail_report` | Required | ISO start of the report period, date ("2026-01-01") or timestamp. |
 | `report_to` | Fetcher | `paramify_accepted_vulnerabilities`, `paramify_vulnerability_detail_report` | None | ISO end of the report period. Defaults to run time when omitted. |
+| `lookback_days` | Fetcher | `paramify_authentication_activity` | `30` | Days of audit log to read, back from the run date. |
+| `cert_package_uri` | Fetcher | `paramify_authentication_activity`, `paramify_trust_center_deliverables`, `paramify_validator_results` | None | Not read by this fetcher; only the VER report fetchers need it. |
 | `report_from` | Fetcher | `paramify_historical_ver_activity` | Required | ISO start of the issue-coverage window, date ("2026-01-01") or timestamp. The snapshot itself is point-in-time; this bounds which non-open issues it carries. |
 | `report_to` | Fetcher | `paramify_historical_ver_activity` | None | ISO end of the coverage window. Defaults to run time when omitted. |
+| `sla_days_critical` | Fetcher | `paramify_issues_past_sla` | `2` | Days from detection to remediation allowed for the critical bucket. |
+| `sla_days_high` | Fetcher | `paramify_issues_past_sla` | `30` | Days from detection to remediation allowed for the high bucket. |
+| `sla_days_moderate` | Fetcher | `paramify_issues_past_sla` | `90` | Days from detection to remediation allowed for the moderate bucket. |
+| `sla_days_low` | Fetcher | `paramify_issues_past_sla` | `180` | Days from detection to remediation allowed for the low bucket. |
+| `level_map` | Fetcher | `paramify_issues_past_sla` | `CRITICAL=critical,HIGH=high,MODERATE=moderate,LOW=low` | Comma-separated LEVEL=bucket pairs mapping the risk levels the API returns onto the four SLA buckets. A level the map does not name (CHILL, say) is reported with a null SLA due date and counted under unmapped_levels, never dropped and never recorded as meeting the timeline. |
+| `due_date_sla_sources` | Fetcher | `paramify_issues_past_sla` | None | Comma-separated values of an issue's dueDateSource that mean the stored due date was set by the policy engine rather than by hand. A stored due date later than the computed SLA due date counts as a mismatch unless its source is named here, so leaving this empty flags every hand-set extension. |
+| `as_of` | Fetcher | `paramify_issues_past_sla` | None | ISO instant the SLA due dates are compared against. Defaults to run time; set it to re-run an audit's "as of" date. |
+| `expected_deliverables` | Fetcher | `paramify_trust_center_deliverables` | Required | Comma-separated deliverables each program must have published, from oscal, cpo, ocr, avi, ver, vdr, ksi-automation-coverage-report, sdr and mini-sdr. |
 | `validator_tag` | Fetcher | `paramify_validator_results` | None | The custom tag whose validators are checked, such as Security, matched case-insensitively. Unset, the run records that it isn't configured and fails rather than passing. |
 | `stale_after_days` | Fetcher | `paramify_validator_results` | `30` | Days after which an artifact of an evidence set with no collection frequency counts as stale. A set with a frequency uses that interval plus one day. |
-| `cert_package_uri` | Fetcher | `paramify_validator_results` | None | Not read by this fetcher; only the VER report fetchers need it. |
 
 ## Target fields
 
@@ -53,5 +71,6 @@ A target is one thing that a fetcher reads, for example one account or one serve
 
 | Field | Used by | Default | Description |
 |---|---|---|---|
-| `project_id` | `paramify_accepted_vulnerabilities`, `paramify_historical_ver_activity`, `paramify_vulnerability_detail_report` | Required | Paramify program (project) UUID. One target per program; from GET /projects. |
-| `program_name` | `paramify_accepted_vulnerabilities`, `paramify_historical_ver_activity`, `paramify_vulnerability_detail_report` | None | Human-readable program name from the Paramify workspace. Used for the evidence filename and the uploaded artifact title; falls back to the project UUID when absent. `paramify programs target` fills this in. |
+| `project_id` | 5 fetchers | Required | Paramify program (project) UUID. One target per program; from GET /projects. |
+| `program_name` | `paramify_accepted_vulnerabilities`, `paramify_historical_ver_activity`, `paramify_trust_center_deliverables`, `paramify_vulnerability_detail_report` | None | Human-readable program name from the Paramify workspace. Used for the evidence filename and the uploaded artifact title; falls back to the project UUID when absent. `paramify programs target` fills this in. |
+| `program_name` | `paramify_issues_past_sla` | None | Human-readable program name from the Paramify workspace. Used for the evidence filename; falls back to the project UUID when absent. `paramify programs target` fills this in. |
