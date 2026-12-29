@@ -123,6 +123,22 @@ def api_name(service: str, operation: str) -> str:
     return f"{service}:{next((n for n in names if xform_name(n) == operation), operation)}"
 
 
+def every_page(method: Callable[..., Dict[str, Any]], params: Dict[str, Any]) -> Dict[str, Any]:
+    """The answer of a call that boto3 has no paginator for, with its lists whole."""
+    whole = dict(method(**params))
+    page, seen = whole, set()
+    while key := next((k for k in ("NextToken", "nextToken", "NextMarker") if page.get(k)), None):
+        token = page.pop(key)
+        if token in seen:
+            raise ValueError("the same page token came back twice")
+        seen.add(token)
+        page = dict(method(**params, **{key: token}))
+        for name, rows in page.items():
+            if isinstance(rows, list):
+                whole[name] = [*(whole.get(name) or []), *rows]
+    return whole
+
+
 class Run:
     """One fetcher run: its clients, its results and every call that failed."""
 
@@ -216,6 +232,8 @@ class Run:
             self.operation = named or f"{service}:{client.meta.method_to_api_mapping[operation]}"
             if paginate and client.can_paginate(operation):
                 response = client.get_paginator(operation).paginate(**params).build_full_result()
+            elif paginate:
+                response = every_page(getattr(client, operation), params)
             else:
                 response = dict(getattr(client, operation)(**params))
         except Exception as exc:  # noqa: BLE001 -- recorded: one failed call never loses the rest

@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "every page of the list is read, not only the first"
+
 LIST, GET = ("wafv2", "list_web_acls"), ("wafv2", "get_web_acl")
 ARN = "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl"
 VISIBILITY = {"SampledRequestsEnabled": False, "CloudWatchMetricsEnabled": True, "MetricName": "m"}
@@ -33,8 +35,10 @@ CASES = {
     "no_list_in_answer": case(on(*LIST, {})),
     "populated": case(BOTH, got("web-b", "id-b", Rules=[rule("match", MATCH, Action={"Block": {}}), rule("rate", RATE)]),
                       got("web-a", "id-a", Rules=[])),
-    # wafv2 has no paginator, so the CLI reads the first page only.
-    "more_pages_are_not_read": case(on(*LIST, {"WebACLs": [summary("web-a", "id-a")], "NextMarker": "more"}), got("web-a", "id-a")),
+    # boto3 has no paginator for this list.
+    "several_pages": case(on(*LIST, {"WebACLs": [summary("web-a", "id-a")]}, {"WebACLs": [summary("web-b", "id-b")]}, {"WebACLs": []}),
+                          got("web-a", "id-a"), got("web-b", "id-b")),
+    "second_page_fails": case(on(*LIST, {"WebACLs": [summary("web-a", "id-a")]}, error="ThrottlingException", on_page=1)),
     "id_is_an_arn": case(on(*LIST, {"WebACLs": [summary("web-a", f"{ARN}/web-a/id-a"), summary("web-x", f"{ARN}/web-x/")]}),
                          got("web-a", "id-a")),
     "no_name_or_id": case(on(*LIST, {"WebACLs": [{"Name": "", "Id": "id-1"}, {"Name": "web-1", "Id": ""}, summary("web-a", "id-a")]}),
