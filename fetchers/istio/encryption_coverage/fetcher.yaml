@@ -1,7 +1,8 @@
 name: istio_encryption_coverage
 version: 0.1.0
 description: >-
-  Checks Istio encryption and workload enrollment, recording raw findings and exact customer-supplied exceptions.
+  Shows which namespaces, workloads and gateways in an Istio mesh are configured for
+  strict mTLS, mesh enrollment and TLS 1.3, and which gaps match an exception you supply.
 category: istio
 source: community
 status: beta

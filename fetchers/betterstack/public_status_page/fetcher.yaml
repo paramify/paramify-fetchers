@@ -1,10 +1,8 @@
 name: betterstack_public_status_page
 version: 0.1.0
 description: >-
-  Collects a Better Stack public status page's own `/index.json` — the page,
-  its components with the availability and status Better Stack reports for
-  each, and the published status reports. Credential-free: it reads only what
-  the page publishes publicly.
+  Shows what a Better Stack public status page publishes: the availability and status of
+  each component, and the status reports. No sign-in is needed.
 
 category: betterstack
 
