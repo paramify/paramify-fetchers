@@ -66,3 +66,10 @@ def test_update_records_better_numbers_and_never_worse_ones(tmp_path):
 
 def test_the_committed_baseline_covers_the_framework():
     assert quality.problems(quality.measure(REPO), json.loads(quality.BASELINE.read_text())) == []
+
+
+def test_the_next_file_to_audit_is_unread_then_oldest_then_largest():
+    files = {f"framework/tui/{n}.py": size for n, size in [("a", 200), ("b", 300), ("c", 900), ("d", 400), ("e", 50)]}
+    log = "| 2026-12-28 | `framework/tui/c.py` | x | y |\n| 2026-12-01 | `framework/tui/d.py` | x | y |\n"
+    order = quality.audit_order({**files, "framework/api.py": 4000}, log)
+    assert [Path(p).stem for p in order] == ["b", "a", "d", "c"]

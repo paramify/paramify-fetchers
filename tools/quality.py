@@ -4,6 +4,7 @@
     python tools/quality.py check              # CI: fail on anything new or worse
     python tools/quality.py update             # record improvements; never records a worse number
     python tools/quality.py compare origin/main # before and after, for a pull request
+    python tools/quality.py audit              # which TUI file to read in full next
 
 New code stays inside LIMITS. Code that was over a limit when this check started is
 listed in quality_baseline.json with the number it had, and may not pass that number.
@@ -32,6 +33,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 BASELINE = Path(__file__).with_name("quality_baseline.json")
 SCOPE = "framework"
+AUDITS = REPO / "framework" / "tui" / "AUDITS.md"
 LIMITS = {"complexity": 10, "class": 400, "file": 600, "broad": 0}
 WHAT = {
     "complexity": "function complexity",
@@ -156,12 +158,21 @@ def compare(ref: str) -> str:
     return "\n".join([f"| {SCOPE}/ | {ref} | now | change |", "|---|---:|---:|---:|", *rows])
 
 
+def audit_order(files: dict[str, int], log: str) -> list[str]:
+    """TUI files of 100 lines or more, the next one to read first: never read, then read
+    longest ago, and the larger first. `log` is AUDITS.md, with rows `| date | file | ...`."""
+    read = {path: date for date, path in re.findall(r"^\| (\d{4}-\d\d-\d\d) \| `([^`]+)`", log, re.M)}
+    todo = {p: n for p, n in files.items() if p.startswith(f"{SCOPE}/tui/") and n >= 100}
+    return sorted(todo, key=lambda p: (read.get(p, ""), -todo[p]))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check")
     sub.add_parser("update")
     sub.add_parser("compare").add_argument("ref")
+    sub.add_parser("audit")
     args = parser.parse_args(argv)
 
     if args.command == "compare":
@@ -169,6 +180,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     metrics = measure(REPO)
+    if args.command == "audit":
+        order = audit_order(metrics["file"], AUDITS.read_text())
+        print(f"Read next: {order[0]} ({metrics['file'][order[0]]} lines)\nThen: " + ", ".join(order[1:4]))
+        return 0
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else recorded(metrics)
     if args.command == "update":
         baseline = tightened(metrics, baseline)
