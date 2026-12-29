@@ -46,7 +46,8 @@ then asks how the cycle closes. **Closing a cycle auto-closes every open issue t
 cycle never saw**, so choose with care:
 
 - `after_run`: one report per cycle, such as a monthly scan. The upload closes
-  the cycle when every target in the run succeeded.
+  the cycle when every scan of that assessment left a report
+  ([the cases](../uploaders/paramify_issues/README.md#the-close-and-why-it-is-not-automatic)).
 - `never`: several files fill one cycle. You close it ([step 5](#5-watch-jobs-and-close-cycles)).
 
 <details><summary>Copy the command</summary>
@@ -163,7 +164,7 @@ The scan file is on it, and its findings are now issues, also under
 | HTTP 404 | The assessment is in another workspace, or was deleted. Do step 2 again. |
 | `[WARN] N newer cycle(s) exist` | An older cycle is still open, and uploads land on the oldest. Close the old cycles. |
 | Job `FAILED`, or `blocked by failed job` | Fix the cause (often the preset's column mapping), then `paramify issues jobs --retry <job>` or `--cancel <job>`. |
-| `close skipped: …` | The run was incomplete. Send the missing report, then close by hand. |
+| `close skipped: …` | The run was incomplete, and the line names the scan that failed, did not run or wrote no report. Send the missing report, then close by hand. |
 
 **More detail:** [uploader reference](../uploaders/paramify_issues/README.md) ·
 [writing a scan fetcher](issue_report_fetchers_guide.md)

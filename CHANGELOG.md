@@ -30,6 +30,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`web_page_text` 0.2.0 records how the page was served over TLS, and its links.** `verify_ssl` is the setting the
+  run used. `tls` describes the connection that served the final URL: protocol, cipher and the certificate's subject,
+  issuer, DNS names, serial number, validity dates, `days_until_expiry` and SHA-256 fingerprint (null for plain HTTP).
+  A validator can now check for valid HTTPS from the evidence itself, not from the run's configuration. `links` lists
+  every `<a href>` on an HTML page with its visible text, the href as written and the absolute URL, so a validator can
+  check where a link points, such as a `mailto:` contact. A failed run's file now keeps `verify_ssl` and any TLS
+  details already read.
 - **`aws_ecr_image_inventory` 0.1.0 (beta): every container image in private ECR, as Inventory records.** AWS Config does
   not record images, so `aws_config_inventory` cannot list them. This fetcher writes one record for each image digest in
   each repository (`EVD-AWS-ECR-IMAGE-INVENTORY`), untagged and archived images included. A multi-architecture image has
@@ -429,6 +436,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **`aws_ecr_image_inventory` 0.1.1: a repository deleted during the run is no longer in the failure reason.** When another
   repository failed, the reason could quote the deleted one's error first. The records do not change.
+- **`paramify issues upload` no longer closes a cycle when a scan is missing from the run.** Closing marks every open
+  issue the cycle never saw as resolved. With `close_cycle: after_run`, the cycle still closed when a scan of the same
+  assessment was not discovered, passed without writing a file, was left out by `--only`, or never started because the
+  run was stopped partway. It also closed when another entry's `assessment_id` reference could not be read, and when a
+  scan could not be written to `_issue_reports.json`. The reports are now processed, the cycle stays open, and
+  `close skipped` says why. When nothing shows which assessment the scan belongs to, as after a stopped run or an
+  unreadable reference, no cycle of the run closes. Otherwise the other assessments still do. A scan that writes a report
+  with no findings still closes. **A run collected before this version doesn't close by itself:** check that every scan
+  is there, then use `paramify issues close`. `_issue_reports.json` (schema 1.2) lists the scans that did not run in
+  `skipped`. A run with `--only` now also refuses a config reference to a secret of an entry it leaves out, as a full run
+  does.
 - **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
   replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
   and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
