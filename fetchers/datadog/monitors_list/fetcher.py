@@ -57,6 +57,7 @@ logger = logging.getLogger("datadog_monitors_list")
 
 
 MONITOR_PAGE = 100
+MONITOR_TIMEOUT = 120  # seconds: Datadog documents page_size only with `page`, so one answer can hold every monitor
 
 
 def monitors_after(payload: Any, last_id: int) -> List[Dict[str, Any]]:
@@ -76,7 +77,7 @@ def fetch_all_monitors(base_url: str, headers: Dict[str, str]) -> PagedRecords:
     Raises PagingError if the first page fails; a later failure comes back on the returned list's `.error`."""
     def fetch(last_id: int) -> Tuple[List[Dict[str, Any]], Optional[int]]:
         page = monitors_after(request_json("GET", f"{base_url}/api/v1/monitor", headers, params={
-            "with_downtimes": "true", "id_offset": last_id, "page_size": MONITOR_PAGE}), last_id)
+            "with_downtimes": "true", "id_offset": last_id, "page_size": MONITOR_PAGE}, timeout=MONITOR_TIMEOUT), last_id)
         return page, (page[-1]["id"] if page else None)  # only an empty page is the end
 
     return walk("Datadog list monitors", fetch, 0, lambda last_id: f"id_offset={last_id}")

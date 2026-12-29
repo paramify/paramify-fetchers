@@ -103,14 +103,15 @@ def extract_processors(items: Optional[List[Dict[str, Any]]], switches: List[Any
 
 
 def extract_pipeline_fields(pipeline: Dict[str, Any]) -> Dict[str, Any]:
+    processors = pipeline.get("processors")
     # The API sends is_enabled / is_read_only; the evidence keeps its camelCase keys for existing validators.
     return {
         "id": pipeline.get("id"),
         "name": pipeline.get("name"),
         "isEnabled": _first_present(pipeline, "is_enabled", "isEnabled"),
         "isReadOnly": _first_present(pipeline, "is_read_only", "isReadOnly"),
-        "filter_query": pipeline.get("filter", {}).get("query"),
-        "processor_count": len(pipeline["processors"]) if "processors" in pipeline else None,
+        "filter_query": (pipeline.get("filter") or {}).get("query"),
+        "processor_count": len(processors) if isinstance(processors, list) else None,
     }
 
 

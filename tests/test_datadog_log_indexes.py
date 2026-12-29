@@ -118,6 +118,13 @@ def test_only_the_named_audit_indexes_need_a_known_retention(run_datadog):
         assert [evidence["summary"][f] for f in RETENTION] == [None, None, None, *figures]
 
 
+def test_a_null_in_one_index_keeps_every_index(run_datadog):
+    odd = {**kept("null", 30), "filter": None, "num_flex_logs_retention_days": None, "exclusion_filters": None}
+    code, evidence, status, _ = run_datadog("log_indexes", {INDEXES: {"indexes": [kept("a", 90), odd]}})
+    assert (code, status, evidence["data"][1]["filter_query"]) == (0, None, None)
+    assert [evidence["summary"][f] for f in RETENTION] == [30, 90, 1, 30, 1]
+
+
 def test_a_retention_of_0_days_is_shown_as_sent(run_datadog):
     _, evidence, _, _ = run_datadog("log_indexes", {INDEXES: {"indexes": [kept("flex", 0, 360), kept("bare", None, 0)]}})
     assert [(i["numRetentionDays"], i["numFlexLogsRetentionDays"]) for i in evidence["data"]] == [(0, 360), (None, 0)]

@@ -126,7 +126,7 @@ def extract_index_fields(index: Dict[str, Any]) -> Dict[str, Any]:
         "name": index.get("name"),
         "numRetentionDays": retention,
         "numFlexLogsRetentionDays": flex_retention,
-        "filter_query": index.get("filter", {}).get("query"),
+        "filter_query": (index.get("filter") or {}).get("query"),
         "dailyLimit": daily_limit,
         "isRateLimited": is_rate_limited,
         "tags": index.get("tags") or [],

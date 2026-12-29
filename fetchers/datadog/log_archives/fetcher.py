@@ -119,7 +119,7 @@ PROTECTION_FIELDS = ("encryption_type", "encryption_key", "access_type", "storag
 
 
 def protection_fields(archive: Dict[str, Any]) -> Dict[str, Any]:
-    attrs = archive.get("attributes", archive)
+    attrs = archive.get("attributes") or archive
     destination = attrs.get("destination") or {}
     encryption = destination.get("encryption") or {}
     limit = attrs.get("rehydration_max_scan_size_in_gb")
@@ -165,9 +165,9 @@ def summarize_destinations(destinations: Optional[List[Dict[str, Any]]]) -> Dict
 
 
 def extract_archive_fields(archive: Dict[str, Any]) -> Dict[str, Any]:
-    attrs = archive.get("attributes", archive)
+    attrs = archive.get("attributes") or archive
     destination = attrs.get("destination") or {}
-    dest_type = destination.get("type", "unknown")
+    dest_type = destination.get("type") or "unknown"
 
     # Extract storage location without leaking full paths. S3 and GCS archives
     # name a bucket; Azure archives name a container (required) in a storage

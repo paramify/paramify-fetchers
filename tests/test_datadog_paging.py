@@ -465,6 +465,24 @@ def test_infra_host_count_timeout_is_failure_not_no_hosts(env: Path, monkeypatch
     assert status is not None and status["code"] == "target_unreachable"
 
 
+def test_the_monitor_list_has_time_to_come_in_one_answer(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    waits: List[Any] = []
+    fake = fake_for("monitors_list")
+
+    def slow(method: str, url: str, **kwargs: Any) -> FakeResponse:
+        if url.endswith("/api/v1/monitor"):
+            waits.append(kwargs["timeout"])
+        return fake(method, url, **kwargs)
+
+    run("monitors_list", slow, monkeypatch, env)
+    assert waits == [120] * 4
+
+    slow_first = fake_for("monitors_list", fail_at=0, fail_exc=requests.exceptions.ReadTimeout("read timed out"))
+    code, evidence, status = run("monitors_list", slow_first, monkeypatch, env)
+    assert (code, evidence["status"]) == (1, "error")
+    assert status is not None and status["code"] == "target_unreachable"
+
+
 def test_infra_host_count_bad_json_is_failure(env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def fake(method: str, url: str, **kwargs: Any) -> FakeResponse:
         return FakeResponse(200, ValueError("Expecting value"))

@@ -273,7 +273,7 @@ def test_a_null_group_link_keeps_the_groups_but_no_figures(run_datadog):
     ({"namespaces": [], "excluded_namespaces": []}, [], []),
     ({"namespaces": ["usr"]}, ["usr"], None),
 ], ids=["left-out", "null", "empty", "one-left-out"])
-def test_where_a_rule_looks_is_unknown_when_datadog_leaves_it_out(sent, scans_only, excluded, run_datadog):
+def test_where_a_rule_looks_is_null_when_datadog_leaves_it_out(sent, scans_only, excluded, run_datadog):
     where = rule("r1", "g1", True, REDACT)
     del where["attributes"]["namespaces"], where["attributes"]["excluded_namespaces"]
     where["attributes"].update(sent)

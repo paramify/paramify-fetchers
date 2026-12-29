@@ -131,6 +131,16 @@ def test_an_odd_protection_setting_keeps_every_archive(bucket, run_datadog):
     assert "PRIVATE-TEXT" not in json.dumps(evidence)
 
 
+@pytest.mark.parametrize("odd", [{"id": "null", "attributes": None}, archive("null", {"type": None}, state=None)],
+                         ids=["attributes", "type-and-state"])
+def test_a_null_in_one_archive_keeps_every_archive(odd, run_datadog):
+    code, evidence, status, _ = run_datadog("log_archives", {ARCHIVES: {"data": [*BODY["data"], odd]}, DESTINATIONS: FORWARDS})
+    summary = evidence["summary"]
+    assert (code, status) == (0, None)
+    assert (summary["total_archives"], summary["enabled_archives"], summary["archives_by_state"]["UNKNOWN"]) == (7, 6, 1)
+    assert summary["archives_by_destination_type"] == {"s3": 3, "azure": 1, "gcs": 1, "unknown": 2}
+
+
 def test_a_rehydration_setting_datadog_left_out_is_unknown_not_limited(run_datadog):
     body = {"data": [archive("bare", s3({}))]}
     code, evidence, _, _ = run_datadog("log_archives", {ARCHIVES: body, DESTINATIONS: FORWARDS})
