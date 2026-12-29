@@ -327,6 +327,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **The [KSI mapping page](docs/ksi_mapping.md) is easier to read.** It starts with one table of all the KSIs, groups the
+  fetchers by platform, and collapses the long lists. The links to the FedRAMP Marketplace and NIST CMVP fetchers work.
+
 - **`okta_least_privilege` 0.3.3 records each admin row's status and leaves out deprovisioned accounts.** A deactivated account found from an old log event is no longer listed or counted as an admin. Admins who are locked out, suspended or resetting a password stay listed with their status.
 - **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
