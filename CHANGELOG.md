@@ -334,6 +334,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **80 fetchers have a clearer `description`.** Each one now says which settings or records the fetcher collects, in one or
+  two sentences, without KSI codes or notes on how the fetcher runs. What the fetchers collect is unchanged, and so are
+  their versions. An evidence set that you already have in Paramify keeps its text.
 - **`okta_least_privilege` 0.3.3 records each admin row's status and leaves out deprovisioned accounts.** A deactivated account found from an old log event is no longer listed or counted as an admin. Admins who are locked out, suspended or resetting a password stay listed with their status.
 - **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
