@@ -30,7 +30,10 @@ config_schema:
       Public Certification Package Overview URI, written into every VER report as
       certificationPackageOverviewUri. One workspace publishes one such URI, so it
       lives here rather than per fetcher or per program — set it once and all
-      three reports, across every program, carry it.
+      three reports, across every program, carry it. Use a link that opens
+      without signing in, such as the public download link from your Trust
+      Center. The fetchers warn when it is a cloud storage address (S3, for
+      example), because those often refuse readers.
   api_base_url:
     type: string
     default: https://app.paramify.com/api/v0
@@ -41,7 +44,7 @@ config_schema:
     default: 300
     env: PARAMIFY_HTTP_TIMEOUT
     description: >-
-      Per-request timeout in seconds. The unfiltered /issues call is large
+      Per-request timeout in seconds. A full /issues page is large
       (~1.9 MB / ~75-120 s on a ~2k-issue project), hence the high default.
 
 auth:

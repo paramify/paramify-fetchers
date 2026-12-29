@@ -8,13 +8,14 @@ The three reports use one definition of "accepted" and one way to read the issue
 
 | Rule | How the fetchers use it |
 |---|---|
-| Accepted by a decision | A deviation of the type `OPERATIONAL_REQUIREMENT`, `VENDOR_DEPENDENCY` or `RISK_ADJUSTMENT` with the status `ACCEPTED` |
+| Accepted by a decision | A deviation of the type `OPERATIONAL_REQUIREMENT`, `VENDOR_DEPENDENCY`, `RISK_ADJUSTMENT` or `ACCEPTED_VULNERABILITY` with the status `ACCEPTED` |
 | Accepted by age (VER-TFR-MAV) | Open for 192 days or more after the evaluation date. This does not apply to a false positive or to a fully mitigated issue. |
+| Closed | Never accepted, even if the issue still has an accepted deviation. It is `Remediated`, or `False Positive` if it has that accepted deviation. |
 | No evaluation date | A date before the year 2000 counts as no date. Paramify records some issues with 1970. |
 | Fully mitigated | An open issue with the PAIN rating `N0` |
 | Overdue | An open issue after its due date. A false positive is never overdue. A fully mitigated issue is overdue only if it is in CISA's Known Exploited Vulnerabilities catalog, or if the fetcher could not check that. |
 
-The fetchers read all issues of the program with one request. If an issue is fully mitigated, they make a second request for the Known Exploited Vulnerabilities. Milestones and deviations are in the first answer.
+The fetchers make one request for the open and accepted issues, and one for the issues that closed in the report period. They read all pages of each answer. If an issue is fully mitigated, they make one more request for the Known Exploited Vulnerabilities. Milestones and deviations are in the first two answers.
 
 `_summary` is not a part of the FedRAMP format. It has counts of the lists in the same file. `_summary.collection` tells if the read was successful.
 
