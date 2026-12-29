@@ -27,7 +27,7 @@ This project is not affiliated with or officially supported by SSL Labs.
 ```bash
 paramify manifest add web_tls_scan
 paramify manifest set-secret web_tls_scan email WEB_TLS_SCAN_EMAIL
-paramify manifest set-config web_tls_scan hosts "app.example.com,proxy.example.com"
+paramify manifest set-config web_tls_scan "hosts=app.example.com,proxy.example.com"
 ```
 
 ## Notes

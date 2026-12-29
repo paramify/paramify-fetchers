@@ -53,8 +53,8 @@ secrets:
 - name: app_key
   env: DATADOG_APP_KEY
   description: >-
-    Datadog application key of a service account with the Datadog Read Only role,
-    plus a role with audit_logs_read and, unless read_org_management is false,
+    Datadog application key of a service account with a role that has
+    user_access_read, audit_logs_read and, unless read_org_management is false,
     org_management (Organization Settings → Service Accounts → the account → New
     Key).
 - name: base_url

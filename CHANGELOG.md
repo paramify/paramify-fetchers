@@ -23,6 +23,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Links to each platform's page.** `paramify describe` gives the web address of the page that says which access a
+  platform needs and how to test it. `paramify doctor` gives it for each platform with a missing secret, a manifest
+  error or a failed `--probe`. `paramify env` puts it above the platform's variables. With `--json`, it is
+  `setup_page` in `describe` and `env`, and `setup_help` in `doctor`.
+- **`paramify env` shows the whole note for each variable.** It cut notes at 100 characters, often before the part that
+  says where to create the credential.
+- **Corrected help text for seven platforms.** Rippling, Sophos and CrowdStrike notes name the current menu or scope.
+  Tenable notes and its `403` message name the role that exporting a scan needs, not only Can View. Alertmanager's says
+  that the fetcher cannot use basic authentication. Azure DevOps audit streams now has a short first sentence.
+  Checkov's `soft_fail` says that findings never fail the run.
 - **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
   DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
   target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`
@@ -61,15 +71,14 @@ schemas and the `paramify` CLI — not the internal code.
   which can also change settings: a refused read fails the run, and `read_org_management: false` skips them. That run
   passes, says what it left out and why, and keeps every other figure. Maps to KSI-CNA-IBP, KSI-MLA-LET, KSI-SVC-ACM
   and KSI-SVC-SIN.
-- **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for
-  each API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active,
-  disabled or gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back
-  without its owner or its last use counts as unknown. It calls the list routes
-  only, never the one that returns a key's value, and copies named fields, so no value or last four characters reach
-  the evidence. Age and unused limits come from `max_key_age_days` (90) and `key_unused_days` (30). A last use older
-  than Datadog shows is counted as unknown, not unused. `approved_keys` lists the names or ids your policy allows, and
-  the evidence then names every key that is not on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP,
-  KSI-IAM-SNU and KSI-SVC-ASM.
+- **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for each
+  API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active, disabled or
+  gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back without its owner
+  or its last use counts as unknown. It calls the list routes only, never the one that returns a key's value, and copies
+  named fields, so no value or last four characters reach the evidence. Age and unused limits come from
+  `max_key_age_days` (90) and `key_unused_days` (30). A last use older than Datadog shows is counted as unknown, not
+  unused. `approved_keys` lists the names or ids your policy allows, and the evidence then names every key that is not
+  on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP, KSI-IAM-SNU and KSI-SVC-ASM.
 - **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
   role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
   is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
@@ -81,15 +90,15 @@ schemas and the `paramify` CLI — not the internal code.
   request or old and new values. No event never reads as "off": `audit_trail_recording` is true or null. Datadog
   documents a 7-day retention with Audit Trail disabled, so only an older event (`event_older_than_7_days_at`) shows
   that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
-  Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or partial, gives null counts and
-  fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+  Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or
+  partial, gives null counts and fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
 - **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
   organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
   monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
   and the ones on changed settings, pipelines, exclusion filters, archives being written to and monitors also fail when
   there are none to check.
   Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
-  [Datadog README](fetchers/datadog/README.md#validators) lists them by fetcher.
+  [Datadog details page](fetchers/datadog/DETAILS.md#validators) lists them by fetcher.
 - **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
   and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
   regex, statement and rules are unchanged.
@@ -355,6 +364,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
   was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so
