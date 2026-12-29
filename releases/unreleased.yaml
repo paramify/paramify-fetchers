@@ -29,6 +29,10 @@ highlights:
     try: paramify describe qualys_was_findings_csv
     fetchers: [qualys_was_findings_csv]
   - tag: fix
+    title: EKS high availability names the cluster and leaves none out
+    detail: ClusterName held the node group's name, which is now in NodeGroupName. Check validators that read it
+    fetchers: [aws_eks_high_availability]
+  - tag: fix
     title: Bash fetchers collect all evidence on runners without /dev/fd
     detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
     fetchers: [aws_access_analyzer_findings, aws_alb_waf_coverage, aws_apigateway_tls_enforcement,
