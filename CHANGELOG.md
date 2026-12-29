@@ -436,6 +436,9 @@ schemas and the `paramify` CLI — not the internal code.
 - **`aws_waf_all_rules`, `aws_waf_dos_rules` and `aws_athena_encryption_status` 0.2.2 read every page.** They read only
   the first page: 100 web ACLs or 50 workgroups. A later page that fails now fails the run. The fix is in the shared AWS
   library, so any other list that boto3 cannot page by itself is read whole too.
+- **`aws_ssm_compliance_summary` 0.3.0 works.** Every run failed, because AWS lists compliance items only for a resource
+  the request names. The fetcher now asks for each resource that is not compliant. A list that could not be read is
+  `null`, with its totals, where it read as empty and 0.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
