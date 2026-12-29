@@ -38,6 +38,7 @@ Agree these things:
 - **One folder for each kind of export.** For example, `scanner/vuln-detail/` and `scanner/accept-risk-rules/`. Do not put two kinds of export in one folder, or set a `pattern` for each target.
 - **One complete file for each export.** The fetchers read only the newest file. If one export is split into several files, they read only the last one.
 - **The date in the file name.** For example, `2026-12-27.csv`. This makes the history easy to read. The fetchers use the time that S3 records, not the name.
+- **No old files under the folder.** The fetchers also read the subfolders of the folder. A dated subfolder for each run, such as `scanner/2026-12-28/`, works. Do not move old exports into a subfolder such as `archive/`. The move gives an old file a new time, and the fetcher then reads it as the newest file.
 - **How often a file arrives.** You use this to set `max_age_hours`.
 - **For a vulnerability report: all open findings in each file.** Use a cumulative export of everything in scope, not one scan. Paramify can then close the findings that are gone. See [Set up vulnerabilities](#vulnerabilities).
 - **The format.** CSV, JSON, JSON Lines, or `.nessus`. The files must be UTF-8 text. The fetchers do not read compressed files.
@@ -79,10 +80,10 @@ Then send back the bucket name, the folders, and the AWS region of the bucket.
 Use the same login that the fetchers will use. Replace the profile, bucket and folder:
 
 ```bash
-aws s3 ls s3://<bucket>/<prefix> --profile <profile>
+aws s3 ls s3://<bucket>/<prefix> --recursive --profile <profile>
 ```
 
-The command lists the files in the folder. The newest file is the one that the fetcher reads.
+The command lists the files in the folder and its subfolders. The fetcher reads the newest file that matches the pattern. Make sure that no old export is in a subfolder.
 
 | Result | Cause and fix |
 |---|---|
@@ -170,14 +171,14 @@ Each target of `aws_s3_vulnerability_report` or `aws_s3_nessus_report` needs its
 
 **Start with `--close-cycle never`.** With `after_run`, Paramify closes each open issue that the file did not have. That is correct only when each file holds all open findings. An export of one scan holds only that scan's hosts, so `after_run` would close the findings of every other host.
 
-**Set `max_age_hours`.** Without it, the fetcher sends the newest file again on each run, even when no new export arrived.
+**Check `max_age_hours`.** It stops an old scan from going to Paramify again with today's date. The report fetchers use 168 hours (7 days) when you do not set it. Set it to a little more than the time between two exports. For an export every three days, use 96.
 
 ## Settings and limits
 
 | Setting | Fetchers | What it does |
 |---|---|---|
 | `pattern` | all | Takes only files whose name matches, for example `*.json`. The report fetchers use `*.csv` and `*.nessus` when you do not set it. |
-| `max_age_hours` | all but `aws_s3_export` | Fails the run when the newest file is older than this. |
+| `max_age_hours` | all but `aws_s3_export` | Fails the run when the newest file is older than this. The report fetchers use 168 when you do not set it. |
 | `allow_empty` | `aws_s3_inventory`, report fetchers | Accepts a file with no assets or no findings. Be careful: an empty vulnerability report closes every open issue when the cycle closes. |
 | `max_mb` | all | The largest file to read. The default is 25 MB for `aws_s3_export`, 100 MB for `aws_s3_inventory` and 256 MB for the report fetchers. |
 | `format` | `aws_s3_export`, `aws_s3_inventory` | How to read the file, when its extension does not say. |
@@ -187,10 +188,12 @@ The fetchers send nothing, and the run fails, when:
 
 - no file in the folder matches the pattern;
 - the file is too large, too old, empty, cut off, or not in its format;
+- the download stops before the end of the file;
 - the login cannot list or read the folder.
 
 Limits:
 
 - **One file for each run.** A run reads only the newest file in each folder.
+- **A CSV cut at the end of a row looks whole.** The fetchers find a CSV that is cut inside a cell or between two cells. A CSV that is cut exactly at the end of a row reads as a whole file with fewer rows. A `.nessus` file has a closing tag, so a cut is always found.
 - **Text only.** The fetchers do not read compressed or binary files.
 - **No STIG or configuration assessments.** The report fetchers send to a vulnerability assessment only.

@@ -6,16 +6,15 @@ No real AWS credentials used. All S3 calls are answered by a fake client.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 from datetime import timedelta
 
 import pytest
+from botocore.exceptions import EndpointConnectionError, NoCredentialsError
+from botocore.response import StreamingBody
 
-# boto3 is in the optional "aws" extra, which the CI test job does not install.
-pytest.importorskip("boto3")
-from botocore.exceptions import EndpointConnectionError, NoCredentialsError  # noqa: E402
-
-from tests.aws_s3_fake import FakeS3, client_error, load_fetcher, set_target  # noqa: E402
+from tests.aws_s3_fake import FakeS3, client_error, load_fetcher, set_target
 
 fetcher = load_fetcher("s3_export")
 
@@ -108,6 +107,31 @@ def test_empty_prefix_fails_rather_than_writing_empty_evidence(target):
     assert "content" not in result
 
 
+@pytest.mark.parametrize(
+    "key,body,message",
+    [
+        ("a.csv", "", "is empty (0 bytes)"),
+        ("a.csv", 'id,name\n1,"one"\n2,"tw', "may be cut off"),
+        ("a.csv", "id,name\n1,one\n2", "data row 2 has 1 of the header's 2 columns"),
+    ],
+)
+def test_an_empty_or_cut_off_file_fails(target, key, body, message):
+    result = fetcher.collect(FakeS3({f"tool/scans/{key}": (body, timedelta(hours=1))}))
+    assert result["error_code"] == "bad_config"
+    assert message in result["message"]
+    assert "content" not in result
+
+
+def test_a_download_that_stops_partway_fails(target):
+    body = "id\n" + "".join(f"{i}\n" for i in range(40))
+    s3 = FakeS3(
+        {"tool/scans/a.csv": (body, timedelta(hours=1))}, short={"tool/scans/a.csv": 20}
+    )
+    result = fetcher.collect(s3)
+    assert result["error_code"] == "target_unreachable"
+    assert "stopped after 20 of" in result["message"]
+
+
 def test_file_over_max_mb_is_not_read(target):
     target.setenv("S3_EXPORT_MAX_MB", "1")
     s3 = FakeS3({"tool/scans/big.csv": ("a\n" + "1\n" * 600_000, timedelta(hours=1))})
@@ -188,3 +212,16 @@ def test_main_writes_per_target_file_and_exits_non_zero_on_failure(
     assert fetcher.main() == 0
     evidence = json.loads((tmp_path / "aws_s3_export_scans.json").read_text())
     assert evidence["status"] == "success" and evidence["content"] == []
+
+
+def test_botocore_streaming_body_cut_short_fails(target):
+    """With S3's real body type, botocore itself raises on the short read; it must still fail the run."""
+    body = b"id\n" + b"".join(b"%d\n" % i for i in range(40))
+    s3 = FakeS3({"tool/scans/a.csv": (body, timedelta(hours=1))})
+    s3.get_object = lambda Bucket, Key: {
+        "Body": StreamingBody(io.BytesIO(body[:20]), len(body)),
+        "ContentLength": len(body),
+    }
+    result = fetcher.collect(s3)
+    assert result["error_code"] == "target_unreachable"
+    assert "content" not in result

@@ -28,6 +28,8 @@ from s3_files import (
 )
 
 DEFAULT_MAX_MB = 256
+# A report older than a week is an old scan sent again with today's date, so it fails unless the target sets more.
+DEFAULT_MAX_AGE_HOURS = 168
 
 
 def run_report(
@@ -40,7 +42,7 @@ def run_report(
     )
     load_dotenv()
     try:
-        target = target_from_env(DEFAULT_MAX_MB)
+        target = target_from_env(DEFAULT_MAX_MB, DEFAULT_MAX_AGE_HOURS)
         file = read_newest(s3 or make_client(), target)
         count = check(file)
         if count == 0 and env("S3_EXPORT_ALLOW_EMPTY").lower() != "true":

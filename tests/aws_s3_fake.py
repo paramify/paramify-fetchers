@@ -36,15 +36,20 @@ def load_fetcher(short_name: str):
 
 
 class FakeS3:
-    """Holds key -> (body, age). Lists in pages of `page_size` and records each get_object."""
+    """Holds key -> (body, age). Lists in pages of `page_size` and records each get_object.
 
-    def __init__(self, objects=None, error=None, page_size=2):
+    `short` maps a key to the bytes a download delivers before the connection drops:
+    ContentLength still gives the whole size, as S3 does.
+    """
+
+    def __init__(self, objects=None, error=None, page_size=2, short=None):
         self.objects = {
             k: (body.encode() if isinstance(body, str) else body, NOW - age)
             for k, (body, age) in (objects or {}).items()
         }
         self.error = error
         self.page_size = page_size
+        self.short = short or {}
         self.gets = []
 
     def get_paginator(self, name):
@@ -71,7 +76,13 @@ class FakeS3:
     def get_object(self, Bucket, Key):
         self.gets.append(Key)
         body, modified = self.objects[Key]
-        return {"Body": io.BytesIO(body), "LastModified": modified, "ETag": '"abc"'}
+        delivered = body[: self.short[Key]] if Key in self.short else body
+        return {
+            "Body": io.BytesIO(delivered),
+            "ContentLength": len(body),
+            "LastModified": modified,
+            "ETag": '"abc"',
+        }
 
 
 def one_file(key: str, body, hours: float = 1) -> FakeS3:

@@ -28,9 +28,12 @@ The fetcher does not write empty evidence that passes. The run fails, with
 
 - No file under the prefix matches the pattern.
 - The file is larger than `max_mb` (default 25).
+- The file is empty (0 bytes).
 - The file is not UTF-8 text, or it does not read as its format.
+- A CSV is cut off: inside a quoted cell, or a row has fewer cells than the header.
 
-An access error is `not_authorized`. A throttled call is `rate_limited`.
+An access error is `not_authorized`. A throttled call is `rate_limited`. A
+download that stops before the end of the file is `target_unreachable`.
 
 ## Minimal IAM policy
 

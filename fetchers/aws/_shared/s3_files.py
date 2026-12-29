@@ -25,12 +25,17 @@ from botocore.exceptions import (
     ClientError,
     NoCredentialsError,
     NoRegionError,
+    ProfileNotFound,
 )
 
 # A prefix this large is a misconfigured target (the bucket root, say), not one export.
 MAX_LISTED = 100_000
 FORMATS = ("json", "jsonl", "csv")
 EXTENSIONS = {".json": "json", ".jsonl": "jsonl", ".ndjson": "jsonl", ".csv": "csv"}
+# Read the object in pieces: botocore checks the length only when a read comes back empty.
+CHUNK_BYTES = 1024 * 1024
+# Python's csv refuses a cell over 131,072 characters, and a scanner's plugin output can be longer.
+CSV_FIELD_LIMIT = 2**31 - 1
 
 
 class Abort(Exception):
@@ -89,7 +94,9 @@ def file_part(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]", "_", name) or "unnamed"
 
 
-def target_from_env(default_max_mb: int) -> Target:
+def target_from_env(
+    default_max_mb: int, default_max_age_hours: Optional[float] = None
+) -> Target:
     """The target fields every aws_s3_* fetcher declares, from the env vars the runner sets."""
     values = {
         key: env(f"S3_EXPORT_{key.upper()}") for key in ("name", "bucket", "prefix")
@@ -109,7 +116,7 @@ def target_from_env(default_max_mb: int) -> Target:
         )
     max_age = env("S3_EXPORT_MAX_AGE_HOURS")
     try:
-        max_age_hours = float(max_age) if max_age else None
+        max_age_hours = float(max_age) if max_age else default_max_age_hours
     except ValueError:
         max_age_hours = -1.0
     if max_age_hours is not None and max_age_hours <= 0:
@@ -129,8 +136,19 @@ def target_from_env(default_max_mb: int) -> Target:
 
 def make_client() -> Any:
     profile = env("AWS_PROFILE")
-    session = boto3.Session(profile_name=profile) if profile else boto3.Session()
-    return session.client("s3")
+    try:
+        session = boto3.Session(profile_name=profile) if profile else boto3.Session()
+        return session.client("s3")
+    except ProfileNotFound:
+        raise Abort(
+            f"the AWS profile {profile!r} is not in the AWS config; check the target's profile",
+            "bad_config",
+        ) from None
+    except BotoCoreError as e:
+        raise Abort(
+            f"could not make the S3 client ({type(e).__name__})",
+            error_code_for(e) or "internal_error",
+        ) from None
 
 
 def client_error_code(e: ClientError) -> str:
@@ -239,10 +257,17 @@ def read_newest(s3: Any, target: Target) -> S3File:
             )
         operation = f"s3:GetObject s3://{target.bucket}/{key}"
         response = s3.get_object(Bucket=target.bucket, Key=key)
-        raw = response["Body"].read(target.max_bytes + 1)
-        if len(raw) > target.max_bytes:
+        raw = read_body(response["Body"], target, key)
+        expected = response.get("ContentLength", obj["Size"])
+        if len(raw) != expected:
             raise Abort(
-                f"s3://{target.bucket}/{key} grew past max_mb while it was read",
+                f"the download of s3://{target.bucket}/{key} stopped after {len(raw)} of "
+                f"{expected} bytes; run again",
+                "target_unreachable",
+            )
+        if not raw:
+            raise Abort(
+                f"s3://{target.bucket}/{key} is empty (0 bytes); the export was not written",
                 "bad_config",
             )
     except ClientError as e:
@@ -263,6 +288,22 @@ def read_newest(s3: Any, target: Target) -> S3File:
     )
 
 
+def read_body(body: Any, target: Target, key: str) -> bytes:
+    """Every byte of the object. Reads until a read comes back empty, so botocore checks the length."""
+    chunks, total = [], 0
+    while True:
+        chunk = body.read(CHUNK_BYTES)
+        if not chunk:
+            return b"".join(chunks)
+        total += len(chunk)
+        if total > target.max_bytes:
+            raise Abort(
+                f"s3://{target.bucket}/{key} grew past max_mb while it was read",
+                "bad_config",
+            )
+        chunks.append(chunk)
+
+
 def text_of(file: S3File) -> str:
     try:
         return file.raw.decode("utf-8-sig")
@@ -278,20 +319,55 @@ def format_of(key: str, fmt: str) -> Optional[str]:
     return fmt or EXTENSIONS.get(os.path.splitext(key)[1].lower())
 
 
+def csv_rows(file: S3File) -> tuple[list, list]:
+    """The CSV's header and its rows, blank lines left out.
+
+    Strict, so a file cut inside a quoted cell fails instead of keeping half a value.
+    Raises Abort when the file has no header or does not read as CSV.
+    """
+    csv.field_size_limit(CSV_FIELD_LIMIT)
+    try:
+        reader = csv.reader(io.StringIO(text_of(file), newline=""), strict=True)
+        header = next(reader, None)
+        rows = [row for row in reader if row]
+    except csv.Error as e:
+        raise Abort(
+            f"{file.key} could not be read as CSV: {e}; the file may be cut off",
+            "bad_config",
+        ) from None
+    if not header or not any(cell.strip() for cell in header):
+        raise Abort(f"{file.key} has no header row", "bad_config")
+    return header, rows
+
+
+def csv_records(file: S3File) -> tuple[list, list]:
+    """The CSV as one dict per row, keyed by the header. A row shorter than the header fails: the file is cut off."""
+    header, rows = csv_rows(file)
+    records = []
+    for number, row in enumerate(rows, start=1):
+        if len(row) < len(header):
+            raise Abort(
+                f"{file.key}: data row {number} has {len(row)} of the header's {len(header)} columns; "
+                "the file may be cut off",
+                "bad_config",
+            )
+        record: dict = dict(zip(header, row))
+        if len(row) > len(header):
+            record[None] = row[len(header) :]
+        records.append(record)
+    return records, header
+
+
 def parse_records(file: S3File, fmt: str) -> tuple[Any, Optional[list]]:
     """The file read as json, jsonl or csv: (content, csv columns or None). Raises Abort when it does not read."""
+    if fmt == "csv":
+        return csv_records(file)
     text = text_of(file)
     try:
         if fmt == "json":
             return json.loads(text), None
-        if fmt == "jsonl":
-            return [
-                json.loads(line) for line in text.splitlines() if line.strip()
-            ], None
-        reader = csv.DictReader(io.StringIO(text, newline=""))
-        rows = list(reader)
-        return rows, list(reader.fieldnames or [])
-    except (ValueError, csv.Error) as e:
+        return [json.loads(line) for line in text.splitlines() if line.strip()], None
+    except ValueError as e:
         raise Abort(
             f"{file.key} could not be read as {fmt}: {e}; set format to match the file",
             "bad_config",

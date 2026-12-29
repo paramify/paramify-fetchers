@@ -55,11 +55,12 @@ target_schema:
   max_age_hours:
     type: integer
     required: false
+    default: 168
     env: S3_EXPORT_MAX_AGE_HOURS
     description: >-
       Fail when the newest file is older than this many hours, so an old scan
-      is not sent again. For an export written every three days, 96 is a
-      good value. Omit to send the newest file at any age.
+      is not sent again. Defaults to 168 (7 days). For an export written
+      every three days, 96 is a good value.
   max_mb:
     type: integer
     required: false

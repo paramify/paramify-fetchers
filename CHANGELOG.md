@@ -31,8 +31,11 @@ schemas and the `paramify` CLI — not the internal code.
   The two report fetchers send the scanner's CSV or `.nessus` file byte for byte to a vulnerability assessment, one
   assessment per target. They are two fetchers because the uploader's content type and Paramify's parser follow the
   declared format. A report is not sent when it is empty (it would close every open issue) unless `allow_empty` is
-  set, when it is cut off or not the right format, or when it is older than `max_age_hours`. `aws_s3_export` now
-  reads S3 through the same shared module (`fetchers/aws/_shared/s3_files.py`), with no change to its evidence.
+  set, when it is cut off or not the right format, when the download stops partway, or when it is older than
+  `max_age_hours` (default 168). A CSV cut exactly at the end of a row can't be seen. Every fetcher also reads the
+  subfolders of its prefix, so an old file moved into one is read as the newest. `aws_s3_export` now reads S3 through
+  the same shared module (`fetchers/aws/_shared/s3_files.py`), which also refuses a 0-byte file, a CSV row shorter than
+  its header and a download that stops partway.
 
 - **`aws_s3_export` 0.1.0: the newest file under an S3 prefix, as evidence.** For a tool that the runner can't
   reach but that writes exports to a bucket on a schedule. Each target is one prefix with its own evidence set,

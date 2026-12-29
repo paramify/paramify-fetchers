@@ -39,7 +39,9 @@ reads as an asset that is gone. The fetcher withholds every record
 - A record has no ID, or two records have the same ID.
 - The file has no records and `allow_empty` is not true.
 - The file is older than `max_age_hours`, when it is set.
-- The file does not read as its format, or a read fails.
+- The file is empty, does not read as its format, or a read fails.
+- A CSV row has fewer cells than the header, so the file is cut off.
+- The download stops before the end of the file (`target_unreachable`).
 
 ## ID scheme
 

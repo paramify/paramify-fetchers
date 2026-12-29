@@ -33,7 +33,8 @@ The fetcher does not parse the file. It checks that the file starts with a
 - No file under the prefix matches the pattern.
 - The file is not a `.nessus` document, or it is cut off.
 - The file has no hosts, and `allow_empty` is not true.
-- The file is older than `max_age_hours`, when it is set.
+- The download stops before the end of the file (`target_unreachable`).
+- The file is older than `max_age_hours` (default 168 hours).
 - The file is larger than `max_mb` (default 256).
 
 ## Not covered
