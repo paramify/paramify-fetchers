@@ -49,7 +49,7 @@ SHARED = REPO_ROOT / "fetchers" / "aws" / "_shared"
 #: The last commit of main with every fetcher still in bash.
 BASH_BASE = "ef5bf03e"
 #: Fetchers that joined main in bash after it: the last commit with their bash.
-LATER_BASES = {"ses_email_identities": "7edfe2e8"}
+LATER_BASES = {"ses_email_identities": "7edfe2e8", "backup_recovery_high_availability": "f6f0a9a02"}
 NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 _AWS = '#!/bin/sh\nexec "{python}" "{fake}" "$@"\n'
