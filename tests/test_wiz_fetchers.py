@@ -539,6 +539,106 @@ def test_host_unreadable_assessment_is_isolated_and_reported(fake, tmp_path):
     assert ev["analysis"]["assessments_evaluated"] == 3   # h4 recovered by splitting on severity
 
 
+def test_host_not_assessed_http_400_passes_when_complete(fake, tmp_path):
+    fake.pages["hostConfigurationRuleAssessments"] = [[
+        _host(1, "PASS", "HIGH", RHEL_STIG, fake=fake),
+        _host(2, "FAIL", "LOW", RHEL_STIG, fake=fake),
+    ]]
+    real = fake.__call__
+    not_assessed_calls = []
+
+    def reject_not_assessed(url, data=None, json=None, headers=None, timeout=None, allow_redirects=True):
+        filt = ((json or {}).get("variables") or {}).get("filterBy") or {}
+        if filt.get("result") == "NOT_ASSESSED":
+            not_assessed_calls.append(filt)
+            return FakeResponse(400, {"errors": [{"message": "invalid result value NOT_ASSESSED"}]})
+        return real(url, data=data, json=json, headers=headers, timeout=timeout, allow_redirects=allow_redirects)
+
+    wiz_client.requests.post = reject_not_assessed
+    code, ev = run("host_configuration_posture", tmp_path)
+    assert code == 0, ev["api_failures"]
+    assert ev["api_failures"] == []
+    assert ev["scope"]["assessments_in_tenant_query"] == 2
+    assert ev["scope"]["assessments_reported_by_wiz"] == 2
+    assert ev["scope"]["assessments_not_read"] == 0
+    assert ev["scope"]["split_slices"] == []
+    assert len(not_assessed_calls) == 1
+
+
+def test_host_not_assessed_stops_splitting_after_http_400(fake, tmp_path):
+    fake.pages["hostConfigurationRuleAssessments"] = [[
+        _host(1, "PASS", "HIGH", RHEL_STIG, fake=fake),
+        _host(2, "FAIL", "LOW", RHEL_STIG, fake=fake),
+    ]]
+    real = fake.__call__
+    severity_calls = []
+
+    def fail_then_400(url, data=None, json=None, headers=None, timeout=None, allow_redirects=True):
+        filt = ((json or {}).get("variables") or {}).get("filterBy") or {}
+        if filt.get("result") == "NOT_ASSESSED":
+            if "severity" not in filt:
+                return FakeResponse(200, {"data": None, "errors": [{"message": "an internal error has occurred"}]})
+            severity_calls.append(filt["severity"])
+            return FakeResponse(400, {"errors": [{"message": "invalid result value NOT_ASSESSED"}]})
+        return real(url, data=data, json=json, headers=headers, timeout=timeout, allow_redirects=allow_redirects)
+
+    wiz_client.requests.post = fail_then_400
+    code, ev = run("host_configuration_posture", tmp_path)
+    assert code == 0, ev["api_failures"]
+    assert ev["api_failures"] == []
+    assert severity_calls == ["CRITICAL"]
+
+
+def test_host_not_assessed_http_400_keeps_detail_when_incomplete(fake, tmp_path):
+    fake.pages["hostConfigurationRuleAssessments"] = [[
+        _host(1, "PASS", "HIGH", RHEL_STIG, fake=fake),
+        _host(2, "FAIL", "LOW", RHEL_STIG, fake=fake),
+        _host(3, "NOT_ASSESSED", "LOW", RHEL_STIG, fake=fake),
+    ]]
+    real = fake.__call__
+
+    def reject_not_assessed(url, data=None, json=None, headers=None, timeout=None, allow_redirects=True):
+        filt = ((json or {}).get("variables") or {}).get("filterBy") or {}
+        if filt.get("result") == "NOT_ASSESSED":
+            return FakeResponse(400, {"errors": [{"message": "invalid result value NOT_ASSESSED"}]})
+        return real(url, data=data, json=json, headers=headers, timeout=timeout, allow_redirects=allow_redirects)
+
+    wiz_client.requests.post = reject_not_assessed
+    code, ev = run("host_configuration_posture", tmp_path)
+    assert code == 1
+    assert ev["scope"]["assessments_not_read"] == 1
+    assert len(ev["api_failures"]) == 1
+    failure = ev["api_failures"][0]
+    assert failure["status_code"] == 400
+    assert "HTTP 400" in failure["message"]
+    assert "invalid result value NOT_ASSESSED" in failure["message"]
+
+
+def test_graphql_non_200_keeps_plain_text_body(fake):
+    class PlainTextResponse:
+        status_code = 400
+        headers: Dict[str, str] = {}
+        text = "  Bad Request: unknown filter  "
+
+        def json(self):
+            raise ValueError("not json")
+
+    def bad_request(url, data=None, json=None, headers=None, timeout=None, allow_redirects=True):
+        if "oauth/token" in url:
+            return FakeResponse(200, {"access_token": "tok", "expires_in": 3600})
+        return PlainTextResponse()
+
+    wiz_client.requests.post = bad_request
+    client = wiz_client.WizClient("https://api.us1.app.wiz.io/graphql", "https://auth.app.wiz.io/oauth/token", "cid", "csec")
+    assert client.graphql("testOp", "query { testOp { id } }") is None
+    assert client.api_failures == [{
+        "operation": "testOp",
+        "type": "HTTPError",
+        "status_code": 400,
+        "message": "HTTP 400: Bad Request: unknown filter",
+    }]
+
+
 
 # --- security hardening ---------------------------------------------------
 
