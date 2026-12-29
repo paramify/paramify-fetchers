@@ -1,0 +1,23 @@
+key: gitlab_terraform_drift_none_detected
+name: GitLab Terraform Drift None Detected
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Asserts that payload.summary.workspaces_with_drift is present and equal to 0,
+  meaning every checked Terraform workspace plan reported no changes against
+  declared configuration. A non-zero plan includes both unapplied commits and
+  live drift. Substantiates KSI-SVC-PRR. Does not assert that a workspace was
+  checked (see gitlab_terraform_drift_workspaces_checked), that every plan
+  succeeded (see gitlab_terraform_drift_no_plan_errors), or that the review is
+  recent (see gitlab_terraform_drift_review_is_recent).
+
+regex: '"workspaces_with_drift":\s*(?<workspaces_with_drift>0)(?!\d)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GITLAB-TERRAFORM-DRIFT

@@ -1,0 +1,20 @@
+validator: gitlab_terraform_drift_no_plan_errors
+cases:
+  - name: no_errors
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"workspaces_checked":6,"workspaces_with_drift":0,"workspaces_errored":0,"days_since_run":0}}}'
+  - name: one_plan_error
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"workspaces_checked":6,"workspaces_with_drift":0,"workspaces_errored":1,"days_since_run":0}}}'
+  - name: ten_errors_prefix_guard
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"workspaces_checked":12,"workspaces_with_drift":0,"workspaces_errored":10,"days_since_run":0}}}'
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"workspaces_checked":6,"workspaces_with_drift":0,"plan_errors":0,"days_since_run":0}}}'
+  - name: null_on_failed_collection
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1},"payload":{"summary":{"workspaces_checked":null,"workspaces_with_drift":null,"workspaces_errored":null,"days_since_run":null}}}'
+  - name: scaled_10x_clean
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"workspaces_checked":60,"workspaces_with_drift":0,"workspaces_errored":0,"days_since_run":1}}}'

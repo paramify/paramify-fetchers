@@ -1,0 +1,21 @@
+key: gitlab_terraform_drift_review_is_recent
+name: GitLab Terraform Drift Review Within 2 Days
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Asserts that payload.summary.days_since_run is present as a whole number from
+  0 to 2, meaning the scheduled Terraform drift job ran within the last 2 days.
+  The 2-day window is the daily-schedule policy with one day of slack.
+  Substantiates KSI-SVC-PRR persistent review. Does not assert that the plan
+  found no drift.
+
+regex: '"days_since_run":\s*(?<days_since_run>[0-2])(?!\d)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GITLAB-TERRAFORM-DRIFT
