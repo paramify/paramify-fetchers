@@ -46,6 +46,7 @@ def _parse_config_schema(raw: Optional[dict]) -> dict:
             prefixes=tuple(spec.get("prefixes") or ()),
             bare=spec.get("bare", True),
             globs=spec.get("globs", True),
+            case_sensitive=spec.get("case_sensitive", False),
             exclusion=spec.get("exclusion", True),
         )
     return out

@@ -1,5 +1,7 @@
 from tests.aws_parity import ambient_cases, case, on
 
+SINCE_BASH = "a bucket that was not read is null, not unencrypted"
+
 LIST, ENCRYPTION = ("s3", "list_buckets"), ("s3", "get_bucket_encryption")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
 
@@ -27,13 +29,11 @@ CASES = {
     # A configuration that answers counts as encrypted whatever it holds.
     "bare_rules": case(on(*LIST, buckets("no-rules", "no-default", "nothing")), rule("no-rules"),
                        rule("no-default", {"BucketKeyEnabled": True}), on(*ENCRYPTION, {}, when={"Bucket": "nothing"})),
-    # A denied bucket reads as unencrypted and does not fail the run.
     "bucket_denied": case(on(*LIST, buckets("a", "b", "c")), rule("a", sse("AES256")), rule("c", sse("AES256")),
                           on(*ENCRYPTION, error="AccessDenied", when={"Bucket": "b"})),
     "no_region": case(on(*LIST, buckets("a")), rule("a", sse("AES256")), region=""),
     "list_denied": case(on(*LIST, error="AccessDenied")),
     "list_second_page_fails": case(on(*LIST, buckets("a"), error="SlowDown", on_page=1)),
-    # The bucket's error is no failure, but its text takes part in the code.
     "no_identity": case(on("sts", "get_caller_identity", error="Throttling"), on(*LIST, buckets("b")),
                         on(*ENCRYPTION, error="AccessDenied")),
 }

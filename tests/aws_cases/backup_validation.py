@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a setting, list or count that AWS refused to show is null and fails the run"
+
 DATABASES, BUCKETS = ("rds", "describe_db_instances"), ("s3", "list_buckets")
 VERSIONING, REPLICATION, ENCRYPTION = (("s3", f"get_bucket_{name}") for name in ("versioning", "replication", "encryption"))
 (VAULTS, POINTS, PLANS, PLAN, SELECTIONS, SELECTION, TESTS, TEST, TEST_SELECTIONS, RESTORES, JOBS) = (("backup", op) for op in (
@@ -143,7 +145,6 @@ CASES = {
         *SOME_TESTS, on(*RESTORES, *({"RestoreJobs": page} for page in RESTORE_JOBS)), *SOME_JOBS),
     "some_buckets": case(NO_RDS_S3[0], on(*BUCKETS, names("full", "off", "bare")), *BUCKET_ANSWERS, NO_VAULTS, NO_PLANS, NO_TESTS,
                          NO_RESTORES, *NO_JOBS, env={"BUCKETS_TO_INCLUDE": " bare  full missing official"}),
-    # The text of a bucket's swallowed error still takes part in the failure code.
     "every_list_denied": case(on(*DATABASES, error="AccessDenied"), on(*BUCKETS, error="AccessDenied"), *(
         on(*op, error="AccessDeniedException") for op in (VAULTS, PLANS, TESTS, RESTORES, JOBS))),
     "bucket_error_names_the_code": case(NO_RDS_S3[0], on(*BUCKETS, names("off")), on(*VERSIONING, error="AccessDenied"), *BUCKET_ANSWERS,

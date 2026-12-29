@@ -49,7 +49,7 @@ SHARED = REPO_ROOT / "fetchers" / "aws" / "_shared"
 #: The last commit of main with every fetcher still in bash.
 BASH_BASE = "ef5bf03e"
 #: Fetchers that joined main in bash after it: the last commit with their bash.
-LATER_BASES = {"ses_email_identities": "7edfe2e8"}
+LATER_BASES = {"ses_email_identities": "7edfe2e8", "backup_recovery_high_availability": "f6f0a9a02"}
 NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 _AWS = '#!/bin/sh\nexec "{python}" "{fake}" "$@"\n'
@@ -242,10 +242,15 @@ def differences(expected: dict, actual: dict, same_requests: bool) -> str:
     return "\n".join(list(difflib.unified_diff(old, new, "bash", "python", lineterm="", n=4))[:120])
 
 
+def committed(fetcher: str) -> dict[str, Any]:
+    """The recording in the last commit: the file on disk can hold changes already."""
+    shown = subprocess.run(["git", "show", f"HEAD:tests/goldens/aws/{fetcher}.json"], cwd=REPO_ROOT, capture_output=True, text=True)
+    return json.loads(shown.stdout) if shown.returncode == 0 else {}
+
+
 def record_python(fetcher: str) -> None:
-    """Record a fetcher whose evidence was changed on purpose, and say what changed."""
-    path = GOLDENS / f"{fetcher}.json"
-    before = golden(fetcher) if path.exists() else {}
+    """Record a fetcher whose evidence was changed on purpose, and say what changed since the last commit."""
+    before = committed(fetcher)
     out = {}
     for name, spec in cases(fetcher).items():
         with tempfile.TemporaryDirectory() as directory:
@@ -255,7 +260,9 @@ def record_python(fetcher: str) -> None:
         print(f"{fetcher} / {name}: {state}, exit {result['exit']}")
         if result["unexpected"]:
             print("   no rule for:", *result["unexpected"], sep="\n     ")
-    path.write_text(dump_golden(out))
+    for name in before.keys() - out.keys():
+        print(f"{fetcher} / {name}: REMOVED")
+    (GOLDENS / f"{fetcher}.json").write_text(dump_golden(out))
 
 
 def record(fetchers: list[str]) -> None:
