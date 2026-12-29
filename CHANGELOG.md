@@ -44,6 +44,25 @@ schemas and the `paramify` CLI — not the internal code.
   `summary.age_hours`, so a validator can fail when the exports stop arriving. No matching file, a file over
   `max_mb` (default 25) and a file that doesn't read as its format each fail the run with `bad_config` instead of
   writing empty evidence. Example manifest: `examples/aws_s3_export_run.yaml`.
+- **`paramify_authentication_activity` and `paramify_trust_center_deliverables`, each with a validator.** The first
+  reads the workspace's audit log over `lookback_days` (30 by default): every sign-in, and every change to the
+  authentication, Okta, SAML, SCIM and general workspace settings, with who made it. Its validator
+  `paramify_sign_ins_and_auth_changes_attributed` requires every entry to name who acted, and fails on a log with no
+  sign-in. It shows activity, not the current settings, which the Paramify API doesn't return. The second asks for each
+  Document Robot deliverable of a program and records which are published to its Trust Center, with size and SHA-256.
+  Its validator `paramify_trust_center_expected_deliverables_published` requires every type named in
+  `expected_deliverables` to be published. `paramify programs target` now adds its targets too, and
+  `collection_succeeded` covers both evidence sets.
+- **`zendesk_help_center_category` 0.1.0 lists the public articles in one Help Center category and reports publication freshness.** It follows `next_page` for sections and articles, fails when the collected count differs from the API `count`, and writes `articles_created_in_window` from `created_at` against `freshness_window_days`, leaving out dates after the collection time. Each article's text is recorded as its length and SHA-256; `include_article_text` adds the text itself. `zendesk_category_recent_article_created` passes when that count is at least 1. The evidence set is listed under `collection_succeeded`. Maps to KSI-CMT-LMC.
+
+- **Four validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`, `source: community`), and the set listed under
+  `collection_succeeded`.** `wiz_enabled_connectors_healthy` fails when any enabled connector reports a status other
+  than `CONNECTED` or `INITIAL_SCANNING`, a null status included; `wiz_connector_status_fields_present` is its
+  integrity partner. `wiz_stale_scan_threshold_within_cadence` requires `stale_scan_threshold_days` of 3 or less, for
+  the FedRAMP 20x Class C VDR cadence; the fetcher's default is 7, so a run on defaults fails it until
+  `WIZ_STALE_SCAN_DAYS` is set. The threshold is written into the regex rather than compared by an ordering rule,
+  which may compare as strings. `wiz_no_stale_scans` requires `stale_scan_count` of 0, so the set fails when any
+  cloud account is past that threshold.
 
 - **Links to each platform's page.** `paramify describe` gives the web address of the page that says which access a
   platform needs and how to test it. `paramify doctor` gives it for each platform with a missing secret, a manifest
@@ -344,6 +363,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
   was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so
@@ -354,6 +374,10 @@ schemas and the `paramify` CLI — not the internal code.
   calls. The evidence and exit code are unchanged. The new versions:
   `splunk_alert_delivery`, `splunk_alert_rules`, `splunk_data_inputs`, `splunk_index_activity`,
   `splunk_index_retention`, `splunk_log_source_freshness` and `splunk_role_index_access`, each 0.1.1.
+- **The Run tab shows each entry of the manifest on its own row.** Two entries of one fetcher shared a row, so a
+  failed entry could show as OK when the other one passed. After a run that dies, rows no longer stay on RUNNING or
+  QUEUED: they show STOPPED. The summary bar always shows some red when something failed. Events from `api.run` now
+  carry `entry_key`, and `run_start` carries `entry_keys`.
 - **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
   one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
   `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks

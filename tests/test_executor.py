@@ -1158,6 +1158,11 @@ def test_a_second_entry_that_overwrites_the_first_entrys_file_fails(tmp_path):
     assert "error" not in results[0]
     assert results[1]["error"] == _CLOBBER_MESSAGE
     assert results[1]["error_code"] == "output_overwritten"
+    # Every event names its entry, so a front-end can keep the two apart.
+    assert events[0]["entry_keys"] == ["demo_hello", "demo_hello#1"]
+    per_entry = [e for e in events if "fetcher" in e]
+    assert {e["event"] for e in per_entry} == {"fetcher_start", "fetcher_result"}
+    assert {e["entry_key"] for e in per_entry} == {"demo_hello", "demo_hello#1"}
 
 
 def _target_fetcher(tmp_path, file_name_expr):

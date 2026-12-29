@@ -172,7 +172,18 @@ In the TUI, press `tab` until the manifest list is active, select the fetcher an
 paramify manifest set-config okta_least_privilege known_super_admins="ada@example.com,grace@example.com" -f okta
 ```
 
-For a service account, it is better to set `userType` to `Service` on the user in Okta. Then you need no list here.
+That export is for running a fetcher script on its own. `paramify run` does not
+pass the shell's environment through. Set the list on the manifest entry, as a
+literal or as `${env:OKTA_KNOWN_SUPER_ADMINS}`:
+
+```yaml
+- use: okta_least_privilege
+  config:
+    known_super_admins: ${env:OKTA_KNOWN_SUPER_ADMINS}
+```
+
+They are tenant-specific, so keep them in your manifest or environment rather than
+committing them. For a service account, it is better to set `userType` to `Service` on the user in Okta. Then you need no list here.
 
 ### Large organizations
 

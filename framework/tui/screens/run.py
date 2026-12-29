@@ -43,6 +43,11 @@ def _exit_label(code: int) -> str:
     return {0: "ok", 124: "timeout", 255: "setup-error"}.get(code, f"exit {code}")
 
 
+def _entry_key(ev: dict) -> str:
+    """The manifest entry an event is about: `x`, or `x#1` for a second entry of fetcher x."""
+    return ev.get("entry_key") or ev.get("fetcher") or "?"
+
+
 class RunEvent(Message):
     """Carries one api.run() event dict from the worker thread to the UI thread."""
 
@@ -183,12 +188,13 @@ class RunPage(Vertical):
     def _handle_event(self, ev: dict) -> None:
         etype = ev.get("event")
         log = self.query_one("#run-log", RichLog)
+        use = _entry_key(ev)
 
         if etype == "run_start":
             self._set_empty(False)  # the worker isn't the only caller: synthetic events too
             self._state = {
                 use: {"status": "queued", "total": None, "ok": 0, "fail": 0, "fanout": False}
-                for use in ev.get("fetchers", [])
+                for use in ev.get("entry_keys") or ev.get("fetchers", [])
             }
             self.query_one("#run-status", DataTable).clear()
             self._rows = {}
@@ -196,39 +202,38 @@ class RunPage(Vertical):
             log.write(Text(f"▶ run {ev.get('run_id', '')}  →  {ev.get('run_dir', '')}", style="bold"))
             if ev.get("code_note"):
                 log.write(Text(f"    ⓘ {ev['code_note']}", style=palette.WARN))
-            for use in self._state:
-                self._paint_row(use)
+            for key in self._state:
+                self._paint_row(key)
 
         elif etype == "fetcher_start":
-            st = self._row(ev["fetcher"])
+            st = self._row(use)
             st["status"] = "running"
             st["fanout"] = bool(ev.get("fanout"))
             st["total"] = ev.get("targets", 1)
-            log.write(Text(f"  ▸ {ev['fetcher']} …", style=palette.INFO))
-            self._paint_row(ev["fetcher"])
+            log.write(Text(f"  ▸ {use} …", style=palette.INFO))
+            self._paint_row(use)
 
         elif etype == "log_line":
-            log.write(f"    {ev.get('fetcher', '')}: {ev.get('line', '')}")
+            log.write(f"    {use}: {ev.get('line', '')}")
 
         elif etype == "fetcher_note":
             # Worth surfacing here above all: this is the screen the manifest was
             # built on, and the note names a credential that manifest asks for
             # but the environment does not supply.
-            log.write(Text(f"    ⓘ {ev.get('fetcher', '')}: {ev.get('note', '')}",
+            log.write(Text(f"    ⓘ {use}: {ev.get('note', '')}",
                            style=palette.WARN))
 
         elif etype == "fetcher_result":
             self._apply_result(ev, log)
 
         elif etype == "fetcher_skip":
-            st = self._row(ev["fetcher"])
+            st = self._row(use)
             st["status"] = "skipped"
             st["reason"] = ev.get("reason", "")
-            log.write(Text(f"  ⊘ {ev['fetcher']} skipped — {ev.get('reason', '')}", style=palette.WARN))
-            self._paint_row(ev["fetcher"])
+            log.write(Text(f"  ⊘ {use} skipped — {ev.get('reason', '')}", style=palette.WARN))
+            self._paint_row(use)
 
         elif etype == "fetcher_error":
-            use = ev.get("fetcher", "?")
             st = self._row(use)
             st["status"] = "error"
             st["reason"] = ev.get("error", "")
@@ -240,10 +245,14 @@ class RunPage(Vertical):
 
         elif etype == "_run_failed":
             log.write(Text(f"✗ Run failed: {ev.get('error', '')}", style=f"bold {palette.FAIL}"))
+            for st in self._state.values():
+                if st["status"] in ("running", "queued"):
+                    st["status"] = "stopped"
             self._finalize(False, "")
 
     def _apply_result(self, ev: dict, log: RichLog) -> None:
-        st = self._row(ev["fetcher"])
+        use = _entry_key(ev)
+        st = self._row(use)
         code = ev.get("exit_code", 1)
         if code == 0:
             st["ok"] += 1
@@ -267,7 +276,7 @@ class RunPage(Vertical):
         target = ev.get("target")
         tlabel = "  ".join(f"{k}={v}" for k, v in target.items()) if isinstance(target, dict) else ""
         icon, style = ("✓", palette.OK) if code == 0 else ("✗", palette.FAIL)
-        line = Text(f"  {icon} {ev['fetcher']}", style=style)
+        line = Text(f"  {icon} {use}", style=style)
         if tlabel:
             line.append(f" [{tlabel}]", style="dim")
         outs = ev.get("outputs") or []
@@ -276,7 +285,7 @@ class RunPage(Vertical):
             suffix += f"  · {plural(len(outs), 'file')}"
         line.append(suffix, style="dim")
         log.write(line)
-        self._paint_row(ev["fetcher"])
+        self._paint_row(use)
 
     def _finalize(self, ok, metadata_path: str, issue_reports: int = 0) -> None:
         self._running = False
@@ -353,7 +362,8 @@ class RunPage(Vertical):
         summary = Text()
         total = ok + fail_total
         if total:
-            nok = max(0, min(_BAR_WIDTH, round(_BAR_WIDTH * ok / total)))
+            # Rounding must not hide the smaller side: one failure in 200 still shows.
+            nok = max(1 if ok else 0, min(_BAR_WIDTH - (1 if fail_total else 0), round(_BAR_WIDTH * ok / total)))
             summary.append("█" * nok, style=palette.OK)
             summary.append("█" * (_BAR_WIDTH - nok), style=palette.FAIL)
             summary.append("   ")

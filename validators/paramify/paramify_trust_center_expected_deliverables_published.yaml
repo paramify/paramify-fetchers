@@ -1,0 +1,26 @@
+key: paramify_trust_center_expected_deliverables_published
+name: Expected Deliverables Are Published to the Trust Center
+type: AUTOMATED
+role: configuration
+statement: >
+  Every deliverable the program is expected to share is published to its Paramify Trust Center and
+  downloads as a file with content. Supports sharing FedRAMP certification data through a trust
+  center. Fails when an expected deliverable is not published or is empty, and when any expected
+  deliverable couldn't be read. Which deliverables are expected is the workspace's own setting,
+  listed in expected_deliverables. Does not show that a file is complete or current, or whether it
+  is public or restricted. Does not check whether the collection run succeeded.
+
+# Null whenever an expected type is unread, so the presence rule fails that run.
+# The closing quote keeps the pattern off expected_not_published_types.
+regex: '"expected_not_published":\s*(?<expected_not_published>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # expected_not_published
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-PARAMIFY-TRUST-CENTER-DELIVERABLES
