@@ -60,6 +60,8 @@ def _bad_links(path, text):
         target, _, anchor = url.partition("#")
         file = path.parent / target if target else path
         if not file.exists():
+            if file.name == "REFERENCE.md" and file.resolve().parent.name in PLATFORMS:
+                continue  # the release makes it, so a new platform's page can link to it first
             bad.append(f"{url} (no such file)")
         elif anchor and file.suffix == ".md" and anchor not in _anchors(file):
             bad.append(f"{url} (no such heading)")
@@ -68,8 +70,10 @@ def _bad_links(path, text):
 
 def _pages():
     out = subprocess.run(["git", "ls-files", "-z", "*.md"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
-    # CHANGELOG describes files as they were, and superpowers/ holds old plans.
-    return [p for p in out.split("\0") if p and p != "CHANGELOG.md" and not p.startswith("docs/superpowers/")]
+    # CHANGELOG describes files as they were, and superpowers/ holds old plans. The release updates
+    # REFERENCE.md, so it can name a fetcher that is gone: test_reference_page_renders checks a new copy.
+    return [p for p in out.split("\0") if p and p != "CHANGELOG.md" and not p.startswith("docs/superpowers/")
+            and not re.fullmatch(r"fetchers/[^/]+/REFERENCE\.md", p)]
 
 
 def test_links_between_pages_resolve():
@@ -123,6 +127,40 @@ def test_baseline_names_only_platforms():
     assert _baseline() == sorted(set(_baseline()) & set(PLATFORMS))
 
 
+def _rows(text):
+    """Each table row, with its KSI cell: None when the table has no KSI column."""
+    ksi_at = None
+    lines = text.splitlines()
+    dashes = re.compile(r"\|[ :|-]*-[ :|-]*\|")
+    for line, after in zip(lines, [*lines[1:], ""]):
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)]
+        if dashes.fullmatch(after):  # the line above the dashes is the header
+            ksi_at = next((i for i, c in enumerate(cells) if re.fullmatch(r"KSIs?", c)), None)
+        elif line.startswith("|") and not dashes.fullmatch(line):
+            yield line, cells[ksi_at] if ksi_at is not None and ksi_at < len(cells) else None
+
+
+def _wrong_ksis(cell, real):
+    """True when a KSI cell does not name exactly the fetcher's KSIs, with or without the KSI- prefix."""
+    return set(re.findall(r"[A-Z]{3}-[A-Z]{3}(?![A-Z-])", cell)) != {k.removeprefix("KSI-") for k in real or []}
+
+
+@pytest.mark.parametrize("cell, real, wrong", [
+    ("IAM-ELP", ["KSI-IAM-ELP"], False),
+    ("KSI-IAM-ELP", ["KSI-IAM-ELP"], False),
+    ("IAM-ELP, KSI-IAM-AAM", ["KSI-IAM-AAM", "KSI-IAM-ELP"], False),
+    ("None set", None, False),
+    ("KSI-IAM-AAM", ["KSI-IAM-ELP"], True),
+    ("IAM-ELP", ["KSI-IAM-ELP", "KSI-IAM-AAM"], True),
+    ("None", ["KSI-IAM-ELP"], True),
+    ("", ["KSI-IAM-ELP"], True),
+    ("IAM-ELP", None, True),
+])
+def test_ksi_cells(cell, real, wrong):
+    page = f"| Fetcher | KSI |\n|---|---|\n| `x_y` | {cell} |"
+    assert [_wrong_ksis(found, real) for _, found in _rows(page)] == [wrong]
+
+
 @pytest.mark.parametrize("platform", sorted(PLATFORMS))
 def test_tables_agree_with_the_fetchers(platform):
     """A table row that names one fetcher gives that fetcher's evidence set and KSIs."""
@@ -131,7 +169,7 @@ def test_tables_agree_with_the_fetchers(platform):
         pytest.skip("no page yet; the baseline lists it")
     fetchers = {d["name"]: d for d in (yaml.safe_load(p.read_text()) for p in PLATFORMS[platform])}
     bad = []
-    for row in re.findall(r"^\|.*\|$", page.read_text(), flags=re.M):
+    for row, ksis in _rows(page.read_text()):
         named = [n for n in re.findall(r"`([a-z0-9_]+)`", row) if n.startswith(f"{platform}_")]
         if len(named) != 1 or not (sets := re.findall(r"`(EVD-[^`]+)`", row)):
             continue
@@ -141,10 +179,8 @@ def test_tables_agree_with_the_fetchers(platform):
         real = fetchers[named[0]]
         if sets != [real["evidence_set"]["reference_id"]]:
             bad.append(f"{named[0]}: the page says {sets}, fetcher.yaml says {real['evidence_set']['reference_id']}")
-        ksis = {k for cell in row.split("|") if re.fullmatch(r" *(?:[A-Z]{3}-[A-Z]{3}(?:, *)?)+ *", cell)
-                for k in re.findall(r"[A-Z]{3}-[A-Z]{3}", cell)}
-        if ksis and ksis != {k.removeprefix("KSI-") for k in real.get("ksis") or []}:
-            bad.append(f"{named[0]}: the page says {sorted(ksis)}, fetcher.yaml says {real.get('ksis')}")
+        if ksis is not None and _wrong_ksis(ksis, real.get("ksis")):
+            bad.append(f"{named[0]}: the page says {ksis or 'nothing'}, fetcher.yaml says {real.get('ksis')}")
     assert not bad, f"fetchers/{platform}/README.md\n" + "\n".join(bad)
 
 
@@ -154,6 +190,7 @@ def test_reference_page_renders(platform):
     text = gen.render(ROOT, platform, PLATFORMS[platform])
     names = [yaml.safe_load(p.read_text())["name"] for p in PLATFORMS[platform]]
     assert all(f"[`{n}`](" in text for n in names)
+    assert not _bad_links(ROOT / "fetchers" / platform / "REFERENCE.md", _prose(text))
     rows = [re.sub(r"\\\|", "", x) for x in text.splitlines()]
     for before, row in zip(rows, rows[1:]):
         if before.startswith("|") and row.startswith("|"):

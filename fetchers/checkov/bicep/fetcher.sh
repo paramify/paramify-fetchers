@@ -281,9 +281,11 @@ fi
 for p in "${SKIP_PATHS[@]}"; do CHECKOV_ARGS+=("--skip-path=$p"); done
 
 # --- run checkov ---
+# --directory=DIR in one argument: given as two, checkov also reads a .checkov.yaml/.yml in DIR
+# (--config-file adds to that file, it does not replace it). The operator's own one in $HOME still applies.
 RAW="$(mktemp)"; ERR="$(mktemp)"; NORM="$(mktemp)"
 log_info "Scanning $BICEP_FILES Bicep and $ARM_FILES ARM template files"
-checkov --directory "$CLONE_DIR" "${CHECKOV_ARGS[@]}" > "$RAW" 2> "$ERR"
+checkov "--directory=$CLONE_DIR" "${CHECKOV_ARGS[@]}" > "$RAW" 2> "$ERR"
 
 # One report per framework with results: an array for both, an object for one, a bare summary for none.
 if ! jq -e 'if type=="array" then all(.[]; type=="object" and has("summary"))
