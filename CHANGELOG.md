@@ -432,6 +432,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`paramify issues upload` no longer closes a cycle when a scan is missing from the run.** Closing marks every open
+  issue the cycle never saw as resolved. With `close_cycle: after_run`, the cycle still closed when a scan of the same
+  assessment was not discovered, passed without writing a file, was left out by `--only`, or never started because the
+  run was stopped partway. It also closed when another entry's `assessment_id` reference could not be read, and when a
+  scan could not be written to `_issue_reports.json`. The reports are now processed, the cycle stays open, and
+  `close skipped` says why. When nothing shows which assessment the scan belongs to, as after a stopped run or an
+  unreadable reference, no cycle of the run closes. Otherwise the other assessments still do. A scan that writes a report
+  with no findings still closes. **A run collected before this version doesn't close by itself:** check that every scan
+  is there, then use `paramify issues close`. `_issue_reports.json` (schema 1.2) lists the scans that did not run in
+  `skipped`. A run with `--only` now also refuses a config reference to a secret of an entry it leaves out, as a full run
+  does.
 - **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
   replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
   and the recovery points of a vault, when they could not be read: they were `0` or an empty list.

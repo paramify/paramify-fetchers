@@ -3329,8 +3329,8 @@ def issues_upload_cmd(
 
     Per assessment: upload every report, then one process call over exactly
     those files, then wait for the job. The cycle is closed in the same call only
-    when the assessment's close_cycle is after_run and every target in the run
-    succeeded — closing auto-closes open issues the cycle never saw.
+    when the assessment's close_cycle is after_run and every scan of it in the
+    manifest left a report — closing auto-closes open issues the cycle never saw.
 
     The counterpart to `paramify upload`, which handles evidence. A run
     containing both kinds needs both commands.
