@@ -1,5 +1,5 @@
 name: datadog_sensitive_data_scanner
-version: 0.1.0
+version: 0.1.1
 description: Shows which Datadog data is scanned for sensitive values, which scanning groups and rules are on, and whether a match is redacted, hashed, masked or left readable.
 category: datadog
 
@@ -54,7 +54,7 @@ evidence_set:
     Commands Executed:
     - GET /api/v2/sensitive-data-scanner/config — every scanning group and rule, with what they scan and what they do to a match
 
-    Output: datadog_sensitive_data_scanner.json — each scanning group (on or off, the data it covers, any sampling) and each rule (on or off, where it looks, what happens to a match). No matched data is read. Patterns, keywords, suppressed values and replacement text can quote real data, so they are left out, and only the number of keywords and suppressed values is kept (null when the rule uses Datadog's recommended list, or Datadog didn't send the setting). A suppressed match stays readable. This evidence covers logs, APM spans, RUM events and events. It doesn't cover the scanner's other targets: this fetcher doesn't read the groups for code, Agent Observability and AI Guard, and Datadog's API has no route for the ones for cloud storage. A group or rule that is missing or can't be read fails the run: the others are kept, and every figure is null.
+    Output: datadog_sensitive_data_scanner.json — each scanning group (on or off, the data it covers, any sampling) and each rule (on or off, where it looks, what happens to a match). No matched data is read. Patterns, keywords, suppressed values and replacement text can quote real data, so they are left out, and only the number of keywords and suppressed values is kept (null when the rule uses Datadog's recommended list, or Datadog didn't send the setting). For where a rule looks, scans_only lists the attributes it scans and excluded_attributes the ones it skips. An empty scans_only means every attribute except the excluded ones, and the whole event when both are empty. Either is null when Datadog left the setting out, which its API specification defines as the same as empty. A suppressed match stays readable. This evidence covers logs, APM spans, RUM events and events. It doesn't cover the scanner's other targets: this fetcher doesn't read the groups for code, Agent Observability and AI Guard, and Datadog's API has no route for the ones for cloud storage. A group or rule that is missing or can't be read fails the run: the others are kept, and every figure is null.
 
     Summary fields:
 
