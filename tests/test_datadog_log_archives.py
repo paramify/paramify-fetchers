@@ -60,6 +60,7 @@ def test_protection_and_destinations_are_summarized(run_datadog, assert_summary_
     assert (records["role"]["encryption_key"], records["role"]["storage_class"]) == (KMS_KEY, "GLACIER_IR")
     assert (records["azure"]["region"], records["role"]["rehydration_tags"]) == ("eastus", ["team:sec"])
     assert [summary[f] for f in DESTINATION_FIELDS] == [3, 2, ["collector.example.com", "dce.example.net"]]
+    assert summary["custom_destinations_read"] == "read"
     assert evidence["custom_destinations"][0]["auth_type"] == "custom_header"
     assert_summary_documented("datadog/log_archives", summary)
 
@@ -114,6 +115,7 @@ def test_one_odd_destination_fails_the_run_and_keeps_the_rest(odd, run_datadog):
     assert (code, evidence["status"]) == (1, "partial_failure")
     assert [d["name"] for d in evidence["custom_destinations"]] == ["web", "sentinel", "old"]
     assert [evidence["summary"][f] for f in DESTINATION_FIELDS] == [None] * 3
+    assert evidence["summary"]["custom_destinations_read"] == "failed"
     assert (evidence["summary"]["total_archives"], evidence["summary"]["archives_by_encryption"]["SSE_KMS"]) == (6, 1)
     assert "PRIVATE-TEXT" not in json.dumps(evidence)
 
@@ -129,6 +131,16 @@ def test_an_odd_protection_setting_keeps_every_archive(bucket, run_datadog):
     assert "PRIVATE-TEXT" not in json.dumps(evidence)
 
 
+@pytest.mark.parametrize("odd", [{"id": "null", "attributes": None}, archive("null", {"type": None}, state=None)],
+                         ids=["attributes", "type-and-state"])
+def test_a_null_in_one_archive_keeps_every_archive(odd, run_datadog):
+    code, evidence, status, _ = run_datadog("log_archives", {ARCHIVES: {"data": [*BODY["data"], odd]}, DESTINATIONS: FORWARDS})
+    summary = evidence["summary"]
+    assert (code, status) == (0, None)
+    assert (summary["total_archives"], summary["enabled_archives"], summary["archives_by_state"]["UNKNOWN"]) == (7, 6, 1)
+    assert summary["archives_by_destination_type"] == {"s3": 3, "azure": 1, "gcs": 1, "unknown": 2}
+
+
 def test_a_rehydration_setting_datadog_left_out_is_unknown_not_limited(run_datadog):
     body = {"data": [archive("bare", s3({}))]}
     code, evidence, _, _ = run_datadog("log_archives", {ARCHIVES: body, DESTINATIONS: FORWARDS})
@@ -136,9 +148,10 @@ def test_a_rehydration_setting_datadog_left_out_is_unknown_not_limited(run_datad
     assert evidence["summary"]["archives_without_rehydration_limit"] is None
 
 
-@pytest.mark.parametrize("reply", [(403, {"errors": ["Forbidden"]}), (500, {}), {"data": None}],
-                         ids=["refused", "server-error", "no-list"])
-def test_unread_destinations_are_null_and_fail_but_keep_the_archives(reply, run_datadog):
+@pytest.mark.parametrize("reply, read", [
+    ((403, {"errors": ["Forbidden"]}), "not_permitted"), ((401, {}), "failed"), ((500, {}), "failed"), ({"data": None}, "failed"),
+], ids=["refused", "unauthorized", "server-error", "no-list"])
+def test_unread_destinations_are_null_and_fail_but_keep_the_archives(reply, read, run_datadog):
     code, evidence, status, _ = run_datadog("log_archives", {ARCHIVES: BODY, DESTINATIONS: reply})
 
     assert (code, evidence["status"], status["code"]) == (1, "partial_failure", "partial_failure")
@@ -148,6 +161,8 @@ def test_unread_destinations_are_null_and_fail_but_keep_the_archives(reply, run_
     assert (evidence["summary"]["total_archives"], evidence["summary"]["enabled_archives"]) == (6, 6)
     [failure] = evidence["metadata"]["api_failures"]
     assert failure["operation"] == "Datadog list custom log destinations"
+    assert evidence["summary"]["custom_destinations_read"] == read
+    assert failure.get("permission") == ("logs_read_config or logs_read_data" if read == "not_permitted" else None)
 
 
 @pytest.mark.parametrize("enabled", [None, "false"])

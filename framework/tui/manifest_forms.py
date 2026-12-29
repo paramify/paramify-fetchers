@@ -169,6 +169,7 @@ def patterns_spec(field: dict, cfg: dict, m: dict, category: Optional[str]) -> d
         "prefixes": tuple(field.get("prefixes") or ()),
         "bare": field.get("bare", True),
         "globs": field.get("globs", True),
+        "case_sensitive": field.get("case_sensitive", False),
         "note": note,
         "readonly": readonly,
     }
