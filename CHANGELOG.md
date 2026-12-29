@@ -38,6 +38,10 @@ schemas and the `paramify` CLI — not the internal code.
   the same value as the `Asset ID` column of `aws_inspector_ecr_report` (ID scheme `aws-ecr-image`). A repository that
   cannot be read fails the run, and no records are written. **ECR counts the read of an image index as a pull of that
   index:** see the README if a lifecycle policy expires images by their last pull. Maps to KSI-PIY-GIV.
+- **`aws_inspector_ecr_report` 0.3.1 names its asset ID column.** Its new `pipeline:` block has the ID scheme
+  `aws-ecr-image` and the column `Asset ID`, so `paramify preset` shows it as linked to `aws_ecr_image_inventory`. The
+  CSV does not change. `paramify validate` now refuses `delivery: direct` or `no_request: direct` on its manifest entry,
+  as for every pipeline fetcher. Remove the setting: it has no effect on a scan report.
 - **`rippling_vs_knowbe4_training` and `rippling_vs_okta_users` 0.1.0: two comparators on the Rippling roster.** The first
   compares active Rippling employees with KnowBe4 users and enrollments (`EVD-RIPPLING-VS-KNOWBE4-TRAINING`): who passed,
   who is overdue or within the grace period, who has no account, and which KnowBe4 accounts have no active employee. The

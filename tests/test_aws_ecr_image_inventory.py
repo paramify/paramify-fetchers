@@ -11,7 +11,7 @@ from unittest import mock
 
 import pytest
 
-from framework import inventory
+from framework import api, inventory
 from tests import aws_parity
 from tests.aws_fake import FakeAws, on
 
@@ -353,3 +353,11 @@ def test_the_id_is_the_asset_id_of_the_inspector_report(tmp_path, monkeypatch):
         "vulnerabilities": {}, "findings": [finding],
         "images": [{"repository": "tools/base", "repository_arn": repository("tools/base")["repositoryArn"]}]}})
     assert row["Asset ID"] in {r["unique_asset_identifier"] for r in payload["data"]}
+
+
+def test_the_preset_links_the_inventory_and_the_inspector_report(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(aws_parity.SHARED))
+    sheet = api.preset_sheet(aws_parity.REPO_ROOT, "aws_ecr_image_inventory", tmp_path)
+    assert sheet["linked"] == ["aws_inspector_ecr_report"]
+    report = api.preset_sheet(aws_parity.REPO_ROOT, "aws_inspector_ecr_report", tmp_path)
+    assert report["asset_id_field"] in importlib.import_module("inspector_ecr").CSV_COLUMNS
