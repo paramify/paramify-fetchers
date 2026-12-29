@@ -79,7 +79,8 @@ OUTPUT_JSON="$OUTPUT_DIR/${COMPONENT}_${_TARGET_ID}.json"
 # passed to --skip-check is absent from checkov's output (not even under
 # skipped_checks), so the effective list is recorded in metadata.
 SKIP_CHECKS_LIST=""
-REQUESTED_CHECKS="${CHECKOV_TERRAFORM_CHECKS:-}"
+checkov_split_words "${CHECKOV_TERRAFORM_CHECKS:-}"
+REQUESTED_CHECKS="$(IFS=,; printf '%s' "${_WORDS[*]}")"
 add_skip() {
     local c="$1"; [ -z "$c" ] && return
     case ",$REQUESTED_CHECKS," in *",$c,"*) return ;; esac
@@ -97,7 +98,7 @@ if [ "$DEFAULT_SKIPS_APPLIED" = "true" ] && [ -f "$DEFAULT_SKIP_CHECKS_FILE" ]; 
     done < "$DEFAULT_SKIP_CHECKS_FILE"
 fi
 if [ -n "${CHECKOV_SKIP_CHECKS:-}" ]; then
-    IFS=',' read -ra _U <<< "$CHECKOV_SKIP_CHECKS"
+    IFS=$', \t' read -ra _U <<< "$CHECKOV_SKIP_CHECKS"
     for c in "${_U[@]}"; do add_skip "$(printf '%s' "$c" | xargs)"; done
 fi
 
@@ -171,36 +172,38 @@ if [ "$SCAN_MODE" = "directory" ] && \
 fi
 
 # --- build checkov args ---
-CHECKOV_ARGS="--framework terraform --output json --quiet --repo-id $REPO_ID --branch $SCANNED_BRANCH"
-[ "${CHECKOV_SOFT_FAIL:-true}" = "true" ] && CHECKOV_ARGS="$CHECKOV_ARGS --soft-fail"
-[ "${CHECKOV_COMPACT:-true}" = "true" ]   && CHECKOV_ARGS="$CHECKOV_ARGS --compact"
+# An array of --flag=value elements, so a configured value stays one argument whatever it contains.
+CHECKOV_ARGS=(--framework terraform --output json --quiet "--repo-id=$REPO_ID" "--branch=$SCANNED_BRANCH")
+[ "${CHECKOV_SOFT_FAIL:-true}" = "true" ] && CHECKOV_ARGS+=(--soft-fail)
+[ "${CHECKOV_COMPACT:-true}" = "true" ]   && CHECKOV_ARGS+=(--compact)
 [ "${CHECKOV_DOWNLOAD_EXTERNAL_MODULES:-true}" = "true" ] && export DOWNLOAD_EXTERNAL_MODULES=True
 [ "${CHECKOV_EVALUATE_VARIABLES:-true}" = "true" ]        && export CKV_EVAL_VARS=True
-[ -n "${CHECKOV_EXTERNAL_MODULES_PATH:-}" ] && CHECKOV_ARGS="$CHECKOV_ARGS --external-modules-download-path $CHECKOV_EXTERNAL_MODULES_PATH"
-[ -n "${CHECKOV_TERRAFORM_CHECKS:-}" ]      && CHECKOV_ARGS="$CHECKOV_ARGS --check $CHECKOV_TERRAFORM_CHECKS"
+[ -n "${CHECKOV_EXTERNAL_MODULES_PATH:-}" ] && CHECKOV_ARGS+=("--external-modules-download-path=$CHECKOV_EXTERNAL_MODULES_PATH")
+[ -n "$REQUESTED_CHECKS" ]                  && CHECKOV_ARGS+=("--check=$REQUESTED_CHECKS")
 if [ -n "${CHECKOV_EXTERNAL_CHECKS_DIR:-}" ] && [ -d "$CHECKOV_EXTERNAL_CHECKS_DIR" ]; then
-    CHECKOV_ARGS="$CHECKOV_ARGS --external-checks-dir $CHECKOV_EXTERNAL_CHECKS_DIR"
+    CHECKOV_ARGS+=("--external-checks-dir=$CHECKOV_EXTERNAL_CHECKS_DIR")
 fi
 
-[ -n "$SKIP_CHECKS_LIST" ] && CHECKOV_ARGS="$CHECKOV_ARGS --skip-check $SKIP_CHECKS_LIST"
+[ -n "$SKIP_CHECKS_LIST" ] && CHECKOV_ARGS+=("--skip-check=$SKIP_CHECKS_LIST")
 
-if [ -n "${CHECKOV_SKIP_PATHS:-}" ]; then
-    for p in $(echo "$CHECKOV_SKIP_PATHS" | tr ',' ' '); do CHECKOV_ARGS="$CHECKOV_ARGS --skip-path $p"; done
-fi
+checkov_split_words "${CHECKOV_SKIP_PATHS:-}"
+for p in "${_WORDS[@]}"; do CHECKOV_ARGS+=("--skip-path=$p"); done
 
 if [ "$SCAN_MODE" = "plan" ]; then
-    CHECKOV_ARGS="$CHECKOV_ARGS --repo-root-for-plan-enrichment $CLONE_DIR"
-    [ "${CHECKOV_DEEP_ANALYSIS:-false}" = "true" ] && CHECKOV_ARGS="$CHECKOV_ARGS --deep-analysis"
+    CHECKOV_ARGS+=("--repo-root-for-plan-enrichment=$CLONE_DIR")
+    [ "${CHECKOV_DEEP_ANALYSIS:-false}" = "true" ] && CHECKOV_ARGS+=(--deep-analysis)
 fi
 
 # --- run checkov ---
+# --directory=DIR in one argument: given as two, checkov also reads a .checkov.yaml/.yml in DIR
+# (--config-file adds to that file, it does not replace it). The operator's own one in $HOME still applies.
 RAW="$(mktemp)"; ERR="$(mktemp)"; NORM="$(mktemp)"
 if [ "$SCAN_MODE" = "plan" ]; then
     log_info "Scanning Terraform plan file ($PLAN_FILE)"
-    checkov --file "$PLAN_FILE" $CHECKOV_ARGS > "$RAW" 2> "$ERR"
+    checkov --file "$PLAN_FILE" "${CHECKOV_ARGS[@]}" > "$RAW" 2> "$ERR"
 else
     log_info "Scanning Terraform directory"
-    checkov --directory "$CLONE_DIR" $CHECKOV_ARGS > "$RAW" 2> "$ERR"
+    checkov "--directory=$CLONE_DIR" "${CHECKOV_ARGS[@]}" > "$RAW" 2> "$ERR"
 fi
 
 # Success is "checkov produced a parseable result with a summary" — robust whether

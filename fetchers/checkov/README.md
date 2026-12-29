@@ -108,6 +108,7 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 - **A failed check does not fail the run.** The failed checks are the evidence. The setting `soft_fail` does not change this.
 - **Kubernetes skips 17 checks.** The [default list](_shared/skip-checks-k8s.default.txt) includes some that an auditor can ask about, such as privilege escalation and root containers. To run them all, set `use_default_skip_checks` to `false`. The evidence lists the skipped checks in `metadata.skip_checks`. They are not in the pass percentage.
 - **Your own exceptions.** To skip a check that does not apply to you, put its ID in `skip_checks`.
+- **A Checkov file in the repository has no effect.** The fetchers ignore a `.checkov.yaml` or `.checkov.yml` in the scanned repository, so the repository cannot change which checks run. The run log shows a warning. Use `skip_checks`, `skip_paths` or `external_checks_dir` in the manifest. A Checkov file in the home folder of the person who runs the fetchers still has an effect.
 - **Read the branch in the evidence.** If the branch that you set does not exist, the fetcher scans the default branch, and `metadata.branch_fallback` is `true`.
 - **An empty result.** If a repository has no Terraform or Kubernetes files, the run is successful with `status: no_files` and zero checks. It does not show that the code is safe. `checkov_bicep` fails in this case.
 - **Bitbucket.** Set `git_username` to `x-token-auth`.
