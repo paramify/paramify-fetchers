@@ -103,14 +103,15 @@ def extract_processors(items: Optional[List[Dict[str, Any]]], switches: List[Any
 
 
 def extract_pipeline_fields(pipeline: Dict[str, Any]) -> Dict[str, Any]:
+    processors = pipeline.get("processors")
     # The API sends is_enabled / is_read_only; the evidence keeps its camelCase keys for existing validators.
     return {
         "id": pipeline.get("id"),
         "name": pipeline.get("name"),
         "isEnabled": _first_present(pipeline, "is_enabled", "isEnabled"),
         "isReadOnly": _first_present(pipeline, "is_read_only", "isReadOnly"),
-        "filter_query": pipeline.get("filter", {}).get("query"),
-        "processor_count": len(pipeline.get("processors", [])),
+        "filter_query": (pipeline.get("filter") or {}).get("query"),
+        "processor_count": len(processors) if isinstance(processors, list) else None,
     }
 
 
@@ -177,9 +178,8 @@ def get_log_pipelines() -> Dict[str, Any]:
         disabled = [p for p in extracted if p.get("isEnabled") is False]
         unknown = [p for p in extracted if p.get("isEnabled") is None]
         read_only = [p for p in extracted if p.get("isReadOnly")]
-        disabled_zero_processors = sum(
-            1 for p in disabled if p.get("processor_count", 0) == 0
-        )
+        disabled_counts = [p["processor_count"] for p in disabled]
+        disabled_zero_processors = None if None in disabled_counts else disabled_counts.count(0)
 
         pipelines_summary = [
             {

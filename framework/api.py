@@ -230,7 +230,7 @@ def _config_descriptor(f: ConfigField) -> dict:
         "env": f.env,
     }
     if f.type == patterns.TYPE:
-        d.update(prefixes=list(f.prefixes), bare=f.bare, globs=f.globs)
+        d.update(prefixes=list(f.prefixes), bare=f.bare, globs=f.globs, case_sensitive=f.case_sensitive)
     return d
 
 

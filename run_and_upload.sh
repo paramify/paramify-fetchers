@@ -4,7 +4,8 @@
 # The framework keeps these as SEPARATE stages on purpose; this script just chains
 # them — the kind of thing that lives in your CI job / cron, not in the framework.
 #
-# In a container, use deploy/run-and-upload.sh instead (see deploy/README.md).
+# In a container, use deploy/run-and-upload.sh instead (see deploy/README.md). Use
+# it for scan reports too: its --with-issues sends them, and this script does not.
 #
 # Secrets must already be in the environment before running (never put values here):
 #   the variables your manifest reads  — for collection (`paramify env -m <manifest>` lists them)
