@@ -1,5 +1,5 @@
 name: sentinelone_cloud_detection_rules
-version: 0.2.0
+version: 0.2.1
 description: Pulls SentinelOne custom cloud detection rules with last-alert/update timestamps; counts the events that each data source sent in the last hour.
 category: sentinelone
 
