@@ -21,21 +21,6 @@ import aws_common as aws  # noqa: E402
 Row = Dict[str, Any]
 
 
-def list_identities(run: aws.Run) -> Optional[List[Row]]:
-    """Every page of the list, or None when a page failed. boto3 has no paginator for it."""
-    rows: List[Row] = []
-    token = ""
-    while True:
-        page = run.call("sesv2", "list_email_identities", named="ses:ListEmailIdentities", PageSize=100,
-                        **({"NextToken": token} if token else {}))
-        if page is None:
-            return None
-        rows += page.get("EmailIdentities") or []
-        token = page.get("NextToken") or ""
-        if not token:
-            return rows
-
-
 def identity_record(run: aws.Run, listed: Row) -> Row:
     name = listed.get("IdentityName")
     detail = run.call("sesv2", "get_email_identity", named="ses:GetEmailIdentity",
@@ -111,9 +96,9 @@ def summarize(identities: Optional[List[Row]], account: Optional[Row]) -> Row:
 def collect(run: aws.Run) -> None:
     answer = run.call("sesv2", "get_account", named="ses:GetAccount")
     account = None if answer is None else account_record(answer)
-    listed = list_identities(run)
+    listed = run.call("sesv2", "list_email_identities", named="ses:ListEmailIdentities", PageSize=100)
     identities = None if listed is None else sorted(
-        (identity_record(run, row) for row in listed), key=lambda row: row["identity_name"])
+        (identity_record(run, row) for row in listed.get("EmailIdentities") or []), key=lambda row: row["identity_name"])
     run.evidence = {
         "metadata": {**run.metadata, **run.failed_calls()},
         "account": account,
