@@ -29,6 +29,10 @@ highlights:
     try: paramify describe qualys_was_findings_csv
     fetchers: [qualys_was_findings_csv]
   - tag: fix
+    title: Backup vaults with the default AWS key count as AWS-managed
+    detail: They counted as customer-managed. Give the role kms:DescribeKey first, or the run fails
+    fetchers: [aws_backup_vault_encryption]
+  - tag: fix
     title: Bash fetchers collect all evidence on runners without /dev/fd
     detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
     fetchers: [aws_access_analyzer_findings, aws_alb_waf_coverage, aws_apigateway_tls_enforcement,
