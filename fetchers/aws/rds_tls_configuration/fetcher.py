@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -28,7 +28,14 @@ def group_name(instance: Dict[str, Any]) -> str:
     return groups[0].get("DBParameterGroupName") or "null"
 
 
-def parameter_group(name: str, answer: Dict[str, Any]) -> Dict[str, Any]:
+UNREAD = ("force_ssl", "force_ssl_source", "require_secure_transport", "require_secure_transport_source", "ssl_enforced",
+          "ssl_min_protocol_version", "ssl_min_source", "ssl_max_protocol_version", "raw_parameters")
+
+
+def parameter_group(name: str, answer: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """`answer` is None when the parameters were not read: every value is then null."""
+    if answer is None:
+        return {"parameter_group_name": name, **dict.fromkeys(UNREAD)}
     raw = [{"name": p["ParameterName"], "value": p.get("ParameterValue"), "source": p.get("Source"),
             "apply_method": p.get("ApplyMethod"), "allowed_values": p.get("AllowedValues")}
            for p in answer.get("Parameters") or [] if p.get("ParameterName") in TLS_PARAMETERS]
@@ -90,13 +97,18 @@ def collect(run: aws.Run) -> None:
         "cluster_status": c.get("Status"),
         "iam_database_authentication_enabled": c.get("IAMDatabaseAuthenticationEnabled"),
     } for c in answer.get("DBClusters") or []]
-    groups = {name: parameter_group(name, run.call("rds", "describe_db_parameters", DBParameterGroupName=name,
-                                                   label=f"aws rds describe-db-parameters failed for {name}") or {})
+    # An instance with no parameter group enforces nothing: there is none to ask for.
+    groups = {name: parameter_group(name, {} if name == "null" else run.call(
+                  "rds", "describe_db_parameters", DBParameterGroupName=name,
+                  label=f"aws rds describe-db-parameters failed for {name}"))
               for name in sorted({group_name(i) for i in raw_instances})}
     certificates = run.call("rds", "describe_certificates") or {}
     instances = [instance_record(i, groups) for i in raw_instances]
 
-    def with_tls(key: str, value: Any) -> int:
+    def with_tls(key: str, value: Any) -> Optional[int]:
+        """null when a parameter group was not read."""
+        if any(i["tls_configuration"]["raw_parameters"] is None for i in instances):
+            return None
         return sum(i["tls_configuration"][key] == value for i in instances)
 
     def with_iam(rows: List[Dict[str, Any]]) -> int:

@@ -399,6 +399,19 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Wrong values in eight AWS evidence sets are corrected.**
+  - `aws_cloudfront_distribution_security` 0.3.0: `CloudFrontDefaultCertificate` and `LoggingEnabled` say `false` when
+    they are off. They said `null`, which now means that the value was not read.
+  - `aws_rds_tls_configuration` 0.4.0: a parameter group that could not be read is `null`, not "TLS not enforced". An
+    instance with no parameter group no longer fails the run.
+  - `aws_documentdb_encryption_status` 0.2.0: `tls` is one value. For a long parameter list, it was `"None\nenabled"`.
+  - `aws_rds_engine_version_history` 0.2.0: an instance and a cluster with the same identifier have a history each. They
+    shared one, with version changes that never happened.
+  - `aws_load_balancer_high_availability` 0.3.0: target groups and attributes that could not be read are `null`, not `[]`.
+  - `aws_sqs_encryption_status` 0.3.0: the totals are `null` when a queue could not be read. It counted as not encrypted.
+  - `aws_eks_update_events` 0.1.2: the address `AWS Internal` is `aws-internal`, not `public`. A look-back of `010` is
+    10 days; it was read as octal, 8 days.
+  - `aws_eks_node_ami_currency` 0.1.3: a Bottlerocket build hash that is all digits is no longer compared as a date.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
