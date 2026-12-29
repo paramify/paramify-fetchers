@@ -167,16 +167,18 @@ def _parse_time(value: Any) -> Optional[datetime]:
     return parsed if parsed.tzinfo else None
 
 
-def article_record(article: Dict[str, Any], section_names: Dict[Any, str]) -> Dict[str, Any]:
+def article_record(article: Dict[str, Any], section_names: Dict[Any, str], include_text: bool = False) -> Dict[str, Any]:
     body = article.get("body") or ""
     text, _ = html_to_text(body) if body else ("", None)
-    return {
+    record = {
         **{field: article.get(field) for field in ARTICLE_FIELDS},
         "section_name": section_names.get(article.get("section_id")),
         "text_length": len(text),
         "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
-        "text": text,
     }
+    if include_text:
+        record["text"] = text
+    return record
 
 
 def collect(
@@ -186,6 +188,7 @@ def collect(
     category_id: str,
     verify_ssl: bool,
     freshness_window_days: int,
+    include_text: bool = False,
 ) -> Dict[str, Any]:
     session = _session()
     base = f"{origin}/api/v2/help_center/{locale}/categories/{category_id}"
@@ -208,13 +211,18 @@ def collect(
         verify_ssl,
     )
     published = [a for a in raw_articles if not a.get("draft")]
-    articles = [article_record(a, section_names) for a in published]
+    articles = [article_record(a, section_names, include_text) for a in published]
 
     collected = _parse_time(record["collected_at"])
     assert collected is not None
 
-    created_pairs = [(a, _parse_time(a["created_at"])) for a in articles if _parse_time(a["created_at"])]
-    updated_pairs = [(a, _parse_time(a["updated_at"])) for a in articles if _parse_time(a["updated_at"])]
+    def dated(field: str) -> List[Tuple[Dict[str, Any], datetime]]:
+        pairs = [(a, _parse_time(a[field])) for a in articles]
+        # A date after the collection time says nothing about freshness.
+        return [(a, dt) for a, dt in pairs if dt is not None and dt <= collected]
+
+    created_pairs = dated("created_at")
+    updated_pairs = dated("updated_at")
 
     newest_created_article, newest_created_dt = (
         max(created_pairs, key=lambda pair: pair[1]) if created_pairs else (None, None)
@@ -312,7 +320,8 @@ def main() -> int:
         )
         record.update(help_center=origin, locale=locale)
         verify_ssl = env("ZENDESK_VERIFY_SSL").lower() not in {"0", "false", "no", "off"}
-        evidence = collect(record, origin, locale, category_id, verify_ssl, freshness_window_days)
+        include_text = env("ZENDESK_INCLUDE_ARTICLE_TEXT").lower() in {"1", "true", "yes", "on"}
+        evidence = collect(record, origin, locale, category_id, verify_ssl, freshness_window_days, include_text)
         path = write_evidence(output_dir, target_name, evidence)
     except CollectionError as exc:
         reason, kind, code = str(exc), exc.kind, exc.code

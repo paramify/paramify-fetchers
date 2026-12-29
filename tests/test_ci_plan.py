@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -172,3 +173,47 @@ def test_every_module_that_needs_the_azure_sdk_runs_in_the_sdk_job():
                if not p.name.startswith("test_oci_") and _needs_azure_sdk(p)}
     assert needing, "the check found no module that needs the azure SDK"
     assert sorted(needing - listed) == []
+
+
+# --- docs-only changes: ci-docs.yml in place of ci.yml ----------------------------------
+
+DOCS_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci-docs.yml"
+
+
+@pytest.mark.parametrize("paths,head_ref,expected", [
+    (["docs/README.md", "fetchers/aws/README.md", "CHANGELOG.md"], "docs/x", True),
+    (["docs/README.md", "tests/test_docs.py"], "docs/x", False),
+    (["docs/diagram.svg"], "docs/x", False),
+    (["docs/README.md.py"], "docs/x", False),
+    (["CHANGELOG.md"], "release/next", False),
+    ([], "docs/x", False),
+    (None, "docs/x", False),
+])
+def test_docs_only_is_markdown_and_nothing_else(paths, head_ref, expected):
+    assert ci_plan.docs_only(paths, head_ref) is expected
+
+
+def test_every_docs_test_exists():
+    assert [p for p in ci_plan.DOCS_TESTS if not (REPO_ROOT / p).is_file()] == []
+
+
+def test_the_two_workflows_split_on_the_same_files():
+    """What ci.yml ignores, ci-docs.yml must match, or a pull request gets no ci-ok and cannot merge."""
+    # yaml reads the key `on` as True.
+    full = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text())[True]
+    docs = yaml.safe_load(DOCS_WORKFLOW.read_text())[True]
+    for event in ("push", "pull_request"):
+        assert full[event]["paths-ignore"] == docs[event]["paths"] == ["**.md"]
+
+
+def test_the_docs_workflow_reports_ci_ok_only_for_a_docs_only_change():
+    """A ci-ok from here on a code change could let it merge before ci.yml finished."""
+    job = yaml.safe_load(DOCS_WORKFLOW.read_text())["jobs"]["ci-ok"]
+    assert job["name"].startswith("${{ needs.docs.outputs.docs_only == 'true' && 'ci-ok' || 'docs result")
+    assert job["if"] == "always()"  # a skipped required check counts as passing
+
+
+def test_a_module_off_the_list_cannot_read_a_page():
+    """This module is not in DOCS_TESTS, so the guard in conftest.py stops it."""
+    with pytest.raises(RuntimeError, match="Add it to DOCS_TESTS"):
+        (REPO_ROOT / "README.md").read_text()

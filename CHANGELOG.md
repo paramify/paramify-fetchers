@@ -23,7 +23,27 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- **`zendesk_help_center_category` 0.1.0 lists the public articles in one Help Center category and reports publication freshness.** It follows `next_page` for sections and articles, fails when the collected count differs from the API `count`, and writes `articles_created_in_window` from `created_at` against `freshness_window_days`. `zendesk_category_recent_article_created` passes when that count is at least 1. The evidence set is listed under `collection_succeeded`. Maps to KSI-CMT-LMC.
+- **`zendesk_help_center_category` 0.1.0 lists the public articles in one Help Center category and reports publication freshness.** It follows `next_page` for sections and articles, fails when the collected count differs from the API `count`, and writes `articles_created_in_window` from `created_at` against `freshness_window_days`, leaving out dates after the collection time. Each article's text is recorded as its length and SHA-256; `include_article_text` adds the text itself. `zendesk_category_recent_article_created` passes when that count is at least 1. The evidence set is listed under `collection_succeeded`. Maps to KSI-CMT-LMC.
+
+- **Four validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`, `source: community`), and the set listed under
+  `collection_succeeded`.** `wiz_enabled_connectors_healthy` fails when any enabled connector reports a status other
+  than `CONNECTED` or `INITIAL_SCANNING`, a null status included; `wiz_connector_status_fields_present` is its
+  integrity partner. `wiz_stale_scan_threshold_within_cadence` requires `stale_scan_threshold_days` of 3 or less, for
+  the FedRAMP 20x Class C VDR cadence; the fetcher's default is 7, so a run on defaults fails it until
+  `WIZ_STALE_SCAN_DAYS` is set. The threshold is written into the regex rather than compared by an ordering rule,
+  which may compare as strings. `wiz_no_stale_scans` requires `stale_scan_count` of 0, so the set fails when any
+  cloud account is past that threshold.
+
+- **Links to each platform's page.** `paramify describe` gives the web address of the page that says which access a
+  platform needs and how to test it. `paramify doctor` gives it for each platform with a missing secret, a manifest
+  error or a failed `--probe`. `paramify env` puts it above the platform's variables. With `--json`, it is
+  `setup_page` in `describe` and `env`, and `setup_help` in `doctor`.
+- **`paramify env` shows the whole note for each variable.** It cut notes at 100 characters, often before the part that
+  says where to create the credential.
+- **Corrected help text for seven platforms.** Rippling, Sophos and CrowdStrike notes name the current menu or scope.
+  Tenable notes and its `403` message name the role that exporting a scan needs, not only Can View. Alertmanager's says
+  that the fetcher cannot use basic authentication. Azure DevOps audit streams now has a short first sentence.
+  Checkov's `soft_fail` says that findings never fail the run.
 - **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
   DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
   target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`
@@ -313,6 +333,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
   was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so

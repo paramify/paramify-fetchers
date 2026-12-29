@@ -65,6 +65,14 @@ config_schema:
     description: >-
       Window in days used to count recently created and updated articles in the
       category. Must be a positive integer.
+  include_article_text:
+    type: boolean
+    required: false
+    default: false
+    env: ZENDESK_INCLUDE_ARTICLE_TEXT
+    description: >-
+      Also write each article's full plain text. Off by default; the text's
+      length and SHA-256 are always written.
 
 secrets: []
 
@@ -88,7 +96,7 @@ evidence_set:
     - GET /api/v2/help_center/<locale>/categories/<id>/sections.json?per_page=100 (next_page pagination) — all sections inside the category
     - GET /api/v2/help_center/<locale>/categories/<id>/articles.json?per_page=100&sort_by=created_at&sort_order=desc (next_page pagination) — all public articles across every section in the category
 
-    Output: zendesk_help_center_category.json (one file per target) — category metadata, section list, newest article metadata, full list of public articles (with dates, SHA-256 of plain text, and plain text), and freshness summary counts. Fails on any API error or when the collected article count differs from the API's reported count. Does not prove that documentation updates are accurate or complete, or that every product change has a matching release note.
+    Output: zendesk_help_center_category.json (one file per target) — category metadata, section list, newest article metadata, full list of public articles (with dates, and the length and SHA-256 of their plain text; the text itself only when include_article_text is on), and freshness summary counts. Dates later than collected_at are left out of the freshness counts and newest_article. Fails on any API error or when the collected article count differs from the API's reported count. Does not prove that documentation updates are accurate or complete, or that every product change has a matching release note.
 
     Summary fields:
 
@@ -102,7 +110,7 @@ evidence_set:
     - all_user_segments_everyone — True when every collected non-draft article has user_segment_id null (visible to everyone); null if empty or failed
 
     How recently were articles published or updated?
-    - articles_created_in_window — Number of non-draft articles created within freshness_window_days of collection; null if collection failed
-    - articles_updated_in_window — Number of non-draft articles updated within freshness_window_days of collection; null if collection failed
+    - articles_created_in_window — Number of non-draft articles created within freshness_window_days before collection; null if collection failed
+    - articles_updated_in_window — Number of non-draft articles updated within freshness_window_days before collection; null if collection failed
     - days_since_last_created — Whole days elapsed between the newest non-draft article's created_at timestamp and collected_at; null if empty or failed
     - days_since_last_update — Whole days elapsed between the newest non-draft article's updated_at timestamp and collected_at; null if empty or failed

@@ -1,0 +1,77 @@
+name: CI (docs)
+
+# The checks for a change to Markdown files alone. ci.yml ignores such a change,
+# so this workflow runs the tests that read the pages and the secrets scan, and
+# reports `ci-ok`, the one check that the ruleset on main requires.
+#
+# The path filter below also matches a change to code and docs together. ci.yml
+# checks that one in full. `docs` then stops after its first step, and the second
+# job takes another name: a `ci-ok` from here could let the pull request merge
+# before ci.yml finished.
+
+on:
+  push:
+    branches: [main]
+    paths: ["**.md"]
+  pull_request:
+    paths: ["**.md"]
+
+concurrency:
+  group: ci-docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: docs (pages, secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      docs_only: ${{ steps.plan.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # full history, for gitleaks
+      # A pull request's checkout is the merge commit, whose first parent is the
+      # base branch. A push is compared with the commit that main was on before.
+      - name: plan
+        id: plan
+        env:
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: python3 tools/ci_plan.py --docs --base "$BASE"
+      - if: steps.plan.outputs.docs_only == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - if: steps.plan.outputs.docs_only == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+          cache-suffix: docs
+      # The same extras as the test job, which runs these files too.
+      - if: steps.plan.outputs.docs_only == 'true'
+        run: uv pip install --system -e ".[dev,tui]"
+      - name: pytest (the tests that read the pages)
+        if: steps.plan.outputs.docs_only == 'true'
+        run: python tools/ci_plan.py --docs-tests | xargs pytest -q -n auto
+      - name: gitleaks (full history)
+        if: ${{ !cancelled() && steps.plan.outputs.docs_only == 'true' }}
+        uses: ./.github/actions/gitleaks
+
+  ci-ok:
+    name: ${{ needs.docs.outputs.docs_only == 'true' && 'ci-ok' || 'docs result (not docs only, see CI)' }}
+    # always(): a skipped required check counts as passing.
+    if: always()
+    needs: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: the docs job passed
+        env:
+          RESULT: ${{ needs.docs.result }}
+        run: |
+          echo "docs: $RESULT"
+          [ "$RESULT" = success ]

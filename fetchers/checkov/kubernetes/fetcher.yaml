@@ -50,7 +50,7 @@ config_schema:
     type: boolean
     default: true
     env: CHECKOV_SOFT_FAIL
-    description: Findings do not fail the scan (findings are evidence, not a fetch failure).
+    description: Keep the default. Findings do not fail the run with either value, because they are the evidence.
   compact:
     type: boolean
     default: true

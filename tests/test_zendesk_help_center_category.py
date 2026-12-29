@@ -104,7 +104,20 @@ def test_collect_happy_path_and_summary_documented(assert_summary_documented):
     assert s["days_since_last_created"] == 8
     assert s["days_since_last_update"] == 3
     assert s["all_user_segments_everyone"] is True
-    assert result["articles"][0]["text"] == "New release"
+    assert "text" not in result["articles"][0]
+    assert result["articles"][0]["text_length"] == len("New release")
+
+    articles_url = next(url for url in responses if "/articles.json" in url)
+    responses[articles_url]["articles"][0]["created_at"] = "2026-12-19T00:00:00Z"
+    responses[articles_url]["articles"][0]["updated_at"] = "2026-12-19T00:00:00Z"
+    with patch.object(mod, "get_json", side_effect=fake_get_json):
+        future = mod.collect(record, origin, "en-us", "99", True, 30, include_text=True)
+    assert future["articles"][0]["text"] == "New release"
+    assert future["summary"]["article_count"] == 2
+    assert future["summary"]["articles_created_in_window"] == 0
+    assert future["summary"]["articles_updated_in_window"] == 1
+    assert future["newest_article"]["title"] == "1.1.0"
+    assert future["summary"]["days_since_last_created"] == 78
 
 
 def test_list_paginated_count_mismatch():
