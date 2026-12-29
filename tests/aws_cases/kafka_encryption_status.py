@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a failed identity call fails the run, also when the service is not in use"
+
 OP = ("kafka", "list_clusters_v2")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
 

@@ -466,6 +466,11 @@ schemas and the `paramify` CLI — not the internal code.
   - `aws_eks_update_events` 0.1.2: the address `AWS Internal` is `aws-internal`, not `public`. A look-back of `010` is
     10 days; it was read as octal, 8 days.
   - `aws_eks_node_ami_currency` 0.1.3: a Bottlerocket build hash that is all digits is no longer compared as a date.
+- **A failed identity call fails the run, also when the service is not in use.** `aws_kafka_encryption_status`
+  0.2.2, `aws_memorydb_encryption_status` 0.2.2, `aws_organizations_scp` 0.3.3, `aws_resource_inventory`
+  0.1.2 and `aws_shield_dos_protection` 0.3.2 passed with evidence that named no account. `aws_resource_inventory`
+  also fails when the default view or the count was denied; a region with no index still passes.
+- **`aws_lambda_scheduled_cleanup` 0.1.2 reports a missing setting as `bad_config`,** not as a failed AWS call.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is

@@ -24,14 +24,20 @@ def pick(item: Optional[Dict[str, Any]], *keys: str) -> Optional[Dict[str, Any]]
     return None if item is None else {key: item.get(key) for key in keys}
 
 
+def read_optional(run: aws.Run, operation: str, **params: Any) -> Dict[str, Any]:
+    """{} when this region has no index, which is an answer. Any other error is a failure."""
+    answer = run.call("resource-explorer-2", operation, label=False, **params)
+    if answer is None and "ResourceNotFoundException" not in run.error:
+        run.fail(f"aws resource-explorer-2 {operation.replace('_', '-')} failed")
+    return answer or {}
+
+
 def collect(run: aws.Run) -> None:
     results = run.results
     listed = run.call("resource-explorer-2", "list_indexes", label=False)
     if listed is None:
         if run.service_unavailable:
             results["status"] = "not_enabled"
-            # This outcome has always succeeded, also when the caller identity was not read.
-            run.failures.clear()
             return
         run.fail("aws resource-explorer-2 list-indexes failed")
     results["indexes"] = [pick(index, "Arn", "Region", "Type") for index in (listed or {}).get("Indexes") or []]
@@ -43,15 +49,11 @@ def collect(run: aws.Run) -> None:
         if answer is not None:
             results["views"].append(pick(answer.get("View"), "ViewArn", "Filters", "IncludedProperties"))
 
-    # No default view, or an error here, reads as null: it is not a failure.
-    default = run.call("resource-explorer-2", "get_default_view", label=False) or {}
-    results["default_view_arn"] = default.get("ViewArn") or None
+    results["default_view_arn"] = read_optional(run, "get_default_view").get("ViewArn") or None
 
     if not results["indexes"]:
-        # A size signal when there is no index. The search needs one, so an error is
-        # expected here and is not a failure. The first page has the whole count.
-        found = run.call("resource-explorer-2", "search", label=False, paginate=False,
-                         QueryString="*", MaxResults=1) or {}
+        # A size signal when there is no index. The first page has the whole count.
+        found = read_optional(run, "search", paginate=False, QueryString="*", MaxResults=1)
         results["resource_count"] = (found.get("Count") or {}).get("TotalResources")
 
 
