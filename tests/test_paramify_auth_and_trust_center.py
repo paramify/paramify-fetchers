@@ -132,6 +132,10 @@ def test_sign_ins_and_changes(api, tmp_path, assert_summary_documented):
                                             "SCIM_SETTINGS": 1}
     assert (s["workspace_setting_changes"], s["unattributed_entries"]) == (1, 0)
     assert evidence["users"][0]["sign_ins"] == 3
+    # Each person's name and email appear once, in users; the sign-ins point to them by id.
+    assert evidence["users"][0]["actor"]["email"] == USER["email"]
+    assert all(set(r["actor"]) == {"kind", "id", "role"} for r in evidence["sign_ins"])
+    assert {r["actor"]["id"] for r in evidence["sign_ins"]} == {u["actor"]["id"] for u in evidence["users"]}
     changes = {c["id"]: c for c in evidence["authentication_setting_changes"] + evidence["workspace_setting_changes"]}
     assert set(changes) == {"c1", "c2", "c3", "c4"}
     assert changes["c1"]["changes"] == [{"old": "On", "new": "Off"}]
@@ -147,6 +151,13 @@ def test_an_entry_that_names_nobody_is_counted(api, tmp_path, actor):
     code, evidence, _ = run(auth, tmp_path)
     assert code == 0
     assert evidence["summary"]["unattributed_entries"] == 1
+
+
+def test_a_sign_in_with_no_id_keeps_its_name(api, tmp_path):
+    api.log = [entry("s1", "USER", {"kind": "DELETED_USER", "name": "Former User"}, "AUTHENTICATION")]
+    _, evidence, _ = run(auth, tmp_path)
+    assert evidence["sign_ins"][0]["actor"]["name"] == "Former User"
+    assert evidence["summary"]["unattributed_entries"] == 0
 
 
 def test_no_sign_in_is_null_never_a_pass(api, tmp_path):

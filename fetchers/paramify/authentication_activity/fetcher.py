@@ -97,6 +97,13 @@ def sign_in_record(row: Dict[str, Any]) -> Dict[str, Any]:
             "attributed": is_attributed(row)}
 
 
+def without_repeated_identity(record: Dict[str, Any]) -> Dict[str, Any]:
+    """The sign-in without the name and email, which users lists once per id. An actor with no id keeps its name."""
+    actor = record["actor"]
+    kept = {"kind": actor["kind"], "id": actor["id"], "role": actor["role"]}
+    return {**record, "actor": kept if actor["id"] else {**kept, "name": actor["name"]}}
+
+
 def change_record(row: Dict[str, Any]) -> Dict[str, Any]:
     action = row.get("action") if isinstance(row.get("action"), dict) else {}
     changes = action.get("changes") if isinstance(action.get("changes"), list) else []
@@ -179,7 +186,7 @@ def collect() -> Dict[str, Any]:
         result["status"] = "success"
     result.update(
         users=users_of(sign_ins or []),
-        sign_ins=sign_ins or [],
+        sign_ins=[without_repeated_identity(r) for r in sign_ins or []],
         authentication_setting_changes=[r for t in AUTH_SETTING_TYPES for r in changes[t] or []],
         workspace_setting_changes=changes[WORKSPACE_TYPE] or [],
         summary=summarize(days, start_date, result["metadata"]["datetime"], sign_ins, changes),
