@@ -87,4 +87,4 @@ To update later, run `paramify update`. It brings your clone up to date with `ma
 - **`command not found: paramify`**
   `~/.local/bin` isn't on your `PATH` (open a new terminal if the script just added it), or, after a manual install, the virtualenv isn't active. Run `source .venv/bin/activate` in the clone, or run `.venv/bin/paramify` directly.
 
-[probe](no_such_page.md)
+[probe](README.md)
