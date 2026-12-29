@@ -28,7 +28,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Variable | Used by | Description |
 |---|---|---|
-| `SOPHOS_CLIENT_ID` | All | Client ID of a Sophos Central API credential with the Service Principal Read-Only role (Global Settings > API Credentials Management; a Super Admin creates it). |
+| `SOPHOS_CLIENT_ID` | All | Client ID of a Sophos Central API credential with the Service Principal Read-Only role (Global Settings > Access Control > API Credentials; a Super Admin creates it). |
 | `SOPHOS_CLIENT_SECRET` | All | Client secret of the same API credential. Sophos shows it once. |
 
 ## Settings

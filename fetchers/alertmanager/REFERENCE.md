@@ -24,7 +24,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Variable | Used by | Description |
 |---|---|---|
-| `ALERTMANAGER_TOKEN` | All | Bearer token, only when a proxy in front of Alertmanager requires one. Alertmanager itself has no authentication; leave it unset when the API is reached directly. |
+| `ALERTMANAGER_TOKEN` | All | Bearer token, only when a proxy in front of Alertmanager requires one. Leave it unset when the API is reached directly. The fetcher cannot sign in with a username and password (Alertmanager's own basic authentication); that needs a proxy that accepts a bearer token. |
 
 ## Settings
 

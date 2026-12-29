@@ -18,7 +18,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Variable | Used by | Description |
 |---|---|---|
-| `RIPPLING_API_TOKEN` | All | Rippling API token from the Rippling Developer Hub, read-only on employee data (employee fetchers) and device data (rippling_devices). |
+| `RIPPLING_API_TOKEN` | All | Rippling API token (Developer → API credentials), read-only on employee data (employee fetchers) and device data (rippling_devices). |
 
 ## Settings
 

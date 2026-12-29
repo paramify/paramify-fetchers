@@ -13,8 +13,19 @@ This is the full list for Splunk, made from the fetchers themselves. To set up S
 | [`splunk_data_inputs`](data_inputs) | What a Splunk instance is configured to collect, and every host, index and sourcetype the deployment receives. | `EVD-SPLUNK-DATA-INPUTS` | MLA-LET |
 | [`splunk_index_activity`](index_activity) | Every index on a Splunk deployment, whether it holds data, and whether it is still receiving any. | `EVD-SPLUNK-INDEX-ACTIVITY` | MLA-OSM |
 | [`splunk_index_retention`](index_retention) | Every index on a Splunk deployment, how long it keeps data, and whether that data is tamper-evident. | `EVD-SPLUNK-INDEX-RETENTION` | MLA-OSM |
+| [`splunk_inventory`](inventory) | Lists every asset that one Splunk search returns, for a Paramify inventory pipeline. | `EVD-SPLUNK-INVENTORY-{name}` | PIY-GIV |
 | [`splunk_log_source_freshness`](log_source_freshness) | Every host that has sent data to a Splunk deployment and every forwarder connected to it, and whether each is still sending. | `EVD-SPLUNK-LOG-SOURCE-FRESHNESS` | MLA-OSM, MLA-LET |
 | [`splunk_role_index_access`](role_index_access) | Every role and user on a Splunk deployment, the indexes each can effectively search, and who can delete events. | `EVD-SPLUNK-ROLE-INDEX-ACCESS` | MLA-ALA |
+| [`splunk_search`](search) | Lists every row that one Splunk search returns. | `EVD-SPLUNK-SEARCH-{name}` | None |
+| [`splunk_vulnerability_report`](vulnerability_report) | Lists every vulnerability finding that one Splunk search returns, as a CSV report for a Paramify vulnerability pipeline. | None | None |
+
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| A Splunk user with the search capability, and read access to the indexes, lookup tables and saved searches that the target's search uses. | `splunk_inventory`, `splunk_search` |
 
 ## Credentials
 
@@ -22,7 +33,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Variable | Used by | Description |
 |---|---|---|
-| `SPLUNK_TOKEN` | All | Splunk Enterprise authentication token for a collection user with the role in fetchers/splunk/README.md (Settings → Tokens → New Token, once token authentication is on). |
+| `SPLUNK_TOKEN` | All | Splunk Enterprise authentication token for a collection user with the role in fetchers/splunk/README.md, or in docs/splunk_data_guide.md for a fetcher that pulls data out of Splunk (Settings → Tokens → New Token, once token authentication is on). |
 
 ## Settings
 
@@ -33,6 +44,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 | `max_silence_minutes` | Platform | All | `60` | A log source, index or stream with no data for longer than this is reported silent or stale. Every row carries the value used. |
 | `delivery_lookback_days` | Fetcher | `splunk_alert_delivery` | `30` | How far back to read triggered alert actions and their delivery records in index=_internal (default retention 30 days). |
 | `alert_lookback_days` | Fetcher | `splunk_alert_rules` | `30` | How far back to count scheduler runs (index=_internal, default retention 30 days) and alert fires (index=_audit) per alert. |
+| `max_wait_minutes` | Fetcher | `splunk_inventory`, `splunk_search`, `splunk_vulnerability_report` | `15` | How long to wait for one search to finish. |
 | `forwarder_lookback_days` | Fetcher | `splunk_log_source_freshness` | `30` | How far back to read forwarder connection metrics in _internal (default retention is 30 days). |
 | `dormant_days` | Fetcher | `splunk_role_index_access` | `90` | Days without a successful login before a user is reported dormant. |
 
@@ -42,7 +54,15 @@ A target is one thing that a fetcher reads, for example one account or one serve
 
 | Field | Used by | Default | Description |
 |---|---|---|---|
-| `name` | All | Required | Label for this Splunk deployment, used in the evidence filename. |
+| `name` | All | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
 | `base_url` | All | Required | Management URL of the search head or standalone instance, e.g. https://splunk.example.com:8089 |
 | `verify_ssl` | All | `true` | Verify the management port's TLS certificate. Set false only for a self-signed test instance. |
 | `ca_bundle` | All | None | Path to the CA bundle that signed the management port's certificate, for a deployment on a private CA. When set, TLS is verified against it and verify_ssl is ignored. |
+| `search` | `splunk_inventory` | Required | One SPL query. It can read a lookup table (\| inputlookup assets.csv), a saved search (\| savedsearch "Paramify assets"), or an index (search index=assets ...), and it can join them. Write `sort 0`, not `sort`: Splunk keeps only 10,000 rows without the 0. The query must return unique_asset_id and asset_type; docs/splunk_data_guide.md lists the other columns. |
+| `earliest` | `splunk_inventory`, `splunk_search`, `splunk_vulnerability_report` | None | Start of the time range, e.g. -30d. Default: all time. A lookup table has no time range. |
+| `allow_empty` | `splunk_inventory` | `false` | true to accept a search with no rows. The uploader still does not send an inventory with no assets. Otherwise a search with no rows fails. |
+| `count_search` | `splunk_inventory`, `splunk_search`, `splunk_vulnerability_report` | None | A second SPL query that returns one row with a `count` field. The run fails when the count differs from the rows collected. Count the source itself, so a limit inside `search` shows. |
+| `search` | `splunk_search` | Required | One SPL query. It can read a lookup table (\| inputlookup assets.csv), a saved search (\| savedsearch "Paramify assets"), or an index (search index=assets ...), and it can join them. Write `sort 0`, not `sort`: Splunk keeps only 10,000 rows without the 0. |
+| `allow_empty` | `splunk_search` | `false` | true when no rows can be a correct answer, e.g. a search for violations. Otherwise a search with no rows fails. |
+| `search` | `splunk_vulnerability_report` | Required | One SPL query. It can read a lookup table (\| inputlookup assets.csv), a saved search (\| savedsearch "Paramify assets"), or an index (search index=assets ...), and it can join them. Write `sort 0`, not `sort`: Splunk keeps only 10,000 rows without the 0. The query must return finding_id, asset_id, weakness_id, title, severity, state, first_seen and last_seen; docs/splunk_data_guide.md lists the other columns. |
+| `allow_empty` | `splunk_vulnerability_report` | `false` | true when a search with no findings can be correct. Then the report has only a header row. Be careful with close_cycle: after_run. An empty report closes every open issue of the pipeline. |

@@ -35,7 +35,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 | `CROWDSTRIKE_CLIENT_ID` | 7 fetchers | Client ID of a Falcon API client with READ on the scopes in fetchers/crowdstrike/README.md (Support and resources → API clients and keys). |
 | `CROWDSTRIKE_CLIENT_SECRET` | All | Client secret of the same Falcon API client. Falcon shows it once. |
 | `CROWDSTRIKE_CLIENT_ID` | `crowdstrike_host_inventory` | Client ID of a Falcon API client with READ on the Hosts scope (Support and resources → API clients and keys). |
-| `CROWDSTRIKE_CLIENT_ID` | `crowdstrike_spotlight_vulnerability_report` | Client ID of a Falcon API client with READ on the Spotlight vulnerabilities scope (Support and resources → API clients and keys). |
+| `CROWDSTRIKE_CLIENT_ID` | `crowdstrike_spotlight_vulnerability_report` | Client ID of a Falcon API client with READ on the Vulnerabilities scope (Support and resources → API clients and keys). |
 
 ## Settings
 

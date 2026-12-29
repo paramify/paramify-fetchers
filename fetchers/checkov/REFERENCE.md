@@ -28,7 +28,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Setting | Set on | Used by | Default | Description |
 |---|---|---|---|---|
-| `soft_fail` | Fetcher | All | `true` | Findings do not fail the scan (findings are evidence, not a fetch failure). |
+| `soft_fail` | Fetcher | All | `true` | Keep the default. Findings do not fail the run with either value, because they are the evidence. |
 | `compact` | Fetcher | All | `true` | Compact checkov output (omits code blocks). |
 | `repo_id` | Fetcher | `checkov_bicep` | `evidence-fetchers-bicep` | Label only — appears in checkov's output. |
 | `skip_checks` | Fetcher | `checkov_bicep` | None | Check IDs to skip, separated by commas, spaces or newlines (each entry trimmed); added to _shared/skip-checks.default.txt unless use_default_skip_checks is false. Skipped checks do not appear in checkov's results; the effective list is recorded in metadata.skip_checks. |
@@ -39,7 +39,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 | `external_checks_dir` | Fetcher | All | None | Path to a custom checks directory. |
 | `git_username` | Fetcher | `checkov_bicep` | `oauth2` | Basic-auth username paired with GIT_CLONE_TOKEN (any value works for an Azure DevOps PAT). |
 | `repo_id` | Fetcher | `checkov_kubernetes` | `evidence-fetchers-kubernetes` | Label only — appears in checkov's output. |
-| `skip_checks` | Fetcher | `checkov_kubernetes` | None | CSV of CKV_K8S_/CKV2_K8S_ check IDs to skip; added to _shared/skip-checks-k8s.default.txt unless use_default_skip_checks is false. Skipped checks do not appear in checkov's results; the CLI list is recorded in metadata.skip_checks. Checkov may also read discovered repository, working-directory or home configuration; retain those configurations with the source revision when reviewing exclusions. |
+| `skip_checks` | Fetcher | `checkov_kubernetes` | None | CSV of CKV_K8S_/CKV2_K8S_ check IDs to skip; added to _shared/skip-checks-k8s.default.txt unless use_default_skip_checks is false. Skipped checks do not appear in checkov's results; the CLI list is recorded in metadata.skip_checks. A .checkov.yaml or .checkov.yml in the scanned repo is ignored. Checkov may still read one in the collector's home directory; retain it when reviewing exclusions. |
 | `use_default_skip_checks` | Fetcher | `checkov_kubernetes` | `true` | Include the shipped _shared/skip-checks-k8s.default.txt in the skip list. Set false to replace the defaults with skip_checks alone (or skip nothing if skip_checks is empty). metadata.default_skip_checks_applied records the choice. |
 | `skip_paths` | Fetcher | `checkov_kubernetes`, `checkov_terraform` | None | CSV of paths to skip during the scan. |
 | `checks` | Fetcher | `checkov_kubernetes` | None | CSV allowlist of check IDs to run (these are removed from the skip list). |
@@ -47,7 +47,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 | `download_external_modules` | Fetcher | `checkov_terraform` | `true` | Download external Terraform modules during the scan. |
 | `evaluate_variables` | Fetcher | `checkov_terraform` | `true` | Evaluate Terraform variables during the scan. |
 | `repo_id` | Fetcher | `checkov_terraform` | `evidence-fetchers-terraform` | Label only — appears in checkov's output. |
-| `skip_checks` | Fetcher | `checkov_terraform` | None | CSV of check IDs to skip; added to _shared/skip-checks.default.txt unless use_default_skip_checks is false. Skipped checks do not appear in checkov's results; the CLI list is recorded in metadata.skip_checks. Checkov may also read discovered repository, working-directory or home configuration; retain those configurations with the source revision when reviewing exclusions. |
+| `skip_checks` | Fetcher | `checkov_terraform` | None | CSV of check IDs to skip; added to _shared/skip-checks.default.txt unless use_default_skip_checks is false. Skipped checks do not appear in checkov's results; the CLI list is recorded in metadata.skip_checks. A .checkov.yaml or .checkov.yml in the scanned repo is ignored. Checkov may still read one in the collector's home directory; retain it when reviewing exclusions. |
 | `use_default_skip_checks` | Fetcher | `checkov_terraform` | `true` | Include the shipped _shared/skip-checks.default.txt in the skip list. Set false to replace the defaults with skip_checks alone (or skip nothing if skip_checks is empty). metadata.default_skip_checks_applied records the choice. |
 | `skip_resources` | Fetcher | `checkov_terraform` | None | CSV of resource patterns (wildcards ok); merged with _shared/skip-resources.default.txt. Applied post-scan: a failed check on a matching resource is moved to skipped_checks (check_result.result SKIPPED, suppress_comment naming the pattern), so it still counts in total_checks. summary.skipped_by_resource_filter counts them; metadata.skip_resources lists the patterns. |
 | `checks` | Fetcher | `checkov_terraform` | None | CSV allowlist of check IDs to run (overrides skips for those checks). |
