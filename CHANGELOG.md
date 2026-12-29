@@ -425,6 +425,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_passwordless_authentication` 0.5.1 no longer claims "100% user enrollment" or a YubiKey model that it did not
+  check.** When a sign-on policy rule required a security key, `note` said that YubiKey 5 FIPS was enforced "as evidenced
+  by 100% user enrollment", even if some users had no key. It now says what was found: the rule, and how many active users
+  have a key. The other fields do not change. **Do not rely on the `note` in evidence from an earlier version.**
 - **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
   replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
   and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
