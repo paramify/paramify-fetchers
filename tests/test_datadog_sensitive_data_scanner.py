@@ -265,3 +265,19 @@ def test_a_null_group_link_keeps_the_groups_but_no_figures(run_datadog):
     code, evidence, _, _ = run_datadog("sensitive_data_scanner", {CONFIG: body})
     assert (code, [g["id"] for g in evidence["data"]["groups"]]) == (1, ["g1"])
     assert set(evidence["summary"].values()) == {None}
+
+
+@pytest.mark.parametrize("sent, scans_only, excluded", [
+    ({}, None, None),
+    ({"namespaces": None, "excluded_namespaces": None}, None, None),
+    ({"namespaces": [], "excluded_namespaces": []}, [], []),
+    ({"namespaces": ["usr"]}, ["usr"], None),
+], ids=["left-out", "null", "empty", "one-left-out"])
+def test_where_a_rule_looks_is_unknown_when_datadog_leaves_it_out(sent, scans_only, excluded, run_datadog):
+    where = rule("r1", "g1", True, REDACT)
+    del where["attributes"]["namespaces"], where["attributes"]["excluded_namespaces"]
+    where["attributes"].update(sent)
+    code, evidence, status, _ = run_datadog("sensitive_data_scanner", {CONFIG: config(group("g1", True, ["r1"]), where)})
+    [found] = evidence["data"]["rules"]
+    assert (code, status) == (0, None)
+    assert (found["scans_only"], found["excluded_attributes"]) == (scans_only, excluded)

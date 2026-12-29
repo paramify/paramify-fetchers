@@ -1,7 +1,7 @@
 {
   "sample_schema_version": "1.0",
   "fetcher_name": "datadog_sensitive_data_scanner",
-  "fetcher_version": "0.1.0",
+  "fetcher_version": "0.1.1",
   "source": "synthetic",
   "captured_on": "2026-12-28",
   "reviewed": false,

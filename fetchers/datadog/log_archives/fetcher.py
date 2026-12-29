@@ -70,6 +70,7 @@ SITE_LOCATIONS = {
 }
 GOVERNMENT_SITES = frozenset({"ddog-gov.com", "us2.ddog-gov.com"})
 CUSTOM_DESTINATIONS_READ = "Datadog list custom log destinations"
+CUSTOM_DESTINATIONS_PERMISSION = "logs_read_config or logs_read_data"
 CLOUD_ENCRYPTED = ("azure", "gcs")  # Datadog has no encryption setting for these
 ENCRYPTION_TYPES = ("SSE_KMS", "SSE_S3", "NO_OVERRIDE", "not_stated", "set_in_the_cloud_provider")
 ACCESS_TYPES = ("aws_role", "aws_access_key", "azure_app", "gcp_service_account", "unknown")
@@ -222,6 +223,7 @@ def get_log_archives() -> Dict[str, Any]:
 
     destinations: Optional[List[Dict[str, Any]]] = None
     destinations_whole = False
+    destinations_read = "failed"
     failures: List[Dict[str, Any]] = []
     try:
         listed = records_at(request_json("GET", f"{base_url}{CUSTOM_DESTINATIONS_PATH}", headers), "data")
@@ -229,8 +231,13 @@ def get_log_archives() -> Dict[str, Any]:
         destinations_whole = None not in records
         readable = [r for r in records if r is not None]
         destinations = readable if destinations_whole else readable or None
+        destinations_read = "read" if destinations_whole else "failed"
     except (requests.exceptions.RequestException, ValueError) as e:
-        failures.append(request_failure(CUSTOM_DESTINATIONS_READ, e))
+        failure = request_failure(CUSTOM_DESTINATIONS_READ, e)
+        if failure["status_code"] == 403:
+            destinations_read = "not_permitted"
+            failure["permission"] = CUSTOM_DESTINATIONS_PERMISSION
+        failures.append(failure)
 
     try:
         extracted = [extract_archive_fields(a) for a in archives_raw]
@@ -272,6 +279,7 @@ def get_log_archives() -> Dict[str, Any]:
             "archives_without_rehydration_limit": (
                 [a["name"] for a in extracted if not a["rehydration_limit_set"]]
                 if all(a["rehydration_limit_set"] is not None for a in extracted) else None),
+            "custom_destinations_read": destinations_read,
             **summarize_destinations(destinations if destinations_whole else None),
             **datadog_site(base_url),
         }
