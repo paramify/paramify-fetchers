@@ -47,9 +47,6 @@
     "framework/sync/providers/desired.py::desired_from_run": 17,
     "framework/sync/providers/evidence_sets.py::EvidenceSetsProvider.diff": 12,
     "framework/tui/render.py::entry_detail": 22,
-    "framework/tui/screens/paramify.py::ParamifyPage._confirm_validators": 14,
-    "framework/tui/screens/paramify.py::ParamifyPage._draw_capabilities": 13,
-    "framework/tui/screens/paramify.py::ParamifyPage._draw_summary": 13,
     "framework/tui/screens/paramify_events.py::upload_event_lines": 17,
     "framework/tui/screens/run.py::RunPage._handle_event": 14,
     "framework/update.py::fetcher_changes": 11,
@@ -58,7 +55,7 @@
   "class": {
     "framework/sync/providers/delivery.py::DeliveryProvider": 700,
     "framework/tui/screens/manifest.py::ManifestPanel": 1000,
-    "framework/tui/screens/paramify.py::ParamifyPage": 1150,
+    "framework/tui/screens/paramify.py::ParamifyPage": 950,
     "framework/tui/screens/pipelines.py::PipelinesPage": 550,
     "framework/tui/screens/validators.py::ValidatorModal": 500,
     "framework/tui/screens/welcome.py::WelcomeScreen": 450
@@ -70,7 +67,7 @@
     "framework/sync/providers/delivery.py": 1050,
     "framework/sync/upload.py": 650,
     "framework/tui/screens/manifest.py": 1050,
-    "framework/tui/screens/paramify.py": 1450,
+    "framework/tui/screens/paramify.py": 1050,
     "framework/tui/screens/validators.py": 1050,
     "framework/update.py": 1250
   },
@@ -86,7 +83,7 @@
     "framework/tui/modals.py": 1,
     "framework/tui/screens/evidence.py": 3,
     "framework/tui/screens/manifest.py": 11,
-    "framework/tui/screens/paramify.py": 16,
+    "framework/tui/screens/paramify.py": 15,
     "framework/tui/screens/pipelines.py": 7,
     "framework/tui/screens/run.py": 2,
     "framework/tui/screens/update.py": 2,
