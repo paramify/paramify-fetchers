@@ -46,6 +46,10 @@ has limits for function complexity, class size and file size, and must not catch
 code, run `python tools/quality.py update`. To show the effect of a refactor in
 a pull request, paste the output of `python tools/quality.py compare origin/main`.
 
+Keep a pull request under about 400 changed lines, without snapshots. A refactor
+that moves code can be larger: say in the description how you know that nothing
+changed. Do not put a refactor and a feature in the same pull request.
+
 The `pytest` run includes the contract tests. These tests compare every
 `fetcher.yaml` and category file with the schema. CI also runs
 [gitleaks](https://github.com/gitleaks/gitleaks) on the history, so a committed
