@@ -413,6 +413,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **A setting that AWS refused to show is `null`, not "off" or "none", and the run fails.** This changes
+  `aws_s3_encryption_status` 0.3.0 (a denied bucket counted as not encrypted), `aws_iam_users_groups` 0.4.0 (a denied
+  login profile, key list, MFA list or group list read as none) and `aws_glacier_encryption_status` 0.3.0 (a denied
+  policy or lock read as none). **A run that passed before can now fail:** for example, when a bucket policy denies
+  `s3:GetEncryptionConfiguration`. The failure names the bucket, user or vault.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is

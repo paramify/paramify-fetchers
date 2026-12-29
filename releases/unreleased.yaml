@@ -29,6 +29,10 @@ highlights:
     try: paramify describe qualys_was_findings_csv
     fetchers: [qualys_was_findings_csv]
   - tag: fix
+    title: A setting that AWS refused to show is null, and the run fails
+    detail: It read as "off" or "none". A run that passed before can now fail and name what was denied
+    fetchers: [aws_s3_encryption_status, aws_iam_users_groups, aws_glacier_encryption_status]
+  - tag: fix
     title: Bash fetchers collect all evidence on runners without /dev/fd
     detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
     fetchers: [aws_access_analyzer_findings, aws_alb_waf_coverage, aws_apigateway_tls_enforcement,
