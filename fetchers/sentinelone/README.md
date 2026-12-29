@@ -15,7 +15,7 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md). Th
 | Which sites and groups exist, and which groups use the policy of their site? | `sentinelone_sites` | `EVD-S1-SITE` | None |
 | Which users exist, do they have 2FA, and who is an administrator? | `sentinelone_user_config` | `EVD-S1-USER` | IAM-APM, IAM-ELP |
 | Which custom detection rules exist, and when did each last give an alert? | `sentinelone_cloud_detection_rules` | `EVD-S1-CLOUD-RULE` | MLA-RVL |
-| What security activity did the console record? | `sentinelone_activities` | `EVD-S1-ACTIVITY` | MLA-RVL |
+| What security activity did the console record, and which alerts wait too long for a review? | `sentinelone_activities` | `EVD-S1-ACTIVITY` | MLA-RVL |
 | Which assets does SentinelOne know about, and are they healthy? | `sentinelone_xdr_assets` | `EVD-S1-XDR-ASSET` | PIY-GIV |
 
 For every fetcher, see the [full list](REFERENCE.md).
@@ -105,10 +105,19 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 
 ## Settings and limits
 
-There are no settings. These limits are important when you read the evidence:
+There is one setting. `sentinelone_activities` shows an alert as overdue when nobody starts a review in 7 days. To change the number of days, press `e` on the fetcher in the TUI and change **review_window_days**, or run this command:
 
-- **An empty result can pass.** Five fetchers pass when SentinelOne returns no records: agents, activities, detection rules, users and XDR assets. The file then says `No records found`. Make sure that this is correct before you use it as evidence. The fetchers for policies and sites fail instead.
-- **Selected activity only.** `sentinelone_activities` reads 26 types of activity, not all of them.
+```bash
+paramify manifest set-config sentinelone_activities review_window_days=14 -f sentinelone
+```
+
+An alert that is in progress is not overdue. The setting does not change which alerts are in the evidence.
+
+These limits are important when you read the evidence:
+
+- **An empty result can pass.** Five fetchers pass when SentinelOne returns no records: agents, activities, detection rules, users and XDR assets. The file then says `No records found`, or for activities, it has zero counts. Make sure that this is correct before you use it as evidence. The fetchers for policies and sites fail instead.
+- **Selected activity only.** `sentinelone_activities` reads 32 types of activity, not all of them. It also reads the threats and the cloud detection alerts that are not resolved. If the token cannot read one of these, the run fails and the alert counts are `null`.
+- **An upload can fail with `403`.** The name of an alert can be a file path. A firewall in front of the upload can refuse a path such as `/bin/sh` or `../`. Allow it there.
 - **Data sources.** `sentinelone_cloud_detection_rules` also asks the Singularity Data Lake which data sources sent data in the last hour. If this fails, the run passes, and `data_sources` has an error message in place of the list. This usually means that the role has no permission for the data lake.
 - **A large console.** `sentinelone_policies` reads the policy of every group, so it can take some minutes. It stops after 30 minutes.
 - **Personal data.** The user evidence has the names and email addresses of the console users.

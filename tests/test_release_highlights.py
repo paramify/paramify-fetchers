@@ -85,6 +85,22 @@ def test_highlights_file_matches_the_schema(path):
     assert not errors, f"{path.name}: " + "; ".join(errors)
 
 
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_no_key_is_repeated(path):
+    """YAML keeps the last of two equal keys, so a row that lost its `- tag:` line replaces the row above it."""
+    repeated, nodes = [], [yaml.compose(path.read_text())]
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, yaml.MappingNode):
+            keys = [key.value for key, _ in node.value]
+            repeated += [f"line {key.start_mark.line + 1}: {key.value}"
+                         for i, (key, _) in enumerate(node.value) if key.value in keys[:i]]
+            nodes += [value for _, value in node.value]
+        elif isinstance(node, yaml.SequenceNode):
+            nodes += node.value
+    assert not repeated, f"{path.name} repeats a key in one row: {', '.join(repeated)}"
+
+
 @pytest.mark.parametrize("path", RELEASE_FILES, ids=lambda p: p.name)
 def test_highlights_file_is_named_for_a_changelog_release(path):
     doc = _doc(path)
