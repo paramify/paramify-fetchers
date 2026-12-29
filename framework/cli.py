@@ -327,6 +327,16 @@ def _target_field_type(root: Path, fetcher_name: str, key: str) -> str:
     return "string"
 
 
+# A stdout line a fetcher marks as one the user must see. A concurrent run puts "[target] " first.
+_NOTICE_LINE = re.compile(r"^(?:\[[^\]]*\] )?NOTICE: ")
+
+
+def _print_notice(ev: dict) -> None:
+    """Show a fetcher's NOTICE line on stderr, as it arrives. Every other fetcher line stays hidden."""
+    if ev["event"] == "log_line" and _NOTICE_LINE.match(ev["line"]):
+        _err(f"        {ev['line']}")
+
+
 def _human_run_printer(err: bool = False):
     """Return an on_event callback that reproduces the original CLI run output.
 
@@ -373,7 +383,9 @@ def _human_run_printer(err: bool = False):
                     f"with {style.head('paramify issues upload')} "
                     f"{style.dim('(paramify upload handles evidence only)')}"
                 )
-        # log_line is intentionally not printed (matches prior non-streaming CLI)
+        else:
+            # A fetcher's own output isn't printed, except a line it marks NOTICE.
+            _print_notice(ev)
     return on_event
 
 
@@ -1542,7 +1554,7 @@ def run_cmd(
         with sigterm_exits():
             summary = api.run(
                 m, root,
-                on_event=None if json_out else _human_run_printer(err=print_run_dir),
+                on_event=_print_notice if json_out else _human_run_printer(err=print_run_dir),
                 manifest_path=mpath,
                 only=only,
             )
