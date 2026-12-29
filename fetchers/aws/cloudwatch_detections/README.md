@@ -85,5 +85,5 @@ The fetcher reads the group in this account.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/cloudwatch_detections/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/cloudwatch_detections/fetcher.py
 ```

@@ -28,7 +28,8 @@ Not sure which services an account uses? `aws_discovery_beta` lists them. It mak
 ## Before you start
 
 - **A person who can create an IAM role or a permission set** in the AWS account.
-- **The `aws` and `jq` commands** on the computer that runs the fetchers. Install [the AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2, and [jq](https://jqlang.org/download/).
+- **boto3.** The fetchers use it to call AWS. The default install includes it. If a fetcher says that boto3 is not installed, run `pip install -e '.[aws]'` in the clone.
+- **The `aws` command**, to sign in on a computer and to test the access. Install [the AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html), version 2. One fetcher, `aws_backup_recovery_high_availability`, also needs it to collect, together with [jq](https://jqlang.org/download/).
 - **The account numbers and regions** that are in scope for your program.
 
 ## Create access
@@ -135,7 +136,7 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 
 **Targets.** `profile` and `region` are optional on almost all AWS fetchers.
 
-- For a global service, such as IAM, S3 encryption or Route 53, add one target for each account, not for each region. The region only selects the address that the fetcher calls. Set one anyway, because the AWS CLI needs it.
+- For a global service, such as IAM, S3 encryption or Route 53, add one target for each account, not for each region. The region only selects the address that the fetcher calls. Set one anyway, because AWS needs it to find the address.
 - `aws_iam_role_detail` also needs `role`: the name or the ARN of one IAM role. Add one target for each role.
 - `paramify describe <fetcher>` shows the settings of a fetcher.
 

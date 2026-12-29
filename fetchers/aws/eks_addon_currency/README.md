@@ -62,5 +62,5 @@ date for an add-on version.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/eks_addon_currency/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/eks_addon_currency/fetcher.py
 ```

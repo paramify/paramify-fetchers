@@ -1,13 +1,13 @@
 name: aws_sns_encryption_status
-version: 0.2.0
+version: 0.2.1
 description: For each SNS topic in the account/region, reports whether server-side encryption at rest is enabled (KmsMasterKeyId). Aggregates a per-account encryption-coverage percentage.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-SNS-ENC
   name: SNS Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/sns_encryption_status/fetcher.sh. Commands executed: aws sns list-topics, aws sns get-topic-attributes.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/sns_encryption_status/fetcher.py. Commands executed: aws sns list-topics, aws sns get-topic-attributes.'

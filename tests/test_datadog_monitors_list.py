@@ -43,12 +43,16 @@ def listed(items: List[Dict[str, Any]], total: Any = None) -> Dict[str, Any]:
     return {"data": items, "meta": {"page": {"total_filtered_count": len(items) if total is None else total}}}
 
 
-def routes(monitors: List[Dict[str, Any]], downtimes: Any = None, rules: Any = None, policies: Any = None) -> Dict[str, Any]:
-    def page_of_monitors(params, _body):
-        start = params["page"] * params["page_size"]
-        return monitors[start:start + params["page_size"]]
+def monitor_page(monitors: List[Dict[str, Any]], params: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """A page as Datadog documents it: by page number, or the monitors after `id_offset` in the order of their ids."""
+    if "page" in params:
+        return monitors[params["page"] * params["page_size"]:][:params["page_size"]]
+    return sorted((m for m in monitors if m["id"] > params["id_offset"]), key=lambda m: m["id"])[:params["page_size"]]
 
-    return {MONITORS: page_of_monitors, DOWNTIMES: listed([]) if downtimes is None else downtimes,
+
+def routes(monitors: Any, downtimes: Any = None, rules: Any = None, policies: Any = None) -> Dict[str, Any]:
+    """`monitors` is the organization's list, or a function that answers in its place."""
+    return {MONITORS: monitors if callable(monitors) else lambda params, _body: monitor_page(monitors, params), DOWNTIMES: listed([]) if downtimes is None else downtimes,
             RULES: {"data": []} if rules is None else rules, POLICIES: {"data": []} if policies is None else policies}
 
 
@@ -140,13 +144,13 @@ def test_any_other_failed_downtime_read_fails_the_run(reply, run_datadog):
 
 
 def test_downtimes_are_read_to_the_total_the_api_reports(run_datadog):
-    everything = [downtime(f"d{i}", monitor_id=i) for i in range(70)]
+    everything = [downtime(f"d{i}", monitor_id=i) for i in range(1, 71)]
 
     def reply(params, _body):  # a server that caps the page below the limit asked for
         start = params["page[offset]"]
         return listed(everything[start:start + 30], total=70)
 
-    _, evidence, _, sent = run_datadog("monitors_list", routes([monitor(i) for i in range(70)], reply))
+    _, evidence, _, sent = run_datadog("monitors_list", routes([monitor(i) for i in range(1, 71)], reply))
     assert evidence["summary"]["monitors_by_mute_state"]["muted"] == 70
     # Three pages, and then the same three again to see that the list held still.
     assert [p["page[offset]"] for route, p, _ in sent if route == DOWNTIMES] == [0, 30, 60] * 2
@@ -282,7 +286,7 @@ def fixed_pages(*pages: Any) -> Any:
     paged([ALL[:100 + i] for i in range(40, 0, -1)], 100, by_offset),
 ], ids=["repeats", "total-changes", "no-total-and-a-cap", "a-later-page-without-a-total", "never-settles"])
 def test_a_downtime_list_that_does_not_hold_together_mutes_nobody_by_omission(reply, run_datadog):
-    code, evidence, _, _ = run_datadog("monitors_list", routes([monitor(i) for i in range(150)], reply))
+    code, evidence, _, _ = run_datadog("monitors_list", routes([monitor(i) for i in range(1, 151)], reply))
     assert (code, evidence["summary"]["downtimes_read"]) == (1, "failed")
     assert [evidence["summary"][f] for f in MUTE_FIELDS] == [None] * 3
     assert "not_muted" not in by_id(evidence, "mute_state").values()
@@ -408,10 +412,72 @@ def test_a_monitor_without_its_tags_or_message_is_unknown(run_datadog):
     assert evidence["summary"]["monitors_without_alert_target"] is None
 
 
-def test_a_monitor_without_its_id_is_not_called_unmuted(run_datadog):
-    _, evidence, _, _ = run_datadog("monitors_list", routes([monitor(None)], listed([downtime("d", monitor_id=1)])))
-    assert evidence["data"][0]["mute_state"] is None
-    assert evidence["summary"]["monitors_by_mute_state"] is None
+EVERYONE = [monitor(i) for i in range(1, 251)]
+
+
+def changing(before: List[Dict[str, Any]], after: List[Dict[str, Any]]) -> Any:
+    """The first page comes from one list of monitors, and every later one from another."""
+    asked: List[int] = []
+
+    def reply(params, _body):
+        asked.append(1)
+        return monitor_page(before if len(asked) == 1 else after, params)
+
+    return reply
+
+
+@pytest.mark.parametrize("before, after, read", [
+    (EVERYONE, EVERYONE[1:], range(1, 251)),
+    (EVERYONE, [m for m in EVERYONE if m["id"] != 100], range(1, 251)),
+    (EVERYONE, [monitor(900), *EVERYONE], [*range(1, 251), 900]),
+    (EVERYONE[1:], EVERYONE, range(2, 251)),
+], ids=["a-read-one-deleted", "the-last-read-one-deleted", "one-added", "one-added-before-the-page"])
+def test_a_list_that_changes_between_pages_skips_and_repeats_no_monitor(before, after, read, run_datadog):
+    code, evidence, status, sent = run_datadog("monitors_list", routes(changing(before, after)))
+    assert (code, status, evidence["status"]) == (0, None, "success")
+    assert [m["id"] for m in evidence["data"]] == list(read)
+    assert evidence["summary"]["total_monitors"] == evidence["record_count"] == len(read)
+    assert [p["id_offset"] for route, p, _ in sent if route == MONITORS][:2] == [0, before[99]["id"]]
+
+
+@pytest.mark.parametrize("cap", [40, 1000])
+def test_only_an_empty_page_ends_the_monitor_list(cap, run_datadog):
+    """A server that sends fewer than asked, or all of them, still gives the whole list."""
+    _, evidence, _, _ = run_datadog(
+        "monitors_list", routes(lambda params, _b: monitor_page(EVERYONE, {**params, "page_size": cap})))
+    assert evidence["summary"]["total_monitors"] == 250
+
+
+@pytest.mark.parametrize("bad", [
+    EVERYONE[:100], [monitor(102), monitor(101)], [monitor(101), monitor(101)], [monitor(None)], [monitor("101")],
+    [None], None,
+], ids=["the-same-page", "out-of-order", "twice", "no-id", "id-as-text", "null", "no-list"])
+def test_a_monitor_page_that_could_hide_a_monitor_fails_the_run(bad, run_datadog):
+    code, evidence, status, _ = run_datadog(
+        "monitors_list", routes(lambda params, _b: bad if params["id_offset"] else EVERYONE[:100]))
+    assert (code, evidence["status"], status["code"]) == (1, "partial_failure", "partial_failure")
+    assert evidence["record_count"] == 100
+    assert set(evidence["summary"].values()) == {None}
+    assert "id_offset=100" in evidence["message"]
+
+
+def test_a_first_page_out_of_order_is_an_error(run_datadog):
+    code, evidence, _, _ = run_datadog("monitors_list", routes(lambda _p, _b: [monitor(2), monitor(1)]))
+    assert (code, evidence["status"]) == (1, "error")
+    assert "did not come back in the order of their ids" in evidence["message"]
+
+
+@pytest.mark.parametrize("message, named", [
+    ("{{#is_alert}}@slack-ops{{/is_alert}} {{#is_recovery}}@slack-fyi{{/is_recovery}}", ["slack-ops"]),
+    ("@slack-ops {{#is_renotify}}@pagerduty-ops{{/is_renotify}}", ["slack-ops"]),
+    ("@slack-ops {{#is_no_data_recovery}}@slack-fyi @slack-ops{{/is_no_data_recovery}}", ["slack-ops"]),
+    ("{{#is_renotify}}@pagerduty-ops{{/is_renotify}}{{#is_warning_recovery}}@slack-fyi{{/is_warning_recovery}}", []),
+    ("{{^is_renotify}}@slack-ops{{/is_renotify}}", ["slack-ops"]),
+])
+def test_notification_targets_are_the_ones_the_first_alert_reaches(message, named, run_datadog):
+    _, evidence, _, _ = run_datadog("monitors_list", routes([monitor(1, message)]))
+    [record] = evidence["data"]
+    assert (record["notification_targets"], record["message"]) == (named, message)
 
 
 def test_an_older_downtime_without_its_scope_or_end_is_unknown(run_datadog):

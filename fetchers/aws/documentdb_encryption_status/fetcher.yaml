@@ -1,13 +1,13 @@
 name: aws_documentdb_encryption_status
-version: 0.1.0
+version: 0.1.1
 description: For each DocumentDB cluster, reports encryption at rest (StorageEncrypted, KMS key) and the cluster parameter group's TLS setting.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-DOCUMENTDB-ENC
   name: DocumentDB Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/documentdb_encryption_status/fetcher.sh. Commands executed: aws docdb describe-db-clusters, aws docdb describe-db-cluster-parameters.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/documentdb_encryption_status/fetcher.py. Commands executed: aws docdb describe-db-clusters, aws docdb describe-db-cluster-parameters.'
