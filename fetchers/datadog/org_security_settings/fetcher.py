@@ -16,6 +16,8 @@ from datadog_access import (  # noqa: E402
     ADMIN_ROLE,
     AUDIT_SEARCH_PATH,
     MANAGED_ROLES,
+    ORG_CONFIGS_PATH,
+    PERMISSIONS,
     Reads,
     SettingError,
     attributes,
@@ -41,7 +43,6 @@ GUIDE = {
 }
 RESULTS = ("meets", "differs", "not_judged", "not_readable")
 
-ORG_CONFIGS_PATH = "/api/v2/org_configs"
 ORGS_PATH = "/api/v1/org"
 IP_ALLOWLIST_PATH = "/api/v2/ip_allowlist"
 DOMAIN_ALLOWLIST_PATH = "/api/v2/domain_allowlist"
@@ -55,15 +56,15 @@ LIST_ROLES = "Datadog list roles"
 SEARCH_AUDIT = "Datadog search audit events"
 SEARCH_KEPT = "Datadog search audit events older than 7 days"
 
-# The name of each read, and the Datadog permission it needs.
+# The name of each read, and its path.
 SETTINGS = {
-    LIST_CONFIGS: ("org_configs", "none"),
-    LIST_ORGS: ("organizations", "org_management"),
-    GET_IP_ALLOWLIST: ("ip_allowlist", "org_management"),
-    GET_DOMAIN_ALLOWLIST: ("domain_allowlist", "org_management"),
-    LIST_ROLES: ("roles", "user_access_read"),
-    SEARCH_AUDIT: ("audit_trail", "audit_logs_read"),
-    SEARCH_KEPT: ("audit_trail", "audit_logs_read"),
+    LIST_CONFIGS: ("org_configs", ORG_CONFIGS_PATH),
+    LIST_ORGS: ("organizations", ORGS_PATH),
+    GET_IP_ALLOWLIST: ("ip_allowlist", IP_ALLOWLIST_PATH),
+    GET_DOMAIN_ALLOWLIST: ("domain_allowlist", DOMAIN_ALLOWLIST_PATH),
+    LIST_ROLES: ("roles", ROLES_PATH),
+    SEARCH_AUDIT: ("audit_trail", AUDIT_SEARCH_PATH),
+    SEARCH_KEPT: ("audit_trail", AUDIT_SEARCH_PATH),
 }
 # What each read that needs org_management would show, and which changes the audit trail evidence counts instead.
 ORG_MANAGEMENT_READS = {
@@ -295,7 +296,7 @@ def get_org_security_settings() -> Dict[str, Any]:
         return error_result(str(e), current_timestamp(), "bad_config")
 
     now = datetime.now(timezone.utc)
-    reads = Reads(base_url, headers)
+    reads = Reads(base_url, headers, {"org_management": "To run without org_management, set read_org_management to false."})
 
     payload = reads.one(LIST_CONFIGS, ORG_CONFIGS_PATH, "data", list)
     if payload and not all(attributes(c).get("name") and "value" in attributes(c) for c in payload["data"]):
@@ -332,9 +333,10 @@ def get_org_security_settings() -> Dict[str, Any]:
     skipped = () if read_org_management else tuple(
         op for op in ORG_MANAGEMENT_READS if op != GET_DOMAIN_ALLOWLIST or not replaced)
     not_read = []
-    for op, (name, permission) in SETTINGS.items():
+    for op, (name, path) in SETTINGS.items():
         if op in skipped or reads.failure(op):
-            row = {"setting": name, "permission": permission, "reason": NOT_COLLECTED if op in skipped else reads.reason(op)}
+            row = {"setting": name, "permission": PERMISSIONS[path],
+                   "reason": NOT_COLLECTED if op in skipped else reads.reason(op)}
             if op in ORG_MANAGEMENT_READS:
                 shows, changes = ORG_MANAGEMENT_READS[op]
                 row.update(would_show=shows, changes_are_counted_in=f"EVD-DD-AUDIT-TRAIL, setting_changes.{changes}")

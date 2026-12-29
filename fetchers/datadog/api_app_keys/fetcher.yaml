@@ -81,7 +81,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: api_keys_read, org_app_keys_read and user_access_read. Datadog's api_keys_read permission also lets its holder retrieve the value of an API key; this script never makes that call. A refused read fails the run. A key that comes back without its owner doesn't: Datadog's API reference makes the owner optional, so it is counted in owner_not_given and the owner figures read null.
+    Access: api_keys_read, org_app_keys_read and user_access_read. Datadog's api_keys_read permission also lets its holder retrieve the value of an API key; this script never makes that call. An application key with scopes is refused what its scopes don't name. A refused read fails the run, and the message names the permission. A key that comes back without its owner doesn't: Datadog's API reference makes the owner optional, so it is counted in owner_not_given and the owner figures read null.
 
     Commands Executed:
     - GET /api/v2/api_keys — every API key, with who created it and when it was last used

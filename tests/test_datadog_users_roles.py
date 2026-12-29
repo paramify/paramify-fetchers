@@ -234,6 +234,19 @@ def test_unknown_privilege_is_not_an_empty_list(collect, route):
     assert unknown and {str(r["privileged_permissions"]) for r in unknown} == {"None"}
 
 
+@pytest.mark.parametrize("route", [USERS, ROLES, PERMISSIONS, MAPPINGS])
+def test_a_refused_read_names_its_permission(collect, route):
+    status = collect({route: 403})[2]
+    assert status["error"].startswith("Datadog refused (403) reads that need user_access_read: check the role")
+
+
+def test_a_page_refused_later_names_its_permission_too(collect):
+    first = {"data": PEOPLE[:100], "meta": {}}
+    _, evidence, status = collect({USERS: lambda call: 403 if call["params"]["page[number]"] else first})
+    assert evidence["metadata"]["api_failures"][0]["pages_completed"] == 1
+    assert "reads that need user_access_read" in status["error"]
+
+
 def test_disabled_accounts_are_not_role_members(collect):
     _, evidence, _ = collect()
     assert evidence["data"]["roles"][0]["members"] == ["ada@example.com"]  # dan has the role and is disabled

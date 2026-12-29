@@ -29,6 +29,24 @@ NEVER_EMPTY = "the list came back empty, and it always holds at least one record
 ADMIN_ROLE = "Datadog Admin Role"
 MANAGED_ROLES = (ADMIN_ROLE, "Datadog Standard Role", "Datadog Read Only Role")
 
+ORG_CONFIGS_PATH = "/api/v2/org_configs"
+AUDIT_SEARCH_PATH = "/api/v2/audit/events/search"
+NONE_LISTED = "none listed"
+# The permission each read needs, from Datadog's API reference, which lists none for the organization settings.
+PERMISSIONS = {
+    ORG_CONFIGS_PATH: NONE_LISTED,
+    AUDIT_SEARCH_PATH: "audit_logs_read",
+    "/api/v1/org": "org_management",
+    "/api/v2/ip_allowlist": "org_management",
+    "/api/v2/domain_allowlist": "org_management",
+    "/api/v2/api_keys": "api_keys_read",
+    "/api/v2/application_keys": "org_app_keys_read",
+    "/api/v2/personal_access_tokens": "org_app_keys_read",
+    "/api/v2/users": "user_access_read",
+    "/api/v2/roles": "user_access_read",
+    "/api/v2/permissions": "user_access_read",
+    "/api/v2/authn_mappings": "user_access_read",
+}
 
 # The shapes of a Datadog API key, application key or access token value, also inside a longer name.
 SECRET_SHAPE = re.compile(r"[0-9a-f]{32,}|dd(?:app|pat|sat)_\w+", re.IGNORECASE)
@@ -146,17 +164,21 @@ def complete(records: Optional[PagedRecords]) -> bool:
 
 
 class Reads:
-    """One run's calls to Datadog and the ledger of those that failed."""
+    """One run's calls to Datadog and the ledger of those that failed.
 
-    def __init__(self, base_url: str, headers: Dict[str, str]) -> None:
-        self.base_url, self.headers = base_url, headers
+    `without` says, for a permission, which setting leaves out the reads that need it."""
+
+    def __init__(self, base_url: str, headers: Dict[str, str], without: Optional[Dict[str, str]] = None) -> None:
+        self.base_url, self.headers, self.without = base_url, headers, without or {}
         self.failures: List[Dict[str, Any]] = []
         self.codes: List[Optional[str]] = []
         self.answered = 0
 
-    def _record(self, error: PagingError) -> None:
+    def _record(self, error: PagingError, path: Optional[str] = None) -> None:
         entry = error.api_failure()
         entry["message"] = error_text(error.cause)
+        if path and error.status_code == 403:
+            entry["permission"] = PERMISSIONS[path]
         self.failures.append(entry)
         self.codes.append(error.code)
 
@@ -192,7 +214,7 @@ class Reads:
             if never_empty and not found:
                 raise ValueError(NEVER_EMPTY)
         except (requests.exceptions.RequestException, ValueError) as exc:
-            self._record(PagingError(operation, "single request", 0, [], exc))
+            self._record(PagingError(operation, "single request", 0, [], exc), path)
             return None
         self.answered += 1
         return payload
@@ -222,7 +244,7 @@ class Reads:
         try:
             records = walk(operation, fetch, 0, lambda page: f"page {page}")
         except PagingError as exc:
-            self._record(exc)
+            self._record(exc, path)
             return None
         unique = PagedRecords({r["id"]: r for r in records}.values())
         unique.error = records.error
@@ -236,7 +258,7 @@ class Reads:
                                        ShortWalk(short))
         self.answered += 1
         if unique.error is not None:
-            self._record(unique.error)
+            self._record(unique.error, path)
         return unique
 
     def search(self, operation: str, path: str, body: Dict[str, Any], page_size: int,
@@ -264,25 +286,36 @@ class Reads:
         try:
             records = walk(operation, fetch, "", lambda _cursor: f"page {pages['read']}")
         except PagingError as exc:
-            self._record(exc)
+            self._record(exc, path)
             return None
         self.answered += 1
         if records.error is not None:
-            self._record(records.error)
+            self._record(records.error, path)
         return records
+
+    def refused(self) -> List[str]:
+        """What to check after a 403: the permissions behind it, the key's scopes, and a setting that skips the read."""
+        needed = list(dict.fromkeys(f["permission"] for f in self.failures if "permission" in f))
+        named = [p for p in needed if p != NONE_LISTED]
+        return [
+            *([f"Datadog refused (403) reads that need {', '.join(named)}: check the role of the key's account, and "
+               "the application key's scopes if it has any."] if named else []),
+            *([f"Datadog refused (403) {ORG_CONFIGS_PATH}, for which it lists no permission: check whether the "
+               "application key has scopes."] if NONE_LISTED in needed else []),
+            *(self.without[p] for p in named if p in self.without),
+        ]
 
     def finish(self, result: Dict[str, Any]) -> Dict[str, Any]:
         """Set the status from the ledger. The caller has already set the figures it can't know to null."""
         summary: Iterable[str] = result.get("summary") or {}
         result = with_paging_status(result, other_failures=self.failures, keep_summary=tuple(summary))
+        if self.refused():  # first, because the status file cuts a long message
+            result["message"] = " ".join([*self.refused(), result["message"]])
         if self.failures and not self.answered:
             result["status"] = "error"
             result["error_code"] = self.codes[0]
             result["metadata"]["partial_failure"] = False
         return result
-
-
-AUDIT_SEARCH_PATH = "/api/v2/audit/events/search"
 
 
 def audit_event(reads: Reads, operation: str, since: str, until: str = "now", *,

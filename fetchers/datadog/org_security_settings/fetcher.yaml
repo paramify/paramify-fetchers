@@ -18,7 +18,8 @@ config_schema:
       can also change these settings. When false, these three reads are skipped,
       and their figures are null and listed in summary.settings_not_read, except
       the domain allowlist, which the organization settings list also holds.
-      When true, a refused read fails the run.
+      When true, a refused read fails the run. The roles (user_access_read) and
+      the audit events (audit_logs_read) are read either way.
   max_admin_users:
     type: integer
     required: false
@@ -84,7 +85,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: user_access_read (roles) and audit_logs_read (audit events), and org_management for the organization record, the IP allowlist and the domain allowlist. org_management can also change those settings and Datadog has no read-only form of it. Optional: org_management; without it, set read_org_management to false. The SAML flags, widget sharing and the IP allowlist then read null and are listed in settings_not_read, and the domain allowlist comes from the organization settings list, which needs no permission. Any other refused read fails the run. Datadog offers the IP allowlist to Pro+ and Enterprise plans on request, and the domain allowlist to Enterprise plans. Its docs don't say what it answers on another plan. Any error, a 404 included, fails the run, until a first run on such a plan shows what the answer means.
+    Access: user_access_read (roles) and audit_logs_read (audit events), and org_management for the organization record, the IP allowlist and the domain allowlist. org_management can also change those settings and Datadog has no read-only form of it. Optional: org_management; without it, set read_org_management to false. The SAML flags, widget sharing and the IP allowlist then read null and are listed in settings_not_read, and the domain allowlist comes from the organization settings list. Any other refused read fails the run, and the message names the permission. An application key with scopes is refused what its scopes don't name. For the organization settings list, Datadog's API reference lists no permission, so there is no scope to name, and it doesn't say whether a key with scopes can read it. Datadog offers the IP allowlist to Pro+ and Enterprise plans on request, and the domain allowlist to Enterprise plans. Its docs don't say what it answers on another plan. Any error, a 404 included, fails the run, until a first run on such a plan shows what the answer means.
 
     Commands Executed:
     - GET /api/v2/org_configs — every organization setting Datadog lists, with its value and the date it last changed, among them MFA enforcement, Audit Trail, session limits, sharing and the domain allowlist

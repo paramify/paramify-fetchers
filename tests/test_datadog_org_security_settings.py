@@ -310,6 +310,34 @@ def test_a_refused_read_fails_the_run_and_is_named(collect, route, setting, null
         "security_settings"].values()
 
 
+CHECK = ": check the role of the key's account, and the application key's scopes if it has any."
+NO_PERMISSION_LISTED = ("Datadog refused (403) /api/v2/org_configs, for which it lists no permission: check whether the "
+                        "application key has scopes.")
+SKIP = "To run without org_management, set read_org_management to false."
+
+
+def test_a_refused_run_names_the_permissions_the_scopes_and_the_setting(collect):
+    everything = dict.fromkeys((CONFIGS, ORGS, IP, DOMAINS, ROLES, AUDIT), 403)
+    _, evidence, status = collect(everything)
+    assert status["error"].startswith(
+        "Datadog refused (403) reads that need org_management, user_access_read, audit_logs_read"
+        f"{CHECK} {NO_PERMISSION_LISTED} {SKIP} Incomplete collection: ")
+    assert [f["permission"] for f in evidence["metadata"]["api_failures"]] == [
+        r["permission"] for r in evidence["data"]["settings_not_read"]] == [
+        "none listed", *["org_management"] * 3, "user_access_read", "audit_logs_read"]
+
+    error = collect(everything, DATADOG_READ_ORG_MANAGEMENT="false")[2]["error"]
+    assert error.startswith(f"Datadog refused (403) reads that need user_access_read, audit_logs_read{CHECK} ")
+    assert "org_management" not in error
+
+
+@pytest.mark.parametrize("answer, expected", [(403, NO_PERMISSION_LISTED), (401, "Incomplete"), (500, "Incomplete")])
+def test_only_a_403_is_read_as_a_missing_permission_or_scope(collect, answer, expected):
+    _, evidence, status = collect({CONFIGS: answer})
+    assert status["error"].startswith(expected) and "reads that need" not in status["error"]
+    assert ("permission" in evidence["metadata"]["api_failures"][0]) is (answer == 403)
+
+
 SKIPPED = ["organizations", "ip_allowlist"]
 
 

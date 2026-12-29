@@ -127,6 +127,15 @@ def test_a_refused_list_gives_null_counts_and_fails_the_run(collect, route, pref
     assert {v for k, v in evidence["summary"].items() if k.startswith(prefix)} == {None}
 
 
+def test_a_refused_run_names_every_permission(collect):
+    _, evidence, status = collect(dict.fromkeys((API, APP, TOKENS, USERS), 403))
+    assert (status["code"], [f["permission"] for f in evidence["metadata"]["api_failures"]]) == (
+        "not_authorized", ["api_keys_read", "org_app_keys_read", "org_app_keys_read", "user_access_read"])
+    assert status["error"].startswith(
+        "Datadog refused (403) reads that need api_keys_read, org_app_keys_read, user_access_read: check the role of "
+        "the key's account, and the application key's scopes if it has any. Incomplete collection: ")
+
+
 @pytest.mark.parametrize("answer", [403, 404, 500, {"data": None}])
 def test_tokens_are_not_counted_when_only_the_callers_own_may_be_listed(collect, answer):
     _, evidence, _ = collect({APP: answer})

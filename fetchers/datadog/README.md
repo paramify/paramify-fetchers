@@ -80,6 +80,8 @@ This role is sufficient for most of the fetchers. These fetchers need more:
 
 If you use one of them, make a custom role with only the permissions that you need, and add it to the account. Do not give the account a higher standard role.
 
+You can turn off only the reads that need `org_management` or `monitors_downtime`. If you cannot give one of the other permissions, do not use that fetcher. When Datadog refuses a read, the run fails on purpose. If it passed, the missing data could look like a good result.
+
 > **Caution:** three of these permissions let the account do more than the fetchers do.
 >
 > - `monitors_downtime` also lets the account mute monitors. Leave it out if the account must only read.
@@ -94,6 +96,8 @@ For the permission of each fetcher, see [Permissions](DETAILS.md#permissions).
 2. Go to **Organization Settings → API Keys** and select **New Key**. Name it `paramify-evidence`, and select **Create API key**. Copy the key.
 
 The API key identifies your organization. The application key has the permissions of the service account.
+
+If you give the application key scopes, it can do only what the scopes name, also when the role permits more. Then add a scope for each permission in [Permissions](DETAILS.md#permissions) that your fetchers need. Datadog names no permission for the list of organization settings, so there is no scope to add for it. If Datadog refuses that list, use a key without scopes. The role still limits the key.
 
 Datadog docs: [Service accounts](https://docs.datadoghq.com/account_management/org_settings/service_accounts/), [API and application keys](https://docs.datadoghq.com/account_management/api-app-keys/)
 
@@ -127,7 +131,7 @@ curl -sS -w " %{http_code}\n" -H "DD-API-KEY: $DD_TEST_API_KEY" -H "DD-APPLICATI
 | `401` or `403` | One of the keys is wrong, or the keys are for another site. |
 | `Could not resolve host` | The address is wrong. |
 
-This test does not check the permissions. A fetcher that does not have a permission fails with `403`.
+This test does not check the permissions or the scopes. A fetcher that does not have a permission fails with `403`.
 
 ## Add it and run it
 
@@ -207,6 +211,8 @@ paramify manifest set-config datadog_org_security_settings read_org_management=f
 
 Then the run passes, and the evidence says what it left out. The SAML, widget sharing and IP allowlist values are `null`. The domain allowlist is still there, because Datadog also gives it in another list. If you do not do this command and the permission is missing, the run fails.
 
+The fetcher always needs `user_access_read` and `audit_logs_read`. The Datadog Read Only Role does not have `audit_logs_read`, so this command alone is not sufficient for an account with only that role.
+
 Datadog has the two allowlists only on some plans, and does not document what it answers on the others. If the run fails on an allowlist, the same command skips it.
 
 ### Settings that hold your own policy
@@ -254,7 +260,7 @@ A key name approves every key that has this name. To approve only one of them, u
 | Message contains | Cause and fix |
 |---|---|
 | `401 Client Error` | A key is wrong, or the site is wrong. Look at the address in the message. If it is `api.ddog-gov.com` and that is not your site, do the [`base_url` command](#add-it-and-run-it). If the address is correct, [test the keys](#test-the-keys). |
-| `403 Client Error` | A permission is missing, or your organization does not have that product. See [Permissions](DETAILS.md#permissions). |
+| `403 Client Error` | The role does not have a permission, the application key has [scopes](#2-create-the-two-keys) that do not name it, or your organization does not have that product. Some messages start with the name of the permission. For the others, see [Permissions](DETAILS.md#permissions). |
 | `partial_failure` | Some data is missing. The summary numbers are `null`. Run it again. |
 | An upload fails with `403` | A firewall can refuse text such as `<script`. Look for it in the monitor messages, rules or timelines. |
 

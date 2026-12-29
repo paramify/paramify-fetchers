@@ -158,6 +158,7 @@ def test_a_refused_search_is_not_an_empty_one(collect, status, code):
                                                key_views=status, settings=status)
     summary = evidence["summary"]
     assert (exit_code, evidence["status"], status_file["code"]) == (1, "error", code)
+    assert status_file["error"].startswith("Datadog refused (403) reads that need audit_logs_read: ") is (status == 403)
     assert (summary["events_total"], summary["audit_trail_recording"]) == (None, None)
     assert set(summary["setting_changes"].values()) == {None}
     assert set(summary["events_by_category"].values()) == {None}
@@ -239,6 +240,11 @@ def test_a_search_cut_short_gives_no_counts(collect, later):
     assert summary["events_by_category"]["sign_ins"] is None
     assert summary["events_by_category"]["redacted_value_views"] == 1
     assert evidence["data"]["events"]
+
+
+def test_a_page_refused_later_names_its_permission(collect):
+    status = collect(changes=lambda call: 403 if call["body"]["page"].get("cursor") else CHANGES)[2]
+    assert status["error"].startswith("Datadog refused (403) reads that need audit_logs_read: ")
 
 
 def test_a_failed_view_search_leaves_the_other_counts(collect):

@@ -20,12 +20,14 @@ The names come from Datadog's API specification. **Datadog Read Only Role** has 
 | `datadog_containers` | No specific permission |
 | `datadog_apm_services` | `apm_service_catalog_read` |
 | `datadog_incidents_list`, `datadog_incident_timelines` | `incident_read` |
-| `datadog_org_security_settings` | `user_access_read` for the roles, `audit_logs_read` for the audit events, and `org_management` for the organization record and the two allowlists, unless `read_org_management` is `false`. The list of organization settings needs no permission. |
+| `datadog_org_security_settings` | `user_access_read` for the roles, `audit_logs_read` for the audit events, and `org_management` for the organization record and the two allowlists, unless `read_org_management` is `false`. For the list of organization settings, Datadog names no permission. |
 | `datadog_users_roles` | `user_access_read` |
 | `datadog_api_app_keys` | `api_keys_read`, `org_app_keys_read`, `user_access_read`. The first one also lets the account get the value of a key. The fetcher uses only the addresses that list keys, and a test makes sure of it. |
 | `datadog_audit_trail` | `audit_logs_read` |
 
 `security_monitoring_filters_read` is for the check that Cloud SIEM is active. `logs_read_index_data` also works for that check.
+
+**Application keys with scopes.** Datadog gives such a key only the permissions that its scopes name, and only if the role has them too. Two reads have no permission in Datadog's API specification: the containers and the list of organization settings (`/api/v2/org_configs`). Datadog does not document if a key with scopes can do them. A role without `org_management` can read the list of organization settings. So if Datadog refuses that list with a `403`, look at the scopes of the key first.
 
 ## Is Cloud SIEM active?
 
@@ -121,7 +123,7 @@ The fetchers say "not active" only when Datadog says it. Datadog's list of conte
 - An answer without its list is a failure. Only an empty list means "none found".
 - `datadog_log_archives` reads the archives and the custom destinations. If the second read fails, only the numbers for the destinations are `null`, and the run fails.
 - `datadog_monitors_list` also reads downtimes, notification rules and policies. If one of these fails, the numbers that depend on it are `null`, and the run fails. A `403` for the downtimes is the exception: the run passes, and `metadata.not_readable` names the permission. If the downtimes or the notification rules have more than one page, the fetcher reads them again until two reads agree, up to three times.
-- In `datadog_org_security_settings`, `datadog_users_roles`, `datadog_api_app_keys` and `datadog_audit_trail`, a read that Datadog refuses fails the run. A value that Datadog leaves out of its answer is unknown (`null`), not 0.
+- In `datadog_org_security_settings`, `datadog_users_roles`, `datadog_api_app_keys` and `datadog_audit_trail`, a read that Datadog refuses fails the run. After a `403`, the message starts with the permissions that the refused reads need, and `metadata.api_failures` has the permission of each one. Only `read_org_management` leaves out reads. A value that Datadog leaves out of its answer is unknown (`null`), not 0.
 - The two host fetchers compare the number of hosts with the total from Datadog. If hosts are missing, the run fails.
 - After a `429` (too many requests), a fetcher waits and tries again, up to three times. It waits for the time that Datadog gives, but not more than 60 seconds.
 - The date filter for incidents is not documented. So the fetchers also remove each incident from before the lookback period.
