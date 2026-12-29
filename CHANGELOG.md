@@ -433,6 +433,10 @@ schemas and the `paramify` CLI — not the internal code.
   login profile, key list, MFA list or group list read as none) and `aws_glacier_encryption_status` 0.3.0 (a denied
   policy or lock read as none). **A run that passed before can now fail:** for example, when a bucket policy denies
   `s3:GetEncryptionConfiguration`. The failure names the bucket, user or vault.
+- **`aws_iam_roles` 0.4.0 fails when the account password policy could not be read.** The run passed, and the evidence read
+  as if the account had no policy. `Policy` is still `null` in both cases, but the run now passes only when AWS says that
+  there is no policy. **A run that passed before can now fail** without `iam:GetAccountPasswordPolicy` (in ReadOnlyAccess
+  and SecurityAudit, not in ViewOnlyAccess).
 - **`aws_waf_all_rules`, `aws_waf_dos_rules` and `aws_athena_encryption_status` 0.2.2 read every page.** They read only
   the first page: 100 web ACLs or 50 workgroups. A later page that fails now fails the run. The fix is in the shared AWS
   library, so any other list that boto3 cannot page by itself is read whole too.

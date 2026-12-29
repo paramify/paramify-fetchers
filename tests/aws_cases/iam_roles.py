@@ -1,5 +1,7 @@
 from tests.aws_parity import ambient_cases, case, on
 
+SINCE_BASH = "a password policy that was not read fails the run"
+
 LIST, DETAILS = ("iam", "list_roles"), ("iam", "get_account_authorization_details")
 POLICY = on("iam", "get_account_password_policy", {"PasswordPolicy": {"MinimumPasswordLength": 14, "ExpirePasswords": False}})
 NO_POLICY = on("iam", "get_account_password_policy", error="NoSuchEntity")
@@ -34,7 +36,6 @@ CASES = {
     "no_region": case(on(*LIST, {"Roles": ROLES}), on(*DETAILS, {"RoleDetailList": [FULL]}), POLICY, region=""),
     "list_denied": case(on(*LIST, error="AccessDenied"), NO_POLICY),
     "details_denied": case(on(*LIST, {"Roles": ROLES}), on(*DETAILS, error="AccessDenied"), NO_POLICY),
-    # Not a failure of the run, but its text still takes part in the failure code.
     "policy_denied": case(on(*LIST, {"Roles": []}), on(*DETAILS, error="Throttling"),
                           on("iam", "get_account_password_policy", error="AccessDenied")),
 }
