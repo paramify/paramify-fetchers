@@ -1,13 +1,13 @@
 name: aws_load_balancer_high_availability
-version: 0.2.1
+version: 0.2.2
 description: Lists ELBv2 load balancers (ALB, NLB) and per-LB target groups, attributes, and availability zones (HA evidence).
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-LB-HA
   name: Load Balancer High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/load_balancer_high_availability/fetcher.sh. Commands executed: aws elbv2 describe-load-balancers, aws elbv2 describe-target-groups, aws elbv2 describe-load-balancer-attributes'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/load_balancer_high_availability/fetcher.py. Commands executed: aws elbv2 describe-load-balancers, aws elbv2 describe-target-groups, aws elbv2 describe-load-balancer-attributes'

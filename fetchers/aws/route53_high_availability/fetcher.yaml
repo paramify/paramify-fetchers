@@ -1,13 +1,13 @@
 name: aws_route53_high_availability
-version: 0.2.1
+version: 0.2.2
 description: Lists Route 53 health checks and their current status across observers (DNS failover evidence).
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-ROUTE53-HA
   name: Route 53 High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/route53_high_availability/fetcher.sh. Commands executed: aws route53 list-health-checks, aws route53 get-health-check-status'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/route53_high_availability/fetcher.py. Commands executed: aws route53 list-health-checks, aws route53 get-health-check-status'
