@@ -120,6 +120,7 @@ class FakeWiz:
         self.vuln_break_page = 0
         self.vuln_error_page = 0
         self.vuln_filters: List[Any] = []
+        self.vuln_tags = None   # i -> asset tags map, to vary tags by finding
         self.queries: List[str] = []
         # Introspection answers: type -> field names, or None for "no such type".
         self.schema: Dict[str, Optional[List[str]]] = {
@@ -166,9 +167,15 @@ class FakeWiz:
             more = end < self.vuln_count
             cursor = None if self.vuln_break_page == page_no else (str(end) if more else None)
             return Resp(200, {"data": {"vulnerabilityFindings": {
-                "nodes": [selected(vuln_node(i), q) for i in range(start, end)],
+                "nodes": [selected(self._vuln(i), q) for i in range(start, end)],
                 "pageInfo": {"hasNextPage": more, "endCursor": cursor}}}})
         raise AssertionError(f"unexpected query: {q[:60]}")
+
+    def _vuln(self, i: int) -> dict:
+        node = vuln_node(i)
+        if self.vuln_tags is not None:
+            node["vulnerableAsset"]["tags"] = self.vuln_tags(i)
+        return node
 
     def get(self, url, **kwargs):
         self.downloads.append({"url": url, **kwargs})
@@ -358,6 +365,11 @@ def test_issues_wrong_secret_is_an_auth_failure(fake, tmp_path, monkeypatch):
 VULN_OUT = "wiz_vulnerability_findings.csv"
 
 
+def notice(capsys) -> List[str]:
+    """The stdout lines `paramify run` shows."""
+    return [line for line in capsys.readouterr().out.splitlines() if line.startswith("NOTICE: ")]
+
+
 def vuln_rows(tmp_path) -> List[Dict[str, str]]:
     text = (tmp_path / "issue-reports" / VULN_OUT).read_text(encoding="utf-8")
     return list(csv.DictReader(io.StringIO(text)))
@@ -448,7 +460,8 @@ def test_vulns_allow_empty_writes_a_header_only_file(fake, tmp_path, monkeypatch
     assert len(lines) == 1 and lines[0].startswith("ID,Name,")
 
 
-@pytest.mark.parametrize("project, sent", [("", {}), ("*", {}), (PROJECT, {"projectId": [PROJECT]})])
+@pytest.mark.parametrize("project, sent", [("", {}), ("*", {}),
+                                           (PROJECT, {"projectIdV2": {"equals": [PROJECT]}})])
 def test_vulns_project_filter_rides_every_page(fake, tmp_path, monkeypatch, project, sent):
     if project:
         monkeypatch.setenv("WIZ_PROJECT_ID", project)
@@ -457,8 +470,189 @@ def test_vulns_project_filter_rides_every_page(fake, tmp_path, monkeypatch, proj
     assert all(f == sent for f in fake.vuln_filters)
 
 
-def test_vulns_unverified_filter_field_is_flagged_in_source():
-    assert "UNVERIFIED against real Wiz schema" in (WIZ / "vulnerability_findings" / "fetcher.py").read_text()
+def test_vulns_inclusions_are_sent_to_wiz_with_case_kept(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod,tag:Data-Tier=T1")
+    fake.vuln_tags = lambda i: {"env": "prod", "Data-Tier": "T1"}
+    assert vulns.main() == 0
+    sent = {"assetTags": {"containsAny": [{"key": "env", "value": "prod"},
+                                          {"key": "Data-Tier", "value": "T1"}]}}
+    assert len(fake.vuln_filters) == 3 and all(f == sent for f in fake.vuln_filters)
+    assert len(vuln_rows(tmp_path)) == 250
+
+
+def test_vulns_exclusions_inclusions_and_project_combine_in_one_filter(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_PROJECT_ID", PROJECT)
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod")
+    monkeypatch.setenv("WIZ_FINDING_TAG_EXCLUSIONS", 'tag:"Cost Center"="R&D, lab"')
+    assert vulns.main() == 0
+    assert fake.vuln_filters[0] == {
+        "projectIdV2": {"equals": [PROJECT]},
+        "assetTags": {"containsAny": [{"key": "env", "value": "prod"}],
+                      "doesNotContainAny": [{"key": "Cost Center", "value": "R&D, lab"}]}}
+
+
+def test_vulns_recheck_drops_rows_with_an_excluded_tag(fake, tmp_path, monkeypatch, capsys):
+    # The fake does not filter, as a Wiz that matched differently would not.
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod")
+    monkeypatch.setenv("WIZ_FINDING_TAG_EXCLUSIONS", "tag:Team=LAB")          # case differs: still left out
+    fake.vuln_tags = lambda i: {"env": "prod", "team": "lab"} if i % 10 == 0 else {"env": "prod"}
+    assert vulns.main() == 0
+    rows = vuln_rows(tmp_path)
+    assert len(rows) == 225
+    assert all(json.loads(r["Asset Tags"]) == {"env": "prod"} for r in rows)
+    assert notice(capsys) == ["NOTICE: Wiz tag scope: 225 of 250 findings kept, 25 left out for an excluded tag"]
+
+
+@pytest.mark.parametrize("allow_empty", ["", "true"])
+@pytest.mark.parametrize("outside", [1, 250])
+def test_vulns_row_matching_no_inclusion_fails_the_run_with_no_file(fake, tmp_path, monkeypatch, outside, allow_empty):
+    # Wiz and the row disagree: a file without the row would close its finding as fixed.
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod")
+    monkeypatch.setenv("WIZ_ALLOW_EMPTY", allow_empty)
+    fake.vuln_tags = lambda i: {"env": "dev"} if i < outside else {"env": "prod"}
+    assert vulns.main() == 1
+    assert status(tmp_path)["code"] == "partial_failure"
+    assert f"{outside} of 250 findings" in status(tmp_path)["error"]
+    assert files(tmp_path) == []
+
+
+def test_vulns_ignores_the_inventorys_scope(fake, monkeypatch):
+    monkeypatch.setenv("WIZ_RESOURCE_INCLUSIONS", "tag:Boundary,tag:env=prod*")
+    monkeypatch.setenv("WIZ_RESOURCE_EXCLUSIONS", "tag:env=dev")
+    assert vulns.main() == 0
+    assert all(f == {} for f in fake.vuln_filters)
+
+
+def test_vulns_wiz_wide_lists_reach_only_the_inventory():
+    """A list under platforms.wiz.config goes to each fetcher that declares its name, and `manifest exclude wiz` to
+    the one exclusion list that takes the pattern. Neither may reach the findings, whose matching is stricter."""
+    from framework import api
+    from framework.config_loader import discover_fetchers, discover_platforms
+
+    root = WIZ.parent.parent
+    fetchers, platforms = discover_fetchers(root), discover_platforms(root)
+    schema = fetchers["wiz_vulnerability_findings"].config_schema
+    assert not {n for n, d in schema.items() if d.type == "patterns"} & set(fetchers["wiz_inventory"].config_schema)
+    where, fields, mixed = api.pattern_fields("wiz", fetchers, platforms)
+    assert (where, set(fields), mixed) == ("platform", {"resource_exclusions"}, [])
+    assert api.pick_pattern_field(fields, "tag:env=dev", None) == "resource_exclusions"
+    for name in ("finding_tag_inclusions", "finding_tag_exclusions"):
+        assert schema[name].globs is False       # so validate refuses a wildcard before the run
+
+
+@pytest.mark.parametrize("tags", [None, {}])
+def test_vulns_row_with_no_asset_tags_is_kept_on_wiz_filter_alone(fake, tmp_path, monkeypatch, capsys, tags):
+    # Wiz matched it; the row shows nothing to check, and a dropped finding reads as fixed.
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod")
+    monkeypatch.setenv("WIZ_FINDING_TAG_EXCLUSIONS", "tag:team=lab")
+    fake.vuln_count = 10
+    fake.vuln_tags = lambda i: tags if i < 4 else {"env": "prod"}
+    assert vulns.main() == 0
+    assert len(vuln_rows(tmp_path)) == 10
+    assert "4 kept have no asset tags to check" in notice(capsys)[0]
+
+
+def test_vulns_patterns_differing_only_in_case_are_both_sent(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod,tag:Env=PROD,tag:env=prod")
+    fake.vuln_tags = lambda i: {"env": "prod"} if i % 2 else {"Env": "PROD"}
+    assert vulns.main() == 0
+    assert fake.vuln_filters[0] == {"assetTags": {"containsAny": [
+        {"key": "env", "value": "prod"}, {"key": "Env", "value": "PROD"}]}}
+
+
+@pytest.mark.parametrize("tags", [
+    {"env": "prod"},
+    # Wiz returned the asset for env=prod. Its other tag differs in case, so Wiz's filter missed every asset that
+    # carries only that one.
+    {"env": "prod", "Boundary": "FedRAMP"},
+])
+def test_vulns_inclusion_no_finding_matches_fails_the_run_with_no_file(fake, tmp_path, monkeypatch, capsys, tags):
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod,tag:Boundary=fedramp")
+    fake.vuln_tags = lambda i: tags
+    assert vulns.main() == 1
+    assert status(tmp_path)["code"] == "partial_failure"
+    assert status(tmp_path)["error"].startswith("no finding matches tag:Boundary=fedramp;")
+    assert files(tmp_path) == []
+    assert notice(capsys)[0].endswith("; no finding matches tag:Boundary=fedramp")
+
+
+def test_vulns_allow_empty_accepts_an_inclusion_no_finding_matches(fake, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod,tag:Data-Tier=T1")
+    monkeypatch.setenv("WIZ_ALLOW_EMPTY", "true")
+    assert vulns.main() == 0
+    assert len(vuln_rows(tmp_path)) == 250
+    assert "no finding matches tag:Data-Tier=T1" in notice(capsys)[0]
+
+
+def test_vulns_an_inclusion_found_only_on_excluded_assets_still_matched(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod,tag:tier=t1")
+    monkeypatch.setenv("WIZ_FINDING_TAG_EXCLUSIONS", "tag:team=lab")
+    fake.vuln_tags = lambda i: {"tier": "t1", "Team": "Lab"} if i == 0 else {"env": "prod"}
+    assert vulns.main() == 0
+    assert len(vuln_rows(tmp_path)) == 249
+
+
+def test_vulns_no_tag_scope_prints_no_notice(fake, capsys):
+    assert vulns.main() == 0
+    assert notice(capsys) == []
+
+
+@pytest.mark.parametrize("by_reference", [False, True])
+@pytest.mark.parametrize("field", ["finding_tag_inclusions", "finding_tag_exclusions"])
+def test_vulns_framework_hands_over_both_spellings_of_a_tag(monkeypatch, field, by_reference):
+    """Wiz matches with case, so assets tagged Environment=PRD and environment=prd need both patterns."""
+    from framework import patterns
+    from framework.config_loader import discover_fetchers
+    from framework.contract import ManifestEntry
+    from framework.runner.executor import merged_config
+
+    fetcher = discover_fetchers(WIZ.parent.parent)["wiz_vulnerability_findings"]
+
+    def resolve(*tags):
+        monkeypatch.setenv("MY_TAGS", ",".join(tags))
+        value = "${env:MY_TAGS}" if by_reference else list(tags)
+        return merged_config(fetcher, None, None, ManifestEntry(use=fetcher.name, config={field: value}))
+
+    both = ("tag:Environment=PRD", "tag:environment=prd")
+    assert field not in resolve(*both).errors
+    assert patterns.to_env(resolve(*both).values[field]) == ",".join(both)
+    assert "'tag:Environment=PRD' is listed twice" in resolve(*both, both[0]).errors[field]
+
+
+def test_vulns_inclusion_that_matches_nothing_is_refused_as_empty(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=staging")
+    fake.vuln_count = 0                                       # as Wiz answers a pattern that matches nothing
+    assert vulns.main() == 1
+    assert files(tmp_path) == [] and status(tmp_path)["code"] == "partial_failure"
+    assert "with case" in status(tmp_path)["error"]
+
+
+def test_vulns_zero_findings_without_patterns_has_no_case_hint(fake, tmp_path):
+    fake.vuln_count = 0
+    assert vulns.main() == 1
+    assert "with case" not in status(tmp_path)["error"]
+
+
+@pytest.mark.parametrize("env, value, says", [
+    ("WIZ_FINDING_TAG_INCLUSIONS", "env=prod", "is not a tag pattern"),
+    ("WIZ_FINDING_TAG_INCLUSIONS", "tag:env", "without a value"),
+    ("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=", "without a value"),
+    ("WIZ_FINDING_TAG_INCLUSIONS", "tag:=prod", "is not a tag pattern"),
+    ("WIZ_FINDING_TAG_INCLUSIONS", "['tag:env=prod', 'tag:a=b']", "is not a tag pattern"),
+    ("WIZ_FINDING_TAG_INCLUSIONS", "tag:env=prod*", "glob"),
+    ("WIZ_FINDING_TAG_EXCLUSIONS", 'tag:"Cost Center=lab', "is not a tag pattern"),
+])
+def test_vulns_bad_pattern_fails_before_any_request(fake, tmp_path, monkeypatch, env, value, says):
+    monkeypatch.setenv(env, value)
+    assert vulns.main() == 1
+    assert status(tmp_path)["code"] == "bad_config" and says in status(tmp_path)["error"]
+    assert fake.queries == [] and files(tmp_path) == []
+
+
+def test_vulns_no_patterns_sends_the_legacy_empty_filter(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_FINDING_TAG_INCLUSIONS", " , ")
+    assert vulns.main() == 0
+    assert all(f == {} for f in fake.vuln_filters)
 
 
 def test_vulns_missing_endpoint_fails_before_any_request(fake, tmp_path, monkeypatch):

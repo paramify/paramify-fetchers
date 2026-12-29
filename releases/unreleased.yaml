@@ -29,6 +29,22 @@ highlights:
     try: paramify describe qualys_was_findings_csv
     fetchers: [qualys_was_findings_csv]
   - tag: fix
+    title: A setting that AWS refused to show is null, and the run fails
+    detail: It read as "off" or "none". A run that passed before can now fail and name what was denied
+    fetchers: [aws_s3_encryption_status, aws_iam_users_groups, aws_glacier_encryption_status]
+  - tag: fix
+    title: Backup validation fails when a bucket setting cannot be read
+    detail: Needs s3:GetBucketVersioning, GetReplicationConfiguration and GetEncryptionConfiguration
+    fetchers: [aws_backup_validation]
+  - tag: fix
+    title: GuardDuty is healthy only when every detector was read and is on
+    detail: An account with no detector was HEALTHY. It now needs attention, so a validator can start to fail
+    fetchers: [aws_guard_duty]
+  - tag: fix
+    title: GuardDuty findings are read past 2,450, and critical ones are counted
+    detail: Critical findings counted as high. A limit on high alone no longer covers them
+    fetchers: [aws_guard_duty_findings]
+  - tag: fix
     title: Backup vaults with the default AWS key count as AWS-managed
     detail: They counted as customer-managed. Give the role kms:DescribeKey first, or the run fails
     fetchers: [aws_backup_vault_encryption]

@@ -20,7 +20,7 @@ is a guided run against a test AWS Secrets Manager secret.
 | `docker-compose.yml` | Two services: `collector` (run-and-exit) and `scheduler` (cron) |
 | `entrypoint.sh` | Runs whatever command you pass; `scheduler` mode starts cron |
 | `crontab` | The schedule — maps a time to a manifest path |
-| `run-and-upload.sh` | Chains `paramify run <manifest>` → upload to Paramify |
+| `run-and-upload.sh` | Chains `paramify run <manifest>` → upload to Paramify; `--with-issues` sends scan reports too |
 | `.env.example` | Template for the secrets you inject at run time |
 
 ### Where manifests come from
@@ -214,6 +214,31 @@ run, each setup error and each note, for example a dropped credential:
         token rejected (HTTP 401)
 WARN: collect exited 1 (a fetcher reported failures); uploading whatever was produced
 ```
+
+### Send scan reports too
+
+`run-and-upload.sh` sends evidence and inventory. Add `--with-issues` to send the
+run's [scan reports](../docs/pipelines_guide.md) as well:
+
+```text
+0  4  *  *  1   cd /app && ./deploy/run-and-upload.sh --with-issues manifests/pipelines.yaml >/proc/1/fd/1 2>/proc/1/fd/2
+```
+
+- **Check `close_cycle` first.** With `after_run`, each scheduled run closes the
+  assessment's cycle, which auto-closes every open issue that the cycle never saw.
+  A run where a target failed doesn't close it ([the rules](../uploaders/paramify_issues/README.md#the-close-and-why-it-is-not-automatic)).
+- **Give scans their own manifest and schedule**, to match the scanner
+  ([why](../docs/pipelines_guide.md#1-give-scan-fetchers-their-own-manifest)).
+  When one manifest has both, the inventory is sent before the scan reports. The
+  script doesn't wait for Paramify to finish processing the inventory.
+- **The API key needs four more permissions:** View Pipelines, Queue Pipeline
+  Processing, View Pipeline Jobs, and Retry and Cancel Pipeline Jobs
+  ([create a key](../uploaders/paramify_evidence/README.md#paramify-api-key)).
+- **The script waits for each job**, for up to 15 minutes. A job that fails, is
+  blocked or is still running makes the script exit non-zero, and the log names the
+  job ([jobs](../uploaders/paramify_issues/README.md#jobs)).
+
+Without the option, a run that has scan reports logs a `WARN` that they were not sent.
 
 ## Walk through it end-to-end on your laptop (Docker Desktop + a test AWS secret)
 
