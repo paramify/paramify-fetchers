@@ -23,6 +23,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_securityhub_standards_findings` 0.1.0 (beta): Security Hub findings for one standard at a time.** One target per
+  standard (`fsbp`, `nist-800-53`, `cis-5.0.0`, `cis-3.0.0`, `cis-1.4.0` or `cis-1.2.0`), each with its own evidence set,
+  such as `EVD-AWS-SECURITYHUB-FSBP`. Run from the Security Hub administrator account in the aggregation Region, it
+  covers every member account and linked Region. Passed, failed and suppressed findings are counted by account, control
+  and control severity, and each suppressed finding is listed with its control ID, account, resources and note. Member
+  accounts with no findings are named. A failed call, no findings at all, or an account that administers no members
+  (unless `allow_single_account` is true) fails the run. Maps to KSI-MLA-EVC and KSI-CNA-IBP. It replaces `aws_securityhub_fsbp_findings`, which counts every enabled standard together and leaves out
+  suppressed findings and most passed ones; that fetcher still works, and its description now says so.
 - **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
   DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
   target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`

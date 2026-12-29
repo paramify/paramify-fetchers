@@ -1,0 +1,122 @@
+name: aws_securityhub_standards_findings
+version: 0.1.0
+status: beta
+description: Shows passed, failed and suppressed Security Hub findings for one security standard, by account, control and severity, with the note on each suppression.
+category: aws
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 3600
+
+output:
+  type: json
+  path: aws_securityhub_standards_findings_<standard>.json
+  aggregation: per_target
+
+secrets: []
+
+config_schema:
+  allow_single_account:
+    type: boolean
+    required: false
+    default: false
+    env: SECURITYHUB_ALLOW_SINGLE_ACCOUNT
+    description: >-
+      Set to true to report on one account that administers no Security Hub members. Left false, such a run
+      fails, so that a profile for the wrong account can't pass as evidence for the whole organization.
+
+target_schema:
+  # One target per standard. The standard is the evidence set's identity.
+  standard:
+    type: string
+    required: true
+    env: SECURITYHUB_STANDARD
+    description: >-
+      Security Hub standard to report on, exactly as one of fsbp, nist-800-53, cis-5.0.0, cis-3.0.0,
+      cis-1.4.0 or cis-1.2.0. It sets the evidence set (EVD-AWS-SECURITYHUB-NIST-800-53) and the file name,
+      so add one target per standard. Write it in the manifest, not as ${env:VAR}.
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: >-
+      Security Hub aggregation (home) Region, which also holds the findings of its linked Regions. Any
+      other Region gives only its own findings. Defaults to the AWS credential/configuration chain.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: >-
+      AWS CLI profile for the Security Hub administrator account, which sees every member account's
+      findings. Any other account gives only its own, and fails unless allow_single_account is true.
+
+ksis:
+  - KSI-MLA-EVC
+  - KSI-CNA-IBP
+
+evidence_set:
+  reference_id: EVD-AWS-SECURITYHUB-{standard}
+  name: AWS Security Hub Findings {standard}
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/securityhub_standards_findings/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: sts:GetCallerIdentity, securityhub:DescribeHub, securityhub:ListFindingAggregators, securityhub:GetFindingAggregator, securityhub:ListMembers, securityhub:ListSecurityControlDefinitions and securityhub:GetFindings in the Security Hub administrator account.
+
+    Commands Executed:
+    - STS GetCallerIdentity — record the account collected from
+    - SecurityHub DescribeHub — whether one finding can count for several standards (consolidated control findings)
+    - SecurityHub ListFindingAggregators, GetFindingAggregator — whether this Region also holds the findings of linked Regions
+    - SecurityHub ListMembers — the member accounts, to name those with no findings
+    - SecurityHub ListSecurityControlDefinitions — each control's title and severity
+    - SecurityHub GetFindings — every active finding whose associated standards include this one, at any workflow status and severity
+
+    Output: aws_securityhub_standards_findings_<standard>.json — the account and Region scope, finding counts by account and by control with the standard's own requirement numbers, the accounts failing each control, every suppressed finding with its control, account, resources and note, and the member accounts with no findings. The fetcher suppresses nothing itself. A finding that belongs to several standards counts in each one's evidence set, so totals can't be added across sets. Any failed call, no findings at all, or an account that administers no members (unless allow_single_account is true) fails the run, and counts that could not be read in full are null.
+
+    Summary fields:
+
+    What was checked?
+    - total_findings — Number of active findings for the standard, suppressed ones included
+    - accounts_with_findings — Number of accounts with at least one finding
+    - regions_with_findings — Number of Regions with at least one finding
+    - controls_evaluated — Number of controls with at least one finding
+
+    Do the resources pass?
+    - passed_findings — Number of findings with compliance status PASSED that are not suppressed
+    - failed_findings — Number of findings with compliance status FAILED that are not suppressed
+    - other_findings — Number of findings with any other compliance status (WARNING or NOT_AVAILABLE) that are not suppressed
+    - pass_percentage — Percentage of decided findings that pass: passed_findings / (passed_findings + failed_findings) x 100; null when both are 0. Suppressed findings are left out of it
+    - passed_by_severity — Number of passed findings for each severity rating of the control, not of the finding:
+      - CRITICAL (the control is rated critical)
+      - HIGH (the control is rated high)
+      - MEDIUM (the control is rated medium)
+      - LOW (the control is rated low)
+      - UNKNOWN (Security Hub gave no rating for the control)
+    - failed_by_severity — Number of failed findings for each severity rating of the control:
+      - CRITICAL (the control is rated critical)
+      - HIGH (the control is rated high)
+      - MEDIUM (the control is rated medium)
+      - LOW (the control is rated low)
+      - UNKNOWN (Security Hub gave no rating for the control)
+    - controls_with_failures — Number of controls with at least one failed finding that is not suppressed
+
+    What was suppressed, and does each suppression say why?
+    - suppressed_findings — Number of findings with workflow status SUPPRESSED, whatever their compliance status
+    - suppressed_by_severity — Number of suppressed findings for each severity rating of the control:
+      - CRITICAL (the control is rated critical)
+      - HIGH (the control is rated high)
+      - MEDIUM (the control is rated medium)
+      - LOW (the control is rated low)
+      - UNKNOWN (Security Hub gave no rating for the control)
+    - controls_with_suppressions — Number of controls with at least one suppressed finding
+    - suppressed_without_note — Number of suppressed findings with no note text
+
+    Is the evidence complete?
+    - member_accounts_without_findings — Number of Security Hub member accounts with no finding for this standard, where it may not be enabled; 0 also when the collecting account administers no members, which fails the run unless allow_single_account is true; null if the members could not be read
+    - reads_linked_regions — True if the findings were read in the aggregation Region, which holds those of its linked Regions; false if they cover one Region only; null if it could not be read
+    - collection_complete — True if every call succeeded, at least one finding was read, and the account administers members or allow_single_account is true; false otherwise. It does not count member accounts without findings or Regions that are not linked

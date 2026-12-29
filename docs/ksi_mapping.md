@@ -56,7 +56,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ac-17.3`, `cm-2`, `pl-10`
 
-*9 fetchers:* [`aws_config_conformance_packs`](../fetchers/aws/config_conformance_packs), [`aws_securityhub_fsbp_findings`](../fetchers/aws/securityhub_fsbp_findings), [`aws_securityhub_status`](../fetchers/aws/securityhub_status), [`azure_defender_regulatory_compliance`](../fetchers/azure/defender_regulatory_compliance), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_service_health_advisories`](../fetchers/azure/service_health_advisories), [`crowdstrike_zero_trust_assessment`](../fetchers/crowdstrike/zero_trust_assessment), [`gcp_gke_cluster_configuration`](../fetchers/gcp/gke_cluster_configuration), [`sophos_agent_updates`](../fetchers/sophos/agent_updates)
+*10 fetchers:* [`aws_config_conformance_packs`](../fetchers/aws/config_conformance_packs), [`aws_securityhub_fsbp_findings`](../fetchers/aws/securityhub_fsbp_findings), [`aws_securityhub_standards_findings`](../fetchers/aws/securityhub_standards_findings), [`aws_securityhub_status`](../fetchers/aws/securityhub_status), [`azure_defender_regulatory_compliance`](../fetchers/azure/defender_regulatory_compliance), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_service_health_advisories`](../fetchers/azure/service_health_advisories), [`crowdstrike_zero_trust_assessment`](../fetchers/crowdstrike/zero_trust_assessment), [`gcp_gke_cluster_configuration`](../fetchers/gcp/gke_cluster_configuration), [`sophos_agent_updates`](../fetchers/sophos/agent_updates)
 
 #### `KSI-CNA-MAT` — Minimizing Attack Surface
 
@@ -178,7 +178,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `ca-7`, `cm-2`, `cm-6`, `si-7.7`
 
-*15 fetchers:* [`aws_centralized_config_rules`](../fetchers/aws/centralized_config_rules), [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift), [`aws_config_conformance_packs`](../fetchers/aws/config_conformance_packs), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`checkov_bicep`](../fetchers/checkov/bicep), [`checkov_kubernetes`](../fetchers/checkov/kubernetes), [`checkov_terraform`](../fetchers/checkov/terraform), [`datadog_infra_agent_checks`](../fetchers/datadog/infra_agent_checks), [`github_code_scanning_alerts`](../fetchers/github/code_scanning_alerts), [`oci_cloud_guard_posture`](../fetchers/oci/cloud_guard_posture), [`wiz_cloud_configuration_posture`](../fetchers/wiz/cloud_configuration_posture), [`wiz_host_configuration_posture`](../fetchers/wiz/host_configuration_posture)
+*16 fetchers:* [`aws_centralized_config_rules`](../fetchers/aws/centralized_config_rules), [`aws_cloudformation_drift`](../fetchers/aws/cloudformation_drift), [`aws_config_conformance_packs`](../fetchers/aws/config_conformance_packs), [`aws_config_monitoring`](../fetchers/aws/config_monitoring), [`aws_securityhub_standards_findings`](../fetchers/aws/securityhub_standards_findings), [`azure_policy_assignments`](../fetchers/azure/policy_assignments), [`azure_policy_compliance`](../fetchers/azure/policy_compliance), [`azure_resource_inventory`](../fetchers/azure/resource_inventory), [`checkov_bicep`](../fetchers/checkov/bicep), [`checkov_kubernetes`](../fetchers/checkov/kubernetes), [`checkov_terraform`](../fetchers/checkov/terraform), [`datadog_infra_agent_checks`](../fetchers/datadog/infra_agent_checks), [`github_code_scanning_alerts`](../fetchers/github/code_scanning_alerts), [`oci_cloud_guard_posture`](../fetchers/oci/cloud_guard_posture), [`wiz_cloud_configuration_posture`](../fetchers/wiz/cloud_configuration_posture), [`wiz_host_configuration_posture`](../fetchers/wiz/host_configuration_posture)
 
 #### `KSI-MLA-LET` — Logging Event Types
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-393 of 432 fetchers carry a mapping.
+394 of 433 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -426,7 +426,7 @@ python tools/gen_ksi_mapping.py
 |---|---|
 | [`alertmanager_alert_delivery`](../fetchers/alertmanager/alert_delivery) | `KSI-INR-RIR`, `KSI-MLA-OSM` |
 
-### aws  (111)
+### aws  (112)
 
 | Fetcher | Indicators |
 |---|---|
@@ -527,6 +527,7 @@ python tools/gen_ksi_mapping.py
 | [`aws_secrets_manager_rotation`](../fetchers/aws/secrets_manager_rotation) | `KSI-SVC-ASM` |
 | [`aws_security_groups`](../fetchers/aws/security_groups) | `KSI-CNA-MAT`, `KSI-CNA-RNT` |
 | [`aws_securityhub_fsbp_findings`](../fetchers/aws/securityhub_fsbp_findings) | `KSI-CNA-IBP`, `KSI-MLA-OSM` |
+| [`aws_securityhub_standards_findings`](../fetchers/aws/securityhub_standards_findings) | `KSI-CNA-IBP`, `KSI-MLA-EVC` |
 | [`aws_securityhub_status`](../fetchers/aws/securityhub_status) | `KSI-CNA-IBP`, `KSI-MLA-OSM` |
 | [`aws_ses_email_identities`](../fetchers/aws/ses_email_identities) | `KSI-SVC-SIN` |
 | [`aws_shield_dos_protection`](../fetchers/aws/shield_dos_protection) | `KSI-CNA-RVP` |

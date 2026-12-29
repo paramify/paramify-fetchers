@@ -4,6 +4,11 @@
 version: unreleased
 highlights:
   - tag: fetcher
+    title: Security Hub findings, one evidence set per standard
+    detail: FSBP, NIST 800-53 and CIS apart, with passed counts and the note on each suppression
+    try: paramify describe aws_securityhub_standards_findings
+    fetchers: [aws_securityhub_standards_findings]
+  - tag: fetcher
     title: GitLab merge request SAST results
     detail: Which scan ran on each merged merge request, whether it finished first, and what it found
     try: paramify describe gitlab_merge_request_sast_results
