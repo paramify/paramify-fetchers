@@ -112,18 +112,6 @@ To update later, run `paramify update`. See the [versioning guide](docs/versioni
 
 More integrations are in progress. To ask for a new platform or fetcher, post in [Fetcher requests](https://github.com/paramify/paramify-fetchers/discussions/categories/fetcher-requests) in Discussions. Upvote the requests that you want built next.
 
-<div align="center">
-
-<table>
-  <tr>
-    <td align="center" width="128"><img src="fetchers/logos/qualys.svg" alt="SSL Labs" width="48" height="48"><br><sub>SSL Labs</sub></td>
-  </tr>
-</table>
-
-<sub>and more</sub>
-
-</div>
-
 ---
 
 ## Use it
@@ -186,3 +174,33 @@ want to do.
 ## License
 
 This project uses the GNU General Public License v3.0. See [`LICENSE`](LICENSE).
+
+## Third-party services
+
+The fetchers connect to services that other companies operate, such as the ones
+under [Supported services](#supported-services). The [license](LICENSE) of this
+project covers only the code in this repository. It does not give you the right
+to use those services.
+
+Your use of each service, and of its API, is subject to your agreement with its
+provider. This applies if you use the TUI, the CLI or an automated run. You are
+responsible for these items:
+
+- Read and obey the terms of service, the API terms and the usage limits of each
+  service that you connect to.
+- Make sure that you have permission to access the accounts and systems, and to
+  collect the data and send it to Paramify.
+- Keep your credentials safe.
+
+**If you run the fetchers for others:** some services limit commercial use, or
+use on behalf of another organization. Before you run the fetchers for a client
+or as part of a paid service, make sure that the terms of each service permit it.
+
+Some fetchers have more conditions. Read the page of each platform before you
+use it.
+
+This project is not affiliated with, endorsed by or supported by these services,
+unless we say so. Product names, logos and trademarks belong to their owners.
+
+This notice is for information. It does not change the license of this project,
+which includes a disclaimer of warranty and a limitation of liability.
