@@ -497,11 +497,13 @@ def fetchers():
     # manifest valid. One with required config that has no default (a portal URL,
     # a course list) would still be invalid, so it is skipped. The catalog lists a
     # category's secrets on each fetcher, but the category's config only in its
-    # platform block, so both lists are checked.
+    # platform block, so both lists are checked. At least one secret must be
+    # required: a fetcher whose secrets are all optional (AWS, which can use an
+    # instance role or profile) is valid with none set.
     with_secret = next(
         (
             f for cat_ in cat["categories"] for f in cat_["fetchers"]
-            if f["secrets"] and not f["supports_targets"]
+            if any(s.get("required") for s in f["secrets"]) and not f["supports_targets"]
             and not any(
                 c.get("required") and c.get("default") is None
                 for c in [*f["config"], *((cat_.get("platform") or {}).get("config") or [])]

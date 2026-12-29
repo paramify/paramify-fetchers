@@ -23,6 +23,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`aws_backup_recovery_high_availability` 0.3.0: AWS Backup plans, vaults and jobs.** Beside the EBS snapshots and
+  DLM policies, `results` now has a `Backup_Plan` record for each backup plan, with its rules (schedule, retention,
+  target vault, copy actions) and what each of its selections covers (resources, tags, conditions), a `Backup_Vault`
+  record for each vault with its lock settings, and a `Backup_Job` record for each backup job AWS Backup still lists
+  (the last 30 days, every state). A failed call sets `metadata.partial_failure` and adds an entry to
+  `metadata.api_failures`. The new permissions are listed under Changed.
 - **`web_tls_scan` 0.1.0: the TLS grade of each public host.** Scans every host in `WEB_TLS_SCAN_HOSTS` with
   the Qualys SSL Labs API v4 (`EVD-WEB-TLS-SCAN`) and records each endpoint's grade, protocols, forward secrecy, RC4 and
   known-vulnerability checks, and the certificate expiry. A host passes when every endpoint grades A-, A or A+ with no
@@ -132,6 +138,19 @@ schemas and the `paramify` CLI — not the internal code.
   production access, enforcement, and bounce and complaint suppression. If the identity list cannot be read, the
   identity counts are null, not zero. `aws_discovery_beta` now lists SES email
   identities (`ses_email_identity`) per region.
+- **`aws_centralized_config_rules` 0.1.0 (beta): AWS Config rule compliance across an aggregator.** Every rule result
+  for each account and region in a Config aggregator (`EVD-AWS-CENTRAL-CONFIG-RULES`), the results with
+  `INSUFFICIENT_DATA` listed apart, and every non-compliant resource with its annotation, read in the region of its
+  own rule result with no cap. Each account's rule results are counted from the full list beside AWS's own summary,
+  which stops at 25 rules. `aggregator_name` is optional: left blank, the only aggregator in the region, or the only
+  organization aggregator among several, is used, and the evidence records which. `target_account_id` limits the run
+  to one account. Each aggregator source's last update status is recorded, and the source accounts of an account
+  aggregator with no rule results are listed. A source that is not `SUCCEEDED`, a source account with no rule results,
+  an unknown or ambiguous aggregator, a target account outside an account aggregator's sources, or no rule results at
+  all fails the run, as does any failed call. Needs `config:DescribeConfigurationAggregators`,
+  `config:DescribeConfigurationAggregatorSourcesStatus`,
+  `config:DescribeAggregateComplianceByConfigRules`, `config:GetAggregateConfigRuleComplianceSummary` and
+  `config:GetAggregateComplianceDetailsByConfigRule` in the aggregator's account. Maps to KSI-MLA-EVC and KSI-SVC-ACM.
 - **`github_pull_request_checks` 0.4.0: change records on merged pull requests.** With `include_change_records`, each
   merged pull request reports which `change_record_sections` it filled in (an unchanged template prompt reads as not
   filled, and text under a subheading counts toward its section) and the work items it links, closing or not: GitHub
@@ -264,6 +283,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
+  `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
+  `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
+  fails the run without them.
 - **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
   stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
@@ -332,6 +355,23 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
+  never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
+  was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so
+  one fetcher took over 20 minutes and all seven over two hours. A connection now gets 30 seconds to open, TLS
+  handshake included (still 120 to answer). Once every attempt of one call has failed to open a connection (timed
+  out, refused, or the host name did not resolve), the fetcher's later calls fail at once as `target_unreachable`
+  without trying again. A connection that opened and then dropped is retried as before and does not stop later
+  calls. The evidence and exit code are unchanged. The new versions:
+  `splunk_alert_delivery`, `splunk_alert_rules`, `splunk_data_inputs`, `splunk_index_activity`,
+  `splunk_index_retention`, `splunk_log_source_freshness` and `splunk_role_index_access`, each 0.1.1.
+- **Checkov fetchers no longer use a Checkov config file from the scanned repository, and pass each config value as
+  one argument.** `checkov_terraform` 0.2.2, `checkov_kubernetes` 0.2.2 and `checkov_bicep` 0.3.1 ignore a
+  `.checkov.yaml` or `.checkov.yml` in the repository and log a warning, so the repository cannot change which checks
+  run. If you relied on one, move its settings to `skip_checks`, `skip_paths` or `external_checks_dir` in the
+  manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
+  applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
+  `skip_checks` accept spaces as well as commas between IDs.
 - **A Datadog key with a line break in it, or a space or tab at its start, is no longer written to the evidence.**
   `requests` refuses such a key and quotes it in the error, and all 13 Datadog fetchers copied that error into the
   evidence file. The run still fails, and the reason now says to check the credential for a line break. **If a Datadog
