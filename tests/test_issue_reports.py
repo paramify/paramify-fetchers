@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from framework import api
+from framework import api, issue_reports
 from framework.contract import Fetcher, InvocationResult, IssueReport
 from framework.envelope import wrap_outputs
 from framework.issue_reports import (
@@ -667,12 +667,12 @@ def _plan(run_dir, aid="A-1"):
     return next((p["operation"], p["close_skipped"]) for p in plan if p["assessment_id"] == aid)
 
 
-def _collect(tmp_path, entries, only=None, **run):
+def _collect(tmp_path, entries, only=None, on_event=None, **run):
     """Run t_vuln_scan into A-1 (or the category's assessment), and `entries`."""
     write_issue_report_fetcher(tmp_path)
     fetchers = [_entry("t_vuln_scan", None if "platforms" in run else "A-1"), *entries]
     manifest = {"run": {"output_dir": str(tmp_path / "out"), "fetchers": fetchers, **run}}
-    return api.run(manifest, tmp_path, only=only)["run_dir"]
+    return api.run(manifest, tmp_path, only=only, on_event=on_event)["run_dir"]
 
 
 @pytest.mark.parametrize("entry, run", [
@@ -714,6 +714,68 @@ def test_an_entry_whose_assessment_cannot_be_read_closes_no_cycle(tmp_path, monk
     for name in ("t_vuln_scan", "testcat_gone"):
         operation, why = _plan(_collect(tmp_path, [_entry(name, ref)]))
         assert operation == "PROCESS" and ref in why and "made-up-value" not in why
+
+
+@pytest.mark.parametrize("reader", ["testcat_gone", "t_vuln_scan"], ids=["left out", "selected"])
+def test_only_never_reads_the_secret_of_an_entry_it_leaves_out(tmp_path, monkeypatch, caplog, capfd, reader):
+    """Nothing in the name SCANNER_LOGIN says it is a secret: only the left-out entry's `secrets` does."""
+    monkeypatch.setenv("SCANNER_LOGIN", "made-up-value")
+    caplog.set_level("DEBUG")
+    events = []
+    run_dir = Path(_collect(tmp_path, [_entry(reader, "${env:SCANNER_LOGIN}"),
+                                       _entry("testcat_holder", "A-2", secrets={"api": "${env:SCANNER_LOGIN}"})],
+                            only=["t_vuln_scan"], on_event=events.append))
+    operation, why = _plan(run_dir)
+    assert operation == "PROCESS" and "${env:SCANNER_LOGIN}" in why
+    written = [p.read_text(errors="replace") for p in run_dir.rglob("*") if p.is_file()]
+    assert len(written) >= 3
+    assert "made-up-value" not in "".join([*written, caplog.text, *capfd.readouterr(), json.dumps(events, default=str)])
+
+
+def _fan(aid, scanner, use="t_vuln_scan", **target):
+    return _entry(use, aid, targets=[{"scanner_id": scanner, **target}])
+
+
+def _collect_fan(tmp_path, entries, **run):
+    """Like _collect, but each target writes its own file, so several scans can leave a report."""
+    write_fanout_issue_report_fetcher(tmp_path, per_target_filename=True)
+    return api.run({"run": {"output_dir": str(tmp_path / "out"), "fetchers": entries, **run}}, tmp_path)["run_dir"]
+
+
+@pytest.mark.parametrize("use", ["t_vuln_scan", "testcat_gone"], ids=["ran", "not discovered"])
+def test_a_category_value_does_not_answer_for_an_unset_reference(tmp_path, monkeypatch, use):
+    """The category's assessment is used, but the reference may have meant A-2."""
+    monkeypatch.delenv("NOT_SET_ANYWHERE", raising=False)
+    run_dir = _collect_fan(
+        tmp_path, [_fan(None, "east"), _fan("A-2", "west"), _fan("${env:NOT_SET_ANYWHERE}", "north", use)],
+        platforms={"testcat": {"config": {ASSESSMENT_ID_FIELD: "A-1", CLOSE_CYCLE_FIELD: "after_run"}}})
+    for aid in ("A-1", "A-2"):
+        operation, why = _plan(run_dir, aid)
+        assert operation == "PROCESS" and "${env:NOT_SET_ANYWHERE}" in why
+
+
+def test_an_unset_reference_that_no_target_uses_holds_nothing(tmp_path, monkeypatch):
+    monkeypatch.delenv("NOT_SET_ANYWHERE", raising=False)
+    entry = _fan("${env:NOT_SET_ANYWHERE}", "east", **{ASSESSMENT_ID_FIELD: "A-1"})
+    assert _plan(_collect_fan(tmp_path, [entry])) == ("PROCESS_CLOSE", None)
+
+
+@pytest.mark.parametrize("nth, reason", [(1, "t_vuln_scan ran, but could not be written"),
+                                         (2, "t_vuln_scan ran, but could not be written"),
+                                         (3, "stopped before it ended")])
+def test_a_failed_index_write_closes_no_cycle(tmp_path, monkeypatch, caplog, nth, reason):
+    real, writes = issue_reports._atomic_write_json, []
+
+    def disk_full_once(path, data):
+        writes.append(path)
+        if len(writes) == nth:
+            raise OSError("no space left on device")
+        real(path, data)
+
+    monkeypatch.setattr(issue_reports, "_atomic_write_json", disk_full_once)
+    operation, why = _plan(_collect_fan(tmp_path, [_fan("A-1", "east"), _fan("A-1", "west")]))
+    assert operation == "PROCESS" and reason in why
+    assert "no space left on device" in caplog.text
 
 
 def test_a_run_stopped_partway_closes_no_cycle(tmp_path, monkeypatch):

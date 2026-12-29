@@ -30,6 +30,7 @@ import hashlib
 import json
 import logging
 import os
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
@@ -127,7 +128,7 @@ def reserved_config_schema() -> Dict[str, ConfigField]:
             required=False,
             description=(
                 "after_run: close the assessment's cycle once a run's reports are "
-                "processed, if every target in the run succeeded (one report per "
+                "processed, if every scan of it left a report (one report per "
                 "cycle, e.g. a monthly scan). never: process only, and close the "
                 "cycle in Paramify or with `paramify issues close` once every file "
                 "for it has landed. Closing auto-closes open issues the cycle never "
@@ -139,6 +140,9 @@ def reserved_config_schema() -> Dict[str, ConfigField]:
 
 # The settings a target can carry itself, over its entry's.
 ASSESSMENT_FIELDS = (ASSESSMENT_ID_FIELD, ASSESSMENT_NAME_FIELD, CLOSE_CYCLE_FIELD)
+
+# Kept beside an entry's settings, never in the index: its assessment_id reference, when unset.
+UNSET_REFERENCE = "unset_reference"
 
 
 def reserved_target_schema() -> Dict[str, TargetField]:
@@ -159,6 +163,8 @@ def assessment_for(target: Optional[Mapping[str, Any]], entry: Optional[Mapping[
     merged = {n: (entry or {}).get(n) for n in ASSESSMENT_FIELDS}
     if ASSESSMENT_ID_FIELD in own:
         merged[ASSESSMENT_NAME_FIELD] = None
+    elif UNSET_REFERENCE in (entry or {}):
+        merged[UNSET_REFERENCE] = (entry or {})[UNSET_REFERENCE]
     return {**merged, **own}
 
 
@@ -169,12 +175,13 @@ def target_label(target: Optional[Mapping[str, Any]]) -> Optional[str]:
 
 def _readable(assessment: Optional[Mapping[str, Any]], who: str) -> Tuple[Dict[str, Any], Optional[str]]:
     """The assessment settings, less an assessment_id whose ${env:} reference could not be read, and then why no
-    cycle may close: nobody can name that assessment, and another scan of the run may report to it."""
+    cycle may close: nobody can name the assessment it meant, and another scan of the run may report to it."""
     settings = dict(assessment or {})
+    unread = settings.pop(UNSET_REFERENCE, None)
     aid = settings.get(ASSESSMENT_ID_FIELD)
-    if not (isinstance(aid, str) and "${" in aid):
-        return settings, None
-    return {**settings, ASSESSMENT_ID_FIELD: None}, f"the {ASSESSMENT_ID_FIELD} {aid} of {who} could not be read"
+    if isinstance(aid, str) and "${" in aid:
+        settings[ASSESSMENT_ID_FIELD], unread = None, aid
+    return settings, f"the {ASSESSMENT_ID_FIELD} {unread} of {who} could not be read" if unread else None
 
 
 def _who(name: str, target: Optional[Mapping[str, Any]]) -> str:
@@ -330,17 +337,22 @@ def record_failed_entry(
     ), cannot_close)
 
 
-def record_skipped(run_dir: Path, skipped: Iterable[Mapping[str, Any]]) -> None:
+def record_skipped(run_dir: Path, skipped: Iterable[Mapping[str, Any]], ran: Iterable[str]) -> None:
     """Complete the run's index once every entry is done, with the scans that did not run.
 
-    Each has entry_key, fetcher_name, target, reason and its assessment settings. A run
-    with no index collected no reports, so there is nothing to upload or close.
+    Each has entry_key, fetcher_name, target, reason and its assessment settings. `ran`
+    names the fetcher of each invocation that should be in the index: one that isn't was
+    lost to a failed write, so no cycle may close. A run with no index collected no
+    reports, so there is nothing to upload or close.
     """
     path = sidecar_path(run_dir)
     if not path.exists():
         return
     try:
         index = read_index(run_dir) or {}
+        lost = Counter(ran) - Counter(inv.get("fetcher_name") for inv in index.get("invocations") or [])
+        if lost:
+            index.setdefault(CANNOT_CLOSE_FIELD, f"{', '.join(sorted(lost))} ran, but could not be written to {path.name}")
         index[SKIPPED_FIELD] = []
         for scan in skipped:
             settings, cannot_close = _readable(scan, _who(scan["entry_key"], scan["target"]))

@@ -110,8 +110,10 @@ failed or wrote no file. `skipped` records each one that did not:
 | A scan was not discovered on this machine | stays open |
 | `--only` left out a scan of the same assessment | stays open |
 | `--only` left out scans of other assessments | closes |
-| An evidence fetcher failed or was not discovered | closes |
-| An `assessment_id` reference could not be read | every cycle of the run stays open |
+| An evidence fetcher failed | closes |
+| An evidence fetcher was not discovered | closes, unless its category's `platforms` block names the assessment: it can't be told from a scan |
+| An `assessment_id` reference could not be read, also when the category's value is used in its place | every cycle of the run stays open |
+| A scan ran, but could not be written to the sidecar | every cycle of the run stays open |
 | The run was stopped before it ended, or an older version collected it | every cycle of the run stays open |
 
 An entry removed from the manifest is not part of the run and holds nothing open.

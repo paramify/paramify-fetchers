@@ -360,7 +360,8 @@ def close_decision(
     if invocations is None:
         return PROCESS, (
             "close skipped: this run predates invocation tracking, so it cannot show "
-            "every target succeeded — close it with `paramify issues close`"
+            "every target succeeded — check that every scan is there, then close it with "
+            "`paramify issues close`"
         )
     if not invocations:
         # Reports with no invocation behind them (an override re-pointed them, or
@@ -378,7 +379,8 @@ def close_decision(
     if skipped is None:
         return PROCESS, (
             "close skipped: this run was stopped before it ended, or predates the list of "
-            "skipped scans, so one may be missing — close it with `paramify issues close`"
+            "skipped scans, so one may be missing — check that every scan is there, then "
+            "close it with `paramify issues close`"
         )
     if skipped:
         names = ", ".join(sorted({

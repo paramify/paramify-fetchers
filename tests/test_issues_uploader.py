@@ -342,7 +342,8 @@ def test_a_run_without_the_list_of_skipped_scans_never_closes(tmp_path):
     client = FakeClient()
     summary = run_upload(make_run(tmp_path, [{"name": "a.csv"}], close_cycle="after_run", skipped=None), client)
     assert [p["operation"] for p in client.processed] == ["PROCESS"]
-    assert "paramify issues close" in summary["assessments"][0]["close_skipped"]
+    why = summary["assessments"][0]["close_skipped"]
+    assert "check that every scan is there, then close it with `paramify issues close`" in why
 
 
 def test_a_failed_upload_blocks_the_close(tmp_path):

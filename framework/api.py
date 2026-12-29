@@ -1851,7 +1851,11 @@ def run(
         run_entry,
         secret_env_vars,
     )
-    from framework.runner.scan_destinations import entry_assessment, skipped_scans
+    from framework.runner.scan_destinations import (
+        entry_assessment,
+        scans_run,
+        skipped_scans,
+    )
 
     errs = manifest_loader.schema_errors(manifest, root)
     if errs:
@@ -1872,7 +1876,8 @@ def run(
         parsed.entries = manifest_loader.select_only_entries(
             parsed.entries, only_requested, fetchers
         )
-    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
+    # The whole manifest's: no entry may read a secret of one that --only left out.
+    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), every_entry)
 
     def emit(event: dict) -> None:
         if on_event is not None:
@@ -2131,7 +2136,8 @@ def run(
         run_in_order(entries)
 
     record_skipped(run_dir, skipped_scans(every_entry, full_keys, entries, skip_reason, fetchers, platforms,
-                                          parsed.platforms, secret_vars))
+                                          parsed.platforms, secret_vars),
+                   scans_run(all_results, setup_errors, fetchers))
 
     completed_at = utc_now()
     metadata: Dict[str, Any] = {
