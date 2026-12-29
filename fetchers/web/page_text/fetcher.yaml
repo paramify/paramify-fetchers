@@ -74,9 +74,10 @@ evidence_set:
     kept, outside script, style, template, svg and head: `text` (the visible
     link text, else its aria-label, title or image alt; null if none), `href`
     as written, and `url`, resolved against <base href> or `final_url` (null
-    for javascript: and empty hrefs). mailto: links keep their address. The
-    list stops at 5000 (`links_truncated`); `link_count` is the full count.
-    Both are null for JSON and plain text. Links are not followed or checked.
+    for javascript:, empty and malformed hrefs). mailto: links keep their
+    address. The list stops at 5000 (`links_truncated`); `link_count` is the
+    full count. Both are null for JSON and plain text. Links are not followed
+    or checked.
 
     For HTML, `text` is the visible text, one line per block element (table
     cells on a row joined by a space). Script, style, noscript, template, svg

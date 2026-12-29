@@ -155,22 +155,30 @@ class _LinkExtractor(HTMLParser):
         self.open = None
 
 
+def _resolve(base: str, href: str) -> Optional[str]:
+    """`href` made absolute against `base`, or None if it is not a URL that can be parsed (`https://[Your-Site]/x`)."""
+    try:
+        return urljoin(base, href)
+    except ValueError:
+        return None
+
+
 def html_links(markup: str, page_url: str) -> List[Dict[str, Any]]:
     """Every <a href> on the page in document order, duplicates kept.
 
     Each is {"text", "href", "url"}: the visible link text (else its aria-label, title or image alt; null if none),
     the href as written, and the absolute URL it resolves to against <base href> or `page_url`. `url` is null for
-    a javascript: link and for an empty href.
+    a javascript: link, an empty href and one that cannot be parsed. A <base href> that cannot be parsed is ignored.
     """
     parser = _LinkExtractor()
     parser.feed(markup)
     parser.close()
     parser._close()
-    base = urljoin(page_url, parser.base) if parser.base else page_url
+    base = (_resolve(page_url, parser.base) if parser.base else None) or page_url
     links = []
     for link in parser.links:
         href = link["href"]
-        url = None if not href or href.lower().startswith("javascript:") else urljoin(base, href)
+        url = None if not href or href.lower().startswith("javascript:") else _resolve(base, href)
         links.append({"text": link["text"], "href": href, "url": url})
     return links
 

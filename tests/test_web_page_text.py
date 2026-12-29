@@ -560,6 +560,26 @@ def test_links_resolve_against_the_final_url_after_a_redirect(site, server):
     assert ev["links"][0]["url"] == f"{server}/docs/policy.html"
 
 
+@pytest.mark.parametrize("href", ["https://[Your-Site]/x", "http://[broken", "//[x", "https://a\u2100b.test/x"])
+def test_a_malformed_link_is_kept_without_a_url(site, server, href):
+    page = f'<html><body><p>Terms</p><a href="{href}">Bad</a><a href="/ok">Good</a></body></html>'
+    _Handler.routes["/bad-link"] = (200, {"Content-Type": "text/html; charset=utf-8"}, page.encode("utf-8"))
+    code, ev, _ = site("/bad-link")
+    assert code == 0 and "Terms" in ev["text"]
+    assert ev["links"] == [
+        {"text": "Bad", "href": href, "url": None},
+        {"text": "Good", "href": "/ok", "url": f"{server}/ok"},
+    ]
+
+
+def test_a_malformed_base_href_is_ignored(site, server):
+    page = b'<html><head><base href="https://[Your-Site]/"></head><body><a href="ok">Good</a></body></html>'
+    _Handler.routes["/dir/bad-base"] = (200, {"Content-Type": "text/html"}, page)
+    code, ev, _ = site("/dir/bad-base")
+    assert code == 0
+    assert ev["links"] == [{"text": "Good", "href": "ok", "url": f"{server}/dir/ok"}]
+
+
 def test_links_are_capped(site, monkeypatch):
     monkeypatch.setattr(wpt, "MAX_LINKS", 2)
     code, ev, _ = site("/links")
