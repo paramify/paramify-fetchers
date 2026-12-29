@@ -1,11 +1,8 @@
 name: wiz_file_integrity_monitoring
 version: 0.1.0
 description: >-
-  Wiz Runtime Sensor coverage (sensors, status, last check-in) and detections
-  from file-integrity rules in a look-back window. Detection only; not
-  evidence that changes were blocked. NOT YET RUN against a tenant with this
-  Wiz module's data; fields are checked against the tenant schema at run time
-  and any missing field is listed in scope.fields_not_available.
+  Shows the status and last check-in of each Wiz Runtime Sensor, with recent detections
+  from file integrity rules. It does not show that changes were blocked.
 category: wiz
 
 supports_targets: false
