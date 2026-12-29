@@ -26,6 +26,7 @@ from textual.widgets import Button, Static
 from framework import api, update
 from framework import update_view as view
 from framework.tui import palette
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.keys import BUTTON_ROW_BINDINGS, ButtonRowNav
 from framework.tui.components.table import DataTable
 from framework.tui.modals import ConfirmModal
@@ -37,7 +38,7 @@ def _errors_text(errors: List[str]) -> Group:
     return Group(*(view.fail(e) for e in errors))
 
 
-class UpdateScreen(ButtonRowNav, Screen):
+class UpdateScreen(UsesFetcherApp, ButtonRowNav, Screen):
     BINDINGS = [
         Binding("escape", "close", "Close"),
         Binding("q", "close", "Close", show=False),
@@ -201,7 +202,7 @@ class UpdateScreen(ButtonRowNav, Screen):
     def _apply(self, allow_breaking: bool) -> None:
         self.app.call_from_thread(self._working, "Updating…")
         try:
-            out = api.apply_update(self.app.root_path, self.plan["target"]["sha"], allow_breaking)
+            out = api.apply_update(self.app.root, self.plan["target"]["sha"], allow_breaking)
         except Exception as exc:
             out = {"ok": False, "errors": [str(exc)]}
         self.app.call_from_thread(self._finished, out, "Updated.", "new")
@@ -210,7 +211,7 @@ class UpdateScreen(ButtonRowNav, Screen):
     def _rollback(self) -> None:
         self.app.call_from_thread(self._working, "Rolling back…")
         try:
-            out = api.rollback_update(self.app.root_path)
+            out = api.rollback_update(self.app.root)
         except Exception as exc:
             out = {"ok": False, "errors": [str(exc)]}
         self.app.call_from_thread(self._finished, out, "Rolled back.", "old")

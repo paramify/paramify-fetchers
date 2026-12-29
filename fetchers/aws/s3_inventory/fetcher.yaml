@@ -1,0 +1,146 @@
+name: aws_s3_inventory
+version: 0.1.0
+description: Lists every asset in the newest asset file under one S3 prefix, one record per asset, for a Paramify inventory pipeline.
+category: aws
+kind: inventory
+
+supports_targets: true
+
+pipeline:
+  type: inventory
+  id_scheme: s3-export-id
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: aws_s3_inventory_<name>.json
+  aggregation: per_target
+
+target_schema:
+  # One target per asset file. The target's name is the evidence set's identity.
+  name:
+    type: string
+    required: true
+    env: S3_EXPORT_NAME
+    description: >-
+      Short, permanent name for this asset list, for example endpoint-agents.
+      It sets the evidence set (EVD-S3-INVENTORY-ENDPOINT-AGENTS) and the file
+      name. A changed name sends the assets to a new evidence set. Write it in
+      the manifest, not as ${env:VAR}.
+  bucket:
+    type: string
+    required: true
+    env: S3_EXPORT_BUCKET
+    description: Name of the bucket the asset file is written to, without s3:// or a folder.
+  prefix:
+    type: string
+    required: true
+    env: S3_EXPORT_PREFIX
+    description: >-
+      Key prefix of the asset file's folder, for example
+      endpoint-protection/computers/. The fetcher takes the newest object
+      under it, by last-modified time.
+  id_field:
+    type: string
+    required: true
+    env: S3_EXPORT_ID_FIELD
+    description: >-
+      The field (CSV column or JSON key) that holds each asset's own stable ID
+      in the source tool. It becomes unique_asset_identifier. Never use a
+      display name.
+  asset_type:
+    type: string
+    required: false
+    env: S3_EXPORT_ASSET_TYPE
+    description: >-
+      The asset type for every record, for example endpoint. With
+      asset_type_field set, it is the value for a record whose field is empty.
+      Set asset_type, asset_type_field, or both.
+  asset_type_field:
+    type: string
+    required: false
+    env: S3_EXPORT_ASSET_TYPE_FIELD
+    description: The field that holds each asset's type, when the file has one.
+  title:
+    type: string
+    required: false
+    env: S3_EXPORT_TITLE
+    description: >-
+      Display name of the evidence set after "S3 Inventory ", for example
+      Endpoint Agents. Defaults to the name. Used only when the set is
+      created. Write it in the manifest, not as ${env:VAR}.
+  pattern:
+    type: string
+    required: false
+    env: S3_EXPORT_PATTERN
+    description: >-
+      Shell-style pattern the file name must match, for example *.csv, when the
+      prefix holds more than one kind of file. Omit to take any file.
+  format:
+    type: string
+    required: false
+    env: S3_EXPORT_FORMAT
+    description: >-
+      How to read the file: json, jsonl or csv. Defaults to the file's
+      extension (.json, .jsonl, .ndjson or .csv).
+  records_path:
+    type: string
+    required: false
+    env: S3_EXPORT_RECORDS_PATH
+    description: >-
+      For a JSON file whose list of assets is inside an object: the dotted path
+      to the list, for example response.computers.
+  allow_empty:
+    type: boolean
+    required: false
+    default: false
+    env: S3_EXPORT_ALLOW_EMPTY
+    description: >-
+      true to accept a file with no assets. The uploader still does not send
+      an inventory with no assets. Otherwise a file with no assets fails.
+  max_age_hours:
+    type: integer
+    required: false
+    env: S3_EXPORT_MAX_AGE_HOURS
+    description: >-
+      Fail when the newest file is older than this many hours, so an old asset
+      list is not sent again as the current estate. Omit to take the newest
+      file at any age.
+  max_mb:
+    type: integer
+    required: false
+    env: S3_EXPORT_MAX_MB
+    description: Largest file to read, in megabytes. Defaults to 100. A larger file fails the run.
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region of the bucket.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO).
+
+secrets: []
+
+evidence_set:
+  reference_id: EVD-S3-INVENTORY-{name}
+  name: S3 Inventory {title|name}
+  instructions: |-
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/s3_inventory/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/s3_files.py — finds the newest matching file under the prefix and reads it
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: s3:ListBucket on the bucket, limited to the asset file's prefix, and s3:GetObject on the objects under it.
+
+    Commands Executed:
+    - S3 ListObjectsV2 — list the objects under the prefix, to find the newest file that matches the pattern
+    - S3 GetObject — read that file
+
+    Output: aws_s3_inventory_<name>.json — one record per asset under payload.data, with the file's own fields plus unique_asset_identifier (from id_field) and asset_type, and the file's bucket, key, last-modified time and SHA-256 under payload.source. A record with no ID, a duplicate ID, an empty file or any failed read withholds every record and fails the run.

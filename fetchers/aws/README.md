@@ -47,11 +47,12 @@ Choose where the fetchers run:
 
 The AWS managed policy `ReadOnlyAccess` covers the fetchers. It is broader than necessary: it also lets the user read stored data, such as the objects in S3 buckets. For least privilege, make a custom policy with only the read actions of the services that you collect from. To see which AWS commands a fetcher runs, open its `fetcher.sh` or `fetcher.py` in this folder.
 
-Three fetchers need more than a policy in the account:
+Four fetchers need more than a policy in the account:
 
 - `aws_organizations_scp` needs access through the organization's management account. See [Organizations SCPs](organizations_scp/README.md).
 - `aws_config_inventory` needs AWS Config and an aggregator. See [AWS Config inventory](config_inventory/README.md).
 - `aws_centralized_config_rules` needs AWS Config and an aggregator too. The same [recording and aggregator steps](config_inventory/README.md) apply. `paramify describe aws_centralized_config_rules` lists its permissions.
+- `aws_securityhub_standards_findings` needs the Security Hub administrator account and its aggregation Region to cover every account. Add one target for each standard, not for each account.
 
 ### Option A: IAM Identity Center, on a computer
 

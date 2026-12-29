@@ -23,6 +23,7 @@ from textual.widget import Widget
 from textual.widgets import Button, Static
 
 from framework.tui import render
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.detail import (
     AddRequested,
     FocusCatalog,
@@ -34,7 +35,7 @@ from framework.tui.screens.catalog import CatalogPanel
 from framework.tui.screens.manifest import ManifestPanel
 
 
-class FetchersPage(Vertical):
+class FetchersPage(UsesFetcherApp, Vertical):
     HINTS = [("tab", "area")]
 
     BINDINGS = [Binding("tab", "next_area", "area", show=False)]
@@ -83,7 +84,7 @@ class FetchersPage(Vertical):
         """Re-read the manifest; its ManifestChanged refreshes the catalog's marks."""
         self._manifest.rebuild()
 
-    def _panel_of(self, widget: Optional[Widget]) -> Optional[Widget]:
+    def _panel_of(self, widget: Optional[Widget]) -> Optional[CatalogPanel | ManifestPanel]:
         for node in (widget.ancestors_with_self if widget is not None else []):
             if isinstance(node, (CatalogPanel, ManifestPanel)):
                 return node
@@ -147,6 +148,7 @@ class FetchersPage(Vertical):
             self.call_after_refresh(self.call_after_refresh, self._fit_manifest)
             return
         table = panel.query_one("#manifest-entries", DataTable)
+        slot: Widget
         if table.display:
             slot = table
             want = table.row_count + 1  # + the header row
