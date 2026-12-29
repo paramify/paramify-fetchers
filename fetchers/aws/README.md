@@ -1,4 +1,4 @@
-# AWS
+# Collect compliance evidence from AWS
 
 These fetchers read the configuration of your AWS accounts: IAM, encryption, network, logging, backup, vulnerability scanning and more. They only read. They sign in with your normal AWS login, so you do not create an API token.
 

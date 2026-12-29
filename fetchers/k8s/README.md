@@ -1,4 +1,4 @@
-# Kubernetes on AWS (EKS)
+# Collect compliance evidence from Kubernetes on AWS (EKS)
 
 These fetchers read the workloads and the security settings of your Amazon EKS clusters. They only read. They sign in with your AWS login, so you do not create a Kubernetes token.
 

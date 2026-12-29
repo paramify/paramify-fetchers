@@ -1,4 +1,4 @@
-# Splunk
+# Collect compliance evidence from Splunk
 
 New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to Splunk.
 
