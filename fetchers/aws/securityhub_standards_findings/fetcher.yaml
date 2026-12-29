@@ -44,7 +44,7 @@ target_schema:
     env: AWS_DEFAULT_REGION
     description: >-
       Security Hub aggregation (home) Region, which also holds the findings of its linked Regions. Any
-      other Region gives only its own findings. Defaults to the AWS credential/configuration chain.
+      other Region gives only its own findings, and fails when findings are aggregated elsewhere. Defaults to the AWS credential/configuration chain.
   profile:
     type: string
     required: false
@@ -72,11 +72,11 @@ evidence_set:
     - STS GetCallerIdentity — record the account collected from
     - SecurityHub DescribeHub — whether one finding can count for several standards (consolidated control findings)
     - SecurityHub ListFindingAggregators, GetFindingAggregator — whether this Region also holds the findings of linked Regions
-    - SecurityHub ListMembers — the member accounts, to name those with no findings
+    - SecurityHub ListMembers — the member accounts, to name the accounts with no findings
     - SecurityHub ListSecurityControlDefinitions — each control's title and severity
     - SecurityHub GetFindings — every active finding whose associated standards include this one, at any workflow status and severity
 
-    Output: aws_securityhub_standards_findings_<standard>.json — the account and Region scope, finding counts by account and by control with the standard's own requirement numbers, the accounts failing each control, every suppressed finding with its control, account, resources and note, and the member accounts with no findings. The fetcher suppresses nothing itself. A finding that belongs to several standards counts in each one's evidence set, so totals can't be added across sets. Any failed call, no findings at all, or an account that administers no members (unless allow_single_account is true) fails the run, and counts that could not be read in full are null.
+    Output: aws_securityhub_standards_findings_<standard>.json — the account and Region scope, finding counts by account and by control with the standard's own requirement numbers, the accounts failing each control, every suppressed finding with its control, account, resources and note, and the accounts with no findings. The fetcher suppresses nothing itself. A finding that belongs to several standards counts in each one's evidence set, so totals can't be added across sets. Any failed call, no findings at all, a Region other than the aggregation Region, or an account that administers no members (unless allow_single_account is true) fails the run, and counts that could not be read in full are null.
 
     Summary fields:
 
@@ -117,6 +117,6 @@ evidence_set:
     - suppressed_without_note — Number of suppressed findings with no note text
 
     Is the evidence complete?
-    - member_accounts_without_findings — Number of Security Hub member accounts with no finding for this standard, where it may not be enabled; 0 also when the collecting account administers no members, which fails the run unless allow_single_account is true; null if the members could not be read
-    - reads_linked_regions — True if the findings were read in the aggregation Region, which holds those of its linked Regions; false if they cover one Region only; null if it could not be read
-    - collection_complete — True if every call succeeded, at least one finding was read, and the account administers members or allow_single_account is true; false otherwise. It does not count member accounts without findings or Regions that are not linked
+    - accounts_without_findings — Number of accounts, out of the collecting account and its Security Hub member accounts, with no finding for this standard, where it may not be enabled; null if the members or the collecting account could not be read
+    - reads_linked_regions — True if the findings were read in the aggregation Region, which holds those of its linked Regions; false if they cover one Region only, which fails the run when another Region aggregates findings; null if it could not be read
+    - collection_complete — True if every call succeeded, at least one finding was read, no other Region aggregates the findings, and the account administers members or allow_single_account is true; false otherwise. It does not count accounts without findings or Regions that are not linked

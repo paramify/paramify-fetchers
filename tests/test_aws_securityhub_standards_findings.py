@@ -185,7 +185,7 @@ def test_accounts_and_failing_accounts_are_broken_out(run):
         {"account_id": ADMIN, "passed": 1, "failed": 0, "other": 0, "suppressed": 0},
         {"account_id": MEMBER, "passed": 1, "failed": 1, "other": 1, "suppressed": 0}]
     assert {c["control_id"]: c["failed_accounts"] for c in evidence["controls"]} == {"EC2.7": [], "S3.1": [MEMBER]}
-    assert evidence["member_accounts_without_findings"] == [QUIET]
+    assert evidence["accounts_without_findings"] == [QUIET]
 
 
 def test_a_finding_repeated_across_pages_counts_once(run):
@@ -211,7 +211,7 @@ def test_findings_read_in_part_give_null_counts_not_low_ones(run, hub):
 
 
 @pytest.mark.parametrize("call, field", [
-    ("list_members", "member_accounts_without_findings"), ("list_finding_aggregators", "reads_linked_regions"),
+    ("list_members", "accounts_without_findings"), ("list_finding_aggregators", "reads_linked_regions"),
     ("get_finding_aggregator", "reads_linked_regions")])
 def test_a_failed_side_call_fails_the_run_but_keeps_the_counts(run, call, field):
     code, evidence, status, _ = run(FakeHub(fail=[call]))
@@ -234,6 +234,34 @@ def test_no_findings_is_a_failure_not_a_clean_result(run):
     code, evidence, status, _ = run(FakeHub([]))
     assert code == 1 and status["code"] == "bad_config" and "no active findings" in status["error"]
     assert evidence["summary"]["pass_percentage"] is None and evidence["summary"]["collection_complete"] is False
+
+
+def test_a_region_other_than_the_aggregation_region_fails_and_names_it(run):
+    code, evidence, status, _ = run(FakeHub(), region="us-west-2", single="true")
+    assert code == 1 and status["code"] == "bad_config" and "set region to us-east-1" in status["error"]
+    assert evidence["summary"]["failed_findings"] == 1 and evidence["summary"]["collection_complete"] is False
+
+
+def test_the_aggregation_region_is_named_even_when_this_region_has_no_findings(run):
+    assert "set region to us-east-1" in run(FakeHub([]), region="us-west-2")[2]["error"]
+
+
+@pytest.mark.parametrize("hub, region", [
+    ({}, "us-east-1"), ({"mode": "NO_REGIONS"}, "us-west-2"), ({"aggregator": None}, "us-west-2")])
+def test_a_region_with_no_other_region_aggregating_it_passes(run, hub, region):
+    code, evidence, _, _ = run(FakeHub(**hub), region=region)
+    assert code == 0 and evidence["summary"]["collection_complete"] is True
+
+
+def test_the_administrator_account_is_named_when_it_has_no_findings(run):
+    _, evidence, _, _ = run(FakeHub(), "nist-800-53")
+    assert evidence["accounts_without_findings"] == [ADMIN, QUIET]
+    assert evidence["summary"]["accounts_without_findings"] == 2
+
+
+def test_accounts_without_findings_is_unknown_when_the_collecting_account_is(run):
+    _, evidence, _, _ = run(FakeHub(), sts=FakeSts(RuntimeError("ExpiredToken")))
+    assert evidence["accounts_without_findings"] is None
 
 
 def test_an_account_without_members_fails_but_keeps_its_counts(run):

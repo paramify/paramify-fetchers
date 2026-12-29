@@ -223,7 +223,7 @@ def summarize(tally, missing, reads_linked_regions, complete):
         "controls_with_suppressions": (
             sum(1 for c in tally.controls.values() if c["counts"]["suppressed"]) if known else None),
         "suppressed_without_note": sum(1 for s in tally.suppressed if not s["note"]) if known else None,
-        "member_accounts_without_findings": len(missing) if missing is not None else None,
+        "accounts_without_findings": len(missing) if missing is not None else None,
         "reads_linked_regions": reads_linked_regions,
         "collection_complete": complete,
     }
@@ -265,16 +265,23 @@ def collect(collector, evidence, standard, region, allow_single_account):
                            MaxResults=FINDINGS_PAGE):
         evidence["summary"] = summarize(None, None, scope["reads_linked_regions"], False)
         return
-    missing = None if members is None else sorted(
-        {m.get("AccountId") for m in members if m.get("AccountId")} - set(tally.accounts))
+    # ListMembers leaves out the administrator account itself.
+    caller = evidence["metadata"]["account_id"]
+    missing = None if members is None or not caller else sorted(
+        ({m.get("AccountId") for m in members if m.get("AccountId")} | {caller}) - set(tally.accounts))
     evidence.update({
-        "member_accounts_without_findings": missing,
+        "accounts_without_findings": missing,
         "accounts": tally.account_rows(),
         "controls": tally.control_rows(),
         "suppressed_findings": sorted(
             tally.suppressed, key=lambda s: (s["control_id"], s["account_id"], s["region"] or "")),
     })
     evidence["summary"] = summarize(tally, missing, scope["reads_linked_regions"], not collector.failures)
+    home = scope["aggregation_region"]
+    if home and home != region and scope["region_linking_mode"] != "NO_REGIONS":
+        evidence["summary"]["collection_complete"] = False
+        raise CollectionError(f"Security Hub aggregates findings in {home}, so the findings read in {region} cover that "
+                              f"Region only; set region to {home}", "bad_config")
     if not tally.totals:
         evidence["summary"]["collection_complete"] = False
         raise CollectionError(f"Security Hub has no active findings for {standard} in {region}; check that the "
@@ -325,7 +332,7 @@ def main():
             "allow_single_account": allow_single_account,
         },
         "summary": summarize(None, None, None, False),
-        "member_accounts_without_findings": None,
+        "accounts_without_findings": None,
         "accounts": None,
         "controls": None,
         "suppressed_findings": None,
