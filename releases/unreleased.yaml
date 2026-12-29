@@ -29,6 +29,10 @@ highlights:
     try: paramify describe qualys_was_findings_csv
     fetchers: [qualys_was_findings_csv]
   - tag: fix
+    title: CloudFront settings that are off say false, not null
+    detail: Null now means that the setting was not read. Check validators that expect null for logging
+    fetchers: [aws_cloudfront_distribution_security]
+  - tag: fix
     title: Bash fetchers collect all evidence on runners without /dev/fd
     detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
     fetchers: [aws_access_analyzer_findings, aws_alb_waf_coverage, aws_apigateway_tls_enforcement,
