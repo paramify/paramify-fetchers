@@ -23,6 +23,17 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`rippling_vs_knowbe4_training` and `rippling_vs_okta_users` 0.1.0: two comparators on the Rippling roster.** The first
+  compares active Rippling employees with KnowBe4 users and enrollments (`EVD-RIPPLING-VS-KNOWBE4-TRAINING`): who passed,
+  who is overdue or within the grace period, who has no account, and which KnowBe4 accounts have no active employee. The
+  second compares them with Okta (`EVD-RIPPLING-VS-OKTA-USERS`): accounts with no active employee, employees with no
+  account, and the share of employees with access, an admin role or Super Admin. Service accounts are the ones
+  listed in `service_account_emails`; any other Okta account outside Rippling, admins included, counts as orphaned. Both
+  read evidence from the same run and need no access of their own. A person counts as trained only when every evaluated enrollment passed. An unresolved KnowBe4 campaign, or a `campaign_id` that matches no enrollment, fails the comparison with null training counts. Admin counts use active accounts whose detection method is an admin role or group. Map to KSI-CED-RAT, and to KSI-IAM-AAM and KSI-IAM-ELP.
+- **`rippling_current_employees` 0.2.0 can read the roster from Rippling supergroups.** With `base_url` set to
+  `https://rest.ripplingapis.com`, it collects the members of the group named in `everyone_group` (default `Everyone`),
+  for a token that cannot read `/platform/api/employees`. It retries 429 and 5xx, refuses redirects, and sends the token
+  only to `rippling.com` and `ripplingapis.com` hosts. A supergroup with `include_terminated` set, or with no members, fails the run. The default API and its records do not change.
 - **`aws_securityhub_standards_findings` 0.1.0 (beta): Security Hub findings for one standard at a time.** One target per
   standard (`fsbp`, `nist-800-53`, `cis-5.0.0`, `cis-3.0.0`, `cis-1.4.0` or `cis-1.2.0`), each with its own evidence set,
   such as `EVD-AWS-SECURITYHUB-FSBP`. Run from the Security Hub administrator account in the aggregation Region, it
@@ -302,6 +313,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`okta_least_privilege` 0.3.3 records each admin row's status and leaves out deprovisioned accounts.** A deactivated account found from an old log event is no longer listed or counted as an admin. Admins who are locked out, suspended or resetting a password stay listed with their status.
 - **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
   `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
