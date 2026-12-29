@@ -1,88 +1,83 @@
 # NIST CMVP
 
-This category checks whether the cryptographic modules you depend on are
-currently FIPS 140-2 or FIPS 140-3 validated. It reads the public certificate
-page that the NIST Cryptographic Module Validation Program (CMVP) publishes for
-each module:
+This fetcher reads the public certificate pages of the NIST Cryptographic Module Validation Program (CMVP). It shows if the encryption modules that you use have a current FIPS 140 validation. It only reads.
 
-`https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/<NUMBER>`
+New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to NIST CMVP.
 
-No credential is needed.
+**On this page:** [What you get](#what-you-get) · [Before you start](#before-you-start) · [Create access](#create-access) · [Test a certificate](#test-a-certificate) · [Add it and run it](#add-it-and-run-it) · [Settings and limits](#settings-and-limits)
 
-| Fetcher | Certificates come from | Credential |
-|---|---|---|
-| `nist_cmvp_module_validation_status` | `certificates` config: `4816, 4282` or `AWS-LC=4816, ...` | none |
+## What you get
 
-## Set it up
+| Question | Fetcher | Evidence set | KSI |
+|---|---|---|---|
+| Is each encryption module that we use FIPS validated today? | `nist_cmvp_module_validation_status` | `EVD-NIST-CMVP-MODULE-VALIDATION` | SVC-SIN, SVC-VRI |
 
-Add the fetcher to your manifest and list your certificate numbers:
+For each certificate, the evidence gives the module name, vendor, standard, status and sunset date (the date when the validation ends).
 
-```yaml
-run:
-  fetchers:
-    - use: nist_cmvp_module_validation_status
-      config:
-        certificates: "AWS-LC=4816, 4282"
-```
+For every setting, see the [full list](REFERENCE.md).
 
-Or use the manifest builder:
+## Before you start
+
+- **The certificate numbers** of the modules that you use. Ask your engineers which modules those are, then find each number in the [CMVP search](https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules/search).
+- **Network access** from the computer that runs the fetcher to `csrc.nist.gov`, port 443.
+
+The number is for one version of one module. Make sure that it is the version that you run.
+
+## Create access
+
+You do not need an account, a key or an administrator. The pages are public.
+
+## Test a certificate
+
+Open the page of the certificate in a browser, with your own number at the end:
+
+`https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/4816`
+
+If you see the correct module name, the number is correct. These are the results that the evidence can show for a certificate:
+
+| `reason` in the evidence | Meaning |
+|---|---|
+| `null` | The certificate is validated today. |
+| `historical` | NIST moved it to the historical list. NIST moved all FIPS 140-2 certificates there on September 22, 2026. Federal agencies can continue to use these modules in existing systems only. |
+| `revoked` | NIST revoked it. |
+| `sunset_passed` | The status is Active, but the sunset date is in the past. |
+| `not_found` | NIST has no page for this number. Look for a typing error. |
+| `status_unknown` | The status or the standard is not one that the fetcher knows. |
+
+A certificate that is not validated does not fail the run. Read the evidence, or use a validator, to find it. These messages do fail the run:
+
+| Message | Cause and fix |
+|---|---|
+| `is not a certificate number or 'Label=NUMBER'` | The list has a typing error. See the next section for the format. |
+| `could not be checked` | NIST did not answer, or the page did not have the expected text. The message gives the certificate. Run again later. |
+
+## Add it and run it
+
+**In the TUI**
+
+1. Open `paramify tui` and open your manifest.
+2. Press `/`, type `nist`, press `enter`, and select the fetcher. Press `a` to add it.
+3. Press `tab` until the manifest list is active, and select the fetcher.
+4. Press `e`. In **certificates**, enter the numbers with commas between them. You can put a name before a number, for example `AWS-LC=4816, OpenSSL=4985`. Press `ctrl+s` to save.
+5. Press `2`, then `ctrl+r` to run.
+
+**With commands**
 
 ```bash
-paramify manifest add nist_cmvp_module_validation_status
-paramify manifest set-config nist_cmvp_module_validation_status certificates="AWS-LC=4816, 4282"
+paramify manifest new public     # skip this if you have the manifest
+paramify manifest add nist_cmvp_module_validation_status -f public
+paramify manifest set-config nist_cmvp_module_validation_status certificates="AWS-LC=4816, OpenSSL=4985" -f public
+paramify run manifests/public.yaml
 ```
 
-The label before `=` is optional. It is copied into the evidence so that a
-reader knows what each module is.
+To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
 
-## What a record says
+## Settings and limits
 
-A certificate is validated only when all of these are true:
+- The evidence covers only the certificates that you list. It does not show that the list is complete.
+- It does not show that a system uses the module, or uses it in its approved mode. Read the `caveat` in the evidence.
+- When you upgrade a module, check if the new version has a different certificate number.
 
-- The page is for that certificate number.
-- Status is Active.
-- Standard is FIPS 140-2 or FIPS 140-3.
-- The sunset date is today or later (UTC).
+NIST explains the change to FIPS 140-3 in [FIPS 140-3 Transition Effort](https://csrc.nist.gov/projects/fips-140-3-transition-effort).
 
-Every other certificate gets a `reason`. The first five are verdicts: the
-certificate is not validated (`validated: false`). The last two mean the run
-could not check the certificate, so `validated` is `null`:
-
-| Reason | Meaning |
-|---|---|
-| `historical` | Status is Historical. |
-| `revoked` | Status is Revoked. |
-| `sunset_passed` | Status is Active, but the sunset date is before today. All FIPS 140-2 certificates sunset on 9/21/2026. |
-| `status_unknown` | Status is missing or has another value, or the standard is not FIPS 140-2 or FIPS 140-3. |
-| `not_found` | NIST has no page for the number (HTTP 404 or 410), or the page heading names a different number. |
-| `parse_error` | The page could not be read, for example a missing sunset date. An HTTP 200 page with no `Certificate #` heading and no Details rows, such as a maintenance or block page, is also a `parse_error`, not `not_found`. |
-| `fetch_error` | The page could not be fetched after retries. |
-
-Each record also carries the module name, vendor, standard, status, historical
-reason, sunset date, overall level, module type, embodiment, caveat, security
-level exceptions and validation history.
-
-A `parse_error` or `fetch_error` on any certificate makes the run exit 1, but
-the other certificates are still checked and written. The run reports
-`rate_limited` if a certificate was still answered with HTTP 429 after retries,
-`target_unreachable` if every certificate was a `fetch_error`, and
-`partial_failure` otherwise. The other reasons are verdicts, so the run still
-exits 0.
-
-When any certificate could not be checked, the summary's
-`certificates_validated`, `certificates_not_validated` and verdict counts
-(`historical`, `revoked`, `sunset_passed`, `status_unknown`, `not_found`) are
-`null`. The `parse_error` and `fetch_error` counts are still written. A validator
-that reads one of the null counts finds no number and fails, instead of passing
-on a partial read.
-
-## Settings
-
-| Setting | Env | Default |
-|---|---|---|
-| `certificates` | `NIST_CMVP_CERTIFICATES` | required |
-| `base_url` (category) | `NIST_CMVP_BASE_URL` | `https://csrc.nist.gov` |
-
-Requests go one at a time, with a 30-second timeout. A timeout, connection
-error, HTTP 429 or HTTP 5xx is retried twice. On HTTP 429 the retry waits for a
-numeric `Retry-After` header, up to 60 seconds.
+For how the fetcher decides, and for the counts that validators read, see [the details](DETAILS.md).

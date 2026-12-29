@@ -1,0 +1,28 @@
+key: wiz_no_stale_scans
+name: Wiz Cloud Accounts Have No Stale Scans
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No cloud account in the Wiz scan coverage evidence is past the stale-scan
+  threshold: analysis.stale_scan_count is 0. A non-zero count means at least one
+  account's last successful scan is older than stale_scan_threshold_days, so
+  assessment coverage has a gap. Supports KSI-CNA-EIS. Does NOT check the
+  threshold itself (wiz_stale_scan_threshold_within_cadence), never-scanned
+  accounts, or connector health. Does not check whether the collection run
+  succeeded; collection_succeeded does.
+
+# Self-guarding: a missing or renamed key, a null, and a non-zero count all fail.
+# The count is read as digits so a renamed field cannot pass as zero.
+regex: '"stale_scan_count":\s*(?<stale_scan_count>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WIZ-SCAN-COVERAGE

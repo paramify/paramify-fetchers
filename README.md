@@ -154,9 +154,9 @@ To ask for a new platform or fetcher, post in [Fetcher requests](https://github.
 
 - **Start from zero:** [`docs/getting_started.md`](docs/getting_started.md) goes
   from install to evidence in Paramify.
-- **Set up a platform:** most platforms have a guide for their credentials and
-  permissions. Select a logo under [Supported services](#supported-services) to
-  open its folder.
+- **Set up a platform:** each platform has a page with the access that it needs.
+  Select a logo under [Supported services](#supported-services), or use the
+  [list by type](docs/README.md#set-up-a-platform).
 - **Run fetchers:** [`docs/cli_guide.md`](docs/cli_guide.md) is the full CLI
   reference. [`docs/run_manifest_guide.md`](docs/run_manifest_guide.md) builds a
   manifest step by step.
@@ -168,8 +168,8 @@ To ask for a new platform or fetcher, post in [Fetcher requests](https://github.
 - **How it works:** [`docs/architecture.md`](docs/architecture.md) explains the four parts, the evidence envelope and the repo layout.
 - **FedRAMP KSI coverage:** read [`docs/ksi_mapping.md`](docs/ksi_mapping.md).
 
-The [documentation index](docs/README.md) lists every other guide and
-reference page.
+The [documentation index](docs/README.md) lists every guide, sorted by what you
+want to do.
 
 ## License
 
