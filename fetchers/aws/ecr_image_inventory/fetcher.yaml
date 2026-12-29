@@ -1,0 +1,88 @@
+name: aws_ecr_image_inventory
+version: 0.1.0
+status: beta
+description: Lists every container image in the private ECR repositories of one AWS account and region, one record per image digest in a repository, for a Paramify inventory pipeline.
+category: aws
+kind: inventory
+
+supports_targets: true
+
+pipeline:
+  type: inventory
+  id_scheme: aws-ecr-image
+
+runtime:
+  type: python
+  entry: fetcher.py
+  # Up to three reads for each repository, one repository at a time.
+  timeout: 3600
+
+output:
+  type: json
+  path: aws_ecr_image_inventory.json
+  aggregation: per_target
+
+target_schema:
+  region:
+    type: string
+    required: false
+    env: AWS_DEFAULT_REGION
+    description: AWS region to collect from. Each region has its own registry, so add one target for each region with repositories.
+  profile:
+    type: string
+    required: false
+    env: AWS_PROFILE
+    description: AWS named profile (credentials resolved from ~/.aws / SSO). Add one target for each account.
+
+secrets: []
+
+ksis:
+  - KSI-PIY-GIV
+
+evidence_set:
+  reference_id: EVD-AWS-ECR-IMAGE-INVENTORY
+  name: AWS ECR Image Inventory
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ecr_image_inventory/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws_common.py — the AWS calls, with every page merged, the target id in the output file name, the evidence file, and the record of why each call failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/inspector_ecr.py — tells an image index from an image, and the platform images in an index from its attestations, by the same rule as aws_inspector_ecr_report
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/aws_json.py — turns boto3 timestamps into the ISO 8601 text that the AWS CLI prints
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/_shared/inspector_common.py — imported by the shared Inspector ECR code, not called here
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — imported by fetcher_run, not called here
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — finds the .env and reads LOG_LEVEL before the run starts
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/report_csv.py — imported by the shared Inspector code, not called here
+
+    Access: ecr:DescribeRepositories, ecr:ListTagsForResource, ecr:DescribeImages and ecr:BatchGetImage. The AWS managed policies AmazonEC2ContainerRegistryReadOnly and ReadOnlyAccess include all four. sts:GetCallerIdentity needs no permission.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account that the evidence comes from
+    - aws ecr describe-repositories — every private repository in the region
+    - aws ecr list-tags-for-resource (per repository) — the repository's AWS tags
+    - aws ecr describe-images (per repository) — every image digest with its tags, size, media type, push and pull times, archived images included
+    - aws ecr batch-get-image (per repository with multi-architecture images) — the manifest of each image index, to find the platform images and attestations it points to; ECR counts this as a pull of the index, not of its images
+
+    Output: aws_ecr_image_inventory_<profile>_<region>.json — one record per image under payload.data, keyed by unique_asset_identifier (account/region/repository@digest, the same value as the Asset ID column of aws_inspector_ecr_report), with the image's digest, URI, ARN, tags, platform, size, media type, push time, last pull time and status, and its repository's ARN and AWS tags. A multi-architecture image has one record for each platform, with the tags of its index in index_tags. Digests that are not runnable images (image indexes, attestations, signatures, SBOMs and other artifacts) get no record and are listed under left_out. A run that could not read every repository writes no records, and the uploader does not send it.
+
+    Summary fields:
+
+    Which repositories were read?
+    - repositories — Number of private repositories read in the region
+    - repositories_with_images — Number of repositories with at least one image record
+    - repositories_deleted_during_run — List of repositories that were deleted after the run listed them; their images get no record
+
+    Which images are in the inventory?
+    - images — Number of images recorded, one for each digest in a repository; the same digest in two repositories counts twice
+    - images_without_tag — Number of recorded images with no tag of their own and no tagged index that points to them; they can still be pulled by digest
+    - images_archived — Number of recorded images in the ECR archive, which must be restored before they can be pulled
+
+    Which digests are not images?
+    - left_out — Number of digests that get no record, for each kind:
+      - index (a multi-architecture image index or manifest list; its platform images have their own records)
+      - attestation (build provenance or an SBOM that an image index or a cosign tag attaches to an image)
+      - signature (a cosign signature, known by its sha256-<digest>.sig tag)
+      - sbom (a cosign SBOM, known by its sha256-<digest>.sbom tag)
+      - artifact (any other content that is not a container image, such as a Helm chart or a Notation signature)
+    - indexes_not_read — Number of image indexes in the archive or being restored from it, which ECR does not let anyone read; their platform images have no index_tags or platform, and their attestations are recorded as images

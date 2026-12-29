@@ -68,7 +68,7 @@ For example, a credentialed Windows scan adds `exploit_available`, `exploited_by
 
 | Var | Purpose |
 |-----|---------|
-| `TENABLE_ACCESS_KEY` | Tenable VM API access key of a user with at least Can View on the scans |
+| `TENABLE_ACCESS_KEY` | Tenable VM API access key of a user that can export the scans ([required permissions](../README.md#required-permissions)) |
 | `TENABLE_SECRET_KEY` | The matching API secret key |
 | `TENABLE_SCAN_ID` | Numeric ID of the scan to export. Set it per target in the manifest |
 | `EVIDENCE_DIR` | Output directory. The runner sets it to `<run>/issue-reports/` |

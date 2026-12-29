@@ -97,7 +97,7 @@ list null, so a short list never looks complete.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/workspaces/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/workspaces/fetcher.py
 ```
 
 Add one target for each region that you use:

@@ -10,7 +10,10 @@ BASH_ENV=/tmp/container-env.sh
 # (examples/, baked in) so the scheduler works out of the box. For your own
 # manifests: build/test one with `paramify tui` (it writes to manifests/), rebuild
 # the image so it's baked in, then point a line at manifests/<name>.yaml.
+# Scans normally get their own manifest and line, with --with-issues to send their
+# reports. Read "Send scan reports too" in deploy/README.md first.
 #
 # min  hour  dom  mon  dow   command
 0     2     *    *    *      cd /app && ./deploy/run-and-upload.sh examples/minimal_run.yaml >/proc/1/fd/1 2>/proc/1/fd/2
 # 0   3     *    *    1      cd /app && ./deploy/run-and-upload.sh manifests/your-manifest.yaml >/proc/1/fd/1 2>/proc/1/fd/2
+# 0   4     *    *    1      cd /app && ./deploy/run-and-upload.sh --with-issues manifests/your-scans.yaml >/proc/1/fd/1 2>/proc/1/fd/2

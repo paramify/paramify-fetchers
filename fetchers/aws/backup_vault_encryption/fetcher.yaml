@@ -1,13 +1,13 @@
 name: aws_backup_vault_encryption
-version: 0.1.0
+version: 0.2.0
 description: Lists AWS Backup vaults and their KMS encryption key configuration to confirm backup data is encrypted at rest.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -36,12 +36,12 @@ evidence_set:
   reference_id: EVD-AWS-BACKUP-VAULT-ENC
   name: AWS Backup Vault Encryption
   instructions: |
-    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/backup_vault_encryption/fetcher.sh
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/backup_vault_encryption/fetcher.py
 
-    Access: AWSBackupOperatorAccess or equivalent read-only permissions on the target account.
+    Access: sts:GetCallerIdentity, backup:ListBackupVaults and kms:DescribeKey, all in the ReadOnlyAccess and SecurityAudit managed policies.
 
     Commands Executed:
-    - aws backup list-backup-vaults — lists all backup vaults in the target region
-    - aws backup describe-backup-vault — per-vault details including EncryptionKeyArn and recovery point count
+    - aws backup list-backup-vaults — each backup vault in the target region, with its EncryptionKeyArn and recovery point count
+    - aws kms describe-key (per key) — who manages the key
 
-    Output: aws_backup_vault_encryption_<profile>-<region>.json — each vault with its KMS encryption key ARN and totals for encrypted and unencrypted vaults.
+    Output: aws_backup_vault_encryption_<profile>-<region>.json — each vault with its KMS encryption key ARN and KeyManager, and how many vaults use a customer-managed key or the default key that AWS manages. KeyManager is CUSTOMER or AWS; a key that AWS owns, as a logically air-gapped vault can have, is AWS. It is null when the vault has no key or the key could not be read; the run fails for a key that could not be read, and both counts are then null.

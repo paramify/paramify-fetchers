@@ -111,6 +111,13 @@ def test_prefixes_compare_without_case_and_duplicates_are_refused():
         "pattern 'RG:A' is listed twice"]
 
 
+def test_a_case_sensitive_field_refuses_only_an_exact_repeat():
+    items = [patterns.Item("tag:Env=PRD"), patterns.Item("tag:env=prd"), patterns.Item("tag:Env=PRD")]
+    assert patterns.check(items, ("tag",), False, case_sensitive=True) == ["pattern 'tag:Env=PRD' is listed twice"]
+    assert len(patterns.check(items, ("tag",), False)) == 2
+    assert patterns.problems(["www", "WWW"], case_sensitive=True) == []
+
+
 def test_a_field_with_no_prefixes_refuses_any_prefix():
     assert "this field takes no prefixes" in patterns.check([patterns.Item("route:qa")], (), True)[0]
     assert patterns.check([patterns.Item("www")], (), True) == []

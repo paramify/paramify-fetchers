@@ -18,19 +18,8 @@
 # Auth is Application Default Credentials (ADC) — there is no secret to set.
 #   - Local:      gcloud auth application-default login
 #   - In-cluster: GKE Workload Identity (metadata server; nothing to wire)
-# See fetchers/gcp/README.md for the read-only role the category needs. NOTE: none
-# of the five fetchers here has had a live-tenant run yet — expect to reconcile the
-# permission list on your first one.
-#
-# Beyond the category's baseline read-only role, these five want:
-#   resourcemanager.projects.get / .getIamPolicy   (bindings + audit configs)
-#   iam.roles.list                                 (custom role definitions)
-#   cloudkms.keyRings.list, cloudkms.cryptoKeys.list,
-#     cloudkms.cryptoKeys.getIamPolicy, cloudkms.keyRings.getIamPolicy
-#   dns.managedZones.list, dns.policies.list
-#   serviceusage.services.get + apikeys.keys.list  (API key metadata)
-# `roles/iam.securityReviewer` plus `roles/cloudkms.viewer` and `roles/dns.reader`
-# covers all of it; `roles/viewer` covers it too if you'd rather grant one role.
+# See fetchers/gcp/README.md for the read-only roles, which cover all the GCP
+# fetchers. Those roles have not been tested live: a 403 names the missing call.
 #
 # Fanout is per PROJECT. Each fetcher lists one target per project; `environment`
 # labels that project's evidence (prod / preprod) and is written into the payload

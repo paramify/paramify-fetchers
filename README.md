@@ -154,9 +154,9 @@ To ask for a new platform or fetcher, post in [Fetcher requests](https://github.
 
 - **Start from zero:** [`docs/getting_started.md`](docs/getting_started.md) goes
   from install to evidence in Paramify.
-- **Set up a platform:** most platforms have a guide for their credentials and
-  permissions. Select a logo under [Supported services](#supported-services) to
-  open its folder.
+- **Set up a platform:** each platform has a page with the access that it needs.
+  Select a logo under [Supported services](#supported-services), or use the
+  [list by type](docs/README.md#set-up-a-platform).
 - **Run fetchers:** [`docs/cli_guide.md`](docs/cli_guide.md) is the full CLI
   reference. [`docs/run_manifest_guide.md`](docs/run_manifest_guide.md) builds a
   manifest step by step.
@@ -168,26 +168,39 @@ To ask for a new platform or fetcher, post in [Fetcher requests](https://github.
 - **How it works:** [`docs/architecture.md`](docs/architecture.md) explains the four parts, the evidence envelope and the repo layout.
 - **FedRAMP KSI coverage:** read [`docs/ksi_mapping.md`](docs/ksi_mapping.md).
 
-The [documentation index](docs/README.md) lists every other guide and
-reference page.
+The [documentation index](docs/README.md) lists every guide, sorted by what you
+want to do.
 
 ## License
 
 This project uses the GNU General Public License v3.0. See [`LICENSE`](LICENSE).
 
-## Third-party terms of service
+## Third-party services
 
 The fetchers connect to services that other companies operate, such as the ones
-under [Supported services](#supported-services). Your use of each service, and of
-its API, is subject to the terms of that service. This applies if you use the
-TUI, the CLI or an automated run.
+under [Supported services](#supported-services). The [license](LICENSE) of this
+project covers only the code in this repository. It does not give you the right
+to use those services.
 
-You are responsible for these items:
+Your use of each service, and of its API, is subject to your agreement with its
+provider. This applies if you use the TUI, the CLI or an automated run. You are
+responsible for these items:
 
 - Read and obey the terms of service, the API terms and the usage limits of each
   service that you connect to.
-- Make sure that you have permission to access the accounts and to collect the
-  data.
+- Make sure that you have permission to access the accounts and systems, and to
+  collect the data and send it to Paramify.
+- Keep your credentials safe.
 
-Paramify does not check this for you. This notice does not change the
-[license](LICENSE) of this project.
+**If you run the fetchers for others:** some services limit commercial use, or
+use on behalf of another organization. Before you run the fetchers for a client
+or as part of a paid service, make sure that the terms of each service permit it.
+
+Some fetchers have more conditions. Read the page of each platform before you
+use it.
+
+This project is not affiliated with, endorsed by or supported by these services,
+unless we say so. Product names, logos and trademarks belong to their owners.
+
+This notice is for information. It does not change the license of this project,
+which includes a disclaimer of warranty and a limitation of liability.

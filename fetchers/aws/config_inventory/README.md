@@ -5,6 +5,9 @@ once for its entire scope. It supports commercial AWS and GovCloud; each partiti
 needs its own credentials and aggregator. See the [inventory manifest and pipeline
 setup](../../../docs/inventory_fetchers_guide.md).
 
+[`aws_centralized_config_rules`](../centralized_config_rules/fetcher.yaml) reads rule compliance from the
+same kind of aggregator, so the recording and aggregator steps below apply to it too.
+
 Before collecting:
 
 1. **Enable and start AWS Config recording in every intended account and region**, including

@@ -5,7 +5,6 @@
   "tests/test_aws_access_analyzer_findings.py": 2.54,
   "tests/test_aws_alb_waf_coverage.py": 3.22,
   "tests/test_aws_backup_validation.py": 12.97,
-  "tests/test_aws_call_counts.py": 1.37,
   "tests/test_aws_client_vpn_endpoints.py": 4.13,
   "tests/test_aws_cloudtrail_configuration.py": 5.4,
   "tests/test_aws_codecommit_repositories.py": 1.7,

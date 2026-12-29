@@ -14,6 +14,7 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Input, TabbedContent, TabPane, TextArea
 
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.chrome import AppHeader, HintFooter
 from framework.tui.screens.catalog import CatalogPanel
 from framework.tui.screens.evidence import EvidencePage
@@ -24,7 +25,7 @@ from framework.tui.screens.run import RunPage
 from framework.tui.screens.validators import ValidatorsPage
 
 
-class WorkspaceScreen(Screen):
+class WorkspaceScreen(UsesFetcherApp, Screen):
     TAB_IDS = ["tab-fetchers", "tab-run", "tab-evidence", "tab-validators", "tab-paramify", "tab-pipelines"]
 
     # A one-shot callable that overrides the default focus for the next pane
@@ -87,7 +88,8 @@ class WorkspaceScreen(Screen):
             self.query_one(EvidencePage).rebuild_runs()
         except Exception:
             pass
-        for page in (ParamifyPage, PipelinesPage, ValidatorsPage):
+        pages: tuple[type[ParamifyPage | PipelinesPage | ValidatorsPage], ...] = (ParamifyPage, PipelinesPage, ValidatorsPage)
+        for page in pages:
             try:
                 self.query_one(page).rebuild()
             except Exception:
@@ -127,7 +129,7 @@ class WorkspaceScreen(Screen):
         near = None
         if focused is not None and focused in pane.walk_children():
             near = next((w for w in focused.ancestors_with_self if getattr(w, "HINTS", None)), None)
-        hints = list(near.HINTS) if near is not None else []
+        hints = list(getattr(near, "HINTS")) if near is not None else []
         if page is not None and page is not near:
             hints += list(page.HINTS)
         return hints

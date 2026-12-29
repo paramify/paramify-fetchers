@@ -58,5 +58,5 @@ fails the run, while an unrecognized version does not.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/rds_pending_maintenance/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/rds_pending_maintenance/fetcher.py
 ```
