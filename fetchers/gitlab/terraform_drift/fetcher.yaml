@@ -1,0 +1,118 @@
+name: gitlab_terraform_drift
+version: 0.1.0
+description: >-
+  Shows whether each Terraform workspace in a GitLab project still matches its
+  declared configuration, from the latest scheduled drift job.
+category: gitlab
+status: beta
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: gitlab_terraform_drift.json
+  aggregation: per_target
+
+target_schema:
+  project_id:
+    type: string
+    required: true
+    env: GITLAB_PROJECT_ID
+    description: GitLab project path, e.g. "group/project"
+  url:
+    type: string
+    required: true
+    env: GITLAB_URL
+    description: GitLab instance URL
+  branch:
+    type: string
+    required: false
+    default: main
+    env: GITLAB_BRANCH
+    description: Branch the scheduled drift pipeline must have run on
+  job_name:
+    type: string
+    required: false
+    default: terraform_drift
+    env: GITLAB_DRIFT_JOB_NAME
+    description: CI job that writes the sanitized drift summary
+  artifact_path:
+    type: string
+    required: false
+    default: drift-summary.json
+    env: GITLAB_DRIFT_ARTIFACT_PATH
+    description: Job artifact path of the sanitized drift summary
+  pipeline_source:
+    type: string
+    required: false
+    default: schedule
+    env: GITLAB_DRIFT_PIPELINE_SOURCE
+    description: Pipeline source to read. Defaults to schedule so a manual plan is not treated as the review.
+  expected_workspaces:
+    type: string
+    required: false
+    env: GITLAB_DRIFT_EXPECTED_WORKSPACES
+    description: >-
+      Comma-separated workspace names that the drift summary must include.
+      A missing name is recorded as a workspace error.
+
+config_schema:
+  freshness_window_days:
+    type: integer
+    required: false
+    default: 2
+    env: GITLAB_DRIFT_FRESHNESS_WINDOW_DAYS
+    description: >-
+      Recorded review window in days. The fetcher reports days since the drift
+      job ran; it does not fail collection when the run is older than this window.
+
+secrets:
+- name: api_token
+  env: GITLAB_API_TOKEN
+  per_target: true
+  description: >-
+    GitLab project access token with read_api and the Reporter role
+    (project Settings, Access Tokens).
+
+ksis:
+  - KSI-SVC-PRR
+
+evidence_set:
+  reference_id: EVD-GITLAB-TERRAFORM-DRIFT
+  name: GitLab Terraform Drift
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/terraform_drift/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A GitLab project access token with read_api and the Reporter role, able to read pipelines, jobs, and job artifacts. The fetcher does not run Terraform and does not read state.
+
+    Commands Executed:
+    - GET /projects/<project_id>/pipelines — find the latest completed pipeline of the configured source and branch
+    - GET /projects/<project_id>/pipelines/<pipeline_id>/jobs — find the configured drift job
+    - GET /projects/<project_id>/jobs/<job_id>/artifacts/<artifact_path> — download the sanitized drift summary
+
+    Output: gitlab_terraform_drift.json — the selected pipeline and job, the sanitized per-workspace plan counts and resource addresses, and summary counts. Refuses an artifact that contains plan values, state, or before and after attributes. A missing pipeline, job, or artifact fails collection. Drift itself does not fail collection.
+
+    Summary fields:
+
+    Was a scheduled drift result collected?
+    - pipeline_found — True if a completed pipeline of the configured source was found; false if collection failed
+    - artifact_found — True if the drift job artifact was downloaded and accepted; false if collection failed
+    - freshness_window_days — Configured review window in days from GITLAB_DRIFT_FRESHNESS_WINDOW_DAYS (default 2)
+    - days_since_run — Whole days since the drift summary run_at date; null if collection failed
+
+    Did every expected workspace produce a plan result?
+    - workspaces_checked — Number of workspaces in the drift summary, plus any expected workspace that was missing; null if collection failed
+    - workspaces_errored — Number of checked workspaces whose plan errored or that were missing from the summary; null if collection failed
+
+    Did any workspace differ from its declared configuration?
+    - workspaces_with_drift — Number of checked workspaces whose plan reported changes and did not error; null if collection failed
+    - resources_to_add — Number of resources the plans would add; null if collection failed
+    - resources_to_change — Number of resources the plans would change; null if collection failed
+    - resources_to_destroy — Number of resources the plans would destroy; null if collection failed

@@ -1,0 +1,17 @@
+validator: gitlab_terraform_drift_workspaces_checked
+cases:
+  - name: six_workspaces
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"workspaces_checked":6,"workspaces_with_drift":0,"workspaces_errored":0,"days_since_run":0}}}'
+  - name: zero_workspaces
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"workspaces_checked":0,"workspaces_with_drift":0,"workspaces_errored":0,"days_since_run":0}}}'
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"workspace_count":6,"workspaces_with_drift":0,"workspaces_errored":0,"days_since_run":0}}}'
+  - name: null_on_failed_collection
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1},"payload":{"summary":{"workspaces_checked":null,"workspaces_with_drift":null,"workspaces_errored":null,"days_since_run":null}}}'
+  - name: scaled_10x
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"workspaces_checked":60,"workspaces_with_drift":0,"workspaces_errored":0,"days_since_run":1}}}'

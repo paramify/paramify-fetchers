@@ -1,0 +1,21 @@
+key: gitlab_terraform_drift_no_plan_errors
+name: GitLab Terraform Drift No Plan Errors
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Asserts that payload.summary.workspaces_errored is present and equal to 0,
+  meaning every checked workspace produced a plan exit of 0 or 2 and no
+  expected workspace was missing from the drift summary. Substantiates
+  KSI-SVC-PRR by refusing a review that did not actually plan the stacks.
+  Does not assert that the successful plans found no drift.
+
+regex: '"workspaces_errored":\s*(?<workspaces_errored>0)(?!\d)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GITLAB-TERRAFORM-DRIFT

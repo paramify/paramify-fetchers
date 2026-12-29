@@ -1,0 +1,11 @@
+evidence_set: EVD-GITLAB-TERRAFORM-DRIFT
+cases:
+  - name: clean_recent_review
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"workspaces_checked":6,"workspaces_with_drift":0,"workspaces_errored":0,"days_since_run":1}}}'
+  - name: drift_present
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"workspaces_checked":6,"workspaces_with_drift":2,"workspaces_errored":0,"days_since_run":0}}}'
+  - name: failed_collection
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"error"},"payload":{"summary":{"workspaces_checked":null,"workspaces_with_drift":null,"workspaces_errored":null,"days_since_run":null}}}'

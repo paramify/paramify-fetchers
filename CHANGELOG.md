@@ -23,6 +23,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`gitlab_terraform_drift`: scheduled Terraform plan results from a GitLab job.** Reads the summary artifact of the
+  latest completed scheduled pipeline and records per-workspace drift counts, without running Terraform or storing plan
+  or state values. Four validators on `EVD-GITLAB-TERRAFORM-DRIFT` (`validators/gitlab/`, `source: community`) check
+  that workspaces were planned, that no plan errored, that no drift was found and that the run is recent.
 - **Four validators on `EVD-WIZ-SCAN-COVERAGE` (`validators/wiz/`, `source: community`), and the set listed under
   `collection_succeeded`.** `wiz_enabled_connectors_healthy` fails when any enabled connector reports a status other
   than `CONNECTED` or `INITIAL_SCANNING`, a null status included; `wiz_connector_status_fields_present` is its

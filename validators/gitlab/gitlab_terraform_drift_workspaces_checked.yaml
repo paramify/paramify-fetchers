@@ -1,0 +1,21 @@
+key: gitlab_terraform_drift_workspaces_checked
+name: GitLab Terraform Drift Workspaces Checked
+type: AUTOMATED
+role: completeness
+source: community
+statement: >-
+  Asserts that payload.summary.workspaces_checked is an integer of at least 1,
+  so a later zero-drift result cannot pass because no workspace was planned.
+  Substantiates KSI-SVC-PRR persistent review of information-resource state.
+  Does not assert that any workspace matched its configuration, that the plan
+  was recent, or that collection succeeded.
+
+regex: '"workspaces_checked":\s*(?<workspaces_checked>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GITLAB-TERRAFORM-DRIFT

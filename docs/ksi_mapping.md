@@ -128,7 +128,7 @@ python tools/gen_ksi_mapping.py
 
 *Controls:* `sc-4`
 
-*4 fetchers:* [`azure_app_service_configuration`](../fetchers/azure/app_service_configuration), [`azure_residual_resources`](../fetchers/azure/residual_resources), [`azure_service_health_advisories`](../fetchers/azure/service_health_advisories), [`azure_sql_managed_instance_configuration`](../fetchers/azure/sql_managed_instance_configuration)
+*5 fetchers:* [`azure_app_service_configuration`](../fetchers/azure/app_service_configuration), [`azure_residual_resources`](../fetchers/azure/residual_resources), [`azure_service_health_advisories`](../fetchers/azure/service_health_advisories), [`azure_sql_managed_instance_configuration`](../fetchers/azure/sql_managed_instance_configuration), [`gitlab_terraform_drift`](../fetchers/gitlab/terraform_drift)
 
 #### `KSI-SVC-RUD` — Removing Unwanted Data *(optional at Low)*
 
@@ -418,7 +418,7 @@ python tools/gen_ksi_mapping.py
 
 ## By fetcher
 
-393 of 432 fetchers carry a mapping.
+394 of 433 fetchers carry a mapping.
 
 ### alertmanager  (1)
 
@@ -769,7 +769,7 @@ python tools/gen_ksi_mapping.py
 | [`github_vulnerability_disclosure`](../fetchers/github/vulnerability_disclosure) | `KSI-PIY-RVD` |
 | [`github_workflow_runs`](../fetchers/github/workflow_runs) | `KSI-CMT-RMV`, `KSI-CMT-VTD` |
 
-### gitlab  (9)
+### gitlab  (10)
 
 | Fetcher | Indicators |
 |---|---|
@@ -782,6 +782,7 @@ python tools/gen_ksi_mapping.py
 | [`gitlab_project_settings`](../fetchers/gitlab/project_settings) | `KSI-CMT-LMC`, `KSI-CMT-VTD`, `KSI-IAM-JIT`, `KSI-IAM-SNU`, `KSI-PIY-RSD`, `KSI-SVC-ASM` |
 | [`gitlab_project_summary`](../fetchers/gitlab/project_summary) | `KSI-PIY-GIV` |
 | [`gitlab_significant_change_notifications`](../fetchers/gitlab/significant_change_notifications) | `KSI-CMT-LMC` |
+| [`gitlab_terraform_drift`](../fetchers/gitlab/terraform_drift) | `KSI-SVC-PRR` |
 
 ### istio  (2)
 
