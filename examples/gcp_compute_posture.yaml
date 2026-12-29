@@ -12,8 +12,7 @@
 #   - In-cluster: GKE Workload Identity (metadata server; nothing to wire)
 # All four fetchers read the Compute Engine API only; `roles/compute.viewer` (or
 # the project-level read-only role in fetchers/gcp/README.md) covers every call.
-# NOTE: these four have NOT yet had a live-tenant run — expect to reconcile the
-# permission list on your first run.
+# That role has not been tested live: a 403 names the missing call.
 #
 # Fanout is per PROJECT. Each fetcher lists one target per project; `environment`
 # labels that project's evidence (prod / preprod) and is written into the payload

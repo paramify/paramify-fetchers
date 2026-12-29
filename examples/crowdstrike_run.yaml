@@ -1,24 +1,26 @@
-# End-to-end run manifest: the full CrowdStrike Falcon fetcher set.
+# End-to-end run manifest: the five CrowdStrike Falcon fetchers.
 #
-# All five fetchers share one OAuth2 API client, so the same two secrets are
+# These fetchers share one OAuth2 API client, so the same two secrets are
 # wired into each. Set before running:
 #
 #   export CROWDSTRIKE_CLIENT_ID=<Falcon API client ID>
 #   export CROWDSTRIKE_CLIENT_SECRET=<Falcon API client secret>
-#   export CROWDSTRIKE_CLOUD_REGION=us-gov-1     # FedRAMP tenants; omit for us-1
+#
+# If your tenant is not in us-1, remove the comment marks from `platforms` below.
+# An exported CROWDSTRIKE_CLOUD_REGION has no effect: the runner passes only the
+# settings in the manifest.
 #
 # See fetchers/crowdstrike/README.md for creating the API client and the exact
 # read scopes each fetcher needs.
 #
-# To rehearse the whole pipeline with no Falcon tenant at all, start the local
-# test double and point the base URL at it:
-#
-#   python tools/crowdstrike_mock.py --port 8787
-#   export CROWDSTRIKE_API_BASE_URL=http://127.0.0.1:8787
-#   export CROWDSTRIKE_CLIENT_ID=mock-id CROWDSTRIKE_CLIENT_SECRET=mock-secret
+# To rehearse with no Falcon tenant, use examples/crowdstrike_mock_run.yaml.
 
 run:
   output_dir: ./evidence
+  # platforms:
+  #   crowdstrike:
+  #     config:
+  #       cloud_region: us-gov-1
   fetchers:
     - use: crowdstrike_hosts
       secrets:

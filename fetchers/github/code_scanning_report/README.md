@@ -9,7 +9,7 @@ from the GitHub REST API. It is not a GitHub export. The file goes to a Paramify
 vulnerability assessment, not to an evidence set. See
 [docs/issue_report_fetchers_guide.md](../../../docs/issue_report_fetchers_guide.md#api-built-reports).
 The rules that the three GitHub alert reports share are in
-[the category README](../README.md#alert-reports).
+[the GitHub details](../DETAILS.md#alert-reports).
 
 ## Report
 

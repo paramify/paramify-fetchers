@@ -9,9 +9,8 @@
 # Auth is Application Default Credentials (ADC) — there is no secret to set.
 #   - Local:      gcloud auth application-default login
 #   - In-cluster: GKE Workload Identity (metadata server; nothing to wire)
-# See fetchers/gcp/README.md for the read-only role each fetcher needs, and note
-# that these three fetchers have NOT yet had a live-tenant run (the data-at-rest
-# three have) — expect to reconcile the permission list on your first run.
+# See fetchers/gcp/README.md for the read-only roles, which cover all the GCP
+# fetchers. Those roles have not been tested live: a 403 names the missing call.
 #
 # Fanout is per PROJECT. Each fetcher lists one target per project; `environment`
 # labels that project's evidence (prod / preprod) and is written into the payload
