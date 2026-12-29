@@ -413,6 +413,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
+  replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
+  and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
 - **A setting that AWS refused to show is `null`, not "off" or "none", and the run fails.** This changes
   `aws_s3_encryption_status` 0.3.0 (a denied bucket counted as not encrypted), `aws_iam_users_groups` 0.4.0 (a denied
   login profile, key list, MFA list or group list read as none) and `aws_glacier_encryption_status` 0.3.0 (a denied
