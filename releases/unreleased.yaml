@@ -33,6 +33,10 @@ highlights:
     detail: It read as "off" or "none". A run that passed before can now fail and name what was denied
     fetchers: [aws_s3_encryption_status, aws_iam_users_groups, aws_glacier_encryption_status]
   - tag: fix
+    title: Backup validation fails when a bucket setting cannot be read
+    detail: Needs s3:GetBucketVersioning, GetReplicationConfiguration and GetEncryptionConfiguration
+    fetchers: [aws_backup_validation]
+  - tag: fix
     title: Bash fetchers collect all evidence on runners without /dev/fd
     detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
     fetchers: [aws_access_analyzer_findings, aws_alb_waf_coverage, aws_apigateway_tls_enforcement,
