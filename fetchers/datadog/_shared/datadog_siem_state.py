@@ -21,6 +21,7 @@ from typing import Any, Dict, Optional
 
 import requests
 from datadog_paging import request_json
+from fetcher_status import error_text
 
 CONTENT_PACKS_PATH = "/api/v2/security_monitoring/content_packs/states"
 
@@ -72,9 +73,9 @@ def read_siem_state(base_url: str, headers: Dict[str, str]) -> Dict[str, Any]:
         payload = request_json("GET", f"{base_url}{CONTENT_PACKS_PATH}", headers)
     except requests.exceptions.RequestException as e:
         response = getattr(e, "response", None)
-        return unknown_siem_state(f"{CONTENT_PACKS_PATH}: {e}", getattr(response, "status_code", None))
+        return unknown_siem_state(f"{CONTENT_PACKS_PATH}: {error_text(e)}", getattr(response, "status_code", None))
     except ValueError as e:
-        return unknown_siem_state(f"{CONTENT_PACKS_PATH}: response is not JSON ({e})")
+        return unknown_siem_state(f"{CONTENT_PACKS_PATH}: response is not JSON ({error_text(e)})")
     if not isinstance(payload, dict):
         return unknown_siem_state(f"{CONTENT_PACKS_PATH}: response is not a JSON object")
     return siem_state_from_content_packs(payload)
