@@ -52,7 +52,8 @@ CERTS = on(*CERTIFICATES, {"Certificates": [
      "ValidTill": "2061-01-01T00:00:00+00:00"}]}, {"Certificates": [{"CertificateIdentifier": "bare"}]})
 CLUSTER_ROWS = on(*CLUSTERS, {"DBClusters": [
     {"DBClusterIdentifier": "c-on", "Engine": "aurora-postgresql", "EngineVersion": "16.3", "Status": "available", "DBClusterParameterGroup": "c-group",
-     "IAMDatabaseAuthenticationEnabled": True}]}, {"DBClusters": [
+     "IAMDatabaseAuthenticationEnabled": True, "DBClusterMembers": [
+         {"DBInstanceIdentifier": "db-mysql-1", "DBClusterParameterGroupStatus": "pending-reboot"}]}]}, {"DBClusters": [
          {"DBClusterIdentifier": "c-off", "IAMDatabaseAuthenticationEnabled": False}, {"DBClusterIdentifier": "c-silent"}]})
 INSTANCE_ROWS = on(*INSTANCES, {"DBInstances": [
     instance("z-pg", "pg", IAMDatabaseAuthenticationEnabled=True), instance("db-mysql", "mysql", "pending-reboot"),

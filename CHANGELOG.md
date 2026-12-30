@@ -19,7 +19,8 @@ schemas and the `paramify` CLI — not the internal code.
   `tls_version` is now read, and a minimum of TLS 1.3 counts too. **Before you upgrade, give the role
   `rds:DescribeDBClusterParameters`** (in ViewOnlyAccess, SecurityAudit and ReadOnlyAccess). Without it, the run fails if
   there is a DB cluster. **The totals change:** a validator on them can start to pass, or to fail when a cluster turns off
-  what the instance's group has on.
+  what the instance's group has on. `parameter_groups_in_sync` now looks at the cluster's group too, so an instance that
+  waits for a reboot to use it no longer counts.
 
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking

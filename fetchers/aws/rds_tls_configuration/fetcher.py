@@ -156,6 +156,10 @@ def collect(run: aws.Run) -> None:
             return None
         return sum(i["tls_configuration"][key] in values for i in instances)
 
+    # In a DB cluster, only the cluster's group counts: a change to it can wait for a reboot of the instance.
+    sync = [i["parameter_group_sync_status"] if i["db_cluster_identifier"] is None
+            else i["cluster_parameter_group_sync_status"] for i in instances]
+
     def with_iam(rows: List[Dict[str, Any]]) -> int:
         return sum(r["iam_database_authentication_enabled"] is True for r in rows)
 
@@ -173,7 +177,7 @@ def collect(run: aws.Run) -> None:
             "require_secure_transport_enabled": with_tls("require_secure_transport", True),
             "ssl_enforced": with_tls("ssl_enforced", True),
             "tls_1_2_minimum_enforced": with_tls("ssl_min_protocol_version", "TLSv1.2", "TLSv1.3"),
-            "parameter_groups_in_sync": sum(i["parameter_group_sync_status"] == "in-sync" for i in instances),
+            "parameter_groups_in_sync": None if None in sync else sync.count("in-sync"),
             "iam_database_authentication_enabled_instances": None if listed is None else with_iam(instances),
             "total_clusters": None if clusters is None else len(clusters),
             "iam_database_authentication_enabled_clusters": None if clusters is None else with_iam(clusters),

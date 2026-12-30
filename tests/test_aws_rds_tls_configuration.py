@@ -52,7 +52,9 @@ def _rules(instances, clusters) -> list[dict]:
     return [
         rule("describe_db_instances", "DBInstances", instances),
         rule("describe_db_clusters", "DBClusters",
-             None if clusters is None else [_present({names[k]: v for k, v in c.items()}) for c in clusters]),
+             None if clusters is None else [_present({names[k]: v for k, v in c.items()}) | {"DBClusterMembers": [
+                 {"DBInstanceIdentifier": i["DBInstanceIdentifier"], "DBClusterParameterGroupStatus": "in-sync"}
+                 for i in instances or [] if i.get("DBClusterIdentifier") == c["cluster_id"]]} for c in clusters]),
         *(rule(operation, "Parameters", [{
             "ParameterName": "rds.force_ssl", "ParameterValue": "1", "Source": "user", "ApplyMethod": "immediate",
             "AllowedValues": "0,1"}]) for operation in ("describe_db_parameters", "describe_db_cluster_parameters")),
@@ -161,6 +163,31 @@ def test_the_group_of_the_cluster_decides_for_its_instances(tmp_path, engine, in
     assert results["clusters"][0]["parameter_group"] == "shared-name"
     assert [g["ssl_enforced"] for g in results["cluster_parameter_groups"]] == [enforced]
     assert results["summary"]["ssl_enforced"] == 1 + enforced
+
+
+def _in_sync(tmp_path, instance: str, member: str | None, clusters_read: bool = True) -> int | None:
+    """The total for an instance in a DB cluster beside one without. `member` is the cluster's status for it."""
+    clusters = [{"DBClusterIdentifier": "c", "DBClusterParameterGroup": "g", "DBClusterMembers": [
+        _present({"DBInstanceIdentifier": "member", "DBClusterParameterGroupStatus": member})]}]
+    rows = [_instance("member", None, "aurora-mysql", "c"), _instance("alone", None)]
+    rows[0]["DBParameterGroups"][0]["ParameterApplyStatus"] = instance
+    run = _run(tmp_path, [
+        on("rds", "describe_db_instances", {"DBInstances": rows}), on("rds", "describe_certificates", {}),
+        on("rds", "describe_db_clusters", {"DBClusters": clusters}, error="" if clusters_read else "AccessDenied"),
+        on("rds", "describe_db_parameters", _parameters()), on("rds", "describe_db_cluster_parameters", _parameters())])
+    assert run["exit"] == (not clusters_read)
+    return run["evidence"]["results"]["summary"]["parameter_groups_in_sync"]
+
+
+@pytest.mark.parametrize("instance, member, in_sync", [
+    ("in-sync", "in-sync", 2), ("in-sync", "pending-reboot", 1), ("pending-reboot", "in-sync", 2), ("in-sync", None, None)])
+def test_the_status_of_the_cluster_group_counts_for_its_instances(tmp_path, instance, member, in_sync):
+    """A change to the cluster's group can wait for a reboot while the instance's own group is in sync."""
+    assert _in_sync(tmp_path, instance, member) == in_sync
+
+
+def test_no_in_sync_total_when_the_clusters_were_not_read(tmp_path):
+    assert _in_sync(tmp_path, "in-sync", "in-sync", clusters_read=False) is None
 
 
 @pytest.mark.parametrize("cluster, listed, reason", [
