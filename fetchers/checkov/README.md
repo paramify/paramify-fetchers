@@ -1,4 +1,4 @@
-# Checkov
+# Collect compliance evidence from Checkov
 
 These fetchers copy a code repository to a temporary folder and scan it with [Checkov](https://www.checkov.io/), a free security scanner. They show if the code that builds your infrastructure follows security rules. They only read the repository, and they delete the copy after the scan.
 

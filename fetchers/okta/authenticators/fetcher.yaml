@@ -1,6 +1,6 @@
 name: okta_authenticators
 version: 0.1.1
-description: FedRAMP evidence. Collects Okta FIDO2 authenticator configuration, application policies, enrollment policies, and policy-simulation results.
+description: Shows the settings of FIDO2 authenticators in Okta, such as user verification and attestation, the sign-in policies linked to apps, and which enrollment policies allow FIDO2.
 category: okta
 
 supports_targets: false

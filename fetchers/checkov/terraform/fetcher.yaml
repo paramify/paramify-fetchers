@@ -1,10 +1,8 @@
 name: checkov_terraform
 version: 0.2.2
-description: >
-  Runs Checkov IaC security scanning over a Terraform repo. Clones the repo
-  (generic git, any host) and scans its .tf files, emitting passed/failed/skipped
-  checks plus an aggregate pass percentage. One repo per invocation; the runner
-  fans out across repos.
+description: >-
+  Shows which Checkov security checks pass, fail or are skipped for the Terraform code in
+  a Git repository, with the pass percentage.
 category: checkov
 
 supports_targets: true

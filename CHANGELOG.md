@@ -30,6 +30,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **The guides are now a website.** Search all the fetchers by topic, service or KSI, and open a page for each one with
+  what it collects, the credentials it needs, and the commands to run it. Each push to `main` publishes the site
+  ([how it is built](docs-site/README.md)).
 - **`web_page_text` 0.2.0 records how the page was served over TLS, and its links.** `verify_ssl` is the setting the
   run used. `tls` describes the connection that served the final URL: protocol, cipher and the certificate's subject,
   issuer, DNS names, serial number, validity dates, `days_until_expiry` and SHA-256 fingerprint (null for plain HTTP).
@@ -358,6 +361,11 @@ schemas and the `paramify` CLI — not the internal code.
   - A manifest entry whose own `assessment_id` reads a variable that is not set keeps every cycle of the run open. The
     cycles closed before, also when the variable was left unset on purpose to use the category's value. Remove the
     `assessment_id` reference from the entry, so that the category's value applies.
+- **The [KSI mapping page](docs/ksi_mapping.md) is easier to read.** It starts with one table of all the KSIs, groups the
+  fetchers by platform, and collapses the long lists. The links to the FedRAMP Marketplace and NIST CMVP fetchers work.
+- **80 fetchers have a clearer `description`.** Each one now says which settings or records the fetcher collects, in one or
+  two sentences, without KSI codes or notes on how the fetcher runs. What the fetchers collect is unchanged, and so are
+  their versions. An evidence set that you already have in Paramify keeps its text.
 - **`paramify validate` refuses `delivery: direct` and `no_request: direct` on `aws_inspector_ecr_report` 0.3.1.** The
   fetcher now has a `pipeline:` block, and no pipeline fetcher can have these settings. **A manifest that passed before
   can now fail:** remove the setting from the entry. It has no effect on a scan report.

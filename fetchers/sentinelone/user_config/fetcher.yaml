@@ -1,6 +1,6 @@
 name: sentinelone_user_config
 version: 0.1.1
-description: Pulls SentinelOne user accounts with 2FA enrollment status, admin role counts, and last-login metadata.
+description: Lists SentinelOne console users with their two-factor authentication status and last sign-in, and counts the administrators.
 category: sentinelone
 
 supports_targets: false

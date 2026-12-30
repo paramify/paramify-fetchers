@@ -1,12 +1,8 @@
 name: gcp_cloud_sql_backup_configuration
 version: 0.1.0
-description: >
-  The recovery-planning evidence for Cloud SQL. For each instance in the project,
-  reports whether automated backups run and in which window, whether
-  point-in-time recovery is on (binary logging on MySQL, the PITR toggle
-  elsewhere), how many backups and how many days of transaction log are retained,
-  and whether the instance is regional (standby in a second zone, automatic
-  failover) or zonal — plus the replica topology and deletion protection.
+description: >-
+  Shows whether each Cloud SQL instance has automated backups and point-in-time recovery,
+  how many backups it keeps, and whether it has a standby in a second zone.
 category: gcp
 
 supports_targets: true

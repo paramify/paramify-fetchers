@@ -1,4 +1,4 @@
-# GitHub
+# Collect compliance evidence from GitHub
 
 These fetchers read your GitHub organization: branch protection, reviews, access, security alerts, GitHub Actions and deployments. They only read.
 

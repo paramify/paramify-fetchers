@@ -1,6 +1,6 @@
 name: servicenow_rro
 version: 0.1.0
-description: Pulls RRO recovery targets and RTO/RPO review records from a ServiceNow scripted REST API and writes both responses as a single combined JSON artifact.
+description: Shows the recovery time and recovery point objectives (RTO and RPO) recorded in ServiceNow, and the records of the reviews that check them.
 category: servicenow
 
 supports_targets: false

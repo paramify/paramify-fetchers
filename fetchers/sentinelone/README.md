@@ -1,4 +1,4 @@
-# SentinelOne
+# Collect compliance evidence from SentinelOne
 
 These fetchers read a SentinelOne console: agents, policies, sites, users, detection rules and activity. They only read.
 

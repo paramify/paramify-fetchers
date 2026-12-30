@@ -1,4 +1,4 @@
-# Rippling
+# Collect compliance evidence from Rippling
 
 These fetchers read the list of employees from Rippling. Compare it with the accounts in your other systems, to show that people who left have no access. They only read.
 

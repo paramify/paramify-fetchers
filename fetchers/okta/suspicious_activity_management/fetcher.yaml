@@ -1,6 +1,6 @@
 name: okta_suspicious_activity_management
 version: 0.3.1
-description: FedRAMP KSI-IAM-SUS evidence. Collects suspicious activity management evidence from Okta.
+description: Shows Okta ThreatInsight settings, behavior detection rules and suspended users, with failed sign-ins, account lockouts and security events from the last 30 days.
 category: okta
 
 supports_targets: false

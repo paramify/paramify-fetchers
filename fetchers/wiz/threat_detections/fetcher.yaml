@@ -1,11 +1,8 @@
 name: wiz_threat_detections
 version: 0.1.0
 description: >-
-  Summarizes Wiz Defend detections in a look-back window and the Threat issues
-  that group them: severity, rules, resources and ticket linkage. NOT YET RUN
-  against a tenant with this Wiz module's data; fields are checked against the
-  tenant schema at run time and any missing field is listed in
-  scope.fields_not_available.
+  Summarizes recent Wiz Defend detections by severity, rule and resource, and counts the
+  open Threat issues with and without a linked ticket.
 category: wiz
 
 supports_targets: false

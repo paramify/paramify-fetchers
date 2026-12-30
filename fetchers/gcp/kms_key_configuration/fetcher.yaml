@@ -1,13 +1,8 @@
 name: gcp_kms_key_configuration
 version: 0.1.0
-description: >
-  Every Cloud KMS key ring and crypto key in the project, across every KMS
-  location: purpose, protection level (SOFTWARE / HSM / EXTERNAL), rotation period
-  and next rotation time against the 90-day interval, primary version state, the
-  destroy-scheduled grace period, and the IAM policy on both the key and its ring.
-  A key or ring granting allUsers / allAuthenticatedUsers is the critical finding —
-  it makes the customer-managed encryption on every resource referencing that key
-  decorative. No key material is read.
+description: >-
+  Shows the protection level, rotation schedule and IAM policy of each Cloud KMS key, and
+  flags keys and key rings that are open to the public.
 category: gcp
 
 supports_targets: true

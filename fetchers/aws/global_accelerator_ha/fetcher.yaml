@@ -1,6 +1,6 @@
 name: aws_global_accelerator_ha
 version: 0.1.1
-description: Lists Global Accelerator accelerators and their listeners and endpoint groups (multi-region HA posture).
+description: Lists each accelerator in AWS Global Accelerator with its listeners and the endpoint groups, and their Regions, that receive its traffic.
 category: aws
 
 supports_targets: true

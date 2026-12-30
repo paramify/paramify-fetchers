@@ -1,6 +1,6 @@
 name: servicenow_cmdb_summary
 version: 0.1.0
-description: Pulls a CMDB group CI count summary from the ServiceNow Paramify Evidence API and writes the JSON response as evidence.
+description: Shows how many configuration items (CIs) a ServiceNow CMDB group has, in total and for each CI class.
 category: servicenow
 
 supports_targets: false

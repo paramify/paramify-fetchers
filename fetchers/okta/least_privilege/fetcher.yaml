@@ -1,6 +1,6 @@
 name: okta_least_privilege
 version: 0.3.3
-description: FedRAMP KSI-IAM-ELP evidence. Collects least privilege evidence from Okta.
+description: Lists the Okta users found to have administrator access, with super admins listed separately, and the share of active users who are admins.
 category: okta
 
 supports_targets: false
