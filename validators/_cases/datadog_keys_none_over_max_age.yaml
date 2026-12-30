@@ -1,0 +1,97 @@
+validator: datadog_keys_none_over_max_age
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: |-
+      {
+        "metadata": {
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "data": {
+            "api_keys": [
+              {
+                "name": "example-0",
+                "older_than_max_age": false,
+                "owner": {
+                  "state": "active"
+                },
+                "on_approved_list": true
+              },
+              {
+                "name": "example-1",
+                "older_than_max_age": false,
+                "owner": {
+                  "state": "active"
+                },
+                "on_approved_list": true
+              }
+            ],
+            "keys_not_approved": []
+          },
+          "summary": {
+            "max_key_age_days": 90,
+            "key_unused_days": 30,
+            "api_keys_total": 10,
+            "api_keys_by_owner_state": {
+              "active": 10,
+              "pending": 0,
+              "disabled": 0,
+              "not_found": 0,
+              "none": 0
+            },
+            "api_keys_older_than_max_age": 0,
+            "api_keys_not_approved": 0,
+            "application_keys_total": 10,
+            "application_keys_by_owner_state": {
+              "active": 10,
+              "pending": 0,
+              "disabled": 0,
+              "not_found": 0,
+              "none": 0
+            },
+            "application_keys_older_than_max_age": 0,
+            "application_keys_not_approved": 0,
+            "application_keys_with_all_owner_rights": 0,
+            "access_tokens_total": 10,
+            "access_tokens_by_owner_state": {
+              "active": 10,
+              "pending": 0,
+              "disabled": 0,
+              "not_found": 0,
+              "none": 0
+            },
+            "access_tokens_older_than_max_age": 0,
+            "access_tokens_not_approved": 0,
+            "approved_keys": [
+              "example-0",
+              "example-1"
+            ]
+          }
+        }
+      }
+
+  - name: compliant_compact_json
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"data":{"api_keys":[{"name":"example-0","older_than_max_age":false,"owner":{"state":"active"},"on_approved_list":true},{"name":"example-1","older_than_max_age":false,"owner":{"state":"active"},"on_approved_list":true}],"keys_not_approved":[]},"summary":{"max_key_age_days":90,"key_unused_days":30,"api_keys_total":10,"api_keys_by_owner_state":{"active":10,"pending":0,"disabled":0,"not_found":0,"none":0},"api_keys_older_than_max_age":0,"api_keys_not_approved":0,"application_keys_total":10,"application_keys_by_owner_state":{"active":10,"pending":0,"disabled":0,"not_found":0,"none":0},"application_keys_older_than_max_age":0,"application_keys_not_approved":0,"application_keys_with_all_owner_rights":0,"access_tokens_total":10,"access_tokens_by_owner_state":{"active":10,"pending":0,"disabled":0,"not_found":0,"none":0},"access_tokens_older_than_max_age":0,"access_tokens_not_approved":0,"approved_keys":["example-0","example-1"]}}}'
+
+  - name: compliant_ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"api_keys": [{"name": "example-0", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-1", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-2", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-3", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-4", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-5", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-6", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-7", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-8", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-9", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-10", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-11", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-12", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-13", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-14", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-15", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-16", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-17", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-18", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-19", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}], "keys_not_approved": []}, "summary": {"max_key_age_days": 90, "key_unused_days": 30, "api_keys_total": 100, "api_keys_by_owner_state": {"active": 100, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "api_keys_older_than_max_age": 0, "api_keys_not_approved": 0, "application_keys_total": 100, "application_keys_by_owner_state": {"active": 100, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "application_keys_older_than_max_age": 0, "application_keys_not_approved": 0, "application_keys_with_all_owner_rights": 0, "access_tokens_total": 100, "access_tokens_by_owner_state": {"active": 100, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "access_tokens_older_than_max_age": 0, "access_tokens_not_approved": 0, "approved_keys": ["example-0", "example-1"]}}}'
+
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"api_keys": [{"name": "example-0", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-1", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}], "keys_not_approved": []}, "summary": {"max_key_age_days": 90, "key_unused_days": 30, "api_keys_total": 10, "api_keys_by_owner_state": {"active": 10, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "api_keys_older_than_max_age": 1, "api_keys_not_approved": 0, "application_keys_total": 10, "application_keys_by_owner_state": {"active": 10, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "application_keys_older_than_max_age": 0, "application_keys_not_approved": 0, "application_keys_with_all_owner_rights": 0, "access_tokens_total": 10, "access_tokens_by_owner_state": {"active": 10, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "access_tokens_older_than_max_age": 0, "access_tokens_not_approved": 0, "approved_keys": ["example-0", "example-1"]}}}'
+
+  - name: one_non_compliant_at_ten_times
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"api_keys": [{"name": "example-0", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-1", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-2", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-3", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-4", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-5", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-6", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-7", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-8", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-9", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-10", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-11", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-12", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-13", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-14", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-15", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-16", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-17", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-18", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-19", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}], "keys_not_approved": []}, "summary": {"max_key_age_days": 90, "key_unused_days": 30, "api_keys_total": 100, "api_keys_by_owner_state": {"active": 100, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "api_keys_older_than_max_age": 1, "api_keys_not_approved": 0, "application_keys_total": 100, "application_keys_by_owner_state": {"active": 100, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "application_keys_older_than_max_age": 0, "application_keys_not_approved": 0, "application_keys_with_all_owner_rights": 0, "access_tokens_total": 100, "access_tokens_by_owner_state": {"active": 100, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "access_tokens_older_than_max_age": 0, "access_tokens_not_approved": 0, "approved_keys": ["example-0", "example-1"]}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"api_keys": [{"name": "example-0", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-1", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}], "keys_not_approved": []}, "summary": {"max_key_age_days": 90, "key_unused_days": 30, "api_keys_total": 10, "api_keys_by_owner_state": {"active": 10, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "api_keys_older_than_max_age": 0, "api_keys_not_approved": 0, "application_keys_total": 10, "application_keys_by_owner_state": {"active": 10, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "application_keys_older_than_max_age": 0, "application_keys_not_approved": 0, "application_keys_with_all_owner_rights": 0, "access_tokens_total": 10, "access_tokens_by_owner_state": {"active": 10, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "access_tokens_older_than_max_age": null, "access_tokens_not_approved": 0, "approved_keys": ["example-0", "example-1"]}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"api_keys": [{"name": "example-0", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}, {"name": "example-1", "older_than_max_age": false, "owner": {"state": "active"}, "on_approved_list": true}], "keys_not_approved": []}, "summary": {"max_key_age_days": 90, "key_unused_days": 30, "api_keys_total": 10, "api_keys_by_owner_state": {"active": 10, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "api_keys_older_than_max_age": 0, "api_keys_not_approved": 0, "application_keys_total": 10, "application_keys_by_owner_state": {"active": 10, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "application_keys_older_than_max_age_renamed": 0, "application_keys_not_approved": 0, "application_keys_with_all_owner_rights": 0, "access_tokens_total": 10, "access_tokens_by_owner_state": {"active": 10, "pending": 0, "disabled": 0, "not_found": 0, "none": 0}, "access_tokens_older_than_max_age": 0, "access_tokens_not_approved": 0, "approved_keys": ["example-0", "example-1"]}}}'

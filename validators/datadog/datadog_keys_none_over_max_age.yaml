@@ -1,0 +1,21 @@
+key: datadog_keys_none_over_max_age
+name: "Datadog: No Key Is Older Than the Limit"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No API key, application key or access token was created more than max_key_age_days days ago (all
+  three older_than_max_age counts are 0). The limit is the max_key_age_days setting, 90 days
+  unless changed. Does not show that rotation is automated, or whether a key is still used. Fails
+  when a key of any kind is past the limit, or when the keys or a creation date were not read.
+  Supports KSI-SVC-ASM. Does not check whether the collection run succeeded.
+
+regex: '_older_than_max_age":\s*0\b'
+rules_summary: MATCH_COUNT EQUALS 3
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }   # one for each kind: API keys, application keys, access tokens
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "3" }
+
+evidence_sets:
+  - EVD-DD-API-APP-KEYS

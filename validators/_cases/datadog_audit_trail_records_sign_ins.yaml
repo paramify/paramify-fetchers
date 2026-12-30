@@ -1,0 +1,65 @@
+validator: datadog_audit_trail_records_sign_ins
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: |-
+      {
+        "metadata": {
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "data": {
+            "setting_changes": [],
+            "events": [
+              {
+                "category": "sign_ins",
+                "action": "login"
+              },
+              {
+                "category": "sign_ins",
+                "action": "login"
+              }
+            ]
+          },
+          "summary": {
+            "audit_trail_recording": true,
+            "events_held_for_whole_window": true,
+            "setting_changes": {
+              "saml_configuration": 0,
+              "ip_allowlist": 0,
+              "audit_trail": 0,
+              "security_rules": 0
+            },
+            "events_total": 50,
+            "events_by_category": {
+              "sign_ins": 40,
+              "keys_and_tokens": 10
+            }
+          }
+        }
+      }
+
+  - name: compliant_compact_json
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"data":{"setting_changes":[],"events":[{"category":"sign_ins","action":"login"},{"category":"sign_ins","action":"login"}]},"summary":{"audit_trail_recording":true,"events_held_for_whole_window":true,"setting_changes":{"saml_configuration":0,"ip_allowlist":0,"audit_trail":0,"security_rules":0},"events_total":50,"events_by_category":{"sign_ins":40,"keys_and_tokens":10}}}}'
+
+  - name: compliant_ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"setting_changes": [], "events": [{"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}]}, "summary": {"audit_trail_recording": true, "events_held_for_whole_window": true, "setting_changes": {"saml_configuration": 0, "ip_allowlist": 0, "audit_trail": 0, "security_rules": 0}, "events_total": 500, "events_by_category": {"sign_ins": 400, "keys_and_tokens": 100}}}}'
+
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"setting_changes": [], "events": [{"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}]}, "summary": {"audit_trail_recording": true, "events_held_for_whole_window": true, "setting_changes": {"saml_configuration": 0, "ip_allowlist": 0, "audit_trail": 0, "security_rules": 0}, "events_total": 50, "events_by_category": {"sign_ins": 0, "keys_and_tokens": 10}}}}'
+
+  - name: one_non_compliant_at_ten_times
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"setting_changes": [], "events": [{"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}]}, "summary": {"audit_trail_recording": true, "events_held_for_whole_window": true, "setting_changes": {"saml_configuration": 0, "ip_allowlist": 0, "audit_trail": 0, "security_rules": 0}, "events_total": 500, "events_by_category": {"sign_ins": 0, "keys_and_tokens": 100}}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"setting_changes": [], "events": [{"category": "sign_ins", "action": "login"}, {"category": "sign_ins", "action": "login"}]}, "summary": {"audit_trail_recording": true, "events_held_for_whole_window": true, "setting_changes": {"saml_configuration": 0, "ip_allowlist": 0, "audit_trail": 0, "security_rules": 0}, "events_total": 50, "events_by_category": {"sign_ins": null, "keys_and_tokens": 10}}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"setting_changes": [], "events": [{"category": "renamed_sign_ins", "action": "login"}, {"category": "renamed_sign_ins", "action": "login"}]}, "summary": {"audit_trail_recording": true, "events_held_for_whole_window": true, "setting_changes": {"saml_configuration": 0, "ip_allowlist": 0, "audit_trail": 0, "security_rules": 0}, "events_total": 50, "events_by_category": {"renamed_sign_ins": 40, "keys_and_tokens": 10}}}}'

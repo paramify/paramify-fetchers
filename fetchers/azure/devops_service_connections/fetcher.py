@@ -20,6 +20,7 @@ from devops_rest import (  # noqa: E402
     DevOpsError,
     iso,
     list_projects,
+    nothing_read,
     parse_time,
     run_org,
 )
@@ -487,9 +488,10 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
     since = until - timedelta(days=days)
     connections: Dict[str, Dict[str, Any]] = {}
     groups: Dict[Any, Dict[str, Any]] = {}
+    listed = list_projects(client, collector)
     projects = [collector.guard(f"collect({p.get('name')})",
                                 lambda p=p: collect_project(client, collector, p, connections, groups, since))
-                for p in list_projects(client, collector)]
+                for p in listed or []]
     projects = [p for p in projects if p]
     finished = sorted((finish_connection(c) for c in connections.values()),
                       key=lambda c: ((c["name"] or "").lower(), str(c["id"])))
@@ -502,7 +504,8 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
         "service_principals": principals,
         "variable_groups": group_list,
     }
-    return results, summarize(finished, group_list, projects, principals, days)
+    summary = summarize(finished, group_list, projects, principals, days)
+    return nothing_read(results, summary) if listed is None else (results, summary)
 
 
 if __name__ == "__main__":

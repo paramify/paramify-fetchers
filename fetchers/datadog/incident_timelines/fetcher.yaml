@@ -22,7 +22,8 @@ secrets:
 - name: app_key
   env: DATADOG_APP_KEY
   description: >-
-    Datadog application key of a service account with the Datadog Read Only role
+    Datadog application key of a service account with incident_read, which the
+    Datadog Read Only role has. Datadog lists no permission for the timelines
     (Organization Settings → Service Accounts → the account → New Key).
 - name: base_url
   env: DATADOG_BASE_URL

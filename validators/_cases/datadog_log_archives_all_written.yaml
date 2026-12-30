@@ -1,0 +1,60 @@
+validator: datadog_log_archives_all_written
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: |-
+      {
+        "metadata": {
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "data": [
+            {
+              "name": "example-0",
+              "state": "WORKING"
+            },
+            {
+              "name": "example-1",
+              "state": "WORKING"
+            }
+          ],
+          "summary": {
+            "total_archives": 2,
+            "enabled_archives": 2,
+            "total_custom_destinations": 0,
+            "enabled_custom_destinations": 0,
+            "enabled_custom_destination_hosts": [],
+            "datadog_site": "datadoghq.com",
+            "datadog_site_location": "US"
+          }
+        }
+      }
+
+  - name: compliant_compact_json
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"data":[{"name":"example-0","state":"WORKING"},{"name":"example-1","state":"WORKING"}],"summary":{"total_archives":2,"enabled_archives":2,"total_custom_destinations":0,"enabled_custom_destinations":0,"enabled_custom_destination_hosts":[],"datadog_site":"datadoghq.com","datadog_site_location":"US"}}}'
+
+  - name: compliant_ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "state": "WORKING"}, {"name": "example-1", "state": "WORKING"}, {"name": "example-2", "state": "WORKING"}, {"name": "example-3", "state": "WORKING"}, {"name": "example-4", "state": "WORKING"}, {"name": "example-5", "state": "WORKING"}, {"name": "example-6", "state": "WORKING"}, {"name": "example-7", "state": "WORKING"}, {"name": "example-8", "state": "WORKING"}, {"name": "example-9", "state": "WORKING"}, {"name": "example-10", "state": "WORKING"}, {"name": "example-11", "state": "WORKING"}, {"name": "example-12", "state": "WORKING"}, {"name": "example-13", "state": "WORKING"}, {"name": "example-14", "state": "WORKING"}, {"name": "example-15", "state": "WORKING"}, {"name": "example-16", "state": "WORKING"}, {"name": "example-17", "state": "WORKING"}, {"name": "example-18", "state": "WORKING"}, {"name": "example-19", "state": "WORKING"}], "summary": {"total_archives": 20, "enabled_archives": 20, "total_custom_destinations": 0, "enabled_custom_destinations": 0, "enabled_custom_destination_hosts": [], "datadog_site": "datadoghq.com", "datadog_site_location": "US"}}}'
+
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "state": "WORKING"}, {"name": "example-1", "state": "WORKING"}], "summary": {"total_archives": 2, "enabled_archives": 1, "total_custom_destinations": 0, "enabled_custom_destinations": 0, "enabled_custom_destination_hosts": [], "datadog_site": "datadoghq.com", "datadog_site_location": "US"}}}'
+
+  - name: one_non_compliant_at_ten_times
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "state": "WORKING"}, {"name": "example-1", "state": "WORKING"}, {"name": "example-2", "state": "WORKING"}, {"name": "example-3", "state": "WORKING"}, {"name": "example-4", "state": "WORKING"}, {"name": "example-5", "state": "WORKING"}, {"name": "example-6", "state": "WORKING"}, {"name": "example-7", "state": "WORKING"}, {"name": "example-8", "state": "WORKING"}, {"name": "example-9", "state": "WORKING"}, {"name": "example-10", "state": "WORKING"}, {"name": "example-11", "state": "WORKING"}, {"name": "example-12", "state": "WORKING"}, {"name": "example-13", "state": "WORKING"}, {"name": "example-14", "state": "WORKING"}, {"name": "example-15", "state": "WORKING"}, {"name": "example-16", "state": "WORKING"}, {"name": "example-17", "state": "WORKING"}, {"name": "example-18", "state": "WORKING"}, {"name": "example-19", "state": "WORKING"}], "summary": {"total_archives": 20, "enabled_archives": 19, "total_custom_destinations": 0, "enabled_custom_destinations": 0, "enabled_custom_destination_hosts": [], "datadog_site": "datadoghq.com", "datadog_site_location": "US"}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "state": "WORKING"}, {"name": "example-1", "state": "WORKING"}], "summary": {"total_archives": 2, "enabled_archives": null, "total_custom_destinations": 0, "enabled_custom_destinations": 0, "enabled_custom_destination_hosts": [], "datadog_site": "datadoghq.com", "datadog_site_location": "US"}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "state": "WORKING"}, {"name": "example-1", "state": "WORKING"}], "summary": {"total_archives": 2, "renamed_enabled_archives": 2, "total_custom_destinations": 0, "enabled_custom_destinations": 0, "enabled_custom_destination_hosts": [], "datadog_site": "datadoghq.com", "datadog_site_location": "US"}}}'
+
+  - name: no_archives
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "state": "WORKING"}, {"name": "example-1", "state": "WORKING"}], "summary": {"total_archives": 0, "enabled_archives": 0, "total_custom_destinations": 0, "enabled_custom_destinations": 0, "enabled_custom_destination_hosts": [], "datadog_site": "datadoghq.com", "datadog_site_location": "US"}}}'

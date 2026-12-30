@@ -15,3 +15,15 @@ highlights:
     title: RDS TLS settings are right for Aurora, Multi-AZ clusters and MySQL
     detail: Aurora read as not enforcing TLS. Give the role rds:DescribeDBClusterParameters first, or the run fails
     fetchers: [aws_rds_tls_configuration]
+  - tag: security
+    title: The AWS IAM fetchers mask external IDs
+    detail: Only the last 4 characters show. A validator that compares an exact external ID must match the masked one
+    fetchers: [aws_iam_roles, aws_iam_role_detail, aws_iam_policies, aws_iam_users_groups]
+  - tag: fix
+    title: Azure DevOps fetchers say why they can't see a named project
+    detail: An account that sees no projects at all now fails as not_authorized, not bad_config
+    fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]
+  - tag: improved
+    title: Azure DevOps fetchers fail when the account sees no projects
+    detail: Such a run passed with empty evidence. Add the account to the Readers group of each project
+    fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]
