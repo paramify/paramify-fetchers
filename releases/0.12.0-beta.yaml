@@ -1,0 +1,844 @@
+# What `paramify update` shows for v0.12.0-beta. The full list is the
+# CHANGELOG's [0.12.0-beta] section; this is the part a user acts on.
+# Format and rules: releases/README.md.
+version: 0.12.0-beta
+date: 2026-12-30
+highlights:
+- tag: breaking
+  title: datadog_log_archives also reads custom log destinations
+  fix: Give an account with a custom role logs_read_config or logs_read_data
+  fetchers:
+  - datadog_log_archives
+- tag: breaking
+  title: sentinelone_cloud_detection_rules fails when its data lake query fails
+  fix: Give the service user's role the Skylight Query API view permission
+  fetchers:
+  - sentinelone_cloud_detection_rules
+- tag: breaking
+  title: aws_backup_vault_encryption needs kms:DescribeKey
+  fetchers:
+  - aws_backup_vault_encryption
+  fix: Give the role kms:DescribeKey. The default AWS key now counts as AWS-managed, not customer-managed
+- tag: breaking
+  title: 'aws_eks_high_availability: ClusterName now holds the cluster'
+  fetchers:
+  - aws_eks_high_availability
+  fix: Update validators that read the node group's name in ClusterName to read NodeGroupName
+- tag: breaking
+  title: aws_backup_recovery_high_availability needs six new permissions
+  fix: Add the six backup:List and backup:Get permissions in the CHANGELOG to the role
+  fetchers:
+  - aws_backup_recovery_high_availability
+- tag: breaking
+  title: sentinelone_activities also reads threats and STAR alerts
+  fix: Check that the token can read threats and cloud-detection alerts, or the run fails
+  fetchers:
+  - sentinelone_activities
+- tag: breaking
+  title: okta_least_privilege now reads each user's admin roles
+  fix: Give the token's user "View roles, resources, and admin assignments", or the run fails on a 403
+  fetchers:
+  - okta_least_privilege
+- tag: breaking
+  title: aws_alb_waf_coverage needs one new permission
+  fix: Give the role wafv2:ListResourcesForWebACL (in AWSWAFReadOnlyAccess), or the run fails
+  fetchers:
+  - aws_alb_waf_coverage
+- tag: breaking
+  title: assessment_id and close_cycle on a target now take effect
+  fix: Check targets that set them. They had no effect, and now decide where reports go and what closes
+  fetchers:
+  - qualys_stig_compliance_report
+  - azure_defender_sql_vulnerability_report
+  - azure_defender_vulnerability_report
+  - wiz_stig_compliance_report
+  - tenable_vuln_scan
+  - tenable_vuln_scan_csv
+  - github_secret_scanning_report
+  - github_dependabot_report
+  - github_code_scanning_report
+  - aws_inspector_findings_report
+  - aws_inspector_ecr_report
+- tag: breaking
+  title: 'paramify validate refuses delivery: direct on aws_inspector_ecr_report'
+  fix: 'Remove delivery: direct and no_request: direct from that entry. They had no effect'
+  fetchers:
+  - aws_inspector_ecr_report
+- tag: breaking
+  title: Two targets with the same output file or evidence set are refused
+  fix: Run paramify validate, and give each target a name that differs in its letters or digits
+  fetchers:
+  - servicenow_scripted_rest
+- tag: fetcher
+  title: Qualys web app findings as the CSV you download by hand
+  detail: Same 50 columns as the Detections list, so your intake preset reads it. 20 of them are empty
+  try: paramify describe qualys_was_findings_csv
+  fetchers:
+  - qualys_was_findings_csv
+- tag: fix
+  title: Fetchers collect all evidence on runners without /dev/fd
+  detail: On AWS Lambda, AWS fetchers could pass with empty lists. The k8s and KnowBe4 fetchers failed
+  fetchers:
+  - aws_access_analyzer_findings
+  - aws_alb_waf_coverage
+  - aws_apigateway_tls_enforcement
+  - aws_backup_validation
+  - aws_cloudformation_drift
+  - aws_cloudfront_distribution_security
+  - aws_cloudtrail_configuration
+  - aws_cloudwatch_detections
+  - aws_codebuild_pipeline_config
+  - aws_codecommit_repositories
+  - aws_dlm_lifecycle_policies
+  - aws_ec2_instance_inventory
+  - aws_efs_high_availability
+  - aws_eks_addon_currency
+  - aws_eks_cluster_version_support
+  - aws_eks_high_availability
+  - aws_eks_least_privilege
+  - aws_eks_node_ami_currency
+  - aws_guard_duty
+  - aws_guard_duty_findings
+  - aws_iam_role_detail
+  - aws_iam_users_groups
+  - aws_load_balancer_encryption_status
+  - aws_load_balancer_high_availability
+  - aws_opensearch_encryption_status
+  - aws_organizations_scp
+  - aws_rds_pending_maintenance
+  - aws_redshift_encryption_status
+  - aws_route53_dnssec
+  - aws_route53_high_availability
+  - aws_s3_public_access_block
+  - aws_transit_gateway_routes
+  - k8s_eks_microservice_segmentation
+  - k8s_eks_pod_inventory
+  - k8s_kubectl_security
+  - knowbe4_developer_specific_training
+  - knowbe4_high_risk_training
+  - knowbe4_module_based_summary
+  - knowbe4_security_awareness_training
+- tag: fetcher
+  title: GitLab access tickets, incidents and project settings
+  detail: Approvals, reviews, merge checks and protected branches. Project settings need Maintainer
+  try: paramify describe gitlab_access_tickets
+  fetchers:
+  - gitlab_access_tickets
+  - gitlab_incidents
+  - gitlab_project_settings
+- tag: fetcher
+  title: AWS CloudHSM, Direct Connect and site-to-site VPN
+  detail: HSMs per zone, FIPS mode and backups. MACsec and tunnel encryption settings, never the keys
+  try: paramify describe aws_cloudhsm_clusters
+  fetchers:
+  - aws_cloudhsm_clusters
+  - aws_direct_connect_vpn
+- tag: new
+  title: Evidence records which code collected it
+  detail: Run paramify update once more after this one to write the first code stamp
+  try: paramify update
+- tag: fetcher
+  title: SES identities, DKIM and sending posture
+  detail: Verification, DKIM and custom MAIL FROM per identity, plus account sending and suppression settings
+  try: paramify describe aws_ses_email_identities
+  fetchers:
+  - aws_ses_email_identities
+- tag: fetcher
+  title: GitLab merge request SAST results
+  detail: Which scan ran on each merged merge request, whether it finished first, and what it found
+  try: paramify describe gitlab_merge_request_sast_results
+  fetchers:
+  - gitlab_merge_request_sast_results
+- tag: fetcher
+  title: Kubernetes admission policies from VAP, Kyverno and Gatekeeper
+  detail: Policies, bindings, exceptions, allowed registries and Pod Security Admission labels per EKS cluster
+  try: paramify describe k8s_admission_policies
+  fetchers:
+  - k8s_admission_policies
+- tag: fetcher
+  title: AWS Config rule compliance for every account in an aggregator
+  detail: Rule results per account and region, rules without data, and each non-compliant resource
+  try: paramify describe aws_centralized_config_rules
+  fetchers:
+  - aws_centralized_config_rules
+- tag: fetcher
+  title: Security Hub findings, one evidence set per standard
+  detail: FSBP, NIST 800-53 and CIS apart, with passed counts and the note on each suppression
+  try: paramify describe aws_securityhub_standards_findings
+  fetchers:
+  - aws_securityhub_standards_findings
+- tag: fix
+  title: A setting that AWS refused to show is null, and the run fails
+  detail: It read as "off" or "none". A run that passed before can now fail and name what was denied
+  fetchers:
+  - aws_s3_encryption_status
+  - aws_iam_users_groups
+  - aws_glacier_encryption_status
+- tag: fix
+  title: Backup validation fails when a bucket setting cannot be read
+  detail: Needs s3:GetBucketVersioning, GetReplicationConfiguration and GetEncryptionConfiguration
+  fetchers:
+  - aws_backup_validation
+- tag: fetcher
+  title: Every container image in private ECR, as Inventory records
+  detail: The read of an image index counts as a pull. Check lifecycle policies that use the last pull
+  try: paramify describe aws_ecr_image_inventory
+  fetchers:
+  - aws_ecr_image_inventory
+- tag: fix
+  title: GuardDuty is healthy only when every detector was read and is on
+  detail: An account with no detector was HEALTHY. It now needs attention, so a validator can start to fail
+  fetchers:
+  - aws_guard_duty
+- tag: fix
+  title: GuardDuty findings are read past 2,450, and critical ones are counted
+  detail: Critical findings counted as high. A limit on high alone no longer covers them
+  fetchers:
+  - aws_guard_duty_findings
+- tag: fix
+  title: CloudFront settings that are off say false, not null
+  detail: Null now means that the setting was not read. Check validators that expect null for logging
+  fetchers:
+  - aws_cloudfront_distribution_security
+- tag: security
+  title: A key or token with a line break is no longer written to the evidence
+  detail: If a failed run's evidence or log has "header value", replace that credential and delete that run
+  fetchers:
+  - datadog_*
+  - gitlab_*
+  - rippling_*
+  - sentinelone_*
+  - splunk_*
+  - okta_*
+  - alertmanager_*
+  - loki_*
+  - knowbe4_discovery_beta
+- tag: improved
+  title: AWS fetchers are now Python and no longer need jq
+  detail: 'Install the all or aws extra: pip install -e ''.[aws]''. Evidence changes are in each fetcher''s line'
+- tag: fix
+  title: A missing scan no longer closes issues as resolved
+  detail: A run collected before this update stays open. Check it, then use paramify issues close
+- tag: fetcher
+  title: Inventory, scan reports and evidence from a Splunk search
+  detail: Each target is one search with its own destination. All rows are sent, or none
+  try: paramify describe splunk_search
+  fetchers:
+  - splunk_inventory
+  - splunk_search
+  - splunk_vulnerability_report
+- tag: fetcher
+  title: Inventory, scan reports and evidence from files in S3
+  detail: For a tool the runner cannot reach. The newest file under each prefix is read
+  try: paramify describe aws_s3_export
+  fetchers:
+  - aws_s3_export
+  - aws_s3_inventory
+  - aws_s3_nessus_report
+  - aws_s3_vulnerability_report
+- tag: fetcher
+  title: The TLS grade of each public host, from SSL Labs
+  detail: Needs an email registered with SSL Labs, not a token
+  try: paramify describe web_tls_scan
+  fetchers:
+  - web_tls_scan
+- tag: security
+  title: A container stops at startup on an unsafe secret key
+  detail: With PARAMIFY_SECRETS_ID, remove keys such as PATH or my-key, and values that are lists
+- tag: fix
+  title: A target's region now wins over AWS_REGION on the runner
+  detail: With AWS_REGION set, AWS fetchers read that region for every target. Collect those targets again
+  fetchers:
+  - aws_*
+- tag: fix
+  title: Paramify VER reports include closed and accepted issues again
+  detail: Run the three VER fetchers again. Earlier reports left these issues out, and any past the first 500
+  fetchers:
+  - paramify_accepted_vulnerabilities
+  - paramify_historical_ver_activity
+  - paramify_vulnerability_detail_report
+- tag: fix
+  title: A Datadog index with only Flex retention counts as 0 days
+  detail: indexes_below_90_days left it out. A validator on the retention figures can start to fail
+  fetchers:
+  - datadog_log_indexes
+- tag: fix
+  title: Checkov fetchers ignore a .checkov.yaml in the scanned repository
+  detail: Findings that the file skipped now appear. Move its settings to skip_checks or skip_paths
+  fetchers:
+  - checkov_*
+- tag: improved
+  title: Two IAM role validators are stricter, so a role can now fail
+  detail: To get them, run paramify validators sync --update. It overwrites your own edits to validators
+  fetchers:
+  - aws_iam_role_detail
+- tag: fix
+  title: paramify run --only refuses a setting that reads another entry's secret
+  detail: As a full run does. Keep that value in a variable that no entry uses as a secret
+fetchers:
+- name: alertmanager_alert_delivery
+  version: 0.1.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: aws_access_analyzer_findings
+  version: 0.3.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_acm_certificate_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_alb_waf_coverage
+  version: 0.2.1
+  note: Needs wafv2:ListResourcesForWebACL, or the run fails. Confirms each ALB's web ACL from both sides
+- name: aws_apigateway_tls_enforcement
+  version: 0.3.0
+  note: Unread stages, APIs and domains are null, and an API with no stage is kept
+- name: aws_athena_encryption_status
+  version: 0.2.2
+  note: Reads every workgroup, not only the first 50
+- name: aws_auto_scaling_high_availability
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_backup_recovery_high_availability
+  version: 0.3.1
+  note: 'Adds AWS Backup plans, vaults and jobs. The role needs six new backup: permissions'
+- name: aws_backup_validation
+  version: 0.4.0
+  note: A bucket setting that AWS refused to show is null, and the run fails
+- name: aws_backup_vault_encryption
+  version: 0.2.0
+  note: Counts the default AWS key as AWS-managed. Needs kms:DescribeKey
+- name: aws_block_storage_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_centralized_config_rules
+  version: 0.1.0
+  note: 'New: AWS Config rule compliance for every account in an aggregator'
+- name: aws_client_vpn_endpoints
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_client_vpn_tls
+  version: 0.1.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_cloudformation_drift
+  version: 0.2.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_cloudfront_distribution_security
+  version: 0.3.0
+  note: A logging or certificate setting that is off says false. Null means not read
+- name: aws_cloudhsm_clusters
+  version: 0.1.1
+  note: 'New: CloudHSM clusters, their HSMs and their backups'
+- name: aws_cloudtrail_configuration
+  version: 0.3.0
+  note: health_status is UNKNOWN and counts are null when trails cannot be read
+- name: aws_cloudwatch_detections
+  version: 0.1.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_cloudwatch_high_availability
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_codeartifact_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_codebuild_pipeline_config
+  version: 0.2.3
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_codecommit_repositories
+  version: 0.1.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_codepipeline_config
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_component_ssl_enforcement_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_config_monitoring
+  version: 0.1.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_database_high_availability
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_detect_new_aws_resource
+  version: 0.4.0
+  note: Checks and lists that could not be read are null or UNKNOWN
+- name: aws_direct_connect_vpn
+  version: 0.1.1
+  note: 'New: Direct Connect and site-to-site VPN encryption in one region'
+- name: aws_dlm_lifecycle_policies
+  version: 0.2.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_dms_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_documentdb_encryption_status
+  version: 0.2.0
+  note: tls is one value, also for a long parameter list
+- name: aws_dynamodb_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_dynamodb_pitr_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_ebs_snapshot_status
+  version: 0.3.0
+  note: Snapshots that could not be read are null, and no longer say not public
+- name: aws_ec2_instance_inventory
+  version: 0.2.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_ec2_public_exposure
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_ecr_image_inventory
+  version: 0.1.1
+  note: 'New: every container image in private ECR, as Inventory records'
+- name: aws_efs_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_efs_high_availability
+  version: 0.2.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_eks_addon_currency
+  version: 0.1.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_eks_cluster_version_support
+  version: 0.1.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_eks_high_availability
+  version: 0.2.0
+  note: ClusterName holds the cluster; NodeGroupName is new. Clusters with no node group are listed
+- name: aws_eks_least_privilege
+  version: 0.2.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_eks_node_ami_currency
+  version: 0.1.3
+  note: A Bottlerocket build hash that is all digits is no longer compared as a date
+- name: aws_eks_update_events
+  version: 0.1.2
+  note: Updates that AWS made show aws-internal, not public
+- name: aws_elasticache_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_emr_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_firehose_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_fsx_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_glacier_encryption_status
+  version: 0.3.0
+  note: A vault policy or lock that AWS refused to show is null, and the run fails
+- name: aws_global_accelerator_ha
+  version: 0.1.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_glue_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_guard_duty
+  version: 0.3.0
+  note: No detector is REQUIRES_ATTENTION, and detectors that cannot be read are UNKNOWN
+- name: aws_guard_duty_findings
+  version: 0.4.0
+  note: Reads every finding, and counts critical apart from high
+- name: aws_iam_identity_center
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_iam_mfa_status
+  version: 0.3.0
+  note: The root user MFA is null when it could not be read, not off
+- name: aws_iam_password_policy
+  version: 0.1.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_iam_policies
+  version: 0.3.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_iam_role_detail
+  version: 0.1.3
+  note: Lists a failed identity call with the other failures
+- name: aws_iam_roles
+  version: 0.4.0
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+  draft: true
+- name: aws_iam_users_groups
+  version: 0.4.0
+  note: Login profiles, keys, MFA and groups that AWS refused to show are null, and the run fails
+- name: aws_inspector_ecr_report
+  version: 0.3.1
+  note: 'CSV unchanged, now linked to aws_ecr_image_inventory. Remove delivery: direct or no_request: direct'
+- name: aws_inspector_vulnerability_scanning
+  version: 0.1.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_kafka_encryption_status
+  version: 0.2.2
+  note: Fails when the account cannot be identified, also when the service is not in use
+- name: aws_kinesis_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_kms_key_rotation
+  version: 0.3.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_lambda_scheduled_cleanup
+  version: 0.1.2
+  note: Reports a missing setting as bad_config, not as a failed AWS call
+- name: aws_load_balancer_encryption_status
+  version: 0.4.3
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_load_balancer_high_availability
+  version: 0.3.0
+  note: Target groups and attributes that could not be read are null, not empty
+- name: aws_macie_data_discovery
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_memorydb_encryption_status
+  version: 0.2.2
+  note: Fails when the account cannot be identified, also when the service is not in use
+- name: aws_neptune_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_network_acls
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_network_firewall_rules
+  version: 0.3.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_network_resilience_high_availability
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_opensearch_encryption_status
+  version: 0.2.3
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_organizations_scp
+  version: 0.3.3
+  note: Fails when the account cannot be identified, also when the service is not in use
+- name: aws_rds_auto_minor_upgrade
+  version: 0.1.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_rds_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_rds_engine_version_history
+  version: 0.2.0
+  note: An instance and a cluster with the same name each have their own history
+- name: aws_rds_pending_maintenance
+  version: 0.1.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_rds_tls_configuration
+  version: 0.4.0
+  note: A parameter group that could not be read is null, not "TLS not enforced"
+- name: aws_redshift_encryption_status
+  version: 0.3.0
+  note: require_ssl and the totals are null when they could not be read
+- name: aws_resource_inventory
+  version: 0.1.2
+  note: Fails when the account, the default view or the count cannot be read
+- name: aws_route53_dnssec
+  version: 0.1.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_route53_high_availability
+  version: 0.2.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_route53_resolver_dns_security
+  version: 0.1.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_s3_encryption_status
+  version: 0.3.0
+  note: A bucket that denies the read is null, not unencrypted, and the run fails
+- name: aws_s3_export
+  version: 0.1.0
+  note: 'New: the newest file under an S3 prefix, as evidence'
+- name: aws_s3_inventory
+  version: 0.1.0
+  note: 'New: an asset list in S3, as Inventory records'
+- name: aws_s3_nessus_report
+  version: 0.1.0
+  note: 'New: the newest .nessus file under an S3 prefix, sent to an assessment'
+- name: aws_s3_public_access_block
+  version: 0.1.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_s3_vulnerability_report
+  version: 0.1.0
+  note: 'New: the newest scanner CSV under an S3 prefix, sent to an assessment'
+- name: aws_sagemaker_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_secrets_manager_rotation
+  version: 0.3.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_security_groups
+  version: 0.4.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_securityhub_fsbp_findings
+  version: 0.1.3
+  note: Same evidence. For one standard at a time, use aws_securityhub_standards_findings
+- name: aws_securityhub_standards_findings
+  version: 0.1.0
+  note: 'New: Security Hub findings for one standard at a time'
+- name: aws_securityhub_status
+  version: 0.1.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_ses_email_identities
+  version: 0.1.1
+  note: 'New: SES identities, DKIM and account sending settings'
+- name: aws_shield_dos_protection
+  version: 0.3.2
+  note: Fails when the account cannot be identified, also when the service is not in use
+- name: aws_sns_encryption_status
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_sqs_encryption_status
+  version: 0.3.0
+  note: Encrypted count and percentage are null when a queue could not be read. It counted as not encrypted
+- name: aws_ssm_compliance_summary
+  version: 0.3.0
+  note: 'Works now: every earlier run failed. Reads the items of each resource that is not compliant'
+- name: aws_ssm_patch_compliance
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_transfer_tls_enforcement
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_transit_gateway_routes
+  version: 0.2.2
+  note: Now in Python, same evidence. Lists are no longer read as empty on AWS Lambda
+- name: aws_vpc_flow_logs
+  version: 0.2.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_vpc_network_segmentation
+  version: 0.3.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: aws_waf_all_rules
+  version: 0.2.2
+  note: Reads every web ACL, not only the first 100
+- name: aws_waf_dos_rules
+  version: 0.2.2
+  note: Reads every web ACL, not only the first 100
+- name: aws_workspaces
+  version: 0.1.1
+  note: Now in Python, with the same evidence. No longer needs jq or the AWS CLI
+- name: azure_key_vault_key_rotation
+  version: 0.8.0
+  note: Reads keys and secrets of private vaults, if you run it inside the vault's network
+- name: checkov_bicep
+  version: 0.3.1
+  note: Ignores a Checkov config file in the scanned repository. Move its settings to the manifest
+- name: checkov_kubernetes
+  version: 0.2.2
+  note: Ignores a Checkov config file in the scanned repository. Move its settings to the manifest
+- name: checkov_terraform
+  version: 0.2.2
+  note: Ignores a Checkov config file in the scanned repository. Move its settings to the manifest
+- name: datadog_agent_hosts
+  version: 0.4.3
+  note: A Datadog key that cannot be sent is no longer written to the evidence
+- name: datadog_apm_services
+  version: 0.2.1
+  note: A Datadog key that cannot be sent is no longer written to the evidence
+- name: datadog_containers
+  version: 0.2.2
+  note: A Datadog key that cannot be sent is no longer written to the evidence
+- name: datadog_incident_timelines
+  version: 0.3.1
+  note: A Datadog key that cannot be sent is no longer written to the evidence
+- name: datadog_incidents_list
+  version: 0.3.1
+  note: A Datadog key that cannot be sent is no longer written to the evidence
+- name: datadog_infra_agent_checks
+  version: 0.4.2
+  note: A Datadog key that cannot be sent is no longer written to the evidence
+- name: datadog_log_archives
+  version: 0.4.0
+  note: Adds custom log destinations and archive protection. Needs a log config or log data permission
+- name: datadog_log_indexes
+  version: 0.5.0
+  note: Adds exclusion filters, and counts Flex-only indexes as 0 days of Standard retention
+- name: datadog_log_pipelines
+  version: 0.5.0
+  note: Lists what each processor does, and whether it runs
+- name: datadog_log_sources
+  version: 0.1.1
+  note: 'New: which sources send logs to Datadog, and which are quiet'
+- name: datadog_monitors_list
+  version: 0.4.0
+  note: Shows who gets the first alert. notification_targets leaves out people named only for later ones
+- name: datadog_sensitive_data_scanner
+  version: 0.1.1
+  note: 'New: which data Datadog scans, and what happens to a match'
+- name: datadog_siem_configuration
+  version: 0.3.1
+  note: A Datadog key that cannot be sent is no longer written to the evidence
+- name: datadog_siem_detection_rules
+  version: 0.3.1
+  note: A Datadog key that cannot be sent is no longer written to the evidence
+- name: datadog_siem_signals
+  version: 0.3.1
+  note: A Datadog key that cannot be sent is no longer written to the evidence
+- name: github_org_security_settings
+  version: 0.4.0
+  note: Lists outside collaborators without two-factor authentication
+- name: github_pull_request_checks
+  version: 0.4.0
+  note: Can report the change record and linked work items of each merged pull request
+- name: github_significant_change_notifications
+  version: 0.2.2
+  note: A malformed package URI fails only its own notification, not the run
+- name: gitlab_access_tickets
+  version: 0.1.0
+  note: 'New: access tickets, and whether each was approved before it closed'
+- name: gitlab_build_provenance
+  version: 0.1.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: gitlab_ci_cd_pipeline_config
+  version: 0.2.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: gitlab_incidents
+  version: 0.1.0
+  note: 'New: incidents, their reviews and corrective actions'
+- name: gitlab_merge_request_sast_results
+  version: 0.1.0
+  note: 'New: whether each merged change was scanned, and what the scan found'
+- name: gitlab_merge_request_summary
+  version: 0.2.1
+  note: A heading in a code block no longer ends a description section
+- name: gitlab_project_settings
+  version: 0.1.0
+  note: 'New: merge checks, protected branches, approval rules and environments'
+- name: gitlab_project_summary
+  version: 0.2.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: gitlab_significant_change_notifications
+  version: 0.1.3
+  note: A malformed package URI fails only its own notification, not the run
+- name: k8s_admission_policies
+  version: 0.1.0
+  note: 'New: the admission policies of each EKS cluster'
+- name: k8s_eks_microservice_segmentation
+  version: 0.1.2
+  note: Works on runners without /dev/fd, such as AWS Lambda. There, every run failed before
+- name: k8s_eks_pod_inventory
+  version: 0.1.2
+  note: Works on runners without /dev/fd, such as AWS Lambda. There, every run failed before
+- name: k8s_kubectl_security
+  version: 0.2.1
+  note: Works on runners without /dev/fd, such as AWS Lambda. There, every run failed before
+- name: keycloak_users_and_roles
+  version: 0.1.1
+  note: Accounts newer than the inactivity window count as not inactive, not unknown
+- name: knowbe4_developer_specific_training
+  version: 0.1.2
+  note: Paces and retries API calls. developer_campaigns no longer has completion_percentage
+- name: knowbe4_discovery_beta
+  version: 0.1.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: knowbe4_high_risk_training
+  version: 0.1.2
+  note: Paces and retries API calls. role_specific_campaigns no longer has completion_percentage
+- name: knowbe4_module_based_summary
+  version: 0.1.2
+  note: Paces and retries API calls, and works on runners without /dev/fd, such as AWS Lambda
+- name: knowbe4_security_awareness_training
+  version: 0.1.2
+  note: Paces and retries API calls, and works on runners without /dev/fd, such as AWS Lambda
+- name: loki_log_ingestion
+  version: 0.1.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: okta_least_privilege
+  version: 0.3.4
+  note: Reads each user's admin roles, so it needs that permission. Leaves out deprovisioned accounts
+  draft: true
+- name: okta_passwordless_authentication
+  version: 0.5.1
+  note: No longer claims 100% enrollment or a YubiKey model that it did not check
+- name: paramify_accepted_vulnerabilities
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: paramify_authentication_activity
+  version: 0.1.0
+  note: 'New: sign-ins and changes to authentication settings in the workspace'
+- name: paramify_historical_ver_activity
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: paramify_issues_past_sla
+  version: 0.1.0
+  note: 'New: open issues past their remediation SLA'
+- name: paramify_trust_center_deliverables
+  version: 0.1.0
+  note: 'New: which program documents are published to the Trust Center'
+- name: paramify_validator_results
+  version: 0.1.2
+  note: Encodes ids in API paths. A token with a final newline works
+- name: paramify_vulnerability_detail_report
+  version: 0.1.1
+  note: 'TODO: say what changed for the user'
+  draft: true
+- name: qualys_was_findings_csv
+  version: 0.1.0
+  note: 'New: Qualys WAS findings in the layout of the Detections download'
+- name: rippling_all_employees
+  version: 0.1.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: rippling_current_employees
+  version: 0.2.0
+  note: Can read the roster from a Rippling supergroup
+- name: rippling_devices
+  version: 0.1.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: sentinelone_activities
+  version: 0.2.0
+  note: Counts alerts not reviewed in time. The token must also read threats and STAR alerts
+- name: sentinelone_agents
+  version: 0.1.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: sentinelone_cloud_detection_rules
+  version: 0.2.1
+  note: Uses the new query API. Needs the Skylight Query API view permission
+- name: sentinelone_user_config
+  version: 0.1.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: sentinelone_xdr_assets
+  version: 0.1.1
+  note: A token saved with a final newline works. One with a line break is not shown in errors
+- name: splunk_alert_delivery
+  version: 0.1.1
+  note: Fails in under three minutes when the Splunk management port cannot be reached
+- name: splunk_alert_rules
+  version: 0.1.1
+  note: Fails in under three minutes when the Splunk management port cannot be reached
+- name: splunk_data_inputs
+  version: 0.1.1
+  note: Fails in under three minutes when the Splunk management port cannot be reached
+- name: splunk_index_activity
+  version: 0.1.1
+  note: Fails in under three minutes when the Splunk management port cannot be reached
+- name: splunk_index_retention
+  version: 0.1.1
+  note: Fails in under three minutes when the Splunk management port cannot be reached
+- name: splunk_inventory
+  version: 0.1.0
+  note: 'New: a Splunk search, as Inventory records'
+- name: splunk_log_source_freshness
+  version: 0.1.1
+  note: Fails in under three minutes when the Splunk management port cannot be reached
+- name: splunk_role_index_access
+  version: 0.1.1
+  note: Fails in under three minutes when the Splunk management port cannot be reached
+- name: splunk_search
+  version: 0.1.0
+  note: 'New: the result of a Splunk search, as evidence'
+- name: splunk_vulnerability_report
+  version: 0.1.0
+  note: 'New: a Splunk search, sent to a vulnerability assessment'
+- name: web_page_text
+  version: 0.2.0
+  note: Records the TLS connection, the certificate and the links of each page
+- name: web_tls_scan
+  version: 0.1.0
+  note: 'New: the SSL Labs TLS grade of each public host'
+- name: wiz_vulnerability_findings
+  version: 0.5.0
+  note: Can read only the findings on tagged assets. Fixes project_id, which failed every run
+- name: zendesk_help_center_category
+  version: 0.1.0
+  note: 'New: the public articles in a Help Center category, and how recent they are'

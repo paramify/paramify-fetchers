@@ -8,7 +8,7 @@ This is the full list for Better Stack, made from the fetchers themselves. To se
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`betterstack_public_status_page`](public_status_page) | Collects a Better Stack public status page's own `/index.json` — the page, its components with the availability and status Better Stack reports for each, and the published status reports. Credential-free: it reads only what the page publishes publicly. | `EVD-BETTERSTACK-PUBLIC-STATUS-PAGE` | CNA-OFA |
+| [`betterstack_public_status_page`](public_status_page) | Shows what a Better Stack public status page publishes: the availability and status of each component, and the status reports, read without a sign-in. | `EVD-BETTERSTACK-PUBLIC-STATUS-PAGE` | CNA-OFA |
 
 ## Target fields
 

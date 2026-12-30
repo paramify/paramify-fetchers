@@ -8,9 +8,9 @@ This is the full list for Rippling, made from the fetchers themselves. To set up
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`rippling_all_employees`](all_employees) | Pulls all Rippling employees (active + terminated) via the Platform API. Evidence for full employee roster including terminated employees. | `EVD-RIPPLING-ALL-EMPLOYEES` | IAM-AAM |
-| [`rippling_current_employees`](current_employees) | Pulls currently active Rippling employees via the Platform API. Evidence for the current employee roster. | `EVD-RIPPLING-CURRENT-EMPLOYEES` | IAM-AAM |
-| [`rippling_devices`](devices) | Pulls company-managed device inventory from Rippling MDM (laptops, desktops, mobile). Requires the Rippling MDM add-on to be enabled. | `EVD-RIPPLING-DEVICES` | PIY-GIV |
+| [`rippling_all_employees`](all_employees) | Lists every employee in Rippling, including terminated employees, with counts of active and terminated employees. | `EVD-RIPPLING-ALL-EMPLOYEES` | IAM-AAM |
+| [`rippling_current_employees`](current_employees) | Lists the employees who are currently active in Rippling, with the total count. | `EVD-RIPPLING-CURRENT-EMPLOYEES` | IAM-AAM |
+| [`rippling_devices`](devices) | Lists the laptops, desktops and mobile devices that Rippling manages, for accounts that have the Rippling MDM add-on. | `EVD-RIPPLING-DEVICES` | PIY-GIV |
 
 ## Credentials
 
