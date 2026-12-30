@@ -35,6 +35,11 @@ def calendar_epoch(date: Any) -> Optional[int]:
     return aws.epoch(date) if re.search(r"(Z|[+-]\d\d:\d\d)$", str(date)) else None
 
 
+def support_status(value: Any) -> Any:
+    """AWS writes one status two ways: STANDARD_SUPPORT in versionStatus, standard-support in the deprecated status."""
+    return value.upper().replace("-", "_") if isinstance(value, str) else value
+
+
 def configured_calendar() -> Optional[Dict[str, Any]]:
     text = os.environ.get("EKS_SUPPORT_CALENDAR", "")
     if not text:
@@ -57,7 +62,7 @@ def calendar_from_config(configured: Dict[str, Any]) -> List[Dict[str, Any]]:
         known = {key: None if value is False else value for key, value in (entry or {}).items()}
         calendar.append({
             "version": version,
-            "support_status": known.get("status"),
+            "support_status": support_status(known.get("status")),
             "end_of_standard_support": known.get("end_of_standard_support"),
             "end_of_extended_support": known.get("end_of_extended_support"),
             "release_date": known.get("release_date"),
@@ -74,7 +79,7 @@ def read_calendar(run: aws.Run, configured: Optional[Dict[str, Any]]) -> Tuple[s
     if answer is not None:
         return "api", [{
             "version": v["clusterVersion"],
-            "support_status": v.get("status"),
+            "support_status": support_status(v.get("versionStatus") or v.get("status")),
             "end_of_standard_support": v.get("endOfStandardSupportDate"),
             "end_of_extended_support": v.get("endOfExtendedSupportDate"),
             "release_date": v.get("releaseDate"),
