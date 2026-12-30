@@ -23,3 +23,7 @@ highlights:
     title: Azure DevOps fetchers say why they can't see a named project
     detail: An account that sees no projects at all now fails as not_authorized, not bad_config
     fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]
+  - tag: improved
+    title: Azure DevOps fetchers fail when the account sees no projects
+    detail: Such a run passed with empty evidence. Add the account to the Readers group of each project
+    fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]

@@ -26,6 +26,14 @@ schemas and the `paramify` CLI — not the internal code.
   and stays, so the evidence still shows a condition that accepts more than one ID. A validator that finds or counts
   external IDs gives the same result. **A validator that compares an external ID with an exact value must match the
   masked one.** Evidence that you already uploaded does not change.
+- **Four Azure DevOps fetchers fail when the account sees no projects.** With no project named in `projects`, such a run
+  passed with empty evidence. **A run that passed before can now fail** with `not_authorized`: add the account to the
+  Readers group of each project. An organization that really has no projects fails too, because Azure DevOps gives the
+  same answer for both. When there is no project to read, the counts and lists are now `null`, not 0 or empty. That is
+  so when the account sees no projects, when it sees none of the projects that you named, and when Azure DevOps refuses
+  the list. The permission entries that were read stay in the evidence. A run that reads at least one project does not
+  change. This is in `azure_devops_permissions` 0.3.0, `azure_devops_pipelines` 0.2.0,
+  `azure_devops_service_connections` 0.2.0 and `azure_devops_work_items` 0.9.0.
 
 ### Fixed
 
