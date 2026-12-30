@@ -47,3 +47,19 @@ def test_iam_policies_lists_boundary_use_apart_from_attachments(tmp_path):
     assert result["BoundaryRoles"] == ["app"]
     # The new keys are appended, so patterns that read the existing order still match.
     assert list(result)[-5:] == ["AttachedGroups", "AttachedUsers", "AttachedRoles", "BoundaryUsers", "BoundaryRoles"]
+
+
+def test_the_external_id_in_a_policy_is_masked(tmp_path):
+    arn, external_id = "arn:aws:iam::111122223333:policy/assume", "00000000-0000-4000-8000-00000000abcd"
+    document = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "sts:AssumeRole", "Resource": "*",
+                                                        "Condition": {"StringEquals": {"sts:ExternalId": external_id}}}]}
+    run = aws_parity.run_python("iam_policies", aws_parity.case(
+        on("iam", "list_policies", {"Policies": [{"Arn": arn}]}),
+        on("iam", "get_account_authorization_details", {"Policies": [
+            {"PolicyName": "assume", "Arn": arn, "PolicyVersionList": [{"IsDefaultVersion": True, "Document": document}]}],
+        })), tmp_path)
+    assert run["exit"] == 0, run["stderr"]
+    (payload,) = run["files"].values()
+    (statement,) = payload["results"][0]["PolicyDocument"]["Statement"]
+    assert statement["Condition"] == {"StringEquals": {"sts:ExternalId": "#" * 32 + "abcd"}}
+    assert statement["Resource"] == "*"
