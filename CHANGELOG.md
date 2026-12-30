@@ -20,7 +20,8 @@ schemas and the `paramify` CLI — not the internal code.
   token limits, each with Datadog's own description. It also lists every organization setting, the IP allowlist, domain
   allowlist and SAML flags, and those changed in the last `changes_days`. Three of its reads need `org_management`,
   which can also change settings, and `read_org_management: false` skips them. That run says what it left out and why,
-  and keeps every other figure. It still needs `user_access_read` and `audit_logs_read`. Maps to KSI-CNA-IBP,
+  and keeps every other figure. It still needs `user_access_read` and `audit_logs_read`. When Datadog answers 404 for
+  the IP allowlist, the organization has none: the run passes, and `ip_allowlist_read` says so. Maps to KSI-CNA-IBP,
   KSI-MLA-LET, KSI-SVC-ACM and KSI-SVC-SIN. In this fetcher and the three below, a refused read fails the run, and the
   message starts with the permission it needs and says to check the application key's scopes.
 - **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for each

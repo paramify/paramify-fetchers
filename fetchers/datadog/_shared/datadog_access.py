@@ -158,6 +158,18 @@ def related_ids(item: Dict[str, Any], name: str) -> Optional[List[str]]:
     return [d["id"] for d in data]
 
 
+def datadog_404(error: Exception) -> bool:
+    """A 404 in Datadog's own error format, so not a proxy's page."""
+    response: Any = getattr(error, "response", None)
+    if getattr(response, "status_code", None) != 404:
+        return False
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    return isinstance(body, dict) and isinstance(body.get("errors"), list)
+
+
 def complete(records: Optional[PagedRecords]) -> bool:
     """True when the list was read to its end."""
     return records is not None and records.error is None
@@ -172,6 +184,7 @@ class Reads:
         self.base_url, self.headers, self.without = base_url, headers, without or {}
         self.failures: List[Dict[str, Any]] = []
         self.codes: List[Optional[str]] = []
+        self.absent: Set[str] = set()  # the operations whose 404 means that Datadog has no such record
         self.answered = 0
 
     def _record(self, error: PagingError, path: Optional[str] = None) -> None:
@@ -201,8 +214,11 @@ class Reads:
         return f"this read failed ({failure['status_code'] or failure['type']})"
 
     def one(self, operation: str, path: str, key: str, shape: type, *, method: str = "GET",
-            body: Optional[Dict[str, Any]] = None, never_empty: bool = False) -> Optional[Dict[str, Any]]:
-        """One response holding a `shape` at `key`, or None with an entry in the ledger."""
+            body: Optional[Dict[str, Any]] = None, never_empty: bool = False,
+            may_be_absent: bool = False) -> Optional[Dict[str, Any]]:
+        """One response holding a `shape` at `key`, or None with an entry in the ledger.
+
+        With `may_be_absent`, Datadog's 404 is an answer: None, with the operation in `absent` instead."""
         try:
             payload = request_json(method, f"{self.base_url}{path}", self.headers, body=body)
             found = payload.get(key) if isinstance(payload, dict) else None
@@ -214,7 +230,11 @@ class Reads:
             if never_empty and not found:
                 raise ValueError(NEVER_EMPTY)
         except (requests.exceptions.RequestException, ValueError) as exc:
-            self._record(PagingError(operation, "single request", 0, [], exc), path)
+            if may_be_absent and datadog_404(exc):
+                self.absent.add(operation)
+                self.answered += 1
+            else:
+                self._record(PagingError(operation, "single request", 0, [], exc), path)
             return None
         self.answered += 1
         return payload

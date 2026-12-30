@@ -169,6 +169,7 @@
       "custom_roles_with_users": 1,
       "latest_audit_event_at": "2026-12-28T17:23:30.000Z",
       "audit_event_older_than_7_days_at": "2026-10-09T19:47:30.000Z",
+      "ip_allowlist_read": "read",
       "ip_allowlist_enabled": true,
       "ip_allowlist_entries": 2,
       "ip_allowlist_allows_any_address": false,

@@ -224,7 +224,10 @@ Then the run passes, and the evidence says what it left out. The SAML, widget sh
 
 The fetcher always needs `user_access_read` and `audit_logs_read`. The Datadog Read Only Role does not have `audit_logs_read`, so this command alone is not sufficient for an account with only that role.
 
-Datadog has the two allowlists only on some plans, and does not document what it answers on the others. If the run fails on an allowlist, the same command skips it.
+Datadog has the two allowlists only on some plans:
+
+- **IP allowlist:** if your organization has none, Datadog answers `404`. The run passes, `ip_allowlist_read` is `none_for_this_organization`, and the other IP allowlist values are `null`. This is not the same as an allowlist that is turned off.
+- **Domain allowlist:** Datadog does not document what it answers if your organization has none. If the run fails on it, the same command skips it.
 
 ### Settings that hold your own policy
 

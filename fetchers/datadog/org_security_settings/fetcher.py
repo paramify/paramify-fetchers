@@ -75,6 +75,11 @@ ORG_MANAGEMENT_READS = {
 }
 SKIPPED_MESSAGE = ("Not read, because the read_org_management setting is false: the organization record (SAML flags and "
                    "widget sharing){}. Every other read is complete.")
+NO_IP_ALLOWLIST = "none_for_this_organization"
+NO_IP_ALLOWLIST_MESSAGE = (
+    "Datadog has no IP allowlist for this organization: it answered 404 (not found) for it, and gave the organization "
+    "record, which needs the same permission. The IP allowlist figures are null for that reason. This is not a failed "
+    "read, and not an allowlist that is turned off. Every other read is complete.")
 NOT_COLLECTED = "not collected: the read_org_management setting is false"
 
 # The settings in the org_configs list about sign-in, sessions, invitations, sharing, audit and tokens: the values that
@@ -171,9 +176,10 @@ def allows_any_address(entries: List[Dict[str, Any]]) -> Optional[bool]:
     return None if unreadable else False
 
 
-def allowlist(reads: Reads, operation: str, path: str, items: str) -> Optional[Dict[str, Any]]:
+def allowlist(reads: Reads, operation: str, path: str, items: str,
+              may_be_absent: bool = False) -> Optional[Dict[str, Any]]:
     """An allowlist's `enabled` and its list at `items`; None, as a failed read, when either is missing."""
-    payload = reads.one(operation, path, "data", dict)
+    payload = reads.one(operation, path, "data", dict, may_be_absent=may_be_absent)
     if payload is None:
         return None
     attrs = attributes(payload["data"])
@@ -311,8 +317,11 @@ def get_org_security_settings() -> Dict[str, Any]:
     if read_org_management:
         payload = reads.one(LIST_ORGS, ORGS_PATH, "orgs", list, never_empty=True)
         orgs = None if payload is None else [organization(o) for o in payload["orgs"]]
-        ip_list = allowlist(reads, GET_IP_ALLOWLIST, IP_ALLOWLIST_PATH, "entries")
+        # The organization record needs the same permission: once it was read, a 404 here isn't about access.
+        ip_list = allowlist(reads, GET_IP_ALLOWLIST, IP_ALLOWLIST_PATH, "entries", may_be_absent=orgs is not None)
         domains = allowlist(reads, GET_DOMAIN_ALLOWLIST, DOMAIN_ALLOWLIST_PATH, "domains")
+    ip_read = ("skipped" if not read_org_management else NO_IP_ALLOWLIST if GET_IP_ALLOWLIST in reads.absent else
+               "failed" if ip_list is None else "read")
     domains_from = DOMAIN_ALLOWLIST_PATH if domains else None
     if domains is None:
         domains = configured_domains(by_name)
@@ -341,11 +350,13 @@ def get_org_security_settings() -> Dict[str, Any]:
                 shows, changes = ORG_MANAGEMENT_READS[op]
                 row.update(would_show=shows, changes_are_counted_in=f"EVD-DD-AUDIT-TRAIL, setting_changes.{changes}")
             not_read.append(row)
+    message = SKIPPED_MESSAGE.format(
+        " and the IP allowlist" if replaced else ", the IP allowlist and the domain allowlist") if skipped else (
+        NO_IP_ALLOWLIST_MESSAGE if ip_read == NO_IP_ALLOWLIST else None)
 
     return reads.finish({
         "status": "success",
-        **({"message": SKIPPED_MESSAGE.format(
-            " and the IP allowlist" if replaced else ", the IP allowlist and the domain allowlist")} if skipped else {}),
+        **({"message": message} if message else {}),
         "api_endpoint": f"{base_url}{ORG_CONFIGS_PATH}",
         "api_endpoints_additional": [f"{base_url}{p}" for p in (
             *((ORGS_PATH, IP_ALLOWLIST_PATH, DOMAIN_ALLOWLIST_PATH) if read_org_management else ()),
@@ -371,6 +382,7 @@ def get_org_security_settings() -> Dict[str, Any]:
             "custom_roles_with_users": by_id["use_custom_roles"]["value"],
             "latest_audit_event_at": latest,
             "audit_event_older_than_7_days_at": kept,
+            "ip_allowlist_read": ip_read,
             "ip_allowlist_enabled": ip_list["enabled"] if ip_list else None,
             "ip_allowlist_entries": None if entries is None else len(entries),
             "ip_allowlist_allows_any_address": None if entries is None else allows_any_address(entries),

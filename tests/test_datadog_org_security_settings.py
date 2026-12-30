@@ -12,7 +12,7 @@ import pytest
 import requests
 
 from framework import api
-from tests.datadog_access_fake import Datadog, ago, run
+from tests.datadog_access_fake import Datadog, Response, ago, run
 from tests.local_http import serving
 
 SHORT = "org_security_settings"
@@ -125,7 +125,7 @@ def test_a_full_read(collect, assert_summary_documented):
     assert (summary["latest_audit_event_at"], summary["audit_event_older_than_7_days_at"]) == (NEWEST, KEPT)
     assert summary["organizations_with_saml_enabled"] == 1
     assert summary["organizations_requiring_saml"] == 0
-    assert summary["ip_allowlist_allows_any_address"] is False
+    assert (summary["ip_allowlist_read"], summary["ip_allowlist_allows_any_address"]) == ("read", False)
     assert summary["org_configs_changed_recently"] == ["example_setting"]
     assert summary["ip_allowlist_entries_changed_recently"] == 1
     assert summary["settings_not_read"] == []
@@ -344,14 +344,16 @@ SKIPPED = ["organizations", "ip_allowlist"]
 def assert_only_the_skipped_reads_are_missing(evidence, full):
     """The run says what it didn't read and why, and every other figure is the one a full read gives."""
     summary, of_skipped = evidence["summary"], ("organizations_", "ip_allowlist_")
-    about = {k for k in summary if k.startswith(of_skipped)}
+    about = {k for k in summary if k.startswith(of_skipped)} - {"ip_allowlist_read"}
     assert (evidence["status"], evidence["metadata"]) == ("success", {"partial_failure": False, "api_failures": []})
     assert (summary["read_org_management"], summary["settings_not_read"]) == (False, SKIPPED)
     assert evidence["message"].startswith("Not read, because the read_org_management setting is false: ")
     assert "the domain allowlist" not in evidence["message"]
     assert (summary["domain_allowlist_domains"], summary["domain_allowlist_read_from"]) == (2, CONFIGS[1])
     assert {summary[k] for k in about} == {None} and len(about) == 8
-    changed = {"read_org_management", "settings_not_read", "domain_allowlist_domains", "domain_allowlist_read_from"}
+    changed = {"read_org_management", "settings_not_read", "domain_allowlist_domains", "domain_allowlist_read_from",
+               "ip_allowlist_read"}
+    assert summary["ip_allowlist_read"] == "skipped"
     rest = {k: v for k, v in summary.items() if k not in about | changed}
     assert rest == {k: full["summary"][k] for k in rest} and None not in rest.values()
     rows = evidence["data"]["settings_not_read"]
@@ -415,9 +417,55 @@ def test_every_read_refused_is_an_error(collect):
     assert evidence["metadata"]["partial_failure"] is False
 
 
+IP_FIGURES = ["ip_allowlist_enabled", "ip_allowlist_entries", "ip_allowlist_allows_any_address",
+              "ip_allowlist_entries_changed_recently"]
+
+
+def error(status, body):
+    return requests.exceptions.HTTPError(f"{status} Error", response=Response(status, body))
+
+
+def test_a_404_for_the_ip_allowlist_means_datadog_has_none(collect, assert_summary_documented):
+    full = collect()[1]
+    code, evidence, status = collect({IP: 404})
+    summary = evidence["summary"]
+
+    assert (code, status, evidence["status"]) == (0, None, "success")
+    assert evidence["metadata"] == {"partial_failure": False, "api_failures": []}
+    assert evidence["message"].startswith("Datadog has no IP allowlist for this organization: it answered 404")
+    assert summary["ip_allowlist_read"] == "none_for_this_organization"
+    assert (evidence["data"]["ip_allowlist"], summary["settings_not_read"]) == (None, [])
+    assert [summary[k] for k in IP_FIGURES] == [None] * 4
+    rest = summary.keys() - {"ip_allowlist_read", *IP_FIGURES}
+    assert {k: summary[k] for k in rest} == {k: full["summary"][k] for k in rest}
+    assert_summary_documented("datadog/org_security_settings", summary)
+
+
+@pytest.mark.parametrize("answer", [401, 403, 410, 500, error(404, "a proxy's page"), error(404, {}),
+                                    error(404, {"errors": "text"}), requests.exceptions.ConnectionError("made up")])
+def test_any_other_error_for_the_ip_allowlist_still_fails_the_run(collect, answer):
+    code, evidence, _ = collect({IP: answer})
+    assert (code, evidence["status"], evidence["summary"]["ip_allowlist_read"]) == (1, "partial_failure", "failed")
+    assert evidence["summary"]["settings_not_read"] == ["ip_allowlist"]
+
+
+@pytest.mark.parametrize("answer", [403, 404, 500])
+def test_a_404_for_the_ip_allowlist_says_nothing_when_the_organization_record_was_not_read(collect, answer):
+    code, evidence, _ = collect({ORGS: answer, IP: 404})
+    assert (code, evidence["summary"]["ip_allowlist_read"]) == (1, "failed")
+    assert evidence["summary"]["settings_not_read"] == ["organizations", "ip_allowlist"]
+
+
+@pytest.mark.parametrize("route, setting", [(CONFIGS, "org_configs"), (ORGS, "organizations"), (ROLES, "roles"),
+                                            (DOMAINS, "domain_allowlist"), (AUDIT, "audit_trail")])
+def test_a_404_for_any_other_read_fails_the_run(collect, route, setting):
+    code, evidence, _ = collect({route: 404})
+    assert (code, evidence["status"], evidence["summary"]["settings_not_read"]) == (1, "partial_failure", [setting])
+
+
 @pytest.mark.parametrize("route, setting", [(IP, "ip_allowlist"), (DOMAINS, "domain_allowlist")])
 @pytest.mark.parametrize("body", [
-    404, {}, {"data": None}, {"errors": ["sent with a 200"]}, {"data": {}}, {"data": {"attributes": {"enabled": True}}},
+    {}, {"data": None}, {"errors": ["sent with a 200"]}, {"data": {}}, {"data": {"attributes": {"enabled": True}}},
     {"data": {"attributes": {"entries": [], "domains": []}}},
 ])
 def test_an_allowlist_without_its_content_is_a_failed_read(collect, route, setting, body):
