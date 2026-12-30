@@ -12,6 +12,10 @@ highlights:
     detail: Public ones too, in the new list OtherSnapshots. A validator for public snapshots can start to fail
     fetchers: [aws_ebs_snapshot_status]
   - tag: fix
+    title: RDS TLS settings are right for Aurora, Multi-AZ clusters and MySQL
+    detail: Aurora read as not enforcing TLS. Give the role rds:DescribeDBClusterParameters first, or the run fails
+    fetchers: [aws_rds_tls_configuration]
+  - tag: fix
     title: AWS cache, database and resource counts are right
     detail: ElastiCache nodes counted twice, DocumentDB and Neptune called Aurora, no Resource Explorer count
     fetchers: [aws_elasticache_encryption_status, aws_database_high_availability, aws_rds_encryption_status, aws_resource_inventory]
