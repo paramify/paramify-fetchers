@@ -38,6 +38,7 @@ from convert import (  # noqa: E402
     stop_zoom,
 )
 from fetcher_pages import Fetcher, page, without_ksi_prefix  # noqa: E402
+from release_pages import Writer, load_releases  # noqa: E402
 
 from framework import api  # noqa: E402
 
@@ -93,7 +94,8 @@ DESCRIPTIONS = {
     "fetchers/qualys/REPORTS.md": "Send Qualys scan reports to Paramify assessments with two read-only fetchers.",
     "CONTRIBUTING.md": "How to contribute to Paramify Fetchers: report a problem, ask for a fetcher, or send a pull "
                        "request.",
-    "CHANGELOG.md": "What changed in each release of Paramify Fetchers.",
+    "CHANGELOG.md": "What changed in each release of Paramify Fetchers: what to do before you update, new "
+                    "fetchers and fixes.",
     "deploy/README.md": "Run Paramify Fetchers on a schedule in a container, and upload the compliance evidence to "
                         "Paramify.",
 }
@@ -137,6 +139,10 @@ class Sources:
             f in TOP_PAGES or f.startswith(PAGE_DIRS) or re.fullmatch(r"fetchers/[^/]+/[^/]+\.md", f))}
         self.assets = {f for f in kept if re.search(r"\.(png|jpe?g|svg|gif|webp|html)$", f)
                        and f.startswith(("docs/", "fetchers/logos/"))}
+        #: The page of each release, by the anchor of its heading in CHANGELOG.md on GitHub.
+        self.release_pages = {
+            "#" + re.sub(r"[^a-z0-9 -]", "", heading.lower()).replace(" ", "-"): f"release-{version.lower()}.md"
+            for heading, version in re.findall(r"^## (\[([^\]]+)\].*)$", (REPO / "CHANGELOG.md").read_text(), re.M)}
         #: The folder of each fetcher that gets a page: its platform has one.
         self.fetcher_dirs = {
             posixpath.dirname(f) for f in kept if re.fullmatch(r"fetchers/[a-z0-9]\w*/[^/_][^/]*/fetcher\.yaml", f)
@@ -157,6 +163,8 @@ class Sources:
             target, anchor = README_SECTIONS[anchor], ""
 
         site_path = self._site_path(target)
+        if target == "CHANGELOG.md" and anchor in self.release_pages:
+            site_path, anchor = self.release_pages[anchor], ""
         if site_path:
             relative = posixpath.relpath(site_path, folder or ".")
             return (relative[:-3] + ".html" if raw_html else relative) + anchor
@@ -250,7 +258,7 @@ def write_pages(sources: Sources) -> None:
         target = CONTENT / asset
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO / asset, target)
-    for path in sources.pages - {"README.md"}:
+    for path in sources.pages - {"README.md", "CHANGELOG.md"}:
         md = (REPO / path).read_text()
         text = sources.convert(path, md.replace("<details>", "<details markdown>"))
         if path == "docs/ksi_mapping.md":
@@ -355,6 +363,16 @@ def write_search(fetchers: list[Fetcher], ksi_names: dict[str, str]) -> None:
           .replace("@@ROWS@@", "\n".join(search_row(f, ksi_names) for f in fetchers)))
 
 
+def write_releases(sources: Sources, fetchers: list[Fetcher]) -> None:
+    notes = {p.stem: yaml.safe_load(p.read_text()) for p in (REPO / "releases").glob("*.yaml")}
+    releases = load_releases((REPO / "CHANGELOG.md").read_text(), notes)
+    writer = Writer({f.name: f.path for f in fetchers}, {f.name: f.platform for f in fetchers},
+                    lambda md: sources.convert("CHANGELOG.md", md))
+    write("CHANGELOG.md", writer.index_page(releases, DESCRIPTIONS["CHANGELOG.md"]))
+    for release in releases:
+        write(f"{release.page}.md", writer.release_page(release))
+
+
 # --------------------------------------------------------------------------- #
 # The menu and the settings
 # --------------------------------------------------------------------------- #
@@ -382,7 +400,7 @@ def menu(sources: Sources) -> list[dict]:
                  if url[3:] in sources.pages]
         if links:
             platforms.append({platform: links})
-    about = [{name: path} for name, path in (("Changelog", "CHANGELOG.md"), ("Security policy", "SECURITY.md"))
+    about = [{name: path} for name, path in (("What changed", "CHANGELOG.md"), ("Security policy", "SECURITY.md"))
              if path in sources.pages]
     entries: list[dict] = [
         {"Home": "index.md"},
@@ -432,6 +450,7 @@ def main() -> int:
     write_pages(sources)
     write_fetcher_pages(sources, fetchers, contracts, ksi_names)
     write_search(fetchers, ksi_names)
+    write_releases(sources, fetchers)
     write_tooltips(ksi_names)
     entries = menu(sources)
     write_settings(entries)

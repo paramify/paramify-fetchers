@@ -32,7 +32,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **The guides are now a website.** Search all the fetchers by topic, service or KSI, and open a page for each one with
   what it collects, the credentials it needs, and the commands to run it. Each push to `main` publishes the site
-  ([how it is built](docs-site/README.md)).
+  ([how it is built](docs-site/README.md)). The "What changed" page starts with what to do before
+  you update, and each release has its own page that you can filter by service or fetcher.
 - **`web_page_text` 0.2.0 records how the page was served over TLS, and its links.** `verify_ssl` is the setting the
   run used. `tls` describes the connection that served the final URL: protocol, cipher and the certificate's subject,
   issuer, DNS names, serial number, validity dates, `days_until_expiry` and SHA-256 fingerprint (null for plain HTTP).

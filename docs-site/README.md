@@ -20,6 +20,7 @@ Then open <http://localhost:8000>. The build fails if a link or an anchor does n
 | Change the menu | [`docs/README.md`](../docs/README.md). The menu is made from its sections |
 | Change the home page | `home.md.tmpl`. The logos come from the table in [`README.md`](../README.md) |
 | Change the page of each fetcher | `fetcher_pages.py` |
+| Change the "What changed" page and the page of each release | `release_pages.py` |
 | Change the colors and fonts | `assets/site.css` |
 | Change the features and extensions | `mkdocs.base.yml` |
 

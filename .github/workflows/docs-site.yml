@@ -16,6 +16,7 @@ on:
       - "docs-site/**"
       - "fetchers/**"
       - "comparators/**"
+      - "releases/**"
       - "framework/reference/ksis.yaml"
       - ".github/workflows/docs-site.yml"
   pull_request:

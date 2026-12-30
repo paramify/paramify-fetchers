@@ -128,9 +128,46 @@
     });
     run();
   }
+  // "Show only" on the page of a release.
+  function changes() {
+    var f = document.getElementById("pf-changes-filter");
+    if (!f || f.dataset.on) return;
+    f.dataset.on = 1;
+    var i = f.elements.only,
+      c = document.getElementById("pf-changes-count"),
+      groups = [].slice.call(document.querySelectorAll(".pf-group")),
+      rows = [].slice.call(document.querySelectorAll(".pf-change")).map(function (e) {
+        return { e: e, s: ((e.dataset.s || "") + " " + e.textContent).toLowerCase() };
+      });
+    i.value = new URLSearchParams(location.search).get("only") || "";
+    function run() {
+      var w = words(i.value),
+        n = 0;
+      rows.forEach(function (r) {
+        r.e.hidden = !hit(r.s, w);
+        n += !r.e.hidden;
+      });
+      document.querySelectorAll(".pf-fold").forEach(function (d) {
+        d.hidden = !d.querySelector(".pf-change:not([hidden])");
+        d.open = w.length > 0 && !d.hidden;
+      });
+      groups.forEach(function (g) {
+        g.hidden = !g.querySelector(".pf-change:not([hidden])");
+      });
+      c.textContent = !w.length ? "" : n ? n + (n === 1 ? " match" : " matches") : "Nothing here matches. Try a different word.";
+      var q = i.value ? "?only=" + encodeURIComponent(i.value) : "";
+      history.replaceState(history.state, "", location.pathname + q + location.hash);
+    }
+    i.addEventListener("input", run);
+    f.addEventListener("submit", function (x) {
+      x.preventDefault();
+    });
+    if (i.value) run();
+  }
   function start() {
     home();
     find();
+    changes();
   }
   if (window.document$) document$.subscribe(start);
   else document.addEventListener("DOMContentLoaded", start);

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "docs-site"))
 
 import fetcher_pages  # noqa: E402
+import release_pages  # noqa: E402
 from convert import convert_alerts, indent_lists, rewrite_links, shorten  # noqa: E402
 
 from framework import api  # noqa: E402
@@ -113,3 +114,31 @@ def test_a_long_description_ends_at_a_sentence():
     text = "This is the first sentence, and it is long enough to stand alone as text. " + "word " * 40
     assert shorten(text) == "This is the first sentence, and it is long enough to stand alone as text."
     assert len(shorten("word " * 60)) <= 160 and re.search(r"word\.\.\.$", shorten("word " * 60))
+
+
+@pytest.mark.parametrize("item, expected", [
+    ("**A thing changed.** Here is why.", ("A thing changed.", "Here is why.")),
+    ("**`okta_x` 0.2.0** reads all\nusers. It read one page.", ("`okta_x` 0.2.0 reads all users.", "It read one page.")),
+    ("No bold text here. The rest.", ("No bold text here.", "The rest.")),
+    ("**Long:** " + "word " * 60, ("Long:", "Word " + ("word " * 59).rstrip())),
+])
+def test_a_changelog_entry_splits_into_one_line_and_its_details(item, expected):
+    assert release_pages.split_entry(item) == expected
+
+
+def test_the_release_pages_have_each_changelog_entry():
+    changelog = (ROOT / "CHANGELOG.md").read_text()
+    releases = release_pages.load_releases(changelog, {})
+    assert sum(r.count for r in releases) == len(re.findall(r"^- ", changelog, re.M))
+    for release in releases:
+        for lead, _ in sum(release.entries.values(), []):
+            assert lead and lead.count("`") % 2 == 0, (release.version, lead)
+
+
+def test_a_breaking_row_says_what_to_do_and_links_its_fetcher():
+    writer = release_pages.Writer({"okta_mfa": "fetchers/okta/mfa"}, {"okta_mfa": "Okta"}, str)
+    row = writer.row({"tag": "breaking", "title": "okta_mfa renames <a> field", "fix": "Read factors",
+                      "fetchers": ["okta_*"]})
+    assert '<a href="fetchers/okta/mfa/index.html"><code>okta_mfa</code></a> renames &lt;a&gt; field' in row
+    assert "<b>What to do:</b> Read factors" in row
+    assert 'data-s="okta okta_*"' in row
