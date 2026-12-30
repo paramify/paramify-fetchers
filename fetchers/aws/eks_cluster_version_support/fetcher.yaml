@@ -1,5 +1,5 @@
 name: aws_eks_cluster_version_support
-version: 0.1.2
+version: 0.2.0
 status: beta
 description: Reports each EKS cluster's Kubernetes version against the AWS support calendar, with its support status and the days left before standard support ends.
 category: aws
@@ -44,7 +44,8 @@ config_schema:
     env: EKS_SUPPORT_CALENDAR
     description: >-
       Fallback support calendar as a JSON object keyed by Kubernetes version,
-      each value holding status, end_of_standard_support and optionally
+      each value holding status (STANDARD_SUPPORT or EXTENDED_SUPPORT),
+      end_of_standard_support and optionally
       end_of_extended_support and release_date. Used only when
       eks:DescribeClusterVersions is unavailable in the partition; the evidence
       records which source was used. Leave unset to require the API.
@@ -66,7 +67,7 @@ evidence_set:
     - aws eks describe-cluster --name (cluster) — read the cluster's Kubernetes version, platform version and status
     - aws eks describe-cluster-versions — the AWS support calendar: each Kubernetes version with its support status, release date and standard and extended support end dates
 
-    Output: aws_eks_cluster_version_support_<profile>_<region>.json — one row per cluster carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus support_status, end_of_standard_support, end_of_extended_support, days_until_end_of_standard_support and platform_version. reference_source is api when the support calendar came from eks:DescribeClusterVersions and config when that call was unavailable and the support_calendar setting supplied it instead, so a reader always knows where the dates came from. A cluster whose running version is in neither source gets status unavailable, never current. metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_eks_cluster_version_support_<profile>_<region>.json — one row per cluster carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus support_status, end_of_standard_support, end_of_extended_support, days_until_end_of_standard_support and platform_version. support_status is STANDARD_SUPPORT, EXTENDED_SUPPORT or UNSUPPORTED. reference_source is api when the support calendar came from eks:DescribeClusterVersions and config when that call was unavailable and the support_calendar setting supplied it instead, so a reader always knows where the dates came from. A cluster whose running version is in neither source gets status unavailable, never current. metadata.partial_failure and metadata.api_failures list any call that failed.
 
     Summary fields:
 
