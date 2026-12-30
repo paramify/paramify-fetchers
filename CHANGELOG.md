@@ -442,6 +442,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`okta_passwordless_authentication` 0.5.1 no longer claims "100% user enrollment" or a YubiKey model that it did not
+  check.** When a sign-on policy rule required a security key, `note` said that YubiKey 5 FIPS was enforced "as evidenced
+  by 100% user enrollment", even if some users had no key. It now says what was found: the rule, and how many active users
+  have a key. The other fields do not change. **Do not rely on the `note` in evidence from an earlier version.**
 - **`aws_ecr_image_inventory` 0.1.1: a repository deleted during the run is no longer in the failure reason.** When another
   repository failed, the reason could quote the deleted one's error first. The records do not change.
 - **`paramify issues upload` no longer closes a cycle when a scan is missing from the run.** Closing marks every open
