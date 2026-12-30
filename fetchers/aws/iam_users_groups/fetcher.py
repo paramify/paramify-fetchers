@@ -24,7 +24,8 @@ def rows(items: Optional[List[Dict[str, Any]]], *fields: str) -> List[List[Any]]
 
 
 def inline(policies: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
-    return [{"PolicyName": p.get("PolicyName"), "PolicyDocument": p.get("PolicyDocument")} for p in policies or []]
+    return [{"PolicyName": p.get("PolicyName"), "PolicyDocument": aws.mask_external_ids(p.get("PolicyDocument"))}
+            for p in policies or []]
 
 
 def user_record(run: aws.Run, user: Dict[str, Any], detail: Optional[Dict[str, Any]]) -> Dict[str, Any]:

@@ -139,6 +139,39 @@ def every_page(method: Callable[..., Dict[str, Any]], params: Dict[str, Any]) ->
     return whole
 
 
+def mask_external_id(value: Any) -> Any:
+    """An external ID with # for all but its last 4 characters, or for all of it when it
+    is shorter than 16. A list has each of its values masked. An external ID cannot have
+    a # in it. The wildcards * and ? stay: they say that more than one ID is accepted."""
+    if isinstance(value, list):
+        return [mask_external_id(item) for item in value]
+    # IAM lets a policy write a number, such as an account ID, without quotation marks.
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return value
+    text = str(value)
+    hidden = len(text) - 4 if len(text) >= 16 else len(text)
+    return re.sub(r"[^*?]", "#", text[:hidden]) + text[hidden:]
+
+
+def mask_external_ids(node: Any) -> Any:
+    """A copy of a policy, or of a record that holds policies, with the value of every
+    sts:ExternalId condition masked. The condition itself stays in the evidence."""
+    if isinstance(node, list):
+        return [mask_external_ids(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    return {key: _mask_condition(value) if key == "Condition" and isinstance(value, dict) else mask_external_ids(value)
+            for key, value in node.items()}
+
+
+def _mask_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
+    # IAM ignores the case of a condition key. The Null operator asks whether an
+    # external ID was sent, so its value is true or false and not an ID.
+    return {operator: tests if operator.lower() == "null" or not isinstance(tests, dict) else
+            {key: mask_external_id(value) if key.lower() == "sts:externalid" else value for key, value in tests.items()}
+            for operator, tests in condition.items()}
+
+
 class Run:
     """One fetcher run: its clients, its results and every call that failed."""
 

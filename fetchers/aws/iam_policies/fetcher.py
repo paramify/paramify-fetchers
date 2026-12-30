@@ -3,7 +3,7 @@
 
 Each policy with the document of its default version, the groups, users and roles
 that attach it, and the users and roles that use it as their permissions boundary.
-What could not be read is null.
+What could not be read is null. External IDs in the policies are masked.
 
 Output: $EVIDENCE_DIR/aws_iam_policies_<target>.json
 Optional env (else the ambient identity; the region defaults to us-east-1): AWS_PROFILE, AWS_DEFAULT_REGION
@@ -64,7 +64,7 @@ def collect(run: aws.Run) -> None:
         # Attached* name the entities that attach the policy and nothing else. A
         # permissions boundary only caps what an entity may do and grants nothing,
         # so its users and roles are listed apart. Groups cannot have one.
-        run.results.append({
+        run.results.append(aws.mask_external_ids({
             **{field: policy.get(field) for field in FIELDS},
             "PolicyDocument": default_document(policy),
             "AttachedGroups": attaching(groups, "GroupName", arn),
@@ -72,7 +72,7 @@ def collect(run: aws.Run) -> None:
             "AttachedRoles": attaching(roles, "RoleName", arn),
             "BoundaryUsers": bounded_by(users, "UserName", arn),
             "BoundaryRoles": bounded_by(roles, "RoleName", arn),
-        })
+        }))
 
 
 if __name__ == "__main__":

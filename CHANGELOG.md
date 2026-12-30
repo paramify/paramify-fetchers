@@ -17,6 +17,16 @@ schemas and the `paramify` CLI — not the internal code.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
 
+### Changed
+
+- **The four AWS IAM fetchers with policies mask external IDs:** `aws_iam_roles` 0.5.0, `aws_iam_role_detail` 0.2.0,
+  `aws_iam_policies` 0.4.0 and `aws_iam_users_groups` 0.5.0. The evidence had the whole value of each `sts:ExternalId`
+  condition. It now has a `#` for each character and then the last 4 characters, or only `#` when the value is shorter
+  than 16 characters. This applies to trust policies and to permission policies. A `*` or `?` in the value is a wildcard
+  and stays, so the evidence still shows a condition that accepts more than one ID. A validator that finds or counts
+  external IDs gives the same result. **A validator that compares an external ID with an exact value must match the
+  masked one.** Evidence that you already uploaded does not change.
+
 ### Fixed
 
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
@@ -39,8 +49,8 @@ schemas and the `paramify` CLI — not the internal code.
   what the instance's group has on. `parameter_groups_in_sync` now looks at the cluster's group too, so an instance that
   waits for a reboot to use it no longer counts.
 - **A list that an AWS fetcher could not read is `null`, not empty.** When AWS refused the main list, 15 fetchers wrote
-  `[]` and totals of 0, as if the account had none. The list and its totals are now `null`: `aws_iam_users_groups` 0.5.0,
-  `aws_iam_policies` 0.4.0, `aws_iam_mfa_status` 0.4.0, `aws_secrets_manager_rotation` 0.4.0, `aws_kms_key_rotation`
+  `[]` and totals of 0, as if the account had none. The list and its totals are now `null`: `aws_iam_users_groups` 0.6.0,
+  `aws_iam_policies` 0.5.0, `aws_iam_mfa_status` 0.4.0, `aws_secrets_manager_rotation` 0.4.0, `aws_kms_key_rotation`
   0.4.0, `aws_ec2_instance_inventory` 0.3.0, `aws_shield_dos_protection` 0.4.0, `aws_cloudformation_drift` 0.3.0,
   `aws_codebuild_pipeline_config` 0.3.0, `aws_codepipeline_config` 0.3.0, `aws_opensearch_encryption_status` 0.3.0,
   `aws_network_firewall_rules` 0.4.0, `aws_s3_encryption_status` 0.4.0, `aws_eks_least_privilege` 0.3.0 and
