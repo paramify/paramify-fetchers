@@ -151,8 +151,8 @@ def test_failure_codes_match_aws_sh(aws):
 
 
 @pytest.mark.parametrize("text", ['Read timeout on endpoint URL: "https://x/"', 'Connect timeout on endpoint URL: "https://x/"'])
-def test_a_timeout_keeps_the_code_the_bash_gave_it(aws, text):
-    assert aws.classify([text]) == "partial_failure"
+def test_a_timeout_is_an_unreachable_target(aws, text):
+    assert aws.classify([text]) == "target_unreachable"
 
 
 def test_failed_calls_are_evidence_for_fetchers_that_keep_them(aws, monkeypatch, tmp_path):

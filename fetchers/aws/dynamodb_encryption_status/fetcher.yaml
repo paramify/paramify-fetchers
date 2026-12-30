@@ -1,5 +1,5 @@
 name: aws_dynamodb_encryption_status
-version: 0.2.1
+version: 0.2.2
 description: For each DynamoDB table in the region, reports server-side encryption at rest (SSE type KMS vs AWS-owned, and the KMS key ARN). Aggregates a per-region encryption-coverage percentage.
 category: aws
 

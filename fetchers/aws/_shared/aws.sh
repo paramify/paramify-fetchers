@@ -136,7 +136,7 @@ aws_classify_code() {
     printf 'not_authorized'
   elif grep -qiE 'Throttling|ThrottlingException|TooManyRequests|RequestLimitExceeded|SlowDown|Rate exceeded|\(429\)' "$f"; then
     printf 'rate_limited'
-  elif grep -qiE 'Could not connect to the endpoint URL|EndpointConnectionError|ConnectTimeoutError|ReadTimeoutError|Connection was closed|Name or service not known|[Tt]emporary failure in name resolution|\(50[34]\)' "$f"; then
+  elif grep -qiE 'Could not connect to the endpoint URL|EndpointConnectionError|ConnectTimeoutError|ReadTimeoutError|(Read|Connect) timeout on endpoint URL|Connection was closed|Name or service not known|[Tt]emporary failure in name resolution|\(50[34]\)' "$f"; then
     printf 'target_unreachable'
   elif grep -qiE 'InvalidParameterValue|ValidationError|ValidationException|MalformedPolicyDocument|Invalid region|Invalid( |-)?ARN|InvalidInput' "$f"; then
     printf 'bad_config'

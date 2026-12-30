@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "every page of the list is read, not only the first"
+SINCE_BASH = "every page of the list is read, not only the first; a workgroup named None is a workgroup; an empty answer is a failure"
 
 LIST, GET = ("athena", "list_work_groups"), ("athena", "get_work_group")
 
@@ -29,10 +29,9 @@ CASES = {
         on(*GET, {"WorkGroup": {"Name": "bare"}}, when={"WorkGroup": "bare"}),
         on(*GET, {"WorkGroup": {"Name": "off", "State": "DISABLED", "Configuration": {}}}, when={"WorkGroup": "off"}),
         group("other", "NEW_OPTION")),
-    # A successful call that answers nothing leaves the workgroup out.
+    # An answer without anything is a failure.
     "empty_details": case(on(*LIST, names("a", "b")), on(*GET, {}, when={"WorkGroup": "a"}), group("b", "SSE_S3")),
-    # Kept from the bash: a lone workgroup of this name reads as an empty list.
-    "lone_group_named_none": case(on(*LIST, names("None"))),
+    "lone_group_named_none": case(on(*LIST, names("None")), group("None", "SSE_S3")),
     "group_named_none": case(on(*LIST, names("None", "b")), group("None", "SSE_S3"), group("b")),
     "list_denied": case(on(*LIST, error="AccessDenied")),
     # boto3 has no paginator for this list.

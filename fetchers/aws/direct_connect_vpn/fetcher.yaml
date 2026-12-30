@@ -1,5 +1,5 @@
 name: aws_direct_connect_vpn
-version: 0.1.1
+version: 0.1.2
 status: beta
 description: Records Direct Connect connections, LAGs, virtual interfaces and gateways, and site-to-site VPN connections with their tunnel encryption settings, in one region.
 category: aws

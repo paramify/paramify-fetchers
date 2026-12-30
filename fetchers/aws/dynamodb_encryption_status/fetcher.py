@@ -33,14 +33,13 @@ def table_record(name: str, table: Dict[str, Any]) -> Dict[str, Any]:
 def collect(run: aws.Run) -> None:
     listed = run.call("dynamodb", "list_tables", label="aws dynamodb list-tables (list) failed") or {}
     names = listed.get("TableNames") or []
-    if names == ["None"]:  # A lone table of this name has always read as an empty list.
-        names = []
     rows = []
     for name in names:
-        details = run.call("dynamodb", "describe_table", TableName=name,
-                           label=f"aws dynamodb describe-table ({name}) failed")
-        if details is not None:
+        details = run.call("dynamodb", "describe_table", TableName=name, label=False)
+        if details:
             rows.append(table_record(name, details.get("Table") or {}))
+        else:
+            run.fail(f"aws dynamodb describe-table ({name}) failed")  # An empty answer says nothing about it either.
     # A table that could not be described still counts in the total.
     total = len(names)
     kms_encrypted = sum(row["sse_type"] == "KMS" for row in rows)

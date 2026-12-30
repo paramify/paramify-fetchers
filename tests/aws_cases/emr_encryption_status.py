@@ -2,6 +2,8 @@ import json
 
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a security configuration that could not be read is one failure, however many clusters name it"
+
 LIST, CLUSTER, SECURITY = ("emr", "list_clusters"), ("emr", "describe_cluster"), ("emr", "describe_security_configuration")
 
 
@@ -49,7 +51,7 @@ CASES = {
                            cluster("j-2", Name="", ClusterArn="", SecurityConfiguration="", Status={})),
     "cluster_denied": case(on(*LIST, listed("j-1", "j-2")), on(*CLUSTER, when={"ClusterId": "j-1"}, error="AccessDenied"),
                            full("j-2")),
-    # One call for the shared name, one failure for each cluster that names it.
+    # One call, and one failure, for the shared name.
     "configuration_denied": case(on(*LIST, listed("j-1", "j-2", "j-3", "j-4", "j-5")), *(full(f"j-{i}", "locked") for i in (1, 2, 4, 5)),
                                  full("j-3", "open"), on(*SECURITY, when={"Name": "locked"}, error="AccessDenied"),
                                  security("open", flags(EnableInTransitEncryption=True))),

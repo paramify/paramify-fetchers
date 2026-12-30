@@ -33,8 +33,6 @@ def backup_record(name: str, backups: Dict[str, Any]) -> Dict[str, Any]:
 
 def collect(run: aws.Run) -> None:
     names = (run.call("dynamodb", "list_tables") or {}).get("TableNames") or []
-    if names == ["None"]:  # A lone table of this name has always read as an empty list.
-        names = []
     for name in names:
         label = f"aws dynamodb describe-continuous-backups ({name}) failed"
         answer = run.call("dynamodb", "describe_continuous_backups", TableName=name, label=label)
