@@ -1,5 +1,5 @@
 name: aws_iam_policies
-version: 0.3.1
+version: 0.4.0
 description: Lists local (customer-managed) IAM policies and per-policy detail (default version document, attached users/groups/roles, and the users/roles that use it as their permissions boundary).
 category: aws
 
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-IAM-POLICIES
   name: IAM Policies
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_policies/fetcher.py. Commands executed: aws iam list-policies --scope Local, aws iam get-account-authorization-details --filter LocalManagedPolicy User Group Role'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_policies/fetcher.py. Commands executed: aws iam list-policies --scope Local, aws iam get-account-authorization-details --filter LocalManagedPolicy User Group Role. The value of each sts:ExternalId condition is masked: a # for each character, then its last 4 characters. A value shorter than 16 characters is all #. A * or ? in it is the wildcard of the policy, and is not masked.'
