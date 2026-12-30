@@ -28,6 +28,9 @@ highlights:
     detail: Such a run passed with empty evidence. Add the account to the Readers group of each project
     fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]
   - tag: fix
+    title: deploy/run-and-upload.sh refuses a third argument
+    detail: It ignored one before. If a scheduled command has one, remove it or put the stack name in quotes
+  - tag: fix
     title: AWS OpenSearch and CodeBuild runs fail when AWS leaves one out
     detail: A domain or project that AWS lists but does not return was dropped, and the run passed
     fetchers: [aws_opensearch_encryption_status, aws_codebuild_pipeline_config]

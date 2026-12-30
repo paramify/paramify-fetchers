@@ -111,6 +111,9 @@ schemas and the `paramify` CLI — not the internal code.
   group and a renamed project. **When the account sees no projects at all, the code is now `not_authorized`, not
   `bad_config`.** This is in `azure_devops_permissions` 0.2.1, `azure_devops_pipelines` 0.1.1,
   `azure_devops_service_connections` 0.1.2 and `azure_devops_work_items` 0.8.1.
+- **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
+  space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
+  **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
 - **A list that an AWS fetcher could not read is `null`, not empty.** When AWS refused the main list, 15 fetchers wrote
   `[]` and totals of 0, as if the account had none. The list and its totals are now `null`: `aws_iam_users_groups` 0.6.0,
   `aws_iam_policies` 0.5.0, `aws_iam_mfa_status` 0.4.0, `aws_secrets_manager_rotation` 0.4.0, `aws_kms_key_rotation`

@@ -1,6 +1,6 @@
 """Reading Datadog records one by one, so that one odd record fails the run without losing the others.
 
-    from datadog_records import OddRecord, in_shape, read_each, switch, text, texts  # noqa: E402
+    from datadog_records import OddRecord, first_present, in_shape, read_each, switch, text, texts  # noqa: E402
 
 An odd record is one without the shape the API documents: null, or with a list where an object
 belongs. Its failure entry names the record's position and the error's type, never its content.
@@ -39,6 +39,14 @@ def texts(value: Any) -> Optional[List[str]]:
 def switch(value: Any) -> Optional[bool]:
     """On or off, or None (unknown) for anything that is neither."""
     return value if isinstance(value, bool) else None
+
+
+def first_present(mapping: Dict[str, Any], *keys: str) -> Any:
+    """The value of the first key that is present, so a real False or 0 is kept."""
+    for key in keys:
+        if key in mapping:
+            return mapping[key]
+    return None
 
 
 def in_shape(read: Callable[[Any], T], body: Any) -> T:
