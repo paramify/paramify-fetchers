@@ -1,0 +1,58 @@
+validator: datadog_log_pipelines_all_enabled
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: |-
+      {
+        "metadata": {
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "data": [
+            {
+              "name": "example-0",
+              "isEnabled": true
+            },
+            {
+              "name": "example-1",
+              "isEnabled": true
+            }
+          ],
+          "summary": {
+            "total_pipelines": 10,
+            "enabled_pipelines": 10,
+            "disabled_pipelines": 0,
+            "active_attribute_removals": 2,
+            "inactive_attribute_removals": 0
+          }
+        }
+      }
+
+  - name: compliant_compact_json
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"data":[{"name":"example-0","isEnabled":true},{"name":"example-1","isEnabled":true}],"summary":{"total_pipelines":10,"enabled_pipelines":10,"disabled_pipelines":0,"active_attribute_removals":2,"inactive_attribute_removals":0}}}'
+
+  - name: compliant_ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "isEnabled": true}, {"name": "example-1", "isEnabled": true}, {"name": "example-2", "isEnabled": true}, {"name": "example-3", "isEnabled": true}, {"name": "example-4", "isEnabled": true}, {"name": "example-5", "isEnabled": true}, {"name": "example-6", "isEnabled": true}, {"name": "example-7", "isEnabled": true}, {"name": "example-8", "isEnabled": true}, {"name": "example-9", "isEnabled": true}, {"name": "example-10", "isEnabled": true}, {"name": "example-11", "isEnabled": true}, {"name": "example-12", "isEnabled": true}, {"name": "example-13", "isEnabled": true}, {"name": "example-14", "isEnabled": true}, {"name": "example-15", "isEnabled": true}, {"name": "example-16", "isEnabled": true}, {"name": "example-17", "isEnabled": true}, {"name": "example-18", "isEnabled": true}, {"name": "example-19", "isEnabled": true}], "summary": {"total_pipelines": 100, "enabled_pipelines": 100, "disabled_pipelines": 0, "active_attribute_removals": 20, "inactive_attribute_removals": 0}}}'
+
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "isEnabled": true}, {"name": "example-1", "isEnabled": true}], "summary": {"total_pipelines": 10, "enabled_pipelines": 9, "disabled_pipelines": 1, "active_attribute_removals": 2, "inactive_attribute_removals": 0}}}'
+
+  - name: one_non_compliant_at_ten_times
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "isEnabled": true}, {"name": "example-1", "isEnabled": true}, {"name": "example-2", "isEnabled": true}, {"name": "example-3", "isEnabled": true}, {"name": "example-4", "isEnabled": true}, {"name": "example-5", "isEnabled": true}, {"name": "example-6", "isEnabled": true}, {"name": "example-7", "isEnabled": true}, {"name": "example-8", "isEnabled": true}, {"name": "example-9", "isEnabled": true}, {"name": "example-10", "isEnabled": true}, {"name": "example-11", "isEnabled": true}, {"name": "example-12", "isEnabled": true}, {"name": "example-13", "isEnabled": true}, {"name": "example-14", "isEnabled": true}, {"name": "example-15", "isEnabled": true}, {"name": "example-16", "isEnabled": true}, {"name": "example-17", "isEnabled": true}, {"name": "example-18", "isEnabled": true}, {"name": "example-19", "isEnabled": true}], "summary": {"total_pipelines": 100, "enabled_pipelines": 99, "disabled_pipelines": 1, "active_attribute_removals": 20, "inactive_attribute_removals": 0}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "isEnabled": true}, {"name": "example-1", "isEnabled": true}], "summary": {"total_pipelines": 10, "enabled_pipelines": null, "disabled_pipelines": 0, "active_attribute_removals": 2, "inactive_attribute_removals": 0}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "isEnabled": true}, {"name": "example-1", "isEnabled": true}], "summary": {"total_pipelines": 10, "renamed_enabled_pipelines": 10, "disabled_pipelines": 0, "active_attribute_removals": 2, "inactive_attribute_removals": 0}}}'
+
+  - name: no_pipelines
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "isEnabled": true}, {"name": "example-1", "isEnabled": true}], "summary": {"total_pipelines": 0, "enabled_pipelines": 0, "disabled_pipelines": 0, "active_attribute_removals": 2, "inactive_attribute_removals": 0}}}'

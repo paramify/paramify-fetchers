@@ -1,0 +1,22 @@
+key: datadog_users_privileged_all_approved
+name: "Datadog: Every Privileged Account Is Approved"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every enabled account that holds a privileged permission, service accounts included, is on the
+  approved list (privileged_not_approved is empty). The approved_privileged_users setting holds
+  that list, and privileged_permission_rule in the evidence says which permissions count. Does not
+  show that an approved account still needs its access. Fails when an account isn't on the list,
+  no list is set, or a role's permissions were not read. Supports KSI-IAM-ELP. Does not check
+  whether the collection run succeeded.
+
+regex: '"privileged_not_approved":\s*(?<privileged_not_approved>\[\s*\])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-USERS-ROLES

@@ -22,8 +22,9 @@ secrets:
 - name: app_key
   env: DATADOG_APP_KEY
   description: >-
-    Datadog application key of a service account with the Datadog Read Only role
-    (Organization Settings → Service Accounts → the account → New Key).
+    Datadog application key of a service account with logs_read_config, which the
+    Datadog Read Only role has (Organization Settings → Service Accounts → the
+    account → New Key).
 - name: base_url
   env: DATADOG_BASE_URL
   required: false
@@ -33,6 +34,7 @@ secrets:
 
 ksis:
   - KSI-MLA-LET
+  - KSI-SVC-SIN   # whether a step removes an attribute from the logs
 
 evidence_set:
   reference_id: EVD-DD-LOG-PIPELINES

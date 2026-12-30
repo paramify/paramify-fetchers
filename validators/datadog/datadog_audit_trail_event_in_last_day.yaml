@@ -1,0 +1,21 @@
+key: datadog_audit_trail_event_in_last_day
+name: "Datadog: Audit Trail Recorded an Event in the Last Day"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  The newest audit event of any type is less than 24 hours old (audit_trail_recording is true).
+  Does not show that Audit Trail is turned on, because Datadog can hold new events for 7 days with
+  it off; datadog_org_audit_trail_enabled does. Fails when there is no event in the last 24 hours,
+  which a quiet day can also give, or when the search failed. Supports KSI-MLA-LET. Does not check
+  whether the collection run succeeded.
+
+regex: '"audit_trail_recording":\s*(?<audit_trail_recording>true)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-AUDIT-TRAIL

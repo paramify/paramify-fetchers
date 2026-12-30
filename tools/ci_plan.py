@@ -74,6 +74,7 @@ DOCS_TESTS = (
     "tests/test_cli.py",
     "tests/test_comparators.py",
     "tests/test_crowdstrike_spotlight_vulnerability_report.py",
+    "tests/test_datadog_permissions.py",
     "tests/test_docs.py",
     "tests/test_docs_site.py",
     "tests/test_pipeline_contract.py",
