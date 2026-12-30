@@ -12,9 +12,10 @@ For the person who makes the ServiceNow resources, and for a person who investig
 | `servicenow_cmdb_summary` | `GET` | JSON. The validators read `result.total` and `result.group.membership_partial`. |
 | `servicenow_after_action_reports` | `GET` | The fetcher saves the answer without a check |
 | `servicenow_rro` | `GET` the targets address and the reviews address | JSON from both |
-| `servicenow_change_attachments` | `GET` the address, then `GET <address>/<attachmentId>/content` for each file | See the next section |
+| `servicenow_advisory_tasks` | `GET` with `limit=500` and `offset`. With `include_journal`, also `GET <address>/<sys_id>?include=journal` for each task | See [Advisory tasks](#advisory-tasks) |
+| `servicenow_change_attachments` | `GET` the address, then `GET <address>/<attachmentId>/content` for each file | See [Change attachments](#change-attachments) |
 
-If you set `last_run`, the fetcher sends it as `sysparm_last_run`. `servicenow_rro` and `servicenow_cmdb_summary` do not have this setting. No fetcher remembers the date of its last run.
+If you set `last_run`, the fetcher sends it as `sysparm_last_run`. `servicenow_rro` and `servicenow_cmdb_summary` do not have this setting. `servicenow_advisory_tasks` has `updated_since`. No fetcher remembers the date of its last run.
 
 ### Change attachments
 
@@ -24,6 +25,13 @@ If you set `last_run`, the fetcher sends it as `sysparm_last_run`. `servicenow_r
 - With `include_text`, the evidence has up to 100,000 characters for each file and 2,000,000 in total.
 - A file above `max_attachment_bytes` gets the status `skipped_too_large`. It does not fail the run.
 - If some files fail, the fetcher writes the evidence and the run fails with `partial_failure`. A `401` on a file stops the run, and the fetcher writes no evidence.
+
+### Advisory tasks
+
+- Each page has `result.tasks`, with a `sys_id` on each task, and `result.meta` with `total` and `next_offset`. The fetcher asks for pages until `next_offset` is null.
+- The fetcher keeps each `sys_id` once and compares the number of tasks with `total`. A task that changes during the run can move another task out of the pages. The fetcher then starts again, up to three times in all. If the numbers still do not agree, the run fails with `partial_failure` and writes no evidence.
+- `metadata.high_watermark` is the latest one from all the pages. To get only newer tasks, put it in `updated_since`. The evidence then has only those tasks.
+- With `include_journal`, a task has a `journal` list. If some journals fail, the fetcher writes the evidence with `journal` as null for those tasks, and the run fails with `partial_failure`. A `401` stops the run, and the fetcher writes no evidence.
 
 ## Targets of `servicenow_scripted_rest`
 
@@ -36,7 +44,7 @@ If you set `last_run`, the fetcher sends it as `sysparm_last_run`. `servicenow_r
 
 ## When a run fails
 
-This table is for `servicenow_scripted_rest`, `servicenow_cases`, `servicenow_changes`, `servicenow_cmdb_summary` and the list of `servicenow_change_attachments`. They write no evidence after a failure. They try again after `429`, after a `5xx` error, and after a lost connection.
+This table is for `servicenow_scripted_rest`, `servicenow_cases`, `servicenow_changes`, `servicenow_cmdb_summary`, and the lists of `servicenow_change_attachments` and `servicenow_advisory_tasks`. They write no evidence after a failure. They try again after `429`, after a `5xx` error, and after a lost connection.
 
 | Cause | Code |
 |---|---|

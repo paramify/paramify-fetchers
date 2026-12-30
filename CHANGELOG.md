@@ -10,6 +10,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
+  task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
+  `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
+  KSI-SCR-MON.
+
 ### Fixed
 
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
@@ -22,6 +29,15 @@ schemas and the `paramify` CLI — not the internal code.
   are now in the new list `OtherSnapshots`, beside `results`, with the same fields as before. The volume records do not
   change. **A validator that looks for `"Public": true` or `"Encrypted": false` can now fail,** because it sees snapshots
   that were missing.
+- **`aws_rds_tls_configuration` 0.5.0 reads the TLS settings of Aurora, and the lowest TLS version of MySQL.** For an
+  instance in a DB cluster (Aurora or Multi-AZ), the cluster's parameter group decides. The fetcher read the instance's
+  own group, so Aurora always counted as not enforcing TLS. `tls_configuration` now has the cluster's settings, and the
+  new `cluster_parameter_groups` lists them. MySQL and MariaDB never counted in `tls_1_2_minimum_enforced`: their
+  `tls_version` is now read, and a minimum of TLS 1.3 counts too. **Before you upgrade, give the role
+  `rds:DescribeDBClusterParameters`** (in ViewOnlyAccess, SecurityAudit and ReadOnlyAccess). Without it, the run fails if
+  there is a DB cluster. **The totals change:** a validator on them can start to pass, or to fail when a cluster turns off
+  what the instance's group has on. `parameter_groups_in_sync` now looks at the cluster's group too, so an instance that
+  waits for a reboot to use it no longer counts.
 - **`aws_transit_gateway_routes` 0.2.3 reports a list of routes that AWS cut off.** `routes_truncated` was always
   `false`, because boto3 drops the flag that says so. **A run with a cut list now fails.** It passed before.
 - **A resource named `None` is in the evidence.** If it was the only one in a region, `aws_athena_encryption_status` 0.2.3,
