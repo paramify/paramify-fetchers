@@ -254,6 +254,32 @@ def test_list_projects_narrows_and_reports_a_missing_name(monkeypatch):
     assert collector.failures[0]["operation"] == "AZURE_DEVOPS_PROJECTS lookup"
 
 
+@pytest.mark.parametrize("auth,signed_in", [("pat", "a PAT"), ("entra", "Entra")])
+@pytest.mark.parametrize("projects,seen,code", [
+    ([], "sees no projects at all", "not_authorized"),
+    ([{"id": "p2", "name": "Infra"}], "sees other projects but not this one", "bad_config"),
+])
+def test_a_named_project_the_account_cant_see(monkeypatch, tmp_path, auth, signed_in, projects, seen, code):
+    env = {"AZURE_DEVOPS_ORG_URL": ORG, "AZURE_DEVOPS_PROJECTS": "Web", "AZURE_DEVOPS_PAT": "pat"}
+    if auth == "entra":
+        del env["AZURE_DEVOPS_PAT"]
+        monkeypatch.setattr(dr, "entra_credential", FakeCredential)
+    routes = {"dev.azure.com/contoso/_apis/projects": Resp(body={"value": projects})}
+    exit_code, evidence, status = run(monkeypatch, tmp_path, lambda c, col: (dr.list_projects(c, col), {}), routes, env)
+    message = (f"project 'Web': the account, signed in with {signed_in}, {seen}. Check that it is in the project's "
+               "Readers group and that the project wasn't renamed.")
+    assert exit_code == 1 and status["code"] == code
+    assert status["error"].endswith(message)
+    assert [f["message"] for f in evidence["metadata"]["api_failures"]] == [message]
+    assert "Infra" not in json.dumps([evidence, status])
+
+
+def test_no_visible_project_passes_when_none_is_named(monkeypatch, tmp_path):
+    routes = {"dev.azure.com/contoso/_apis/projects": Resp(body={"value": []})}
+    code, evidence, status = run(monkeypatch, tmp_path, lambda c, col: (dr.list_projects(c, col), {}), routes)
+    assert code == 0 and status is None and evidence["results"] == []
+
+
 CONNECTION = "dev.azure.com/contoso/_apis/connectionData"
 IDENTITY = {"authenticatedUser": {"id": "u1", "providerDisplayName": "Evidence Reader",
                                   "properties": {"Account": {"$type": "System.String", "$value": "reader@example.com"}}}}

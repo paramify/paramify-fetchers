@@ -238,7 +238,7 @@ def with_items(fake, extra, updates=None, comments=None):
 
 def test_fetcher_yaml_follows_the_shape():
     spec_ = yaml.safe_load((FETCHER_DIR / "fetcher.yaml").read_text())
-    assert spec_["name"] == mod.NAME and spec_["version"] == "0.8.0" and spec_["category"] == "azure"
+    assert spec_["name"] == mod.NAME and spec_["version"] == "0.8.1" and spec_["category"] == "azure"
     assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES", "KSI-CMT-RVP", "KSI-PIY-RSD"]
     assert spec_["evidence_set"]["reference_id"] == "EVD-AZURE-DEVOPS-WORK-ITEMS"
     config = spec_["config_schema"]
@@ -573,6 +573,15 @@ def test_an_unlisted_project_leaves_every_count_unknown(tmp_path, route):
     assert code == 1 and status["code"] == "not_authorized"
     assert s["work_items_total"] is None and s["tagged_items_overdue"] is None and s["change_items"] is None
     assert s["approval_history_collected"] is False
+
+
+def test_a_named_project_with_no_project_visible_is_not_authorized(tmp_path, monkeypatch):
+    monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", "Web")
+    fake = FakeADO()
+    fake.routes[("GET", "/contoso/_apis/projects")] = Resp(body={"value": []})
+    code, evidence, status, _, _ = run(tmp_path, fake)
+    assert code == 1 and status["code"] == "not_authorized"
+    assert ["sees no projects at all" in f["message"] for f in evidence["metadata"]["api_failures"]] == [True]
 
 
 def test_links_reads_every_kind():
