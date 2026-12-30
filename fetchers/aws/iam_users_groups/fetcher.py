@@ -68,8 +68,8 @@ def group_record(group: Dict[str, Any], detail: Optional[Dict[str, Any]]) -> Dic
 
 
 def collect(run: aws.Run) -> None:
-    users = (run.call("iam", "list_users") or {}).get("Users") or []
-    groups = (run.call("iam", "list_groups") or {}).get("Groups") or []
+    listed_users, listed_groups = run.call("iam", "list_users"), run.call("iam", "list_groups")
+    users, groups = (listed_users or {}).get("Users") or [], (listed_groups or {}).get("Groups") or []
     details: Dict[str, Any] = {}
     if users or groups:
         # One paginated call, instead of several per user and per group.
@@ -77,8 +77,10 @@ def collect(run: aws.Run) -> None:
                            label="aws iam get-account-authorization-details (users, groups) failed") or {}
     user_details = {d["UserName"]: d for d in details.get("UserDetailList") or []}
     group_details = {d["GroupName"]: d for d in details.get("GroupDetailList") or []}
-    run.results["users"] = [user_record(run, u, user_details.get(u["UserName"])) for u in users]
-    run.results["groups"] = [group_record(g, group_details.get(g["GroupName"])) for g in groups]
+    run.results["users"] = None if listed_users is None else [
+        user_record(run, u, user_details.get(u["UserName"])) for u in users]
+    run.results["groups"] = None if listed_groups is None else [
+        group_record(g, group_details.get(g["GroupName"])) for g in groups]
 
 
 if __name__ == "__main__":

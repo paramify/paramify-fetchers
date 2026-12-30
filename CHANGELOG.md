@@ -10,6 +10,23 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A list that an AWS fetcher could not read is `null`, not empty.** When AWS refused the main list, 14 fetchers wrote
+  `[]` and totals of 0, as if the account had none. The list and its totals are now `null`: `aws_iam_users_groups` 0.5.0,
+  `aws_iam_policies` 0.4.0, `aws_iam_mfa_status` 0.4.0, `aws_secrets_manager_rotation` 0.4.0, `aws_kms_key_rotation`
+  0.4.0, `aws_ec2_instance_inventory` 0.3.0, `aws_shield_dos_protection` 0.4.0, `aws_cloudformation_drift` 0.3.0,
+  `aws_codebuild_pipeline_config` 0.3.0, `aws_codepipeline_config` 0.3.0, `aws_opensearch_encryption_status` 0.3.0,
+  `aws_network_firewall_rules` 0.4.0, `aws_s3_encryption_status` 0.4.0 and `aws_eks_least_privilege` 0.3.0. These runs
+  already failed. A policy, pipeline, project, domain or firewall whose details could not be read keeps its record, with
+  `null` for what is missing.
+- **`aws_opensearch_encryption_status` 0.3.0 and `aws_codebuild_pipeline_config` 0.3.0 no longer drop what AWS lists but
+  does not return.** Such a domain or project was not in the evidence, and the run passed. It now has a record with
+  `null` settings, and **the run fails**.
+- **`aws_kms_key_rotation` 0.4.0 tells an unread Config rule from one that does not exist.** Without
+  `config:DescribeComplianceByConfigRule`, `config_rule` was the same as in an account without the rule. It is now
+  `null`. The permission is still optional, and the run does not fail without it.
+
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking
 

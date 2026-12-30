@@ -54,7 +54,10 @@ def root_account(run: aws.Run) -> Dict[str, Any]:
 
 def collect(run: aws.Run) -> None:
     run.results["root_account"] = root_account(run)
-    for user in (run.call("iam", "list_users") or {}).get("Users") or []:
+    listed = run.call("iam", "list_users")
+    if listed is None:
+        run.results["users"] = None
+    for user in (listed or {}).get("Users") or []:
         name = user["UserName"]
         answer = run.call("iam", "list_mfa_devices", UserName=name, label=f"aws iam list-mfa-devices ({name}) failed")
         # A user whose devices could not be read is left out: [] means the user has none.

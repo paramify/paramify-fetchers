@@ -22,7 +22,7 @@ import re
 import sys
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -79,7 +79,7 @@ def collect(run: aws.Run) -> None:
         "attack_count": None,
         "ongoing_attack_count": None,
     }
-    protections: list[Dict[str, Any]] = []
+    protections: Optional[List[Dict[str, Any]]] = []
 
     answer = run.call("shield", "get_subscription_state", label=False)
     if answer is not None:
@@ -90,16 +90,19 @@ def collect(run: aws.Run) -> None:
         state = "INACTIVE"
     else:
         state = "UNKNOWN"
+        protections = None
         run.fail("aws shield get-subscription-state failed")
 
     if state == "ACTIVE":
-        listed = run.call("shield", "list_protections") or {}
-        protections = [{"id": p.get("Id"), "name": p.get("Name"), "resource_arn": p.get("ResourceArn"),
-                        "protection_arn": p.get("ProtectionArn")} for p in listed.get("Protections") or []]
+        listed = run.call("shield", "list_protections")
+        protections = None if listed is None else [
+            {"id": p.get("Id"), "name": p.get("Name"), "resource_arn": p.get("ResourceArn"),
+             "protection_arn": p.get("ProtectionArn")} for p in listed.get("Protections") or []]
         history.update(read_attacks(run, int(window_start.timestamp()), int(run.now.timestamp())))
     elif state != "UNKNOWN":
         history["status"] = "not_subscribed"
-    run.results = {"subscription_state": state, "subscription_active": state == "ACTIVE",
+    run.results = {"subscription_state": state,
+                   "subscription_active": None if state == "UNKNOWN" else state == "ACTIVE",
                    "protections": protections, "attack_history": history}
 
 

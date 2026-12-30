@@ -2,6 +2,8 @@ import json
 
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 LIST, POLICY = ("secretsmanager", "list_secrets"), ("secretsmanager", "get_resource_policy")
 PREFIX = "arn:aws-us-gov:secretsmanager:us-gov-west-1:111122223333:secret:"
 DOC = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": "*", "Action": "secretsmanager:GetSecretValue",

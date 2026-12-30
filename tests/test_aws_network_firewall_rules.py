@@ -415,4 +415,4 @@ def test_an_unread_firewall_fails_the_run_and_keeps_the_others(tmp_path):
     run = _run(tmp_path, rules)
     assert run.code == 1
     assert run.status["code"] == "not_authorized" and second in run.status["error"]
-    assert [f["FirewallName"] for f in run.evidence["results"]] == ["example"]
+    assert [(f["FirewallArn"], f["DeleteProtection"]) for f in run.evidence["results"]] == [(FW2, False), (second, None)]
