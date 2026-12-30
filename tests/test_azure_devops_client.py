@@ -290,12 +290,12 @@ def test_seeing_no_project_fails_when_none_is_named(monkeypatch, tmp_path, auth,
     assert evidence["results"] is None
 
 
-def test_an_unread_project_list_is_none_and_a_filter_that_matches_nothing_is_empty(monkeypatch):
+def test_an_unread_project_list_and_a_filter_that_matches_nothing_are_none(monkeypatch):
     monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", "Nope")
     c, _ = client({"dev.azure.com/contoso/_apis/projects": Resp(403, {"message": "VS403403: denied"})})
     assert dr.list_projects(c, dr.DevOpsCollector(dr._LOGGER)) is None
     c, _ = client(projects_routes())
-    assert dr.list_projects(c, dr.DevOpsCollector(dr._LOGGER)) == []
+    assert dr.list_projects(c, dr.DevOpsCollector(dr._LOGGER)) is None
 
 
 def test_nothing_read_keeps_only_the_settings():

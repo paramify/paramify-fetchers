@@ -15,9 +15,10 @@ schemas and the `paramify` CLI — not the internal code.
 - **Four Azure DevOps fetchers fail when the account sees no projects.** With no project named in `projects`, such a run
   passed with empty evidence. **A run that passed before can now fail** with `not_authorized`: add the account to the
   Readers group of each project. An organization that really has no projects fails too, because Azure DevOps gives the
-  same answer for both. When no project can be listed, also when Azure DevOps refuses the list, the counts and lists are
-  now `null`, not 0 or empty. The permission entries that were read stay in the evidence. A run that sees a project does
-  not change. This is in `azure_devops_permissions` 0.3.0, `azure_devops_pipelines` 0.2.0,
+  same answer for both. When there is no project to read, the counts and lists are now `null`, not 0 or empty. That is
+  so when the account sees no projects, when it sees none of the projects that you named, and when Azure DevOps refuses
+  the list. The permission entries that were read stay in the evidence. A run that reads at least one project does not
+  change. This is in `azure_devops_permissions` 0.3.0, `azure_devops_pipelines` 0.2.0,
   `azure_devops_service_connections` 0.2.0 and `azure_devops_work_items` 0.9.0.
 
 ### Fixed

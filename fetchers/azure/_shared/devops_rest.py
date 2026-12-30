@@ -320,7 +320,7 @@ def _missing_project(client: DevOpsClient, name: Optional[str], sees_others: boo
 def list_projects(client: DevOpsClient, collector: DevOpsCollector) -> Optional[List[Dict[str, Any]]]:
     """Every well-formed project the account can read, narrowed to AZURE_DEVOPS_PROJECTS; a named one missing is a failure.
 
-    None, with the failure recorded, when no project could be listed: what the fetcher then counts is unknown, not 0."""
+    None, with the failure recorded, when that leaves no project: what the fetcher then counts is unknown, not 0."""
     def read():
         try:
             return client.list("_apis/projects", params={"stateFilter": "wellFormed", "$top": 500})
@@ -339,15 +339,13 @@ def list_projects(client: DevOpsClient, collector: DevOpsCollector) -> Optional[
     for name in wanted:
         if name.lower() not in known:
             collector.record(f"{PROJECTS_ENV} lookup", _missing_project(client, name, bool(listed)))
-    if not listed:
-        return None
     lowered = {w.lower() for w in wanted}
     selected = [p for p in listed if not wanted or {(p.get("name") or "").lower(), (p.get("id") or "").lower()} & lowered]
-    return sorted(selected, key=lambda p: (p.get("name") or "").lower())
+    return sorted(selected, key=lambda p: (p.get("name") or "").lower()) or None
 
 
 def nothing_read(results: Dict[str, Any], summary: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    """The evidence when no project could be listed: every count and list null, and only the settings kept."""
+    """The evidence when list_projects gives None: every count and list null, and only the settings kept."""
     settings = ("window", "lookback_days", "not_collected")
     unknown = [{k: v if k in settings else None for k, v in part.items()} for part in (results, summary)]
     return unknown[0], unknown[1]

@@ -296,7 +296,7 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
     projects = listed_projects or []
 
     def seen(value):
-        """0 or an empty list says nothing when no project could be listed, so it is null."""
+        """0 or an empty list says nothing when no project in scope could be listed, so it is null."""
         return value if value or listed_projects is not None else None
 
     project_names = {str(p.get("id") or "").lower(): p.get("name") for p in projects}
@@ -345,7 +345,7 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
 
     repos = call(collector, "git.repositories.list", SCOPE_CODE,
                  lambda: client.list("_apis/git/repositories", SECURITY_API))
-    # Without a project, the repositories are hidden too, or can't be matched to the project filter.
+    # Without a project in scope, the repositories are hidden too, or can't be matched to the filter.
     git_repositories = None if repos is None or not projects else sum(
         1 for r in repos if isinstance(r, dict)
         and (not narrowed or str((r.get("project") or {}).get("id") or "").lower() in project_names))

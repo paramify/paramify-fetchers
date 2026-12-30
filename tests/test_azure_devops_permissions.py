@@ -476,16 +476,19 @@ def test_unlisted_repositories_leave_the_bypass_list_unknown(tmp_path):
     assert s["entries_total"] == 15
 
 
-@pytest.mark.parametrize("named", ["Web", None])
-@pytest.mark.parametrize("projects", [Resp(body={"value": []}), err(403, "VS403403: denied")])
-def test_without_a_visible_project_the_run_is_not_authorized_and_every_figure_null(tmp_path, monkeypatch, projects,
-                                                                                   named):
+@pytest.mark.parametrize("projects,named,code_", [
+    (Resp(body={"value": []}), None, "not_authorized"),
+    (Resp(body={"value": []}), "Web", "not_authorized"),
+    (err(403, "VS403403: denied"), None, "not_authorized"),
+    (err(403, "VS403403: denied"), "Web", "not_authorized"),
+    (Resp(body={"value": [{"id": "p-other", "name": "Other"}]}), "Web", "bad_config")])
+def test_without_a_project_in_scope_the_run_fails_and_every_figure_is_null(tmp_path, monkeypatch, projects, named, code_):
     if named:
         monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", named)
     fake = FakeADO()
     fake.routes[("dev.azure.com", "/contoso/_apis/projects")] = projects
     code, evidence, status, _ = run(tmp_path, fake)
-    assert code == 1 and status["code"] == "not_authorized" and len(evidence["metadata"]["api_failures"]) == 1
+    assert code == 1 and status["code"] == code_ and len(evidence["metadata"]["api_failures"]) == 1
     s = evidence["summary"]
     assert {k for k, v in s.items() if v is not None} == {
         "namespaces_collected", "namespaces_not_found", "namespaces_not_read", "not_collected"}

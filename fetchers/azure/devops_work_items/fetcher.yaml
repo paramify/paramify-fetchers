@@ -379,7 +379,7 @@ evidence_set:
     - emergency_types — List of work item types whose approval may come after the change, as configured
     - emergency_approval_days — The emergency_approval_days setting; null when not set
     - changeset_inclusion_patterns — List of path patterns naming the TFVC paths whose changesets are in scope; empty when every linked changeset is in scope
-    - projects_collected — Number of projects whose work items were read; null if no project could be listed
+    - projects_collected — Number of projects whose work items were read; null if no project in scope could be listed
     - work_item_types_missing — List of configured types that a collected project doesn't define; null if projects or items couldn't be read
     - work_items_total — Number of work items collected; null if projects or items couldn't be read
     - work_items_by_type — Number of work items of each type; null if projects or items couldn't be read

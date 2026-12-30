@@ -752,16 +752,19 @@ def test_a_missing_organization_is_bad_config(tmp_path):
     assert code == 1 and status["code"] == "bad_config"
 
 
-@pytest.mark.parametrize("named", ["Web", None])
-@pytest.mark.parametrize("projects", [Resp(body={"value": []}), err(403, "VS403403: denied")])
-def test_without_a_visible_project_the_run_is_not_authorized_and_every_figure_null(tmp_path, monkeypatch, projects,
-                                                                                   named):
+@pytest.mark.parametrize("projects,named,code_", [
+    (Resp(body={"value": []}), None, "not_authorized"),
+    (Resp(body={"value": []}), "Web", "not_authorized"),
+    (err(403, "VS403403: denied"), None, "not_authorized"),
+    (err(403, "VS403403: denied"), "Web", "not_authorized"),
+    (Resp(body={"value": [{"id": "p-other", "name": "Other"}]}), "Web", "bad_config")])
+def test_without_a_project_in_scope_the_run_fails_and_every_figure_is_null(tmp_path, monkeypatch, projects, named, code_):
     if named:
         monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", named)
     fake = FakeADO()
     fake.routes["/contoso/_apis/projects"] = projects
     code, evidence, status, _, _ = run(tmp_path, fake)
-    assert code == 1 and status["code"] == "not_authorized" and len(evidence["metadata"]["api_failures"]) == 1
+    assert code == 1 and status["code"] == code_ and len(evidence["metadata"]["api_failures"]) == 1
     known = {part: {k for k, v in evidence[part].items() if v is not None} for part in ("results", "summary")}
     assert known == {"results": {"window"}, "summary": {"lookback_days", "not_collected"}}
 
