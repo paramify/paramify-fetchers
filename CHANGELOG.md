@@ -30,6 +30,10 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`github_org_security_settings` 0.4.0 lists outside collaborators without two-factor authentication.** The new field
+  `outside_collaborators_without_two_factor` holds their logins, and the summary has the count. GitHub shows this list
+  only to an organization owner: for any other token, and for managed user accounts, both are `null`. If the list cannot
+  be read, the run fails.
 - **The guides are now a website.** Search all the fetchers by topic, service or KSI, and open a page for each one with
   what it collects, the credentials it needs, and the commands to run it. Each push to `main` publishes the site
   ([how it is built](docs-site/README.md)). The "What changed" page starts with what to do before
