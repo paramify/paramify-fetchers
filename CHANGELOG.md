@@ -10,6 +10,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Security
+
+- **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
+  November 5. The one of December 19 has Python 3.14.11 and fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd
+  and shadow. **Rebuild your image to get them.**
+
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking
 

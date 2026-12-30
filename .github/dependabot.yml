@@ -81,3 +81,10 @@ updates:
     labels: ["dependencies", "docker"]
     commit-message:
       prefix: "deps"
+    ignore:
+      # Blocked on Checkov: its dependencies have no 3.15 wheels yet. It needs aiodns
+      # below 4, so pycares below 5, and only pycares 5.2 and later has one. Remove this
+      # rule when Checkov allows aiodns 4. Without it, Dependabot offers only 3.15, the
+      # newest version, and never a newer 3.14 image.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
