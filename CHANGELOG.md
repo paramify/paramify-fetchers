@@ -111,6 +111,9 @@ schemas and the `paramify` CLI — not the internal code.
   group and a renamed project. **When the account sees no projects at all, the code is now `not_authorized`, not
   `bad_config`.** This is in `azure_devops_permissions` 0.2.1, `azure_devops_pipelines` 0.1.1,
   `azure_devops_service_connections` 0.1.2 and `azure_devops_work_items` 0.8.1.
+- **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
+  space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
+  **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
 - **`aws_transit_gateway_routes` 0.2.3 reports a list of routes that AWS cut off.** `routes_truncated` was always
   `false`, because boto3 drops the flag that says so. **A run with a cut list now fails.** It passed before.
 - **A resource named `None` is in the evidence.** If it was the only one in a region, `aws_athena_encryption_status` 0.2.3,

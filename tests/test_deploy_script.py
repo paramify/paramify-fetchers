@@ -177,6 +177,13 @@ def test_a_misspelled_option_is_a_usage_error(harness):
     assert "--with-isues" in p.stderr and "usage" in p.stderr
 
 
+@pytest.mark.parametrize("args", [("MANIFEST", "My", "Stack"), ("--with-issues", "MANIFEST", "Production", "extra")])
+def test_a_third_argument_is_a_usage_error(harness, args):
+    p, calls, _ = harness(*args)
+    assert p.returncode == 2 and calls == []
+    assert f"unexpected argument: '{args[-1]}'" in p.stderr and "usage" in p.stderr
+
+
 @pytest.mark.parametrize("name", ["assets.json", "_run_metadata.json", "_upload_state.json", "_upload.lock",
                                   "upload_log.json", "notes.txt"])
 def test_the_script_and_the_upload_agree_on_what_is_evidence(harness, name):
