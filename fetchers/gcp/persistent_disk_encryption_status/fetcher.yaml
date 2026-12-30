@@ -1,11 +1,8 @@
 name: gcp_persistent_disk_encryption_status
 version: 0.1.1
-description: >
-  For each Compute Engine persistent disk and snapshot in the project, reports
-  whether encryption at rest uses a customer-managed key (CMEK) or the default
-  Google-managed key, plus the KMS key name where set. Aggregates CMEK-coverage
-  percentages. GCP encrypts all disks/snapshots at rest by default, so the
-  evidence that varies is CMEK vs Google-managed, not "encrypted: true/false".
+description: >-
+  Shows whether each Compute Engine persistent disk and snapshot is encrypted at rest with
+  a customer-managed key (CMEK) or a Google-managed key.
 category: gcp
 
 supports_targets: true

@@ -115,6 +115,54 @@ def _no_real_dotenv(monkeypatch, tmp_path_factory):
 
 
 # --------------------------------------------------------------------------- #
+# A docs-only pull request runs only DOCS_TESTS (tools/ci_plan.py). A module that
+# reads a page and is not on that list would first fail on main, so its read fails.
+# --------------------------------------------------------------------------- #
+
+_running = ""  # the test module that is collected or run now
+
+
+@functools.cache
+def _docs_tests() -> tuple:
+    """DOCS_TESTS, read on first use: some tests copy this file to a folder with no tools/ beside it."""
+    spec = importlib.util.spec_from_file_location("ci_plan", REPO_ROOT / "tools" / "ci_plan.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.DOCS_TESTS
+
+
+def pytest_collectstart(collector):
+    global _running
+    if isinstance(collector, pytest.Module):
+        _running = collector.nodeid
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item):
+    global _running
+    _running = item.nodeid.split("::", 1)[0]
+    try:
+        return (yield)
+    finally:
+        _running = ""
+
+
+def _only_docs_tests_read_pages(event, args):
+    if event != "open" or not _running or not str(args[0]).endswith(".md"):
+        return
+    page = os.path.abspath(os.fsdecode(args[0]))
+    # The code fingerprint reads every file in framework/, a README too. No test depends on that text.
+    if not page.startswith(f"{REPO_ROOT}{os.sep}") or page.startswith(f"{REPO_ROOT / 'framework'}{os.sep}"):
+        return
+    if _running not in _docs_tests():
+        raise RuntimeError(f"{_running} reads {os.path.relpath(page, REPO_ROOT)}. Add it to DOCS_TESTS in "
+                           "tools/ci_plan.py, so that a docs-only pull request runs it.")
+
+
+sys.addaudithook(_only_docs_tests_read_pages)
+
+
+# --------------------------------------------------------------------------- #
 # --fail-on-skip: the tui job's guard against a missing textual passing as skips.
 # --------------------------------------------------------------------------- #
 
@@ -419,6 +467,68 @@ def assert_summary_documented():
                 problems += [f"{name}: value {v!r} is listed but not in the summary" for v in sorted(set(values) - set(summary[name]))]
         assert not problems, f"{fetcher} summary fields vs instructions:\n  " + "\n  ".join(problems)
     return _check
+
+
+@pytest.fixture
+def run_datadog(monkeypatch, tmp_path):
+    """Run a Datadog fetcher's main() against canned replies and return (exit code, evidence, status file, requests).
+
+    `routes` maps "GET /api/..." to a reply: a body, a (status, body) pair, an exception to raise, or a
+    function of (params, json) returning one of those. A request with no route fails the test.
+    A log count that asks for a total and a timeseries at once is refused, as Datadog refuses it."""
+    import requests
+
+    class Reply:
+        headers: Dict[str, str] = {"X-RateLimit-Reset": "0"}
+
+        def __init__(self, status: int, body: Any):
+            self.status_code, self._body = status, body
+
+        def raise_for_status(self) -> None:
+            if self.status_code >= 400:
+                raise requests.exceptions.HTTPError(f"{self.status_code} Error", response=self)
+
+        def json(self) -> Any:
+            return self._body
+
+    def run(short: str, routes: Dict[str, Any], env: Dict[str, str] | None = None):
+        sent: list = []
+        unrouted: list = []
+
+        def request(method, url, headers=None, params=None, json=None, timeout=None):
+            route = f"{method} {url.removeprefix('https://api.example.invalid')}"
+            sent.append((route, params, json))
+            if route not in routes:
+                unrouted.append(route)
+                raise AssertionError(f"no route for {route}")
+            if len({c.get("type", "total") for c in (json or {}).get("compute") or []}) > 1:
+                return Reply(400, {"errors": ["Unexpected timeseries query with non timeseries computes"]})
+            reply = routes[route](params, json) if callable(routes[route]) else routes[route]
+            if isinstance(reply, Exception):
+                raise reply
+            return Reply(*reply) if isinstance(reply, tuple) else Reply(200, reply)
+
+        out = tmp_path / f"run-{len(list(tmp_path.iterdir()))}"
+        out.mkdir()
+        for name, value in {"DATADOG_API_KEY": "test-api-key", "DATADOG_APP_KEY": "test-app-key",
+                            "DATADOG_BASE_URL": "https://api.example.invalid", "EVIDENCE_DIR": str(out),
+                            "FETCHER_STATUS_FILE": str(out / "status.json"), "PYTHON_DOTENV_DISABLED": "1",
+                            **(env or {})}.items():
+            monkeypatch.setenv(name, value)
+        spec = importlib.util.spec_from_file_location(
+            f"datadog_{short}_run", REPO_ROOT / "fetchers" / "datadog" / short / "fetcher.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        monkeypatch.setattr(sys.modules["fetcher_run"], "dotenv_path", lambda: None)
+        monkeypatch.setattr(requests, "request", request)
+        monkeypatch.setattr("time.sleep", lambda _s: None)
+        code = module.main()
+        assert not unrouted, f"requests with no route: {unrouted}"
+        evidence = json.loads((out / f"datadog_{short}.json").read_text())
+        status = out / "status.json"
+        return code, evidence, json.loads(status.read_text()) if status.exists() else None, sent
+
+    return run
 
 
 # --------------------------------------------------------------------------- #

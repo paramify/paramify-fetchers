@@ -3,7 +3,7 @@ version: 0.1.0
 category: kubernetes
 source: community
 status: beta
-description: Reads bootstrap wiring, rollout convergence and init image evidence for a named Keycloak StatefulSet.
+description: Shows whether a named Keycloak StatefulSet is set up to load its realm from the expected Secret, and whether every pod runs the expected image and finished that step.
 
 supports_targets: true
 target_schema:

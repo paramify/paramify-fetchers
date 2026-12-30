@@ -49,14 +49,13 @@ infrastructure change had an approved record.
 
 ## Rate limiting
 
-`LookupEvents` allows two requests a second. The fetcher pages by hand —
-`--page-size 50 --max-items 50` plus `--starting-token` — and sleeps half a
-second between pages, which is the only place that rate can be held to. Letting
-the CLI auto-paginate would hand that control to the CLI's retry logic.
+`LookupEvents` allows two requests a second. The fetcher reads one page of 50
+events at a time and sleeps half a second between pages, which is the only place
+that rate can be held to.
 
 ## Run it
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/eks_update_events/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/eks_update_events/fetcher.py
 ```

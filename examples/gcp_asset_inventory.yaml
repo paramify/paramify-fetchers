@@ -17,10 +17,10 @@
 # Auth is Application Default Credentials (ADC). There is no secret to set.
 #
 # Access: cloudasset.assets.listResource and cloudasset.assets.searchAllResources
-# (roles/cloudasset.viewer holds both), and cloudasset.feeds.list, which that
-# role does NOT hold: add it with a custom role. Also serviceusage.services.use
-# on the project the credential's calls are counted against, where
-# cloudasset.googleapis.com must be enabled.
+# (roles/cloudasset.viewer holds both), and cloudasset.feeds.list, which
+# roles/iam.securityReviewer holds. Also serviceusage.services.use
+# (roles/serviceusage.serviceUsageConsumer) on the project the credential's
+# calls are counted against, where cloudasset.googleapis.com must be enabled.
 #
 # Fanout is per PROJECT. Replace the project id below with your own.
 run:

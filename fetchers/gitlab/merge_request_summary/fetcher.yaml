@@ -1,13 +1,9 @@
 name: gitlab_merge_request_summary
 version: 0.3.0
 description: >-
-  FedRAMP KSI-CMT-LMC evidence. Pulls recent merge requests for a GitLab project with
-  approval, discussion, and timing metadata to demonstrate change-management process.
-  Records the change record of each merge request: linked issues, label dates, approval
-  dates, and the configured sections of the description. Records the reviewers and
-  approval rules of each merge request, and the open ones left without a decision past a
-  set number of days. Single-target per invocation;
-  runner does fanout.
+  Lists a GitLab project's recent merge requests with their reviewers, approvals and
+  linked issues, and shows which merged without an approval or issue and which open ones
+  waited too long.
 category: gitlab
 
 supports_targets: true

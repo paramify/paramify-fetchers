@@ -120,8 +120,15 @@ Manifest secrets (examples/minimal_run.yaml):
   ❌ okta_phishing_resistant_mfa  missing: OKTA_API_TOKEN, OKTA_ORG_URL
   ❌ gitlab_ci_cd_pipeline_config  missing: GITLAB_TOKEN_1, GITLAB_TOKEN_2
 
+Setup pages:
+  GitLab: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gitlab/README.md
+  Okta: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/okta/README.md
+
 Issues found — see above.
 ```
+
+A setup page tells you which access the platform needs, how to create it, and
+how to test it. Doctor shows the page of each platform that has a problem.
 
 When you give doctor a manifest, it limits each dependency check to the
 categories that the manifest uses. Thus doctor never tells a GitLab-only run to
@@ -224,8 +231,8 @@ paramify env --write                  # for local testing: append the missing va
 ```
 
 `--json` gives one entry per variable (`name`, `tool`, `required`, `default`,
-`note`, the `fetchers` that read it, and whether it is `set` in the
-environment or the file) plus `unmapped`, the required secrets the manifest
+`note`, the `fetchers` that read it, the `setup_page` of its platform, and
+whether it is `set` in the environment or the file) plus `unmapped`, the required secrets the manifest
 doesn't map yet. It never contains a value.
 
 - It lists what a run actually reads: the `${env:}` references the manifest
@@ -324,8 +331,9 @@ is deprecated. It hands the run to the same upload and prints a notice. Use
 `paramify upload`.
 
 The runner does not chain the two stages. That is the customer's job, and
-`deploy/run-and-upload.sh <manifest> [stack]` is a sample script for it. It
-uploads the run it just collected.
+`deploy/run-and-upload.sh [--with-issues] <manifest> [stack]` is a sample script
+for it. It uploads the run it just collected. With `--with-issues` it also
+[sends the run's scan reports](../deploy/README.md#send-scan-reports-too).
 
 A script that chains the stages needs the run directory. Two flags of
 `paramify run` give it:
@@ -333,7 +341,11 @@ A script that chains the stages needs the run directory. Two flags of
 | Flag | Stdout | Stderr |
 |---|---|---|
 | `--print-run-dir` | The run directory, on one line. | The usual progress output: each result, the reason for each failure, and each skipped entry, setup error and note. |
-| `--json` | The run summary. | Nothing. |
+| `--json` | The run summary. | Only `NOTICE` lines, if a fetcher prints any. |
+
+`paramify run` hides a fetcher's own output, except a stdout line that starts
+with `NOTICE: `. That marks something the user must see, such as a service's
+terms, and it always goes to stderr. The terminal UI shows every stdout line.
 
 The run summary has `run_dir`, `ok` and one record for each invocation in
 `invocations`. A failed invocation has `error`: the reason the fetcher gave, or
@@ -418,7 +430,7 @@ original CSV, XML, JSON or Nessus structure of the vendor, so any addition break
 the parse. This one constraint is why issue reports are a separate kind with a
 separate uploader, not a flag on the evidence uploader. Wiz ships the first
 three: STIG compliance, the Issues report and vulnerability findings (see
-[`fetchers/wiz/README.md`](../fetchers/wiz/README.md#issue-reports)). To write
+[`fetchers/wiz/README.md`](../fetchers/wiz/README.md#what-you-get)). To write
 another, start from [`issue_report_fetchers_guide.md`](issue_report_fetchers_guide.md).
 
 ## Inventory
@@ -509,7 +521,8 @@ its readable `program_name`. The command writes the shared values once, to
 `platforms.paramify.config`:
 
 - the Certification Package Overview URI, which is not in the Paramify API and
-  has one value for each workspace
+  has one value for each workspace. Use a link that opens without signing in,
+  such as the public download link from your Trust Center
 - the start of the report period
 
 Each interactive run shows the two values and uses the current manifest values as

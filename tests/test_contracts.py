@@ -240,7 +240,6 @@ TEXT_FORMAT_PENDING = (
     "aws/apigateway_tls_enforcement",
     "aws/athena_encryption_status",
     "aws/auto_scaling_high_availability",
-    "aws/backup_recovery_high_availability",
     "aws/block_storage_encryption_status",
     "aws/cloudformation_drift",
     "aws/cloudfront_distribution_security",
@@ -331,10 +330,6 @@ TEXT_FORMAT_PENDING = (
     "datadog/incident_timelines",
     "datadog/incidents_list",
     "datadog/infra_agent_checks",
-    "datadog/log_archives",
-    "datadog/log_indexes",
-    "datadog/log_pipelines",
-    "datadog/monitors_list",
     "datadog/siem_configuration",
     "datadog/siem_detection_rules",
     "datadog/siem_signals",
@@ -382,9 +377,6 @@ TEXT_FORMAT_PENDING = (
     "github/vulnerability_disclosure",
     "github/workflow_runs",
     # gitlab
-    "gitlab/ci_cd_pipeline_config",
-    "gitlab/merge_request_summary",
-    "gitlab/project_summary",
     "gitlab/significant_change_notifications",
     # jira
     "jira/access_roles",
@@ -420,7 +412,6 @@ TEXT_FORMAT_PENDING = (
     "rippling/current_employees",
     "rippling/devices",
     # sentinelone
-    "sentinelone/activities",
     "sentinelone/agents",
     "sentinelone/cloud_detection_rules",
     "sentinelone/user_config",
@@ -447,13 +438,10 @@ TEXT_FORMAT_PENDING = (
     "wiz/file_integrity_monitoring",
     "wiz/host_configuration_posture",
     "wiz/infrastructure_vulnerabilities",
-    "wiz/issues_report",
     "wiz/posture_issues",
     "wiz/scan_coverage",
-    "wiz/stig_compliance_report",
     "wiz/tenant_security_settings",
     "wiz/threat_detections",
-    "wiz/vulnerability_findings",
     # zendesk
     "zendesk/help_center_section",
 )

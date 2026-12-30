@@ -1,6 +1,6 @@
 name: datadog_incidents_list
 version: 0.3.1
-description: Retrieves incident records from Datadog for after-action review and pattern analysis within a configurable lookback window.
+description: Lists recent Datadog incidents with their severity, status, commander, customer impact, and detection and resolution times, for after-action reviews.
 category: datadog
 
 supports_targets: false

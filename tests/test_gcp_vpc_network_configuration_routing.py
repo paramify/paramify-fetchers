@@ -411,7 +411,7 @@ def test_the_summary_names_every_path_out():
 
 
 def test_a_network_that_only_reaches_googles_service_network_is_clean_evidence():
-    """BitRip's claim: one custom-mode network, one peering to service networking, nothing else."""
+    """Acme's claim: one custom-mode network, one peering to service networking, nothing else."""
     network = fetcher.network_record({**NETWORK, "peerings": [SERVICE_PEERING]})
     data = {"networks": [network], "routes": [fetcher.route_record(r) for r in (ROUTE_SUBNET, ROUTE_PEERING)],
             "vpn_tunnels": [], "vpn_gateways": [], "routers": [], "interconnect_attachments": []}

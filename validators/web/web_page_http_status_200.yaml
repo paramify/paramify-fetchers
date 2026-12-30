@@ -1,0 +1,21 @@
+key: web_page_http_status_200
+name: Web Page Served With HTTP 200
+type: AUTOMATED
+role: configuration
+statement: >-
+  The page's final response, after any redirects, was HTTP 200 OK. Read from `http_status`, which the
+  fetcher records for the last hop at `collected_at` (UTC), with the URL it ended on in `final_url`.
+  It does not show that the connection was HTTPS or that its certificate verified (see
+  web_page_tls_verified), or that the page says anything in particular. Fails on any other final
+  status, and when `http_status` is missing.
+regex: '"http_status":\s*(?<http_status>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 200
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }                  # the field is there to read
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }  # http_status
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "200" }
+evidence_sets:
+  - EVD-WEB-PAGE-TEXT

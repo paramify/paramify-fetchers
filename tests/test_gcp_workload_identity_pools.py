@@ -27,7 +27,7 @@ GITLAB_PROVIDER = {
     "name": f"{POOLS}/ci/providers/gitlab",
     "displayName": "GitLab",
     "state": "ACTIVE",
-    "oidc": {"issuerUri": "https://gitlab.com", "allowedAudiences": ["https://gitlab.com/bitrip"]},
+    "oidc": {"issuerUri": "https://gitlab.com", "allowedAudiences": ["https://gitlab.com/acme"]},
     "attributeMapping": {
         "google.subject": "assertion.sub",
         "attribute.namespace_id": "assertion.namespace_id",
@@ -73,7 +73,7 @@ def test_a_gitlab_provider_with_a_group_condition_is_scoped():
     assert record["resource_name"] == f"{POOLS}/ci/providers/gitlab"
     assert (record["issuer_uri"], record["issuer_host"], record["issuer_kind"]) == ("https://gitlab.com", "gitlab.com", "gitlab")
     assert record["multi_tenant_issuer"] is True
-    assert record["allowed_audiences"] == ["https://gitlab.com/bitrip"] and record["uses_default_audience"] is False
+    assert record["allowed_audiences"] == ["https://gitlab.com/acme"] and record["uses_default_audience"] is False
     assert record["has_attribute_condition"] is True
     assert record["attribute_condition"] == GITLAB_PROVIDER["attributeCondition"]
     # namespace_id is read through the mapped attribute, ref_protected directly.
@@ -103,7 +103,7 @@ def test_a_condition_on_a_claim_that_names_no_tenant_is_not_scoped():
 def test_issuer_kinds_and_which_are_shared_by_every_tenant():
     kinds = {
         "https://gitlab.com": ("gitlab", True),
-        "https://gitlab.bitrip.example/": ("gitlab", False),
+        "https://gitlab.acme.example/": ("gitlab", False),
         "https://token.actions.githubusercontent.com": ("github", True),
         "https://app.terraform.io": ("terraform_cloud", True),
         "https://accounts.example.com/tenant": ("other", False),
@@ -117,7 +117,7 @@ def test_issuer_kinds_and_which_are_shared_by_every_tenant():
     assert other["condition_names_tenant_scope"] is None
     github = fetcher.provider_record(
         {"name": "p", "oidc": {"issuerUri": "https://token.actions.githubusercontent.com"},
-         "attributeCondition": "assertion.repository_owner == 'bitrip'"}, fetcher.pool_record(CI_POOL))
+         "attributeCondition": "assertion.repository_owner == 'acme'"}, fetcher.pool_record(CI_POOL))
     assert github["condition_names_tenant_scope"] is True
 
 
@@ -277,13 +277,13 @@ def test_a_pool_page_that_fails_part_way_keeps_no_partial_list(gcp_fake, monkeyp
 def test_a_condition_that_reads_nothing_from_the_token_does_not_count_as_a_restriction():
     pool = fetcher.pool_record(CI_POOL)
     self_managed = {"name": f"{POOLS}/ci/providers/always", "state": "ACTIVE",
-                    "oidc": {"issuerUri": "https://gitlab.bitrip.example"}, "attributeCondition": "true"}
+                    "oidc": {"issuerUri": "https://gitlab.acme.example"}, "attributeCondition": "true"}
     always = fetcher.provider_record(self_managed, pool)
     # The condition is set, so the raw fact stays true, but it lets every token through.
     assert always["has_attribute_condition"] is True and always["condition_reads_token"] is False
     for expression in ("1 == 1", "!false", "'a' == 'a' || false"):
         assert fetcher.provider_record({**self_managed, "attributeCondition": expression}, pool)["condition_reads_token"] is False
-    for expression in ("assertion.namespace_id == '42'", "assertion['sub'].startsWith('project_path:bitrip/')",
+    for expression in ("assertion.namespace_id == '42'", "assertion['sub'].startsWith('project_path:acme/')",
                        "attribute.namespace_id == '42'", "google.subject == 'x'", "'admins' in google.groups"):
         assert fetcher.provider_record({**self_managed, "attributeCondition": expression}, pool)["condition_reads_token"] is True
     assert fetcher.provider_record(OPEN_PROVIDER, pool)["condition_reads_token"] is None

@@ -1,10 +1,8 @@
 name: checkov_terraform
-version: 0.2.1
-description: >
-  Runs Checkov IaC security scanning over a Terraform repo. Clones the repo
-  (generic git, any host) and scans its .tf files, emitting passed/failed/skipped
-  checks plus an aggregate pass percentage. One repo per invocation; the runner
-  fans out across repos.
+version: 0.2.2
+description: >-
+  Shows which Checkov security checks pass, fail or are skipped for the Terraform code in
+  a Git repository, with the pass percentage.
 category: checkov
 
 supports_targets: true
@@ -51,7 +49,7 @@ config_schema:
     type: boolean
     default: true
     env: CHECKOV_SOFT_FAIL
-    description: Findings do not fail the scan (findings are evidence, not a fetch failure).
+    description: Keep the default. Findings do not fail the run with either value, because they are the evidence.
   compact:
     type: boolean
     default: true
@@ -78,9 +76,9 @@ config_schema:
     description: >-
       CSV of check IDs to skip; added to _shared/skip-checks.default.txt
       unless use_default_skip_checks is false. Skipped checks do not appear in
-      checkov's results; the CLI list is recorded in metadata.skip_checks. Checkov may also read
-      discovered repository, working-directory or home configuration; retain those
-      configurations with the source revision when reviewing exclusions.
+      checkov's results; the CLI list is recorded in metadata.skip_checks. A .checkov.yaml
+      or .checkov.yml in the scanned repo is ignored. Checkov may still read one in the
+      collector's home directory; retain it when reviewing exclusions.
   use_default_skip_checks:
     type: boolean
     default: true

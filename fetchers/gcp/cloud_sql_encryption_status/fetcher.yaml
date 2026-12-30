@@ -1,12 +1,8 @@
 name: gcp_cloud_sql_encryption_status
 version: 0.1.2
-description: >
-  For each Cloud SQL instance in the project, reports whether disk encryption at
-  rest uses a customer-managed key (CMEK) or the Google-managed key, the KMS key
-  name/version where set, plus backup configuration (server-side backup
-  protection) and point-in-time recovery, read per engine (the binary log on
-  MySQL, the PITR toggle on PostgreSQL and SQL Server). Cloud SQL is always encrypted at rest by default, so the evidence
-  that varies is CMEK vs Google-managed, not "encrypted: true/false".
+description: >-
+  Shows whether each Cloud SQL instance is encrypted at rest with a customer-managed key
+  (CMEK) or a Google-managed key, with its backup and point-in-time recovery settings.
 category: gcp
 
 supports_targets: true

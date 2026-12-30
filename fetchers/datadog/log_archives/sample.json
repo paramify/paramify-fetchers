@@ -1,0 +1,158 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_log_archives",
+  "fetcher_version": "0.4.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data[]",
+      "records": 5,
+      "fields": {
+        "id": 5,
+        "name": 5,
+        "state": 5,
+        "destination_type": 5,
+        "storage_location": 5,
+        "storage_account": 2,
+        "destination_path": 5,
+        "includeTags": 5,
+        "query": 5,
+        "encryption_type": 5,
+        "encryption_key": 2,
+        "access_type": 5,
+        "storage_class": 2,
+        "region": 2,
+        "rehydration_max_scan_size_in_gb": 3,
+        "rehydration_limit_set": 5,
+        "rehydration_tags": 5
+      }
+    },
+    {
+      "path": "custom_destinations[]",
+      "records": 2,
+      "fields": {
+        "id": 2,
+        "name": 2,
+        "enabled": 2,
+        "query": 2,
+        "type": 2,
+        "endpoint_host": 2,
+        "auth_type": 2,
+        "forward_tags": 2
+      }
+    },
+    {
+      "path": "summary.archives_summary[]",
+      "records": 5,
+      "fields": {
+        "name": 5,
+        "state": 5,
+        "destination_type": 5,
+        "bucket": 5,
+        "destination_path": 5
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "message": "Datadog answered both reads and listed 5 log archives and 2 custom destinations. It leaves out, without a sign, an archive restricted to roles this account doesn't have.",
+    "api_endpoint": "https://api.datadog.example.invalid/api/v2/logs/config/archives",
+    "api_endpoints_additional": [
+      "https://api.datadog.example.invalid/api/v2/logs/config/custom-destinations"
+    ],
+    "record_count": 5,
+    "data": [
+      {
+        "id": "arch-0",
+        "name": "archive 0",
+        "state": "WORKING",
+        "destination_type": "s3",
+        "storage_location": "dd-archive",
+        "storage_account": null,
+        "destination_path": "/logs",
+        "includeTags": true,
+        "query": "*",
+        "encryption_type": "SSE_KMS",
+        "encryption_key": "arn:aws:kms:us-east-1:111111111111:key/example",
+        "access_type": "aws_role",
+        "storage_class": "STANDARD_IA",
+        "region": null,
+        "rehydration_max_scan_size_in_gb": 100,
+        "rehydration_limit_set": true,
+        "rehydration_tags": [
+          "team:security"
+        ]
+      }
+    ],
+    "custom_destinations": [
+      {
+        "id": "cd-0",
+        "name": "destination 0",
+        "enabled": true,
+        "query": "source:nginx",
+        "type": "http",
+        "endpoint_host": "logs0.example.com",
+        "auth_type": "basic",
+        "forward_tags": true
+      }
+    ],
+    "summary": {
+      "total_archives": 5,
+      "enabled_archives": 3,
+      "archives_by_state": {
+        "WORKING": 2,
+        "WORKING_AUTH_LEGACY": 1,
+        "FAILING": 1,
+        "UNKNOWN": 1
+      },
+      "archives_by_destination_type": {
+        "s3": 2,
+        "azure": 2,
+        "gcs": 1
+      },
+      "archives_summary": [
+        {
+          "name": "archive 0",
+          "state": "WORKING",
+          "destination_type": "s3",
+          "bucket": "dd-archive",
+          "destination_path": "/logs"
+        }
+      ],
+      "archives_by_encryption": {
+        "SSE_KMS": 2,
+        "SSE_S3": 0,
+        "NO_OVERRIDE": 0,
+        "not_stated": 0,
+        "set_in_the_cloud_provider": 3
+      },
+      "archives_by_access_type": {
+        "aws_role": 2,
+        "aws_access_key": 0,
+        "azure_app": 2,
+        "gcp_service_account": 1,
+        "unknown": 0
+      },
+      "archives_without_rehydration_limit": [
+        "archive 1",
+        "archive 3"
+      ],
+      "custom_destinations_read": "read",
+      "total_custom_destinations": 2,
+      "enabled_custom_destinations": 1,
+      "enabled_custom_destination_hosts": [
+        "logs0.example.com"
+      ],
+      "datadog_site": "datadog.example.invalid",
+      "datadog_site_location": null,
+      "datadog_site_is_government": null
+    },
+    "retrieved_at": "2026-12-28T18:59:13Z",
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    }
+  }
+}

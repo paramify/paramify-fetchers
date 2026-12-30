@@ -49,7 +49,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, pages the list calls, records failed calls and writes the evidence file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: The iam.workloadIdentityPools.list and iam.workloadIdentityPoolProviders.list permissions on the project, which the IAM Workload Identity Pool Viewer role (roles/iam.workloadIdentityPoolViewer) holds.
+    Access: The iam.googleapis.com/workloadIdentityPools.list and iam.googleapis.com/workloadIdentityPoolProviders.list permissions on the project, which the IAM Workload Identity Pool Viewer role (roles/iam.workloadIdentityPoolViewer) holds.
 
     Commands Executed:
     - iam projects.locations.workloadIdentityPools.list — every workload identity pool in the project that is not deleted

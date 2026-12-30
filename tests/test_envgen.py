@@ -227,12 +227,12 @@ def test_section_added_in_the_same_call_does_not_swallow_an_earlier_one(tmp_path
     assert paramify_at < cont_at < text.index("OKTA_API_TOKEN=")
 
 
-def test_notes_are_word_aware_and_do_not_repeat_optional():
+def test_notes_are_the_whole_first_sentence_and_do_not_repeat_optional():
     long = "word " * 40
     note = envgen._note("Optional comma-separated logins. " + long, "x", False, None)
     assert note == "Comma-separated logins - optional"
-    note = envgen._note(long, "x", True, None)
-    assert note.endswith("... - required") and "wor..." not in note
+    # The end of the sentence is often where it says how to make the credential.
+    assert envgen._note(f"{long}(Settings > API). More.", "x", True, None) == f"{long}(Settings > API) - required"
 
 
 def test_commented_required_placeholder_gets_one_live_line(tmp_path):
@@ -693,3 +693,12 @@ def test_every_comment_and_default_is_written_on_one_line(brk, existing):
 def test_the_writer_refuses_an_invalid_name():
     with pytest.raises(envgen.EnvNameError):
         envgen.plan("", [envgen.EnvGroup("T", "", [envgen.EnvVar("A\nX", "n", False)])])
+
+
+def test_each_platforms_section_links_to_its_page_once():
+    manifest = {"run": {"fetchers": [{"use": "okta_least_privilege", "secrets": {"api_token": "${env:OKTA_API_TOKEN}"}}]}}
+    groups, _ = envgen.env_groups(FOUND["fetchers"], FOUND["platforms"], manifest,
+                                  page=lambda category: f"https://example.com/{category}")
+    text = envgen.plan("", groups, {}).text
+    assert text.count("# How to get these: https://example.com/okta\n") == 1
+    assert envgen.assigned(text).keys() == {"PARAMIFY_UPLOAD_API_TOKEN", "OKTA_API_TOKEN"}

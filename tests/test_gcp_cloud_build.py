@@ -20,7 +20,7 @@ fetcher = load_fetcher("cloud_build")
 SHA = "0123456789abcdef0123456789abcdef01234567"
 DIGEST = "sha256:" + "ab" * 32
 IMAGE = "us-east4-docker.pkg.dev/proj-a/app/api"
-CONNECTION_REPO = "projects/proj-a/locations/us-east4/connections/gitlab/repositories/bitrip-app"
+CONNECTION_REPO = "projects/proj-a/locations/us-east4/connections/gitlab/repositories/example-app"
 DEPLOYER = "projects/proj-a/serviceAccounts/deployer@proj-a.iam.gserviceaccount.com"
 SECRETS = ("hunter2", "s3cr3t-token-value", "glpat-SECRETTOKEN")
 
@@ -45,7 +45,7 @@ INLINE_TRIGGER = {
     "resourceName": "projects/proj-a/locations/global/triggers/2222-bbbb",
     "eventType": "MANUAL",
     "disabled": True,
-    "sourceToBuild": {"uri": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/bitrip/app.git", "ref": "refs/heads/main",
+    "sourceToBuild": {"uri": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/example/app.git", "ref": "refs/heads/main",
                       "repoType": "GITLAB"},
     "build": {
         "steps": [
@@ -63,9 +63,9 @@ GITHUB_TRIGGER = {
     "id": "3333-cccc",
     "name": "test-pull-requests",
     "resourceName": "projects/proj-a/locations/global/triggers/3333-cccc",
-    "github": {"owner": "bitrip", "name": "app",
+    "github": {"owner": "example", "name": "app",
                "pullRequest": {"branch": "^main$", "commentControl": "COMMENTS_ENABLED", "invertRegex": True}},
-    "gitFileSource": {"path": "ci/test.yaml", "uri": "https://github.com/bitrip/ci.git", "revision": "refs/heads/main",
+    "gitFileSource": {"path": "ci/test.yaml", "uri": "https://github.com/example/ci.git", "revision": "refs/heads/main",
                       "repoType": "GITHUB"},
     "ignoredFiles": ["docs/**"],
 }
@@ -105,14 +105,14 @@ APPROVED_BUILD = {
     "images": [f"{IMAGE}:prod"],
     "results": {"images": [{"name": f"{IMAGE}:prod", "digest": DIGEST}],
                 "buildStepImages": ["sha256:" + "11" * 32, "sha256:" + "22" * 32]},
-    "substitutions": {"COMMIT_SHA": SHA, "SHORT_SHA": SHA[:7], "REPO_NAME": "bitrip-app", "BRANCH_NAME": "main",
+    "substitutions": {"COMMIT_SHA": SHA, "SHORT_SHA": SHA[:7], "REPO_NAME": "example-app", "BRANCH_NAME": "main",
                       "TRIGGER_NAME": "deploy-prod", "_API_TOKEN": "s3cr3t-token-value"},
     "approval": {
         "state": "APPROVED",
         "config": {"approvalRequired": True},
-        "result": {"decision": "APPROVED", "approverAccount": "lead@bitrip.example",
+        "result": {"decision": "APPROVED", "approverAccount": "lead@example.example",
                    "approvalTime": "2026-12-20T10:04:00Z", "comment": "CHG-42",
-                   "url": "https://gitlab.com/bitrip/app/-/issues/42"},
+                   "url": "https://gitlab.com/example/app/-/issues/42"},
     },
     "options": {"env": ["GLOBAL_TOKEN=hunter2"], "requestedVerifyOption": "VERIFIED",
                 "pool": {"name": "projects/proj-a/locations/us-east4/workerPools/private"}},
@@ -143,7 +143,7 @@ TEST_BUILD = {
               {"name": "node:20", "entrypoint": "npm", "args": ["test"]}],
     "artifacts": {"images": [f"{IMAGE}-test:pr"]},
     "results": {"images": [{"name": f"{IMAGE}-test:pr"}]},
-    "substitutions": {"COMMIT_SHA": SHA, "REPO_FULL_NAME": "bitrip/app", "REF_NAME": "feature", "_HEAD_BRANCH": "feature"},
+    "substitutions": {"COMMIT_SHA": SHA, "REPO_FULL_NAME": "example/app", "REF_NAME": "feature", "_HEAD_BRANCH": "feature"},
 }
 
 IMMUTABLE_REPO = {
@@ -166,7 +166,7 @@ REMOTE_REPO = {
     "mode": "REMOTE_REPOSITORY",
     "remoteRepositoryConfig": {"dockerRepository": {"publicRepository": "DOCKER_HUB"},
                                "upstreamCredentials": {"usernamePasswordCredentials": {
-                                   "username": "bitrip", "passwordSecretVersion": "projects/proj-a/secrets/hub/versions/1"}}},
+                                   "username": "example", "passwordSecretVersion": "projects/proj-a/secrets/hub/versions/1"}}},
 }
 NPM_REPO = {"name": "projects/proj-a/locations/us-east4/repositories/npm", "format": "NPM", "mode": "STANDARD_REPOSITORY",
             "cleanupPolicyDryRun": True}
@@ -225,7 +225,7 @@ def test_a_gitlab_trigger_that_requires_approval():
 def test_an_inline_trigger_keeps_step_images_and_drops_arguments():
     record = fetcher.trigger_record(INLINE_TRIGGER, "global")
     assert (record["source_kind"], record["event_type"], record["repository_type"]) == ("manual", "MANUAL", "GITLAB")
-    assert record["repository"] == "https://gitlab.com/bitrip/app.git"
+    assert record["repository"] == "https://gitlab.com/example/app.git"
     assert record["source_to_build_ref"] == "refs/heads/main"
     assert (record["build_config_kind"], record["inline_step_count"]) == ("inline", 2)
     assert record["inline_step_images"] == ["gcr.io/cloud-builders/docker", "gcr.io/google.com/cloudsdktool/cloud-sdk:slim"]
@@ -240,11 +240,11 @@ def test_an_inline_trigger_keeps_step_images_and_drops_arguments():
 
 def test_other_trigger_sources():
     github = fetcher.trigger_record(GITHUB_TRIGGER)
-    assert (github["source_kind"], github["repository"], github["repository_type"]) == ("github", "bitrip/app", "GITHUB")
+    assert (github["source_kind"], github["repository"], github["repository_type"]) == ("github", "example/app", "GITHUB")
     assert (github["source_event"], github["branch_filter"], github["invert_regex"]) == ("pull_request", "^main$", True)
     assert github["pull_request_comment_control"] == "COMMENTS_ENABLED"
     assert (github["build_config_kind"], github["build_config_path"]) == ("file", "ci/test.yaml")
-    assert github["build_config_repository"] == "https://github.com/bitrip/ci.git"
+    assert github["build_config_repository"] == "https://github.com/example/ci.git"
     assert github["build_config_revision"] == "refs/heads/main"
     assert github["location"] == "global" and github["ignored_files"] == ["docs/**"]
 
@@ -285,7 +285,7 @@ def test_an_approved_triggered_build_records_commit_digests_and_approver():
     assert (record["source_kind"], record["source_repository"]) == ("repository_connection", CONNECTION_REPO)
     assert (record["source_commit"], record["source_commit_origin"], record["has_source_commit"]) == (SHA, "source_provenance", True)
     assert record["source_ref"] == "main"
-    assert record["source_substitutions"] == {"BRANCH_NAME": "main", "COMMIT_SHA": SHA, "REPO_NAME": "bitrip-app",
+    assert record["source_substitutions"] == {"BRANCH_NAME": "main", "COMMIT_SHA": SHA, "REPO_NAME": "example-app",
                                               "SHORT_SHA": SHA[:7], "TRIGGER_NAME": "deploy-prod"}
     assert record["substitution_names"] == ["BRANCH_NAME", "COMMIT_SHA", "REPO_NAME", "SHORT_SHA", "TRIGGER_NAME", "_API_TOKEN"]
     assert record["env_names"] == ["GLOBAL_TOKEN", "NPM_TOKEN"]
@@ -302,8 +302,8 @@ def test_an_approved_triggered_build_records_commit_digests_and_approver():
     assert (record["deploys"], record["deploy_kinds"], record["deploy_target_projects"]) == (True, ["cloud_run"], ["prod-proj"])
     assert record["deploy_images"] == [f"{IMAGE}@{DIGEST}"] and record["deploy_images_by_digest"] is True
     assert (record["approval_required"], record["approval_state"], record["approval_decision"]) == (True, "APPROVED", "APPROVED")
-    assert (record["approver"], record["approval_time"]) == ("lead@bitrip.example", "2026-12-20T10:04:00Z")
-    assert (record["approval_comment"], record["approval_url"]) == ("CHG-42", "https://gitlab.com/bitrip/app/-/issues/42")
+    assert (record["approver"], record["approval_time"]) == ("lead@example.example", "2026-12-20T10:04:00Z")
+    assert (record["approval_comment"], record["approval_url"]) == ("CHG-42", "https://gitlab.com/example/app/-/issues/42")
     assert record["service_account"] == DEPLOYER and record["requested_verify_option"] == "VERIFIED"
     assert record["worker_pool"] == "projects/proj-a/locations/us-east4/workerPools/private"
 
@@ -333,7 +333,7 @@ def test_a_manual_build_from_an_uploaded_archive_has_no_commit():
 
 def test_the_commit_falls_back_to_the_builtin_substitution_and_a_missing_digest_is_counted():
     record = fetcher.build_record(TEST_BUILD)
-    assert (record["source_kind"], record["source_repository"], record["source_ref"]) == ("none", "bitrip/app", "feature")
+    assert (record["source_kind"], record["source_repository"], record["source_ref"]) == ("none", "example/app", "feature")
     assert (record["source_commit"], record["source_commit_origin"]) == (SHA, "substitutions")
     assert record["images_requested"] == [f"{IMAGE}-test:pr"]
     assert record["pushed_images"] == [{"name": f"{IMAGE}-test:pr", "digest": None}]
@@ -345,8 +345,8 @@ def test_the_commit_falls_back_to_the_builtin_substitution_and_a_missing_digest_
 
 def test_a_branch_name_is_not_a_commit():
     unresolved = fetcher.build_record({"id": "b", "source": {"gitSource": {
-        "url": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/bitrip/app.git", "revision": "main"}}})
-    assert (unresolved["source_kind"], unresolved["source_repository"]) == ("git", "https://gitlab.com/bitrip/app.git")
+        "url": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/example/app.git", "revision": "main"}}})
+    assert (unresolved["source_kind"], unresolved["source_repository"]) == ("git", "https://gitlab.com/example/app.git")
     assert (unresolved["has_source_commit"], unresolved["source_ref"]) == (False, "main")
     asked = fetcher.build_record({"id": "b", "source": {"repoSource": {"repoName": "legacy", "commitSha": SHA,
                                                                     "branchName": "main"}}})
@@ -404,7 +404,7 @@ def test_repository_records_say_whether_tags_are_immutable():
 
     remote = fetcher.repository_record(REMOTE_REPO)
     assert remote["standard_docker_repository"] is False and remote["immutable_tags"] is False
-    assert "passwordSecretVersion" not in json.dumps(remote) and "bitrip" not in json.dumps(remote)
+    assert "passwordSecretVersion" not in json.dumps(remote) and "example" not in json.dumps(remote)
 
     npm = fetcher.repository_record(NPM_REPO)
     assert npm["standard_docker_repository"] is False and npm["immutable_tags"] is None
@@ -775,14 +775,14 @@ def test_no_secret_bearing_field_of_a_build_or_trigger_reaches_the_records():
                              "--set-secrets=TOKEN=hunter2:latest --update-env-vars KEY=s3cr3t-token-value",
                    "env": ["PLAIN=hunter2"]}],
         "logUrl": "https://console.cloud.google.com/cloud-build/builds/b-3?token=hunter2",
-        "source": {"gitSource": {"url": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/bitrip/app.git", "revision": SHA}},
+        "source": {"gitSource": {"url": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/example/app.git", "revision": SHA}},
         "sourceProvenance": {},
     }
     assert unknown_fields("cloudbuild", "v1", "Build", leaky_build) == []
     record = fetcher.build_record(leaky_build)
     _no_secrets(record)
     assert "aHVudGVyMg" not in json.dumps(record)
-    assert record["source_repository"] == "https://gitlab.com/bitrip/app.git" and record["source_commit"] == SHA
+    assert record["source_repository"] == "https://gitlab.com/example/app.git" and record["source_commit"] == SHA
     assert (record["deploy_target_projects"], record["deploy_images"]) == (["prod-proj"], ["us-docker.pkg.dev/p/r/api:1"])
     assert record["failure_type"] == "USER_BUILD_STEP" and record["env_names"] == ["GLOBAL_TOKEN", "PLAIN"]
 
@@ -792,10 +792,10 @@ def test_no_secret_bearing_field_of_a_build_or_trigger_reaches_the_records():
                   "availableSecrets": leaky_build["availableSecrets"],
                   "options": {"env": ["TOKEN=hunter2"], "secretEnv": ["TOKEN"]}},
         "webhookConfig": {"secret": "projects/proj-a/secrets/hook/versions/1"},
-        "gitFileSource": {"path": "ci.yaml", "uri": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/bitrip/ci.git"},
+        "gitFileSource": {"path": "ci.yaml", "uri": "https://oauth2:glpat-SECRETTOKEN@gitlab.com/example/ci.git"},
     }
     assert unknown_fields("cloudbuild", "v1", "BuildTrigger", leaky_trigger) == []
     record = fetcher.trigger_record(leaky_trigger)
     _no_secrets(record)
     assert "aHVudGVyMg" not in json.dumps(record)
-    assert record["build_config_repository"] == "https://gitlab.com/bitrip/ci.git"
+    assert record["build_config_repository"] == "https://gitlab.com/example/ci.git"

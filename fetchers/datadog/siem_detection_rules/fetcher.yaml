@@ -1,6 +1,6 @@
 name: datadog_siem_detection_rules
 version: 0.3.1
-description: Retrieves custom Datadog SIEM detection rules to prove active threat detection is configured.
+description: Lists the custom detection rules in Datadog Cloud SIEM, with the queries, conditions, severities and notifications of each, and whether it is enabled.
 category: datadog
 
 supports_targets: false

@@ -40,7 +40,7 @@ TRIGGER_GCS = {
     "triggers": [{"schedule": {"recurrencePeriodDuration": "86400s"}}],
     "inspectJob": {
         "storageConfig": {
-            "cloudStorageOptions": {"fileSet": {"url": "gs://bitrip-uploads/**"}, "fileTypes": ["TEXT_FILE"]},
+            "cloudStorageOptions": {"fileSet": {"url": "gs://acme-uploads/**"}, "fileTypes": ["TEXT_FILE"]},
             "timespanConfig": {"enableAutoPopulationOfTimespanConfig": True},
         },
         "inspectConfig": {
@@ -106,7 +106,7 @@ DISCOVERY = {
         }},
         {"cloudStorageTarget": {
             "filter": {"collection": {"includeRegexes": {"patterns": [
-                {"cloudStorageRegex": {"projectIdRegex": "^proj-a$", "bucketNameRegex": "^bitrip-"}}]}}},
+                {"cloudStorageRegex": {"projectIdRegex": "^proj-a$", "bucketNameRegex": "^acme-"}}]}}},
             "generationCadence": {"refreshFrequency": "UPDATE_FREQUENCY_DAILY"},
         }},
         {"bigQueryTarget": {"filter": {"otherTables": {}}, "disabled": {}}},
@@ -171,7 +171,7 @@ TABLE_PROFILE = {
 BUCKET_PROFILE = {
     "name": f"{EAST}/fileStoreDataProfiles/f-1",
     "dataSourceType": {"dataSource": "google/gcs/bucket"},
-    "fileStorePath": "gs://bitrip-uploads", "projectId": "proj-a", "fileStoreLocation": "us-east4",
+    "fileStorePath": "gs://acme-uploads", "projectId": "proj-a", "fileStoreLocation": "us-east4",
     "fileStoreInfoTypeSummaries": [{"infoType": {"name": "US_SOCIAL_SECURITY_NUMBER"}}, {"infoType": {"name": "EMAIL_ADDRESS"}}],
     "sensitivityScore": {"score": "SENSITIVITY_MODERATE"}, "dataRiskLevel": {"score": "RISK_LOW"},
     "state": "DONE", "profileLastGenerated": "2026-12-21T00:00:00.100Z",
@@ -220,7 +220,7 @@ def test_a_scheduled_trigger_names_its_target_schedule_and_info_types():
     assert (record["name"], record["location"], record["status"]) == ("daily-uploads", "us-east4", "HEALTHY")
     assert record["scheduled"] is True and record["manual"] is False
     assert (record["recurrence_period"], record["recurrence_seconds"]) == ("86400s", 86400)
-    assert (record["storage_type"], record["storage_target"]) == ("cloud_storage", "gs://bitrip-uploads/**")
+    assert (record["storage_type"], record["storage_target"]) == ("cloud_storage", "gs://acme-uploads/**")
     assert record["scans_only_new_content"] is True
     assert record["info_types"] == ["EMAIL_ADDRESS", "US_SOCIAL_SECURITY_NUMBER"]
     assert record["custom_info_types"] == ["PROJECT_CODENAME"] and record["min_likelihood"] == "LIKELY"
@@ -267,7 +267,7 @@ def test_a_discovery_config_lists_each_target_and_skips_disabled_ones():
     assert sql["refresh_frequency"] == "UPDATE_FREQUENCY_MONTHLY" and sql["schema_change_frequency"] == "UPDATE_FREQUENCY_DAILY"
     assert (storage["data_store_type"], storage["scope"]) == ("cloud_storage", "collection")
     assert storage["filter_terms"] == [
-        "collection.includeRegexes.patterns[0].cloudStorageRegex.bucketNameRegex=^bitrip-",
+        "collection.includeRegexes.patterns[0].cloudStorageRegex.bucketNameRegex=^acme-",
         "collection.includeRegexes.patterns[0].cloudStorageRegex.projectIdRegex=^proj-a$",
     ]
     assert (bigquery["data_store_type"], bigquery["scope"], bigquery["disabled"]) == ("bigquery", "all_other", True)
@@ -284,7 +284,7 @@ def test_a_job_keeps_counts_by_info_type_name_and_its_target():
     record = fetcher.dlp_job_record(JOB_DONE)
     assert (record["name"], record["location"], record["state"]) == ("i-100", "us-east4", "DONE")
     assert record["job_trigger_name"] == TRIGGER_GCS["name"]
-    assert (record["storage_type"], record["storage_target"]) == ("cloud_storage", "gs://bitrip-uploads/**")
+    assert (record["storage_type"], record["storage_target"]) == ("cloud_storage", "gs://acme-uploads/**")
     assert record["findings_by_info_type"] == {"EMAIL_ADDRESS": 12, "US_SOCIAL_SECURITY_NUMBER": 3}
     assert record["total_findings"] == 15 and record["processed_bytes"] == 1048576 and record["rows_processed"] is None
     assert record["end_time"] == "2026-12-27T03:04:00Z"
@@ -302,7 +302,7 @@ def test_profiles_say_which_info_types_sit_in_which_data_store():
     assert (table["status_code"], table["status_message"]) == (0, None)
     assert table["discovery_config_name"] == DISCOVERY["name"]
     bucket = fetcher.data_profile_record(BUCKET_PROFILE, "file_store")
-    assert (bucket["resource"], bucket["resource_project"]) == ("gs://bitrip-uploads", "proj-a")
+    assert (bucket["resource"], bucket["resource_project"]) == ("gs://acme-uploads", "proj-a")
     assert bucket["info_types"] == ["EMAIL_ADDRESS", "US_SOCIAL_SECURITY_NUMBER"]
     assert (bucket["status_code"], bucket["status_message"]) == (7, "Permission denied reading objects")
     no_resource = fetcher.data_profile_record({"name": f"{EAST}/tableDataProfiles/x", "datasetProjectId": "p",
@@ -397,7 +397,7 @@ def test_summary_counts_and_is_documented(assert_summary_documented):
         "most_recent_job_end_time": "2026-12-27T03:04:00Z",
         "total_findings": 20,
         "findings_by_info_type": {"EMAIL_ADDRESS": 17, "US_SOCIAL_SECURITY_NUMBER": 3},
-        "findings_by_storage_target": {"gs://bitrip-uploads/**": 15, "unknown": 5},
+        "findings_by_storage_target": {"gs://acme-uploads/**": 15, "unknown": 5},
         "data_profiles_read": 2,
         "profile_cap_reached": False,
         "data_profiles_with_errors": 1,
@@ -471,7 +471,7 @@ def test_a_location_the_api_does_not_serve_is_told_from_other_errors():
 
 def test_the_summary_says_which_info_types_were_seen_in_which_data_location():
     # The capability reports a type found outside the locations recorded for it, so the summary keeps type by location.
-    abroad = {**BUCKET_PROFILE, "name": f"{EAST}/fileStoreDataProfiles/f-2", "fileStorePath": "gs://bitrip-eu",
+    abroad = {**BUCKET_PROFILE, "name": f"{EAST}/fileStoreDataProfiles/f-2", "fileStorePath": "gs://acme-eu",
               "fileStoreLocation": "europe-west1", "fileStoreInfoTypeSummaries": [{"infoType": {"name": "US_SOCIAL_SECURITY_NUMBER"}}]}
     nowhere = {**TABLE_PROFILE, "name": f"{EAST}/tableDataProfiles/t-2", "datasetLocation": None}
     clean = {**BUCKET_PROFILE, "name": f"{EAST}/fileStoreDataProfiles/f-3", "fileStoreLocation": "us-west1", "fileStoreInfoTypeSummaries": []}

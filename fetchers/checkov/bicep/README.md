@@ -54,7 +54,7 @@ The fetcher reads TFVC with the first of these that works, and records which in
 1. `pat`: the `tfvc_token` secret, a PAT with Code (Read).
 2. `entra`: with no token, an Entra token for Azure DevOps from the identity the
    `azure_devops_*` fetchers use
-   ([DefaultAzureCredential](../../azure/README.md#credential-setup): the
+   ([DefaultAzureCredential](../../azure/README.md#create-access): the
    `AZURE_*` service-principal variables, workload or managed identity, or
    `az login`). The identity must be a member of the
    organization with Code (Read) on the project, e.g. through the project's

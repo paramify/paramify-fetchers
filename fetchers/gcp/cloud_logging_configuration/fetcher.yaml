@@ -1,16 +1,9 @@
 name: gcp_cloud_logging_configuration
 version: 0.2.0
-description: >
-  The GCP analogue of the CloudTrail configuration evidence set. For the project,
-  reports every log sink (destination, filter, whether it exports everything,
-  whether it is disabled, include_children on ancestor sinks), every log bucket
-  (retention days, locked, CMEK, lifecycle state), the project-level log-router
-  CMEK and storage-location settings, and each log-based metric paired with the
-  alert policies that fire on it — the GCP shape of a metric filter with an alarm.
-  Also reports the project's notification channels (type, display name, enabled,
-  verification status, a masked recipient) and, for each alert policy, the
-  channels it sends to and whether one of them can deliver, plus whether its log
-  filters name IAM policy changes and audit configuration changes.
+description: >-
+  Shows a Google Cloud project's log sinks, its log buckets with their retention, lock and
+  encryption, and which log metrics and alert policies can reach a working notification
+  channel.
 category: gcp
 
 supports_targets: true

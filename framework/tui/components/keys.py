@@ -20,8 +20,19 @@ picked up — so each class spreads the matching *_BINDINGS list into its own:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 from textual.binding import Binding
 from textual.widgets import Button
+
+# To the type checker the mixins are widgets, which is what they are mixed into. At run time
+# they stay plain classes: see the note on BINDINGS above.
+if TYPE_CHECKING:
+    from textual.widget import Widget
+
+    _Mixin = Widget
+else:
+    _Mixin = object
 
 BUTTON_ROW_BINDINGS = [
     Binding("left", "button_prev", "Previous", show=False),
@@ -34,7 +45,7 @@ FILTER_NAV_BINDINGS = [
 ]
 
 
-class ButtonRowNav:
+class ButtonRowNav(_Mixin):
     """Left/right move focus along the row of buttons that holds the focused one.
 
     Scoped to the focused button's own parent, so a page with several action rows
@@ -64,7 +75,7 @@ class ButtonRowNav:
         self._step_button(1)
 
 
-class FilterListNav:
+class FilterListNav(_Mixin):
     """Up/down typed into a filter box drive the list below it, without leaving
     the box — so you can keep narrowing the filter while you move the cursor.
 
@@ -82,7 +93,7 @@ class FilterListNav:
         # list, the list's own up/down bindings have already claimed the key.
         if not self.query_one(field_sel).has_focus:
             return
-        target = self.query_one(list_sel)
+        target: Any = self.query_one(list_sel)  # an OptionList or a Tree: both have the cursor actions
         target.action_cursor_down() if down else target.action_cursor_up()
 
     def action_filter_nav_up(self) -> None:

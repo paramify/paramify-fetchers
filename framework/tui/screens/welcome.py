@@ -32,6 +32,7 @@ from textual.widgets import Static
 from framework import api
 from framework.paramify_auth import UPLOAD_TOKEN_ENV
 from framework.tui import palette
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.chrome import UpdateNotice
 from framework.tui.components.table import DataTable
 from framework.tui.modals import ConfirmModal, FormModal, PickerModal
@@ -90,7 +91,7 @@ class ManifestSelected(Message):
         super().__init__()
 
 
-class WelcomeScreen(Screen):
+class WelcomeScreen(UsesFetcherApp, Screen):
     CSS = """
     WelcomeScreen { background: #1A1B26; align: center middle; }
 
@@ -400,7 +401,8 @@ class WelcomeScreen(Screen):
                 self.notify(str(exc), severity="error")
                 self._ask_name(name)
                 return
-            if api.upload_readiness(self.app.root_path)["token_present"]:
+            root = self.app.root_path
+            if root is not None and api.upload_readiness(root)["token_present"]:
                 self._load_stacks(name)
             else:
                 self._ask_stack(name, [], notice=(
@@ -469,7 +471,7 @@ class WelcomeScreen(Screen):
         if not path:
             return
 
-        def done(ok: bool) -> None:
+        def done(ok: bool | None) -> None:
             if not ok:
                 return
             try:

@@ -58,21 +58,21 @@ PG_PASSWORD_USER = {
         "status": {"locked": True, "passwordExpirationTime": "2027-01-15T00:00:00Z"},
     },
 }
-PG_IAM_USER = {"name": "ana@bitrip.example", "instance": "pg-main", "type": "CLOUD_IAM_USER"}
+PG_IAM_USER = {"name": "ana@acme.example", "instance": "pg-main", "type": "CLOUD_IAM_USER"}
 PG_IAM_SERVICE_ACCOUNT = {
     "name": "api@proj-a.iam",
     "instance": "pg-main",
     "type": "CLOUD_IAM_SERVICE_ACCOUNT",
     "databaseRoles": ["app_rw"],
 }
-PG_IAM_GROUP = {"name": "dba@bitrip.example", "instance": "pg-main", "type": "CLOUD_IAM_GROUP", "iamStatus": "ACTIVE"}
+PG_IAM_GROUP = {"name": "dba@acme.example", "instance": "pg-main", "type": "CLOUD_IAM_GROUP", "iamStatus": "ACTIVE"}
 MYSQL_ROOT = {"name": "root", "host": "%", "instance": "mysql-legacy", "type": "BUILT_IN",
               "dualPasswordType": "NO_DUAL_PASSWORD", "password": "hunter2-not-for-evidence"}
 MYSQL_IAM_USER = {"name": "ana", "host": "%", "instance": "mysql-legacy", "type": "CLOUD_IAM_USER",
-                  "iamEmail": "ana@bitrip.example"}
+                  "iamEmail": "ana@acme.example"}
 SQLSERVER_USER = {"name": "reporting", "type": "BUILT_IN", "serverRoles": ["CustomerDbRootRole"],
                   "sqlserverUserDetails": {"disabled": True, "serverRoles": ["processadmin"]}}
-ENTRA_USER = {"name": "ana@bitrip.example", "type": "ENTRAID_USER"}
+ENTRA_USER = {"name": "ana@acme.example", "type": "ENTRAID_USER"}
 
 PG_USERS = [PG_DEFAULT_ADMIN, PG_PASSWORD_USER, PG_IAM_USER, PG_IAM_SERVICE_ACCOUNT, PG_IAM_GROUP]
 NOT_RUNNING = ApiError(400, "Invalid request: Invalid request since instance is not running.")
@@ -129,7 +129,7 @@ def test_password_policy_status_is_kept_and_sql_server_details_are_merged():
     assert record["disabled"] is None
     mssql = fetcher.user_record(SQLSERVER_USER, "mssql", "SQLSERVER")
     assert mssql["disabled"] is True and mssql["server_roles"] == ["CustomerDbRootRole", "processadmin"]
-    assert fetcher.user_record(MYSQL_IAM_USER, "m", "MYSQL")["iam_email"] == "ana@bitrip.example"
+    assert fetcher.user_record(MYSQL_IAM_USER, "m", "MYSQL")["iam_email"] == "ana@acme.example"
 
 
 def test_no_password_field_passes_through():
@@ -244,7 +244,7 @@ def test_main_lists_the_users_of_every_instance(gcp_fake, monkeypatch, tmp_path)
     users = evidence["results"]["database_users"]
     assert [(u["instance"], u["name"]) for u in users] == [
         ("mysql-legacy", "ana"), ("mysql-legacy", "root"),
-        ("pg-main", "ana@bitrip.example"), ("pg-main", "api@proj-a.iam"), ("pg-main", "dba@bitrip.example"),
+        ("pg-main", "ana@acme.example"), ("pg-main", "api@proj-a.iam"), ("pg-main", "dba@acme.example"),
         ("pg-main", "legacy_app"), ("pg-main", "postgres"),
     ]
     assert "hunter2" not in json.dumps(evidence)

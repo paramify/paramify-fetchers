@@ -863,7 +863,10 @@ class OktaAPIClient:
         return self._paginated_get(f"/users/{user_id}/factors")
     
     def list_user_roles(self, user_id: str) -> List[Dict]:
-        """List admin roles assigned to a user."""
+        """List admin roles assigned to a user.
+
+        Reference: https://developer.okta.com/docs/api/openapi/okta-management/management/tag/RoleAssignment/
+        """
         return self._paginated_get(f"/users/{user_id}/roles")
 
     # --- Groups API ---
@@ -1728,6 +1731,17 @@ class OktaIAMEvidenceFetcher:
         # Summary
         users_checked = known(len(active_users), active_users, factors_failed)
         users_with_security_key = known(users_with_key, active_users, factors_failed)
+        # Say only what was read: a rule that requires a key does not show who has one, or which model it is.
+        if "security_key" in required_factors:
+            enforced_note = "At least one sign-on policy rule requires a security key. " + (
+                "The users who have one could not be counted, because the users or their factors could not all be read."
+                if users_with_security_key is None else
+                f"{users_with_security_key} of {users_checked} active users have an active security key enrolled.")
+        else:
+            enforced_note = "Every active user has an active security key enrolled. " + (
+                "Whether a sign-on policy rule requires one is unknown, because a policy could not be read."
+                if policies_failed else
+                "No sign-on policy rule that requires one was found, so this shows enrollment, not a requirement.")
         evidence["summary"] = {
             "password_policies_count": known(len(password_policies), password_policies),
             "password_policy_requirements": password_policy_requirements,
@@ -1740,7 +1754,7 @@ class OktaIAMEvidenceFetcher:
             "total_active_users_checked": users_checked,
             "security_key_enrollment_percentage": percentage(users_with_security_key, users_checked),
             "note": {
-                True: "Email and phone are default Okta 2FA methods available in the system. Security key (YubiKey 5 FIPS) is enforced as the required authentication method for application sign-on, as evidenced by 100% user enrollment.",
+                True: enforced_note,
                 False: "Multiple authentication methods available. Review access policies to determine enforcement.",
                 None: "Security key enforcement couldn't be determined: a policy, user or factor read failed, or the factor read budget ran out, so neither a policy requiring a security key nor a key for every active user could be confirmed, and neither ruled out.",
             }[security_key_enforced],
@@ -2367,6 +2381,51 @@ class OktaIAMEvidenceFetcher:
                             admin["is_super_admin"] = True
                             admin["admin_type"] = "SUPER_ADMIN"
                             break
+
+        # Standard role assignment. Group name and the allowlist do not see a
+        # SUPER_ADMIN role granted directly to the user.
+        print("      Checking assigned standard roles...")
+
+        def mark_super_admin(user_obj: Dict, detection_method: str) -> None:
+            user_id = user_obj["id"]
+            profile = user_obj.get("profile", {})
+            if user_id in admin_user_ids:
+                for admin in admins:
+                    if admin["id"] != user_id:
+                        continue
+                    admin["is_super_admin"] = True
+                    admin["admin_type"] = "SUPER_ADMIN"
+                    current = admin.get("detection_method") or ""
+                    if detection_method not in current.split(" | "):
+                        admin["detection_method"] = (
+                            f"{current} | {detection_method}" if current else detection_method
+                        )
+                    break
+                return
+            admin_user_ids.add(user_id)
+            admins.append({
+                "id": user_id,
+                "login": profile.get("login"),
+                "email": profile.get("email"),
+                "name": f"{profile.get('firstName', '')} {profile.get('lastName', '')}".strip(),
+                "detection_method": detection_method,
+                "is_super_admin": True,
+                "admin_type": "SUPER_ADMIN",
+            })
+
+        role_super_admins = 0
+        for user in all_users:
+            roles = self.client.list_user_roles(user["id"])
+            if any(
+                (role.get("type") or "").upper() == "SUPER_ADMIN"
+                and (role.get("status") or "ACTIVE").upper() == "ACTIVE"
+                for role in roles
+            ):
+                login = user.get("profile", {}).get("login") or user.get("profile", {}).get("email")
+                print(f"        ✓ Assigned SUPER_ADMIN role: {login}")
+                mark_super_admin(user, "assigned_role")
+                role_super_admins += 1
+        print(f"        Found {role_super_admins} user(s) with an assigned SUPER_ADMIN role")
         
         # Method 1: Check admin groups (Okta Administrators, etc.)
         print("      Method 2: Checking admin groups...")
@@ -2644,6 +2703,18 @@ class OktaIAMEvidenceFetcher:
         except Exception as e:  # the reads record failed requests themselves, so this is something else
             self.client.record_unexpected("/logs", e)
         
+        users_by_id = {user["id"]: user for user in all_users if user.get("id")}
+        kept_admins = []
+        for admin in admins:
+            user = users_by_id.get(admin["id"]) or self.client.found_user(admin["id"])
+            status = (user or {}).get("status")
+            admin["status"] = status
+            # Locked-out or suspended admins keep their access, so only deprovisioned ones are left out.
+            if str(status or "").upper() == "DEPROVISIONED":
+                admin_user_ids.discard(admin["id"])
+                continue
+            kept_admins.append(admin)
+        admins = kept_admins
         evidence["data"]["admin_users"] = admins
         detection_failed = self.client.failed_since(detection_mark)
         
@@ -2669,7 +2740,9 @@ class OktaIAMEvidenceFetcher:
             email = user.get("profile", {}).get("email", "").lower()
             status = user.get("status", "unknown")
             is_admin = "✓ ADMIN" if user["id"] in admin_user_ids else ""
-            is_super = "⭐ SUPER ADMIN" if email in known_super_admin_emails or login in known_super_admin_emails else ""
+            is_super = "⭐ SUPER ADMIN" if any(
+                admin.get("id") == user["id"] and admin.get("is_super_admin") for admin in admins
+            ) else ""
             print(f"          - {login} ({status}) {is_admin} {is_super}")
         
         # Highlight the configured Super Admins
@@ -2692,7 +2765,8 @@ class OktaIAMEvidenceFetcher:
         print(f"\n      🔍 If Super Admins are missing, they may be:")
         print(f"        1. In a group not named 'Okta Administrators'")
         print(f"        2. Not assigned to the Okta Admin Console app")
-        print(f"        3. Check Okta Admin Console manually to verify admin assignments")
+        print(f"        3. Not assigned the standard SUPER_ADMIN role, and not listed in known_super_admins")
+        print(f"        4. Check Okta Admin Console manually to verify admin assignments")
 
         # 2. Group membership analysis
         print("  → Analyzing group memberships...")

@@ -86,7 +86,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/gcp/_shared/gcp_common.py — resolves the project and credentials, records failed calls and writes the inventory file
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: The cloudasset.assets.listResource, cloudasset.assets.searchAllResources and cloudasset.feeds.list permissions on the project, and serviceusage.services.use on the project the credential's calls are counted against; the Cloud Asset Viewer role (roles/cloudasset.viewer) holds the first two, and cloudasset.feeds.list needs a custom role. Optional: cloudasset.feeds.list on the folders and organization above the project; without it, feeds set there are not listed and ancestor_feeds_readable is false.
+    Access: The cloudasset.assets.listResource, cloudasset.assets.searchAllResources and cloudasset.feeds.list permissions on the project, and serviceusage.services.use on the project the credential's calls are counted against; the Cloud Asset Viewer role (roles/cloudasset.viewer) holds the first two, the Security Reviewer role (roles/iam.securityReviewer) holds cloudasset.feeds.list, and the Service Usage Consumer role (roles/serviceusage.serviceUsageConsumer) holds the last. Optional: cloudasset.feeds.list on the folders and organization above the project; without it, feeds set there are not listed and ancestor_feeds_readable is false.
 
     Commands Executed:
     - cloudasset assets.list — every resource in the project with its type, location, parent, ancestors and update time; nothing from a resource's own configuration is written

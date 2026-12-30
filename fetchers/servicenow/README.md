@@ -1,296 +1,164 @@
-# ServiceNow Fetchers
+# Collect compliance evidence from ServiceNow
 
-These fetchers pull evidence from ServiceNow Scripted REST APIs. They use basic
-auth with a service-account credential.
+These fetchers read cases, changes, reports and other records from ServiceNow. They only read.
 
-Each fetcher takes the **full endpoint URL**, path included. The path is not
-assembled from a base URL, because these are scoped-application APIs and the
-scope prefix differs per instance.
+New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to ServiceNow.
 
-**For a new endpoint, use `servicenow_scripted_rest`.** It reads one endpoint
-for each target, and each target has its own evidence set. Ten endpoints are
-ten targets in the manifest, not ten fetchers. See
-[`servicenow_scripted_rest`](#servicenow_scripted_rest-one-target-for-each-endpoint).
+**On this page:** [What you get](#what-you-get) · [Before you start](#before-you-start) · [Create access](#create-access) · [Test the access](#test-the-access) · [Add it and run it](#add-it-and-run-it) · [Settings and limits](#settings-and-limits) · [Change the password](#change-the-password)
 
-The cases, changes, CMDB summary and scripted REST fetchers use one shared engine,
-`_shared/scripted_rest.py`. The engine does the request and the checks.
+## What you get
 
----
+| Question | Fetcher | Evidence set | KSI |
+|---|---|---|---|
+| What records does an address in our ServiceNow give? (For anything that is not below) | `servicenow_scripted_rest` | `EVD-SERVICENOW-{name}` | None |
+| Which customer cases do we have? | `servicenow_cases` | `EVD-SERVICENOW-CASES` | None |
+| Which changes did we make? | `servicenow_changes` | `EVD-SERVICENOW-CHANGES` | None |
+| Can someone open the files on our change records? | `servicenow_change_attachments` | `EVD-SERVICENOW-CHANGE-ATTACHMENTS` | None |
+| What did we learn after each incident? | `servicenow_after_action_reports` | `EVD-SERVICENOW-AFTER-ACTION-REPORTS` | INR-AAR |
+| How many items are in our CMDB, and of which types? | `servicenow_cmdb_summary` | `EVD-SERVICENOW-CMDB-SUMMARY` | PIY-GIV |
+| What are our recovery targets, and did we review and test them? | `servicenow_rro` | `EVD-SERVICENOW-RRO` | RPL-RRO, RPL-TRC |
 
-## `servicenow_scripted_rest`: one target for each endpoint
+`servicenow_scripted_rest` can read many addresses. Each one gets its own evidence set, with the name that you choose. Use it for each new address.
 
-Each target is one endpoint. The target's `name` sets its evidence set,
-`EVD-SERVICENOW-<NAME>`, and its evidence file,
-`servicenow_scripted_rest_<name>.json`.
+For every fetcher and setting, see the [full list](REFERENCE.md).
 
-```yaml
-run:
-  fetchers:
-  - use: servicenow_scripted_rest
-    secrets:
-      username: ${env:SERVICENOW_USERNAME}
-      password: ${env:SERVICENOW_PASSWORD}
-    targets:
-    - name: priority-cases                     # EVD-SERVICENOW-PRIORITY-CASES
-      title: Priority Cases                    # set name: ServiceNow Priority Cases
-      url: ${env:SERVICENOW_PRIORITY_CASES_URL}
-    - name: security-cases                     # EVD-SERVICENOW-SECURITY-CASES
-      url: https://<instance>.service-now.com/api/x_acme/paramify_evidence/security_cases
-    - name: changes                            # EVD-SERVICENOW-CHANGES
-      url: ${env:SERVICENOW_CHANGES_API_URL}
-      page_size: 500
-      records_path: result.records
+## Before you start
+
+- **A ServiceNow administrator** to create the access. This is often not you, so the next section is written for that person.
+- **An address for each type of record.** The fetchers do not read ServiceNow tables. They read a [Scripted REST API](https://www.servicenow.com/docs/r/api-reference/rest-api-explorer/c_CustomWebServices.html), which is a small program that your administrator makes in ServiceNow. It decides which records and fields you get. Without it, the fetchers cannot work.
+- **Network access** from the computer that runs the fetchers to your ServiceNow address, for example `your-company.service-now.com`, on port 443.
+
+## Create access
+
+> **For the ServiceNow administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need a service account, and one Scripted REST API resource for each type of record. The fetchers send only `GET` requests, with basic authentication.
+
+### 1. Make the resources
+
+For each type of record, make a Scripted REST API resource, or use one that you have. It must:
+
+- Answer a `GET` request with JSON, at an `https://` address.
+- Return only the records and fields that are necessary as evidence.
+- Have **Requires authentication** on. We also recommend **Requires ACL authorization**, with a role that only the service account has.
+- Return `"status": "success"` if the answer has a `result.status` field. The fetchers read any other value as a failure.
+
+Some fetchers need more from the answer. See [What each resource must return](DETAILS.md#what-each-resource-must-return).
+
+### 2. Create a service account
+
+1. Create a user, for example `paramify-evidence`, with a strong password.
+2. Select **Web service access only**, so that nobody can sign in to the ServiceNow pages with it. Newer releases can call this **Internal Integration User**.
+3. Give it only the role that the resources need.
+
+Newer ServiceNow releases can block basic authentication. An account with **Web service access only** or with the role `snc_basic_auth_api_access` can be allowed. If the test below gives `401` with a correct password, look at this first.
+
+ServiceNow docs: [Scripted REST APIs](https://www.servicenow.com/docs/r/api-reference/rest-api-explorer/c_CustomWebServices.html), [Basic authentication restriction](https://www.servicenow.com/docs/r/platform-security/authentication/basic-auth-restriction.html)
+
+### 3. Send back three things
+
+- **The username and the password.** Share the password through your password manager, not by email or chat.
+- **The full address of each resource**, for example `https://your-company.service-now.com/api/x_acme/paramify_evidence/changes`.
+- **For each resource, if it returns the records in pages**, and the largest page size.
+
+## Test the access
+
+Do this on the computer that runs the fetchers. Put in your username and one address:
+
+```bash
+curl -sS -o /dev/null -w "%{http_code} %{content_type}\n" -H "Accept: application/json" \
+  -u "paramify-evidence" "https://your-company.service-now.com/api/x_acme/paramify_evidence/changes"
 ```
 
-| Target field | Required | Description |
-|---|---|---|
-| `name` | Yes | Short, permanent name for the endpoint. It sets the evidence set and the file name. **If you change it, the evidence goes to a new evidence set.** Two targets must have different names. Write it in the manifest, not as `${env:VAR}`. |
-| `url` | Yes | Full `https://` URL of the endpoint. Write it as `${env:VAR}` to keep it out of the manifest. |
-| `title` | No | Display name of the evidence set, after "ServiceNow ". Defaults to `name`. Used only when the set is created. Write it in the manifest, not as `${env:VAR}`. |
-| `last_run` | No | Watermark (`YYYY-MM-DD HH:MM:SS`), sent as `sysparm_last_run`. Omit for a full pull. |
-| `page_size` | No | For an endpoint that pages with `limit` and `offset`: the page size, at or below the endpoint's maximum. Needs `records_path`. |
-| `records_path` | No | For a paged endpoint: the dotted path to the list of records in each page, for example `result.records`. |
+It asks for the password, which does not show on the screen. Test each address.
 
-A target named `cases` or `changes` uses the same evidence set as
-`servicenow_cases` or `servicenow_changes`. To move from those fetchers, replace
-the entry with a target of that name. The evidence set and its history stay
-the same.
-
-The scripts sync (`paramify upload --scripts`) does not attach the fetcher's
-script to these evidence sets. Each set comes from the manifest's targets, and
-the scripts sync does not read them. A fetcher-wide `reference_id` or `name`
-override in `upload.yaml` is ignored for these sets, because it would put all
-targets in one set.
-
-If an endpoint uses a different service account, add a second
-`servicenow_scripted_rest` entry with its own `username` and `password`.
-
----
-
-## Credentials and environment variables
-
-### Shared
-
-| Variable | Required | Description |
-|---|---|---|
-| `SERVICENOW_USERNAME` | Yes | Service-account username. Shared by all fetchers. |
-| `SERVICENOW_PASSWORD` | Yes | Service-account password. Shared by all fetchers. |
-
-### `servicenow_cases`
-
-| Variable | Required | Description |
-|---|---|---|
-| `SERVICENOW_CASES_API_URL` | Yes | Full URL of the cases endpoint, e.g. `https://<instance>.example.com/api/sn_customerservice/paramify_evidence/cases` |
-
-| Config key | Required | Description |
-|---|---|---|
-| `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run`. When set, the API returns only cases modified since that time. Omit for a full pull. |
-
-The fetcher makes one request, with `limit=100`. When 100 or more cases come
-back, the list may be cut off, so the run fails and writes no evidence. Then do
-one of these:
-
-- Set `last_run` to a more recent time, so that fewer than 100 cases come back.
-  Cases last modified before that time are then not in the evidence.
-- If your endpoint pages with `limit` and `offset`, use a
-  `servicenow_scripted_rest` target named `cases` with `page_size` and
-  `records_path`. It uses the same evidence set.
-
-### `servicenow_changes`
-
-| Variable | Required | Description |
-|---|---|---|
-| `SERVICENOW_CHANGES_API_URL` | Yes | Full URL of the changes endpoint, e.g. `https://<instance>.example.com/api/<scope>/paramify_itsm/changes` |
-
-| Config key | Required | Description |
-|---|---|---|
-| `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run`. When set, the API returns only changes modified since that time. Omit for a full pull. |
-
-### `servicenow_after_action_reports`
-
-| Variable | Required | Description |
-|---|---|---|
-| `SERVICENOW_AFTER_ACTION_REPORTS_API_URL` | Yes | Full URL of the after action reports endpoint, e.g. `https://<instance>.example.com/api/<scope>/paramify_itsm/after_action_reports` |
-
-| Config key | Required | Description |
-|---|---|---|
-| `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run`. When set, the API returns only reports modified since that time. Omit for a full pull. |
-
-### `servicenow_change_attachments`
-
-| Variable | Required | Description |
-|---|---|---|
-| `SERVICENOW_CHANGE_ATTACHMENTS_API_URL` | Yes | Full URL of the change attachments endpoint, e.g. `https://<instance>.example.com/api/<scope>/paramify_itsm/change_attachments` |
-
-| Config key | Required | Description |
-|---|---|---|
-| `last_run` | No | Watermark timestamp in `YYYY-MM-DD HH:MM:SS` format, sent as `sysparm_last_run` on the list call. Omit for a full pull. |
-| `include_text` | No | Default `false`. Write each attachment's text into the evidence: a Word `.docx`'s paragraphs or a UTF-8 file, up to 100,000 characters each and 2,000,000 in all. Leave it off unless the text is needed: change records can carry configuration exports, logs and personal data. |
-| `max_attachment_bytes` | No | Default `104857600` (100 MiB). A larger attachment is recorded as `skipped_too_large` and not read. |
-
-### `servicenow_cmdb_summary`
-
-| Variable | Required | Description |
-|---|---|---|
-| `SERVICENOW_CMDB_SUMMARY_API_URL` | Yes | Full URL of the CMDB group summary endpoint, e.g. `https://<instance>.service-now.com/api/<scope>/cmdb_export/groups/default/summary` |
-
-`last_run` is manifest **config**, not a secret — a timestamp is not a
-credential, and declaring it as an optional secret made it impossible to omit
-(the runner honors `required: false` on a secret only when the manifest leaves
-the key out, but the TUI wires every declared secret to a `${env:VAR}`
-reference). It also reads from the env var `SERVICENOW_<FETCHER>_LAST_RUN` when
-the runner injects it.
-
-No fetcher persists a watermark of its own, so an incremental pull is only
-as correct as the value you pass it. Evidence is normally a point-in-time full
-set; a delta yields partial evidence that a completeness validator cannot
-meaningfully assert against.
-
----
-
-## Output files
-
-| Fetcher | Output file |
+| Result | Cause and fix |
 |---|---|
-| `servicenow_scripted_rest` | `$EVIDENCE_DIR/servicenow_scripted_rest_<name>.json`, one for each target |
-| `servicenow_cases` | `$EVIDENCE_DIR/servicenow_cases.json` |
-| `servicenow_changes` | `$EVIDENCE_DIR/servicenow_changes.json` |
-| `servicenow_after_action_reports` | `$EVIDENCE_DIR/servicenow_after_action_reports.json` |
-| `servicenow_cmdb_summary` | `$EVIDENCE_DIR/servicenow_cmdb_summary.json` |
-| `servicenow_change_attachments` | `$EVIDENCE_DIR/servicenow_change_attachments.json` |
+| `200 application/json` | The access works. |
+| `200 text/html` | This is a web page, not data. The address is wrong, or the ServiceNow instance is asleep. |
+| `302` | ServiceNow sends the account to a sign-in page. Check the address, and that the account can use basic authentication. |
+| `401` | The username or the password is wrong, or ServiceNow [blocks basic authentication](#2-create-a-service-account). |
+| `403` | The account does not have the role for this resource. |
+| `404` or `400` | The address is wrong. |
 
-`servicenow_scripted_rest`, `servicenow_cases`, `servicenow_changes` and `servicenow_cmdb_summary` write the
-JSON response from the API without changing its content. The runner wraps each file in an evidence envelope.
+## Add it and run it
 
-A run of one of these four, or the list call of `servicenow_change_attachments`, fails and writes no evidence
-file when:
+These steps use `servicenow_scripted_rest`. In this fetcher, each address is a target.
 
-| Condition | Failure code |
-|---|---|
-| A credential or the URL is not set, or the URL is not `https://` | `bad_config` |
-| HTTP 401 | `auth_failed` |
-| HTTP 403 | `not_authorized` |
-| HTTP 429, after retries | `rate_limited` |
-| HTTP 5xx or no connection, after retries | `target_unreachable` |
-| A redirect, usually to a single sign-on page. The fetcher does not follow it. | `bad_config` |
-| Other HTTP 4xx, for example a wrong URL | `bad_config` |
-| A 200 response that is not JSON, for example a login or hibernation page | `bad_config` |
-| A 200 response with `result.status` other than `success` | none |
-| `servicenow_scripted_rest` only: no target `name`, or `page_size` and `records_path` not set together | `bad_config` |
-| `servicenow_cases` only: 100 or more cases came back, so the list may be cut off | `partial_failure` |
-| `servicenow_cases` only: the response holds no list, so the cases cannot be counted | `bad_config` |
-| The evidence file cannot be written | `internal_error` |
+**In the TUI**
 
-`servicenow_change_attachments` lists the attachments, following `result.hasMore` with
-`sysparm_last_run` set to `result.nextSince`, then reads each one's file from
-`<api_url>/<attachmentId>/content`. Beyond the table above, the list call fails with `bad_config` when the reply
-holds no attachment list (`result` as a list, or `result.evidence`, `result.attachments` or `result.records`), or
-when `hasMore` is true but `nextSince` does not move on.
+1. Open `paramify tui` and open your manifest.
+2. Press `/`, type `servicenow_scripted`, press `enter`, and select the fetcher. Press `a` to add it.
+3. Press `tab` until the manifest list is active, and select the fetcher.
+4. Press `t` for its targets, then `a` to add one. Enter:
+   - **name**: a short name, for example `priority-cases`. The evidence set is then `EVD-SERVICENOW-PRIORITY-CASES`. Do not change it later, because the evidence then goes to a new set.
+   - **url**: the full address.
+   - **title**: the name to show in Paramify, for example `Priority Cases`.
+5. Select **Save**. Add the other addresses, then press `esc`.
+6. Press `E`, then `enter`, to add the variable names to `.env`. Close the TUI and [enter the values](../../docs/getting_started.md#5-enter-the-credentials):
 
-Each file is read in chunks and hashed exactly as received, nothing decoded. For each attachment the evidence holds
-its SHA-256 hash, its size against the record's `sizeBytes`, whether its text is readable, and the path it was read
-from relative to `api_url` (the URL itself is a secret and is not written). Its text is written only with
-`include_text`. An attachment over `max_attachment_bytes` is recorded as `skipped_too_large`, counted in the
-summary, and does not fail the run.
+   ```text
+   SERVICENOW_USERNAME=paramify-evidence
+   SERVICENOW_PASSWORD=your-password
+   ```
+7. Open the TUI again. Press `2`, then `ctrl+r` to run.
 
-A content call that fails is recorded on that attachment; the run still writes its evidence and exits 1 with
-`partial_failure`. When every attachment failed the same way it exits with that code instead: `not_authorized` when
-every content call got HTTP 403, `bad_config` when no record had an `attachmentId`. An HTTP 401 on a content call
-fails the whole run and writes no evidence.
+**With commands**
 
-`servicenow_after_action_reports` writes the raw JSON response without any
-transformation. It does not use the shared engine, so the table above does not
-apply to it.
-
----
-
-## Manifest
-
-```yaml
-run:
-  output_dir: ./evidence
-  fetchers:
-  - use: servicenow_cases
-    secrets:
-      username: ${env:SERVICENOW_USERNAME}
-      password: ${env:SERVICENOW_PASSWORD}
-      api_url: ${env:SERVICENOW_CASES_API_URL}
-  - use: servicenow_changes
-    secrets:
-      username: ${env:SERVICENOW_USERNAME}
-      password: ${env:SERVICENOW_PASSWORD}
-      api_url: ${env:SERVICENOW_CHANGES_API_URL}
-    # optional — omit for a full pull
-    # config:
-    #   last_run: '2026-08-01 00:00:00'
-  - use: servicenow_after_action_reports
-    secrets:
-      username: ${env:SERVICENOW_USERNAME}
-      password: ${env:SERVICENOW_PASSWORD}
-      api_url: ${env:SERVICENOW_AFTER_ACTION_REPORTS_API_URL}
-  - use: servicenow_cmdb_summary
-    secrets:
-      username: ${env:SERVICENOW_USERNAME}
-      password: ${env:SERVICENOW_PASSWORD}
-      api_url: ${env:SERVICENOW_CMDB_SUMMARY_API_URL}
-  - use: servicenow_change_attachments
-    secrets:
-      username: ${env:SERVICENOW_USERNAME}
-      password: ${env:SERVICENOW_PASSWORD}
-      api_url: ${env:SERVICENOW_CHANGE_ATTACHMENTS_API_URL}
+```bash
+paramify manifest new servicenow     # skip this if you have the manifest
+paramify manifest add servicenow_scripted_rest -f servicenow
+paramify manifest set-secret servicenow_scripted_rest username SERVICENOW_USERNAME -f servicenow
+paramify manifest set-secret servicenow_scripted_rest password SERVICENOW_PASSWORD -f servicenow
+paramify manifest add-target servicenow_scripted_rest name=priority-cases "title=Priority Cases" url=https://your-company.service-now.com/api/x_acme/paramify_evidence/priority_cases -f servicenow
+paramify env -m manifests/servicenow.yaml --write     # then enter the values in .env
+paramify run manifests/servicenow.yaml
 ```
 
-The framework is secret-source-agnostic: populate the runner's environment by
-whatever mechanism you already use — a shell export, a secret manager, a CI
-secret block, a Kubernetes secret mount, or a `.env` file.
+### The other fetchers
 
-Each fetcher entry maps its own `username` and `password`. If an endpoint uses a
-different service account, point that entry at different variables, for
-example `username: ${env:SERVICENOW_RECOVERY_USERNAME}`.
+The other six fetchers have a fixed evidence set and no targets. Add them in the same way. Put the address in `.env`:
 
----
+| Fetcher | Variable for the address |
+|---|---|
+| `servicenow_cases` | `SERVICENOW_CASES_API_URL` |
+| `servicenow_changes` | `SERVICENOW_CHANGES_API_URL` |
+| `servicenow_change_attachments` | `SERVICENOW_CHANGE_ATTACHMENTS_API_URL` |
+| `servicenow_after_action_reports` | `SERVICENOW_AFTER_ACTION_REPORTS_API_URL` |
+| `servicenow_cmdb_summary` | `SERVICENOW_CMDB_SUMMARY_API_URL` |
+| `servicenow_rro` | `SERVICENOW_RRO_TARGETS_API_URL` and `SERVICENOW_RRO_REVIEWS_API_URL` |
 
-## Add an endpoint
+With commands, also connect the address. For example:
 
-For most endpoints, do not add a fetcher. Add a target to
-`servicenow_scripted_rest` (see above). Add a fetcher only when the endpoint
-needs a fixed evidence set that ships with the catalog, for example for a KSI
-mapping or a validator:
+```bash
+paramify manifest add servicenow_changes -f servicenow
+paramify manifest set-secret servicenow_changes username SERVICENOW_USERNAME -f servicenow
+paramify manifest set-secret servicenow_changes password SERVICENOW_PASSWORD -f servicenow
+paramify manifest set-secret servicenow_changes api_url SERVICENOW_CHANGES_API_URL -f servicenow
+```
 
-1. Copy `changes/` to a new directory, for example `incidents/`.
-2. In `fetcher.yaml`, change `name`, `description`, `output.path`, the
-   `api_url` secret's `env`, the `last_run` config's `env` and the
-   `evidence_set` block.
-3. In `fetcher.py`, change the `Endpoint`:
+To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
 
-   ```python
-   ENDPOINT = Endpoint(
-       label="incidents",                       # used in failure messages
-       output="servicenow_incidents.json",      # same as output.path
-       url_env="SERVICENOW_INCIDENTS_API_URL",  # same as the api_url secret
-       since_env="SERVICENOW_INCIDENTS_LAST_RUN",
-       since_param="sysparm_last_run",          # the endpoint's watermark parameter
-   )
-   ```
+## Settings and limits
 
-   Leave out `since_env` and `since_param` if the endpoint has no watermark.
+- **Records in pages.** If a resource uses `limit` and `offset`, set two more fields on the target: `page_size` and `records_path`, for example `500` and `result.records`. Do not set `page_size` above the maximum of the resource, or records can be missing.
+- **All records or only new ones.** `last_run` gets only the records that changed after a date, for example `2026-08-01 00:00:00`. The evidence is then not complete, so we recommend that you leave it empty.
+- **`servicenow_cases` stops at 100 cases.** The run then fails and writes no evidence. Use a `servicenow_scripted_rest` target with the name `cases` and pages. It uses the same evidence set.
+- **`servicenow_change_attachments`** reads each file but does not put its text in the evidence. `include_text` adds the text, which can include personal data and passwords. Files above 100 MiB are not read.
+- **`servicenow_after_action_reports`** does not check that the answer is data. If ServiceNow returns a web page, the run passes. Open the file before you upload it.
+- **Personal data.** The fetchers save what the resource returns, without changes.
 
-4. If the endpoint pages, declare the paging and where the records are:
+### When a run fails
 
-   ```python
-   ENDPOINT = Endpoint(
-       ...,
-       paging=LimitOffset(limit=500),           # at or below the endpoint's maximum
-       records_path=("result", "records"),
-   )
-   ```
+| Message | Cause and fix |
+|---|---|
+| `ServiceNow rejected the credential (HTTP 401)`, `denied access to … (HTTP 403)`, `redirected (HTTP 302)` | [Test the access](#test-the-access). |
+| `did not return JSON` | The address gives a web page. Check the address. |
+| `must be an https:// URL` | Enter the full address with `https://`. |
+| `endpoint returned 100 cases` | See `servicenow_cases` above. |
 
-   The engine asks for pages until it gets a page shorter than `limit`. If any
-   page fails, the run fails. The output is then
-   `{"record_count": ..., "page_count": ..., "records": [...]}` and not the
-   response body. Set `limit` at or below the maximum that the endpoint
-   documents: an endpoint that silently lowers a larger value returns a short
-   first page, and the engine stops there.
+For all the failures, see [the details](DETAILS.md#when-a-run-fails).
 
-5. Add the fetcher's name to `FETCHERS` in `tests/test_servicenow_fetchers.py`.
-   The tests then check that the `Endpoint` and `fetcher.yaml` agree.
+## Change the password
+
+1. Set a new password for the service account in ServiceNow. The old one stops working, so do this when no run is active.
+2. Change `SERVICENOW_PASSWORD` in `.env` or in your secret manager.
+3. [Test the access](#test-the-access).

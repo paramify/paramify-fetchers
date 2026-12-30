@@ -1,0 +1,144 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_sensitive_data_scanner",
+  "fetcher_version": "0.1.1",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data.groups[]",
+      "records": 2,
+      "fields": {
+        "id": 2,
+        "name": 2,
+        "is_enabled": 2,
+        "filter_query": 2,
+        "products": 2,
+        "sampling_rates": 2,
+        "samples_only_part": 2,
+        "rule_ids": 2
+      }
+    },
+    {
+      "path": "data.rules[]",
+      "records": 6,
+      "fields": {
+        "id": 6,
+        "name": 6,
+        "group_id": 6,
+        "group_name": 6,
+        "is_enabled": 6,
+        "is_active": 6,
+        "products": 6,
+        "pattern_source": 6,
+        "standard_pattern_id": 0,
+        "priority": 6,
+        "match_action": 6,
+        "replacement_type": 6,
+        "should_save_match": 3,
+        "partial_replacement_chars": 0,
+        "scans_only": 0,
+        "excluded_attributes": 0,
+        "uses_recommended_keywords": 0,
+        "keyword_count": 6,
+        "uses_recommended_suppressions": 6,
+        "suppressed_value_count": 6
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "api_endpoint": "https://api.datadog.example.invalid/api/v2/sensitive-data-scanner/config",
+    "record_count": 6,
+    "data": {
+      "groups": [
+        {
+          "id": "sds-g0",
+          "name": "group 0",
+          "is_enabled": true,
+          "filter_query": "*",
+          "products": [
+            "logs",
+            "apm"
+          ],
+          "sampling_rates": {
+            "logs": 100,
+            "apm": 100
+          },
+          "samples_only_part": false,
+          "rule_ids": [
+            "sds-r0",
+            "sds-r1",
+            "sds-r2"
+          ]
+        }
+      ],
+      "rules": [
+        {
+          "id": "sds-r0",
+          "name": "rule 0",
+          "group_id": "sds-g0",
+          "group_name": "group 0",
+          "is_enabled": true,
+          "is_active": true,
+          "products": [
+            "logs",
+            "apm"
+          ],
+          "pattern_source": "custom",
+          "standard_pattern_id": null,
+          "priority": 1,
+          "match_action": "redact",
+          "replacement_type": "replacement_string",
+          "should_save_match": false,
+          "partial_replacement_chars": null,
+          "scans_only": [],
+          "excluded_attributes": [],
+          "uses_recommended_keywords": null,
+          "keyword_count": 1,
+          "uses_recommended_suppressions": false,
+          "suppressed_value_count": 1
+        }
+      ]
+    },
+    "summary": {
+      "scanner_state": "scanning",
+      "total_groups": 2,
+      "enabled_groups": 2,
+      "disabled_groups": [],
+      "groups_with_unknown_state": 0,
+      "enabled_groups_without_active_rules": [],
+      "groups_scanning_a_sample": [],
+      "total_rules": 6,
+      "active_rules": 5,
+      "inactive_rules": 1,
+      "rules_with_unknown_state": 0,
+      "products_scanned": [
+        "logs",
+        "apm",
+        "rum"
+      ],
+      "products_not_scanned": [
+        "events"
+      ],
+      "active_rules_by_match_action": {
+        "redact": 2,
+        "partially_redact": 0,
+        "hash": 2,
+        "mask": 1,
+        "no_change": 0,
+        "unknown": 0
+      },
+      "active_rules_leaving_matches_readable": [],
+      "active_rules_saving_matches": [
+        "rule 4"
+      ]
+    },
+    "retrieved_at": "2026-12-28T18:56:09Z",
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    }
+  }
+}

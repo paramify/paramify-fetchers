@@ -1,11 +1,9 @@
 name: gitlab_project_summary
 version: 0.3.0
 description: >-
-  FedRAMP KSI-PIY-GIV evidence. Inventories configuration files (Terraform, Dockerfiles,
-  YAML configs, etc.) in a GitLab project repository. Records which build inputs are
-  pinned: base images, dependency lock files and Terraform version constraints. Records
-  the user that the image of each Dockerfile runs as.
-  Single-target per invocation; runner does fanout.
+  Lists the configuration files in a GitLab project, and shows whether container images
+  are pinned, which user they run as, and whether dependencies and Terraform versions are
+  constrained.
 category: gitlab
 
 supports_targets: true

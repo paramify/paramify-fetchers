@@ -21,9 +21,16 @@ also why this file, ci.yml, pyproject.toml and requirements.txt need no entry
 here: none of them is on the list, so a dependency bump (the case PR #59 slipped
 through) always runs every job.
 
+A change to Markdown files alone starts neither scope: ci.yml ignores it, and
+ci-docs.yml runs DOCS_TESTS and the secrets scan in its place. That workflow
+asks `--docs` whether the change is docs only, since its own path filter also
+matches a pull request that changes code and docs together.
+
 Usage, from a checkout with the parent commit present:
     python tools/ci_plan.py --event pull_request     # diffs HEAD^1..HEAD
     python tools/ci_plan.py --event push
+    python tools/ci_plan.py --docs --base HEAD^1     # docs_only=true or false
+    python tools/ci_plan.py --docs-tests             # the test files, one a line
 Prints `key=value` lines and appends them to $GITHUB_OUTPUT when it is set.
 Stdlib only, like tools/generate_chart.py: the job has no install step.
 """
@@ -53,6 +60,35 @@ SHARED_FETCHER_CODE = ("fetchers/_lib/", "fetchers/_categories/")
 # Sentinel fetchers live under fetchers/azure/, and `entra` covers the Graph ones.
 AZURE = re.compile(r"azure|entra|sentinel", re.IGNORECASE)
 OCI = re.compile(r"(^|[/_.-])oci([/_.-]|$)", re.IGNORECASE)
+
+
+# Every test module whose result can change with a Markdown file: it reads one,
+# or checks that one exists. ci-docs.yml runs these. tests/conftest.py stops a
+# test in any other module from opening a page, so a new reader must be added.
+# test_cli.py opens none: `describe` and `env` look for a platform's README.
+DOCS_TESTS = (
+    "tests/test_aws_config_inventory.py",
+    "tests/test_aws_inspector_findings_report.py",
+    "tests/test_azure_change_work_items.py",
+    "tests/test_checkov_bicep_fetcher.py",
+    "tests/test_cli.py",
+    "tests/test_comparators.py",
+    "tests/test_crowdstrike_spotlight_vulnerability_report.py",
+    "tests/test_docs.py",
+    "tests/test_docs_site.py",
+    "tests/test_pipeline_contract.py",
+    "tests/test_qualys_was_findings_csv.py",
+    "tests/test_release_highlights.py",
+    "tests/test_release_tool.py",
+    "tests/test_splunk_data_fetchers.py",
+    "tests/test_splunk_fetchers.py",
+    "tests/test_tenable_vuln_scan_csv.py",
+)
+
+
+def docs_only(paths: list[str] | None, head_ref: str = "") -> bool:
+    """True if the change is Markdown files alone. An unreadable or empty diff, and the release PR, are not."""
+    return bool(paths) and head_ref != RELEASE_BRANCH and all(p.endswith(".md") for p in paths)
 
 
 def needs_full(path: str) -> bool:
@@ -86,8 +122,8 @@ def plan(event: str, paths: list[str] | None, head_ref: str = "") -> dict[str, s
     }
 
 
-def changed_paths() -> list[str] | None:
-    """Paths the pull request changes, or None if git cannot say.
+def changed_paths(base: str = "HEAD^1") -> list[str] | None:
+    """Paths that differ between `base` and HEAD, or None if git cannot say.
 
     On pull_request the checkout is the merge commit, whose first parent is the
     base branch, so HEAD^1..HEAD is exactly what the pull request brings.
@@ -95,7 +131,7 @@ def changed_paths() -> list[str] | None:
     """
     try:
         out = subprocess.run(
-            ["git", "diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD"],
+            ["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD"],
             check=True, capture_output=True, text=True,
         ).stdout
     except (OSError, subprocess.CalledProcessError) as exc:
@@ -104,10 +140,30 @@ def changed_paths() -> list[str] | None:
     return [p for p in out.split("\0") if p]
 
 
+def _output(lines: list[str]) -> None:
+    """Print key=value lines, and hand them to later steps when GitHub runs this."""
+    print("\n".join(lines))
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--event", required=True, help="github.event_name")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--event", help="github.event_name")
+    mode.add_argument("--docs", action="store_true", help="say whether the change is Markdown files alone")
+    mode.add_argument("--docs-tests", action="store_true", help="list the test files a docs-only change runs")
+    parser.add_argument("--base", default="HEAD^1", help="with --docs, the commit to compare HEAD with")
     args = parser.parse_args()
+
+    if args.docs_tests:
+        print("\n".join(DOCS_TESTS))
+        return 0
+    if args.docs:
+        only = docs_only(changed_paths(args.base), os.environ.get("GITHUB_HEAD_REF", ""))
+        _output([f"docs_only={str(only).lower()}"])
+        return 0
 
     paths = changed_paths() if args.event == "pull_request" else None
     result = plan(args.event, paths, os.environ.get("GITHUB_HEAD_REF", ""))
@@ -119,10 +175,7 @@ def main() -> int:
             print(f"  full because of: {p}", file=sys.stderr)
 
     lines = [f"{key}={value}" for key, value in result.items()]
-    print("\n".join(lines))
-    if os.environ.get("GITHUB_OUTPUT"):
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-            fh.write("\n".join(lines) + "\n")
+    _output(lines)
     return 0
 
 

@@ -15,7 +15,7 @@ KEY = "projects/keys-proj/locations/us/keyRings/data/cryptoKeys/storage"
 # Shapes as buckets.list returns them: int64 values are strings, and an unset block is absent.
 LOCKED_BUCKET = {
     "kind": "storage#bucket",
-    "name": "bitrip-records",
+    "name": "acme-records",
     "location": "US",
     "locationType": "multi-region",
     "storageClass": "STANDARD",
@@ -38,7 +38,7 @@ LOCKED_BUCKET = {
     "objectRetention": {"mode": "Enabled"},
 }
 UNLOCKED_BUCKET = {
-    "name": "bitrip-uploads",
+    "name": "acme-uploads",
     "location": "US-EAST4",
     "locationType": "region",
     "storageClass": "STANDARD",
@@ -79,7 +79,7 @@ def test_the_fields_the_record_had_before_keep_their_values():
     record = fetcher.bucket_record(LOCKED_BUCKET)
     assert EXISTING_FIELDS <= set(record)
     assert {k: record[k] for k in EXISTING_FIELDS} == {
-        "name": "bitrip-records", "location": "US", "location_type": "multi-region", "cmek": True,
+        "name": "acme-records", "location": "US", "location_type": "multi-region", "cmek": True,
         "kms_key_name": KEY, "uniform_bucket_level_access": True, "versioning_enabled": True,
         "has_retention_policy": True,
         # Kept as the API sends it, a string, as before.
@@ -281,7 +281,7 @@ def test_main_reads_the_retention_fields_from_the_bucket_list_itself(monkeypatch
     assert "pageToken=page2" in session.urls[1]
 
     buckets = evidence["results"]["buckets"]
-    assert [b["name"] for b in buckets] == ["bitrip-records", "bitrip-uploads", "scratch"]
+    assert [b["name"] for b in buckets] == ["acme-records", "acme-uploads", "scratch"]
     records = buckets[0]
     assert records["retention_policy_locked"] is True and records["retention_period_days"] == 365
     assert records["lifecycle_rule_count"] == 3 and records["minimum_delete_age_days"] == 400

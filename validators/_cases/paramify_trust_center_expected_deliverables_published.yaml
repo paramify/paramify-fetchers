@@ -1,0 +1,21 @@
+validator: paramify_trust_center_expected_deliverables_published
+cases:
+  - name: all_expected_published
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"expected_deliverables":["cpo","ocr"],"expected_not_published":0,"expected_not_published_types":[],"expected_published":2}}}'
+
+  - name: one_expected_missing
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"expected_deliverables":["cpo","ocr"],"expected_not_published":1,"expected_not_published_types":["ocr"],"expected_published":2}}}'
+
+  - name: ten_is_not_zero
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"expected_deliverables":["cpo","ocr"],"expected_not_published":10,"expected_not_published_types":["ocr"],"expected_published":2}}}'
+
+  - name: unread_is_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1},"payload":{"summary":{"expected_deliverables":["cpo","ocr"],"expected_not_published":null,"expected_not_published_types":null,"expected_published":2}}}'
+
+  - name: summary_key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0},"payload":{"summary":{"expected_deliverables":["cpo"],"expected_missing":0,"expected_not_published_types":[]}}}'

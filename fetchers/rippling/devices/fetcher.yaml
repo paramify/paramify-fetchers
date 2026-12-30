@@ -1,6 +1,6 @@
 name: rippling_devices
 version: 0.1.1
-description: Pulls company-managed device inventory from Rippling MDM (laptops, desktops, mobile). Requires the Rippling MDM add-on to be enabled.
+description: Lists the laptops, desktops and mobile devices that Rippling manages, for accounts that have the Rippling MDM add-on.
 category: rippling
 
 supports_targets: false
@@ -17,7 +17,7 @@ secrets:
 - name: api_token
   env: RIPPLING_API_TOKEN
   description: >-
-    Rippling API token from the Rippling Developer Hub, read-only on employee data
+    Rippling API token (Developer → API credentials), read-only on employee data
     (employee fetchers) and device data (rippling_devices).
 
 ksis:

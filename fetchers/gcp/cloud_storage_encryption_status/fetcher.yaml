@@ -1,15 +1,9 @@
 name: gcp_cloud_storage_encryption_status
 version: 0.2.0
-description: >
-  For each Cloud Storage bucket in the project, reports whether the default
-  encryption uses a customer-managed key (CMEK) or the Google-managed key, the
-  KMS key name where set, plus data-protection posture (uniform bucket-level
-  access, versioning, retention policy, public-access prevention). Cloud Storage
-  is always encrypted at rest by default, so the evidence that varies is CMEK vs
-  Google-managed, not "encrypted: true/false". Also reports whether each
-  bucket's retention policy is locked and since when, its lifecycle rules (each
-  action with every condition), soft delete retention, default event-based hold
-  and object retention mode.
+description: >-
+  Shows whether each Cloud Storage bucket uses a customer-managed (CMEK) or Google-managed
+  encryption key, with its versioning, retention lock, lifecycle rules and public access
+  prevention settings.
 category: gcp
 
 supports_targets: true

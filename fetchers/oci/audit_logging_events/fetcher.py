@@ -2,7 +2,7 @@
 """OCI audit retention, logs, Events rules and notification topics, joined so a rule that reaches nobody says so."""
 # Ported from Prowler's OCI audit, logging and events checks (Apache-2.0,
 # prowler/providers/oraclecloud/services/{audit,logging,events}, commit 5fe1a67); the departures are
-# listed in fetchers/oci/README.md.
+# listed in fetchers/oci/DETAILS.md.
 
 import json
 import logging

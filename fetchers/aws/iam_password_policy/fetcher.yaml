@@ -1,13 +1,13 @@
 name: aws_iam_password_policy
-version: 0.1.0
+version: 0.1.1
 description: Captures the IAM account password policy (minimum length, complexity requirements, reuse prevention, max age, change/expiry settings) for password-strength evidence.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-IAM-PASSWORD-POLICY
   name: IAM Account Password Policy
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_password_policy/fetcher.sh. Commands executed: aws iam get-account-password-policy.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_password_policy/fetcher.py. Commands executed: aws iam get-account-password-policy.'
