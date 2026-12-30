@@ -129,7 +129,7 @@
               "Action": "sts:AssumeRole",
               "Condition": {
                 "StringEquals": {
-                  "sts:ExternalId": "00000000-0000-4000-8000-333333333333"
+                  "sts:ExternalId": "################################3333"
                 }
               }
             }

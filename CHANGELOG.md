@@ -17,6 +17,16 @@ schemas and the `paramify` CLI — not the internal code.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
 
+### Changed
+
+- **The four AWS IAM fetchers with policies mask external IDs:** `aws_iam_roles` 0.5.0, `aws_iam_role_detail` 0.2.0,
+  `aws_iam_policies` 0.4.0 and `aws_iam_users_groups` 0.5.0. The evidence had the whole value of each `sts:ExternalId`
+  condition. It now has a `#` for each character and then the last 4 characters, or only `#` when the value is shorter
+  than 16 characters. This applies to trust policies and to permission policies. A `*` or `?` in the value is a wildcard
+  and stays, so the evidence still shows a condition that accepts more than one ID. A validator that finds or counts
+  external IDs gives the same result. **A validator that compares an external ID with an exact value must match the
+  masked one.** Evidence that you already uploaded does not change.
+
 ### Fixed
 
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
