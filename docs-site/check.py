@@ -19,7 +19,7 @@ def check(site: Path) -> list[str]:
             continue
         if "md-content" in text and not re.search(r'<meta name="?description"? content="?[^">]+', text):
             problems.add(f"{page}: no description")
-        body = re.sub(r"<script.*?</script>", "", text, flags=re.S)
+        body = re.sub(r"<script\b.*?</script[^>]*>", "", text, flags=re.S | re.I)
         for url in re.findall(r'\b(?:href|src|srcset)="([^"]*)"', body):
             url = unquote(html.unescape(url))
             if not url or re.match(r"[a-zA-Z][\w+.-]*:|//", url):
