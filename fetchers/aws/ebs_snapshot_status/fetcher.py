@@ -3,7 +3,8 @@
 
 For each EBS volume in the account and region: whether it is encrypted and has at
 least one snapshot, and for each of its snapshots the encryption, the start time
-and whether it is public. Maps to KSI-RPL-ABO.
+and whether it is public. OtherSnapshots has the snapshots of no listed volume.
+Maps to KSI-RPL-ABO.
 
 Output: $EVIDENCE_DIR/aws_ebs_snapshot_status_<target>.json
 Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_REGION
@@ -51,6 +52,11 @@ def collect(run: aws.Run) -> None:
             "HasSnapshot": None if snapshots is None else bool(snapshots),
             "Snapshots": snapshots,
         })
+
+    # The volume of a snapshot can be deleted, and AWS gives a copied one an arbitrary volume ID.
+    in_results = {record["VolumeId"] for record in run.results or []}
+    others = [s for volume, snapshots in by_volume.items() if volume not in in_results for s in snapshots]
+    run.evidence = {"metadata": run.metadata, "results": run.results, "OtherSnapshots": None if listed is None else others}
 
 
 if __name__ == "__main__":

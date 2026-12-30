@@ -1,6 +1,6 @@
 name: aws_ebs_snapshot_status
-version: 0.4.0
-description: Lists EBS volumes in the target region and whether each has at least one snapshot, plus per-snapshot encryption, age, and public-exposure status, as recovery/backup evidence.
+version: 0.5.0
+description: Lists each EBS volume in a region with its snapshots, and every other snapshot that the account owns, with the encryption, start time and public access of each.
 category: aws
 
 supports_targets: true
@@ -34,4 +34,15 @@ ksis:
 evidence_set:
   reference_id: EVD-EBS-SNAPSHOT
   name: EBS Snapshot Status
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ebs_snapshot_status/fetcher.py. Commands executed: aws ec2 describe-snapshots --owner-ids self, aws ec2 describe-snapshots --owner-ids self --restorable-by-user-ids all, aws ec2 describe-volumes. A null HasSnapshot, Snapshots or Public could not be read, and the run fails. If the volumes could not be read, results is null and the run fails.'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/ebs_snapshot_status/fetcher.py
+
+    Access: ec2:DescribeSnapshots and ec2:DescribeVolumes, both in the ViewOnlyAccess, SecurityAudit and ReadOnlyAccess managed policies. sts:GetCallerIdentity needs no permission.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account that the evidence comes from
+    - aws ec2 describe-snapshots --owner-ids self — volume ID, encryption and start time of each snapshot that the account owns
+    - aws ec2 describe-snapshots --owner-ids self --restorable-by-user-ids all — which of these snapshots are public
+    - aws ec2 describe-volumes — ID and encryption of each volume
+
+    Output: aws_ebs_snapshot_status_<profile>_<region>.json — one record for each volume in results, with its encryption, HasSnapshot and its Snapshots, then OtherSnapshots. OtherSnapshots lists every snapshot that the account owns and that belongs to no volume in results: its volume was deleted, or it is a copy, and AWS gives a copy a volume ID that means nothing. Public is true when any AWS account can restore the snapshot. A null HasSnapshot, Snapshots, Public or OtherSnapshots could not be read, and the run fails. If the volumes could not be read, results is null, OtherSnapshots has every snapshot, and the run fails.

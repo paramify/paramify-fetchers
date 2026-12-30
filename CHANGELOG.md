@@ -12,13 +12,23 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
+  that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
+  `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
+  `EXTENDED_SUPPORT` or `UNSUPPORTED`, and `support_calendar` takes either form. **A validator that matches
+  `standard-support` must match `STANDARD_SUPPORT`.**
+- **`aws_ebs_snapshot_status` 0.4.0 has every snapshot that the account owns.** It listed only the snapshots of volumes
+  that still exist. A snapshot whose volume was deleted, or that is a copy, was left out, also when it was public. These
+  are now in the new list `OtherSnapshots`, beside `results`, with the same fields as before. The volume records do not
+  change. **A validator that looks for `"Public": true` or `"Encrypted": false` can now fail,** because it sees snapshots
+  that were missing.
 - **A list that an AWS fetcher could not read is `null`, not empty.** When AWS refused the main list, 15 fetchers wrote
   `[]` and totals of 0, as if the account had none. The list and its totals are now `null`: `aws_iam_users_groups` 0.5.0,
   `aws_iam_policies` 0.4.0, `aws_iam_mfa_status` 0.4.0, `aws_secrets_manager_rotation` 0.4.0, `aws_kms_key_rotation`
   0.4.0, `aws_ec2_instance_inventory` 0.3.0, `aws_shield_dos_protection` 0.4.0, `aws_cloudformation_drift` 0.3.0,
   `aws_codebuild_pipeline_config` 0.3.0, `aws_codepipeline_config` 0.3.0, `aws_opensearch_encryption_status` 0.3.0,
   `aws_network_firewall_rules` 0.4.0, `aws_s3_encryption_status` 0.4.0, `aws_eks_least_privilege` 0.3.0 and
-  `aws_ebs_snapshot_status` 0.4.0. These runs already failed. A policy, pipeline, project, domain or
+  `aws_ebs_snapshot_status` 0.5.0. These runs already failed. A policy, pipeline, project, domain or
   firewall whose details could not be read keeps its record, with `null` for what is missing.
 - **`aws_opensearch_encryption_status` 0.3.0 and `aws_codebuild_pipeline_config` 0.3.0 no longer drop what AWS lists but
   does not return.** Such a domain or project was not in the evidence, and the run passed. It now has a record with
