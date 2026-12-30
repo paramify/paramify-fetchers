@@ -1,24 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="324" viewBox="0 0 880 324" role="img" aria-label="Validator count over time. Validators rise from 1 to 585 between September 2026 and December 2026.">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="324" viewBox="0 0 880 324" role="img" aria-label="Validator count over time. Validators rise from 1 to 611 between September 2026 and December 2026.">
 <rect x="0" y="0" width="880" height="324" fill="#ffffff"/>
 <text x="24" y="22" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" font-weight="600" fill="#8c959f" text-anchor="start" letter-spacing="0.08em">VALIDATOR COVERAGE OVER TIME</text>
-<text x="24" y="72" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"><tspan font-size="44" font-weight="600" fill="#1f2328" letter-spacing="-0.02em">585</tspan><tspan dx="10" font-size="11" fill="#2270ff">●</tspan><tspan dx="5" font-size="13" fill="#59636e">validators</tspan></text>
-<text x="856" y="72" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#8c959f" text-anchor="end">since September 2026 · +584 validators</text>
-<line x1="241.37" y1="108" x2="241.37" y2="276" stroke="#eef0f2" stroke-width="1"/>
-<text x="245.37" y="296" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#8c959f" text-anchor="start">Oct 2026</text>
-<line x1="455.45" y1="108" x2="455.45" y2="276" stroke="#eef0f2" stroke-width="1"/>
-<text x="459.45" y="296" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#8c959f" text-anchor="start">Nov</text>
-<line x1="662.63" y1="108" x2="662.63" y2="276" stroke="#eef0f2" stroke-width="1"/>
-<text x="666.63" y="296" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#8c959f" text-anchor="start">Dec</text>
+<text x="24" y="72" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"><tspan font-size="44" font-weight="600" fill="#1f2328" letter-spacing="-0.02em">611</tspan><tspan dx="10" font-size="11" fill="#2270ff">●</tspan><tspan dx="5" font-size="13" fill="#59636e">validators</tspan></text>
+<text x="856" y="72" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#8c959f" text-anchor="end">since September 2026 · +610 validators</text>
+<line x1="239.73" y1="108" x2="239.73" y2="276" stroke="#eef0f2" stroke-width="1"/>
+<text x="243.73" y="296" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#8c959f" text-anchor="start">Oct 2026</text>
+<line x1="452" y1="108" x2="452" y2="276" stroke="#eef0f2" stroke-width="1"/>
+<text x="456" y="296" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#8c959f" text-anchor="start">Nov</text>
+<line x1="657.42" y1="108" x2="657.42" y2="276" stroke="#eef0f2" stroke-width="1"/>
+<text x="661.42" y="296" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="11" font-weight="400" fill="#8c959f" text-anchor="start">Dec</text>
 <line x1="48" y1="276" x2="856" y2="276" stroke="#d1d9e0" stroke-width="1"/>
 <text x="40" y="280" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#8c959f" text-anchor="end">0</text>
-<line x1="48" y1="220" x2="856" y2="220" stroke="#eef0f2" stroke-width="1" stroke-dasharray="2 3"/>
-<text x="40" y="224" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#8c959f" text-anchor="end">200</text>
-<line x1="48" y1="164" x2="856" y2="164" stroke="#eef0f2" stroke-width="1" stroke-dasharray="2 3"/>
-<text x="40" y="168" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#8c959f" text-anchor="end">400</text>
+<line x1="48" y1="234" x2="856" y2="234" stroke="#eef0f2" stroke-width="1" stroke-dasharray="2 3"/>
+<text x="40" y="238" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#8c959f" text-anchor="end">200</text>
+<line x1="48" y1="192" x2="856" y2="192" stroke="#eef0f2" stroke-width="1" stroke-dasharray="2 3"/>
+<text x="40" y="196" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#8c959f" text-anchor="end">400</text>
+<line x1="48" y1="150" x2="856" y2="150" stroke="#eef0f2" stroke-width="1" stroke-dasharray="2 3"/>
+<text x="40" y="154" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#8c959f" text-anchor="end">600</text>
 <line x1="48" y1="108" x2="856" y2="108" stroke="#eef0f2" stroke-width="1" stroke-dasharray="2 3"/>
-<text x="40" y="112" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#8c959f" text-anchor="end">600</text>
-<path d="M48,275.72 L54.91,275.72 L54.91,274.88 L199.93,274.88 L199.93,274.6 L414.02,274.6 L414.02,265.36 L420.92,265.36 L420.92,263.68 L483.08,263.68 L483.08,263.4 L586.67,263.4 L586.67,249.68 L607.38,249.68 L607.38,149.44 L614.29,149.44 L614.29,149.16 L655.73,149.16 L655.73,145.24 L662.63,145.24 L662.63,144.68 L669.54,144.68 L669.54,143.84 L683.35,143.84 L683.35,136 L704.07,136 L704.07,133.2 L717.88,133.2 L717.88,132.64 L759.32,132.64 L759.32,132.36 L780.03,132.36 L780.03,128.72 L807.66,128.72 L807.66,116.96 L814.56,116.96 L814.56,116.68 L849.09,116.68 L849.09,114.72 L856,114.72 L856,112.2 L856,112.2 L856,276 L48,276 Z" fill="#2270ff" fill-opacity="0.07" stroke="none"/>
-<path d="M48,275.72 L54.91,275.72 L54.91,274.88 L199.93,274.88 L199.93,274.6 L414.02,274.6 L414.02,265.36 L420.92,265.36 L420.92,263.68 L483.08,263.68 L483.08,263.4 L586.67,263.4 L586.67,249.68 L607.38,249.68 L607.38,149.44 L614.29,149.44 L614.29,149.16 L655.73,149.16 L655.73,145.24 L662.63,145.24 L662.63,144.68 L669.54,144.68 L669.54,143.84 L683.35,143.84 L683.35,136 L704.07,136 L704.07,133.2 L717.88,133.2 L717.88,132.64 L759.32,132.64 L759.32,132.36 L780.03,132.36 L780.03,128.72 L807.66,128.72 L807.66,116.96 L814.56,116.96 L814.56,116.68 L849.09,116.68 L849.09,114.72 L856,114.72 L856,112.2 L856,112.2" fill="none" stroke="#2270ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="856" cy="112.2" r="3.5" fill="#2270ff"/>
+<text x="40" y="112" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="10" font-weight="400" fill="#8c959f" text-anchor="end">800</text>
+<path d="M48,275.79 L54.85,275.79 L54.85,275.16 L198.64,275.16 L198.64,274.95 L410.92,274.95 L410.92,268.02 L417.76,268.02 L417.76,266.76 L479.39,266.76 L479.39,266.55 L582.1,266.55 L582.1,256.26 L602.64,256.26 L602.64,181.08 L609.49,181.08 L609.49,180.87 L650.58,180.87 L650.58,177.93 L657.42,177.93 L657.42,177.51 L664.27,177.51 L664.27,176.88 L677.97,176.88 L677.97,171 L698.51,171 L698.51,168.9 L712.2,168.9 L712.2,168.48 L753.29,168.48 L753.29,168.27 L773.83,168.27 L773.83,165.54 L801.22,165.54 L801.22,156.72 L808.07,156.72 L808.07,156.51 L842.31,156.51 L842.31,155.04 L849.15,155.04 L849.15,153.15 L856,153.15 L856,147.69 L856,147.69 L856,276 L48,276 Z" fill="#2270ff" fill-opacity="0.07" stroke="none"/>
+<path d="M48,275.79 L54.85,275.79 L54.85,275.16 L198.64,275.16 L198.64,274.95 L410.92,274.95 L410.92,268.02 L417.76,268.02 L417.76,266.76 L479.39,266.76 L479.39,266.55 L582.1,266.55 L582.1,256.26 L602.64,256.26 L602.64,181.08 L609.49,181.08 L609.49,180.87 L650.58,180.87 L650.58,177.93 L657.42,177.93 L657.42,177.51 L664.27,177.51 L664.27,176.88 L677.97,176.88 L677.97,171 L698.51,171 L698.51,168.9 L712.2,168.9 L712.2,168.48 L753.29,168.48 L753.29,168.27 L773.83,168.27 L773.83,165.54 L801.22,165.54 L801.22,156.72 L808.07,156.72 L808.07,156.51 L842.31,156.51 L842.31,155.04 L849.15,155.04 L849.15,153.15 L856,153.15 L856,147.69 L856,147.69" fill="none" stroke="#2270ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="856" cy="147.69" r="3.5" fill="#2270ff"/>
 </svg>
