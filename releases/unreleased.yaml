@@ -4,6 +4,14 @@
 version: unreleased
 highlights:
   - tag: fix
+    title: EKS clusters in standard support no longer read as past_threshold
+    detail: Every cluster did. support_status is now STANDARD_SUPPORT. Check validators that match standard-support
+    fetchers: [aws_eks_cluster_version_support]
+  - tag: fix
+    title: EBS snapshots of deleted volumes, and copies, are in the evidence
+    detail: Public ones too, in the new list OtherSnapshots. A validator for public snapshots can start to fail
+    fetchers: [aws_ebs_snapshot_status]
+  - tag: fix
     title: AWS cache, database and resource counts are right
     detail: ElastiCache nodes counted twice, DocumentDB and Neptune called Aurora, no Resource Explorer count
     fetchers: [aws_elasticache_encryption_status, aws_database_high_availability, aws_rds_encryption_status, aws_resource_inventory]

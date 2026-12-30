@@ -12,6 +12,16 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
+  that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
+  `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
+  `EXTENDED_SUPPORT` or `UNSUPPORTED`, and `support_calendar` takes either form. **A validator that matches
+  `standard-support` must match `STANDARD_SUPPORT`.**
+- **`aws_ebs_snapshot_status` 0.4.0 has every snapshot that the account owns.** It listed only the snapshots of volumes
+  that still exist. A snapshot whose volume was deleted, or that is a copy, was left out, also when it was public. These
+  are now in the new list `OtherSnapshots`, beside `results`, with the same fields as before. The volume records do not
+  change. **A validator that looks for `"Public": true` or `"Encrypted": false` can now fail,** because it sees snapshots
+  that were missing.
 - **`aws_elasticache_encryption_status` 0.3.0 counts a replication group once.** The totals counted the group and each of
   its nodes, so `encryption_percentage` gave a large group more weight. **The totals can change.** Each cache cluster now
   has a `replication_group_id`. A list that could not be read is `null`, and so are the totals.

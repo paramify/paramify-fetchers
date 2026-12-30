@@ -258,7 +258,6 @@ TEXT_FORMAT_PENDING = (
     "aws/documentdb_encryption_status",
     "aws/dynamodb_encryption_status",
     "aws/dynamodb_pitr_status",
-    "aws/ebs_snapshot_status",
     "aws/ec2_public_exposure",
     "aws/efs_encryption_status",
     "aws/efs_high_availability",

@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "what was not read is null or UNKNOWN"
+SINCE_BASH = "what was not read is null or UNKNOWN; the snapshots of no listed volume are in OtherSnapshots"
 
 SNAPSHOTS, VOLUMES = ("ec2", "describe_snapshots"), ("ec2", "describe_volumes")
 PUBLIC = {"RestorableByUserIds": ["all"]}
