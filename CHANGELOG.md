@@ -12,6 +12,49 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
+  for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
+  and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
+  setup and the password policy are always `not_readable`, because Datadog keeps them out of its API.
+  `security_settings` has MFA enforcement for password sign-ins, session limits, invitations, sharing, Audit Trail and
+  token limits, each with Datadog's own description. It also lists every organization setting, the IP allowlist, domain
+  allowlist and SAML flags, and those changed in the last `changes_days`. Three of its reads need `org_management`,
+  which can also change settings, and `read_org_management: false` skips them. That run says what it left out and why,
+  and keeps every other figure. It still needs `user_access_read` and `audit_logs_read`. When Datadog answers 404 for
+  the IP allowlist, the organization has none: the run passes, and `ip_allowlist_read` says so. Maps to KSI-CNA-IBP,
+  KSI-MLA-LET, KSI-SVC-ACM and KSI-SVC-SIN. In this fetcher and the three below, a refused read fails the run, and the
+  message starts with the permission it needs and says to check the application key's scopes.
+- **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for each
+  API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active, disabled or
+  gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back without its owner
+  or its last use counts as unknown. It calls the list routes only, never the one that returns a key's value, and copies
+  named fields, so no value or last four characters reach the evidence. Age and unused limits come from
+  `max_key_age_days` (90) and `key_unused_days` (30). A last use older than Datadog shows is counted as unknown, not
+  unused. `approved_keys` lists the names or ids your policy allows, and the evidence then names every key that is not
+  on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP, KSI-IAM-SNU and KSI-SVC-ASM.
+- **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
+  role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
+  is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
+  name. `approved_privileged_users` lists who may be privileged; without it, privileged accounts are listed and not
+  judged. A permission with no name leaves its role unknown. Maps to KSI-IAM-ELP.
+- **`datadog_audit_trail` 0.1.0: is Datadog's Audit Trail recording, and what did it record?** Sign-ins and changes to
+  access, keys, the organization and its configuration in the last `audit_lookback_days` (30), counted by event type
+  and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,
+  request or old and new values. No event never reads as "off": `audit_trail_recording` is true or null. Datadog
+  documents a 7-day retention with Audit Trail disabled, so only an older event (`event_older_than_7_days_at`) shows
+  that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
+  Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or
+  partial, gives null counts and fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
+  organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
+  monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
+  and the ones on changed settings, pipelines, exclusion filters, archives being written to and monitors also fail when
+  there are none to check.
+  Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
+  [Datadog details page](fetchers/datadog/DETAILS.md#validators) lists them by fetcher.
+- **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
+  and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
+  regex, statement and rules are unchanged.
 - **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
@@ -26,6 +69,20 @@ schemas and the `paramify` CLI — not the internal code.
   and stays, so the evidence still shows a condition that accepts more than one ID. A validator that finds or counts
   external IDs gives the same result. **A validator that compares an external ID with an exact value must match the
   masked one.** Evidence that you already uploaded does not change.
+- **Four Azure DevOps fetchers fail when the account sees no projects.** With no project named in `projects`, such a run
+  passed with empty evidence. **A run that passed before can now fail** with `not_authorized`: add the account to the
+  Readers group of each project. An organization that really has no projects fails too, because Azure DevOps gives the
+  same answer for both. When there is no project to read, the counts and lists are now `null`, not 0 or empty. That is
+  so when the account sees no projects, when it sees none of the projects that you named, and when Azure DevOps refuses
+  the list. The permission entries that were read stay in the evidence. A run that reads at least one project does not
+  change. This is in `azure_devops_permissions` 0.3.0, `azure_devops_pipelines` 0.2.0,
+  `azure_devops_service_connections` 0.2.0 and `azure_devops_work_items` 0.9.0.
+- **The Datadog page lists the permissions of every fetcher in one table,** with the ones the Datadog Read Only role
+  doesn't have and what happens without them. It says where Datadog lists no permission for a read. Each fetcher's
+  application key description now names its permissions too. No fetcher reads anything new.
+- **`datadog_log_pipelines` now maps to KSI-SVC-SIN as well, and `datadog_log_indexes` to KSI-MLA-OSM.** The first
+  shows whether a step removes an attribute from the logs, the second how long audit logs are kept. The evidence is
+  unchanged.
 
 ### Fixed
 
@@ -48,6 +105,12 @@ schemas and the `paramify` CLI — not the internal code.
   there is a DB cluster. **The totals change:** a validator on them can start to pass, or to fail when a cluster turns off
   what the instance's group has on. `parameter_groups_in_sync` now looks at the cluster's group too, so an instance that
   waits for a reboot to use it no longer counts.
+- **Four Azure DevOps fetchers say why they can't see a named project.** When `projects` names one that isn't in the
+  list, the run still fails, but the message no longer blames a PAT that may not exist. It says if the run signed in with
+  a PAT or Entra, if the account sees no projects at all or only not this one, and what to check: the project's Readers
+  group and a renamed project. **When the account sees no projects at all, the code is now `not_authorized`, not
+  `bad_config`.** This is in `azure_devops_permissions` 0.2.1, `azure_devops_pipelines` 0.1.1,
+  `azure_devops_service_connections` 0.1.2 and `azure_devops_work_items` 0.8.1.
 - **A list that an AWS fetcher could not read is `null`, not empty.** When AWS refused the main list, 15 fetchers wrote
   `[]` and totals of 0, as if the account had none. The list and its totals are now `null`: `aws_iam_users_groups` 0.6.0,
   `aws_iam_policies` 0.5.0, `aws_iam_mfa_status` 0.4.0, `aws_secrets_manager_rotation` 0.4.0, `aws_kms_key_rotation`

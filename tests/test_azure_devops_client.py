@@ -254,6 +254,57 @@ def test_list_projects_narrows_and_reports_a_missing_name(monkeypatch):
     assert collector.failures[0]["operation"] == "AZURE_DEVOPS_PROJECTS lookup"
 
 
+@pytest.mark.parametrize("auth,signed_in", [("pat", "a PAT"), ("entra", "Entra")])
+@pytest.mark.parametrize("projects,seen,code", [
+    ([], "sees no projects at all", "not_authorized"),
+    ([{"id": "p2", "name": "Infra"}], "sees other projects but not this one", "bad_config"),
+])
+def test_a_named_project_the_account_cant_see(monkeypatch, tmp_path, auth, signed_in, projects, seen, code):
+    env = {"AZURE_DEVOPS_ORG_URL": ORG, "AZURE_DEVOPS_PROJECTS": "Web", "AZURE_DEVOPS_PAT": "pat"}
+    if auth == "entra":
+        del env["AZURE_DEVOPS_PAT"]
+        monkeypatch.setattr(dr, "entra_credential", FakeCredential)
+    routes = {"dev.azure.com/contoso/_apis/projects": Resp(body={"value": projects})}
+    exit_code, evidence, status = run(monkeypatch, tmp_path, lambda c, col: (dr.list_projects(c, col), {}), routes, env)
+    message = (f"project 'Web': the account, signed in with {signed_in}, {seen}. Check that it is in the project's "
+               "Readers group and that the project wasn't renamed.")
+    assert exit_code == 1 and status["code"] == code
+    assert status["error"].endswith(message)
+    assert [f["message"] for f in evidence["metadata"]["api_failures"]] == [message]
+    assert "Infra" not in json.dumps([evidence, status])
+
+
+@pytest.mark.parametrize("auth,signed_in", [("pat", "a PAT"), ("entra", "Entra")])
+def test_seeing_no_project_fails_when_none_is_named(monkeypatch, tmp_path, auth, signed_in):
+    env = {"AZURE_DEVOPS_ORG_URL": ORG, "AZURE_DEVOPS_PAT": "pat"}
+    if auth == "entra":
+        del env["AZURE_DEVOPS_PAT"]
+        monkeypatch.setattr(dr, "entra_credential", FakeCredential)
+    routes = {"dev.azure.com/contoso/_apis/projects": Resp(body={"value": []})}
+    code, evidence, status = run(monkeypatch, tmp_path, lambda c, col: (dr.list_projects(c, col), {}), routes, env)
+    message = (f"the account, signed in with {signed_in}, sees no projects at all. Check that it is in each project's "
+               "Readers group.")
+    assert code == 1 and status["code"] == "not_authorized" and status["error"].endswith(f": {message}")
+    assert evidence["metadata"]["api_failures"] == [
+        {"operation": "core.projects.list", "type": "ProjectAccessError", "message": message}]
+    assert evidence["results"] is None
+
+
+def test_an_unread_project_list_and_a_filter_that_matches_nothing_are_none(monkeypatch):
+    monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", "Nope")
+    c, _ = client({"dev.azure.com/contoso/_apis/projects": Resp(403, {"message": "VS403403: denied"})})
+    assert dr.list_projects(c, dr.DevOpsCollector(dr._LOGGER)) is None
+    c, _ = client(projects_routes())
+    assert dr.list_projects(c, dr.DevOpsCollector(dr._LOGGER)) is None
+
+
+def test_nothing_read_keeps_only_the_settings():
+    assert dr.nothing_read({"window": {"start": "s"}, "projects": []},
+                           {"lookback_days": 30, "total": 0, "names": [], "not_collected": {"a": "b"}}) == (
+        {"window": {"start": "s"}, "projects": None},
+        {"lookback_days": 30, "total": None, "names": None, "not_collected": {"a": "b"}})
+
+
 CONNECTION = "dev.azure.com/contoso/_apis/connectionData"
 IDENTITY = {"authenticatedUser": {"id": "u1", "providerDisplayName": "Evidence Reader",
                                   "properties": {"Account": {"$type": "System.String", "$value": "reader@example.com"}}}}

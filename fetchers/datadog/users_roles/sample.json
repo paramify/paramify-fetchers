@@ -1,0 +1,189 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_users_roles",
+  "fetcher_version": "0.1.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data.users[]",
+      "records": 7,
+      "fields": {
+        "id": 7,
+        "name": 7,
+        "email": 7,
+        "label": 7,
+        "state": 7,
+        "service_account": 7,
+        "mfa_enabled": 7,
+        "verified": 7,
+        "created_at": 7,
+        "modified_at": 7,
+        "last_login_at": 4,
+        "days_since_last_login": 4,
+        "never_signed_in": 7,
+        "inactive": 7,
+        "roles": 7,
+        "privileged": 7,
+        "privileged_permissions": 3,
+        "on_approved_list": 0
+      }
+    },
+    {
+      "path": "data.roles[]",
+      "records": 5,
+      "fields": {
+        "id": 5,
+        "name": 5,
+        "managed": 5,
+        "receives_permissions_from": 0,
+        "created_at": 5,
+        "modified_at": 5,
+        "user_count": 5,
+        "members": 4,
+        "permissions": 5,
+        "permissions_unnamed": 5,
+        "privileged_permissions": 2,
+        "privileged": 5
+      }
+    },
+    {
+      "path": "data.saml_role_mappings[]",
+      "records": 2,
+      "fields": {
+        "id": 2,
+        "attribute_key": 2,
+        "attribute_value": 2,
+        "role_id": 2,
+        "role": 2,
+        "privileged": 2,
+        "created_at": 2,
+        "modified_at": 2
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "api_endpoint": "https://api.example.invalid/api/v2/users",
+    "api_endpoints_additional": [
+      "https://api.example.invalid/api/v2/roles",
+      "https://api.example.invalid/api/v2/permissions",
+      "https://api.example.invalid/api/v2/authn_mappings"
+    ],
+    "data": {
+      "users": [
+        {
+          "id": "ada",
+          "name": "Person1",
+          "email": "user1@example.com",
+          "label": "user1@example.com",
+          "state": "active",
+          "service_account": false,
+          "mfa_enabled": true,
+          "verified": true,
+          "created_at": "2026-03-03T18:53:18.000Z",
+          "modified_at": "2026-09-19T18:53:18.000Z",
+          "last_login_at": "2026-12-27T18:53:18.000Z",
+          "days_since_last_login": 1,
+          "never_signed_in": false,
+          "inactive": false,
+          "roles": [
+            "Datadog Admin Role"
+          ],
+          "privileged": true,
+          "privileged_permissions": [
+            "org_management",
+            "user_access_manage"
+          ],
+          "on_approved_list": null
+        }
+      ],
+      "roles": [
+        {
+          "id": "admin",
+          "name": "Datadog Admin Role",
+          "managed": true,
+          "receives_permissions_from": null,
+          "created_at": "2025-08-15T18:53:18.000Z",
+          "modified_at": "2026-06-11T18:53:18.000Z",
+          "user_count": 1,
+          "members": [
+            "user1@example.com"
+          ],
+          "permissions": [
+            "dashboards_read",
+            "org_management",
+            "user_access_manage"
+          ],
+          "permissions_unnamed": 0,
+          "privileged_permissions": [
+            "org_management",
+            "user_access_manage"
+          ],
+          "privileged": true
+        }
+      ],
+      "saml_role_mappings": [
+        {
+          "id": "m1",
+          "attribute_key": "member-of",
+          "attribute_value": "group-m1",
+          "role_id": "admin",
+          "role": "Datadog Admin Role",
+          "privileged": true,
+          "created_at": "2026-10-29T18:53:18.000Z",
+          "modified_at": "2026-12-24T18:53:18.000Z"
+        }
+      ]
+    },
+    "summary": {
+      "users_by_state": {
+        "active": 4,
+        "pending": 1,
+        "disabled": 1
+      },
+      "service_accounts_enabled": 1,
+      "inactive_days": 90,
+      "active_users_inactive": 2,
+      "active_users_never_signed_in": 1,
+      "active_users_with_mfa": 1,
+      "active_users_without_mfa": 3,
+      "roles_total": 5,
+      "custom_roles": 3,
+      "roles_without_members": [
+        "Nobody"
+      ],
+      "privileged_permission_rule": [
+        "user_access_manage",
+        "service_account_write",
+        "org_management"
+      ],
+      "privileged_permissions_not_in_datadog": [
+        "service_account_write",
+        "org_connections_write",
+        "governance_console_write"
+      ],
+      "privileged_roles": [
+        "Datadog Admin Role",
+        "Read helpers"
+      ],
+      "privileged_users": 2,
+      "privileged_service_accounts": 0,
+      "admin_role_members": 1,
+      "approved_privileged_users": null,
+      "privileged_not_approved": null,
+      "approved_users_not_found": null,
+      "saml_role_mappings": 2,
+      "saml_mappings_to_privileged_roles": 1,
+      "changes_days": 30,
+      "roles_changed_recently": 1,
+      "saml_mappings_changed_recently": 2
+    },
+    "retrieved_at": "2026-12-28T18:53:18Z",
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    }
+  }
+}

@@ -1,0 +1,21 @@
+key: datadog_org_public_dashboards_off
+name: "Datadog: Public Dashboards Can't Be Created"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Nobody in the organization can create an open shared dashboard
+  (security_settings.is_open_shared_dashboards_enabled is false). Does not show whether open
+  dashboards created earlier still exist, and does not cover invite-only or embedded dashboards.
+  Fails when they can be created, or when Datadog didn't give the setting. Supports KSI-SVC-SIN.
+  Does not check whether the collection run succeeded.
+
+regex: '"is_open_shared_dashboards_enabled":\s*(?<is_open_shared_dashboards_enabled>false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-ORG-SECURITY-SETTINGS
