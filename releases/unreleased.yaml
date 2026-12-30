@@ -11,3 +11,6 @@ highlights:
     title: EBS snapshots of deleted volumes, and copies, are in the evidence
     detail: Public ones too, in the new list OtherSnapshots. A validator for public snapshots can start to fail
     fetchers: [aws_ebs_snapshot_status]
+  - tag: security
+    title: The container image is built on a newer Python image
+    detail: It fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd and shadow. Rebuild your image
