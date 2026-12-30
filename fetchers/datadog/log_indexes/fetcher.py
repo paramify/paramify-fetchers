@@ -40,19 +40,11 @@ from datadog_paging import (  # noqa: E402
     request_json,
     with_paging_status,
 )
-from datadog_records import read_each, switch, text  # noqa: E402
+from datadog_records import first_present, read_each, switch, text  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
 from fetcher_status import error_text  # noqa: E402
 
 logger = logging.getLogger("datadog_log_indexes")
-
-
-def _first_present(mapping: Dict[str, Any], *keys: str) -> Any:
-    """The value of the first key that is present, so a real 0 is kept."""
-    for key in keys:
-        if key in mapping:
-            return mapping[key]
-    return None
 
 
 def standard_tier_days(index: Dict[str, Any]) -> Optional[int]:
@@ -118,8 +110,8 @@ def summarize_exclusion_filters(extracted: List[Dict[str, Any]]) -> Dict[str, An
 
 def extract_index_fields(index: Dict[str, Any]) -> Dict[str, Any]:
     # Real API returns snake_case; mocks use camelCase — handle both
-    retention = _first_present(index, "num_retention_days", "numRetentionDays")
-    flex_retention = _first_present(index, "num_flex_logs_retention_days", "numFlexLogsRetentionDays")
+    retention = first_present(index, "num_retention_days", "numRetentionDays")
+    flex_retention = first_present(index, "num_flex_logs_retention_days", "numFlexLogsRetentionDays")
     daily_limit = index.get("daily_limit") or index.get("dailyLimit")
     is_rate_limited = index.get("is_rate_limited") if "is_rate_limited" in index else index.get("isRateLimited")
     return {

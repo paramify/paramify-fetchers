@@ -39,19 +39,11 @@ from datadog_paging import (  # noqa: E402
     request_json,
     with_paging_status,
 )
-from datadog_records import read_each, text  # noqa: E402
+from datadog_records import first_present, read_each, text  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
 from fetcher_status import error_text  # noqa: E402
 
 logger = logging.getLogger("datadog_log_pipelines")
-
-
-def _first_present(mapping: Dict[str, Any], *keys: str) -> Any:
-    """The value of the first key that is present, so a real False is kept."""
-    for key in keys:
-        if key in mapping:
-            return mapping[key]
-    return None
 
 
 def all_on(states: Iterable[Any]) -> Optional[bool]:
@@ -108,8 +100,8 @@ def extract_pipeline_fields(pipeline: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": pipeline.get("id"),
         "name": pipeline.get("name"),
-        "isEnabled": _first_present(pipeline, "is_enabled", "isEnabled"),
-        "isReadOnly": _first_present(pipeline, "is_read_only", "isReadOnly"),
+        "isEnabled": first_present(pipeline, "is_enabled", "isEnabled"),
+        "isReadOnly": first_present(pipeline, "is_read_only", "isReadOnly"),
         "filter_query": (pipeline.get("filter") or {}).get("query"),
         "processor_count": len(processors) if isinstance(processors, list) else None,
     }
@@ -169,7 +161,7 @@ def get_log_pipelines() -> Dict[str, Any]:
         failures: List[Dict[str, Any]] = []
         processors = read_each(
             "Datadog read each pipeline's processors", pipelines,
-            lambda p: extract_processors(p.get("processors"), [_first_present(p, "is_enabled", "isEnabled")], []), failures)
+            lambda p: extract_processors(p.get("processors"), [first_present(p, "is_enabled", "isEnabled")], []), failures)
         for record, found in zip(extracted, processors, strict=True):
             record["processors"] = found
 

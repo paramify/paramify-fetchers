@@ -41,7 +41,7 @@ from datadog_paging import (  # noqa: E402
     request_json,
     with_paging_status,
 )
-from datadog_records import read_each, switch, text, texts  # noqa: E402
+from datadog_records import first_present, read_each, switch, text, texts  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
 from fetcher_status import error_text  # noqa: E402
 
@@ -74,14 +74,6 @@ CUSTOM_DESTINATIONS_PERMISSION = "logs_read_config or logs_read_data"
 CLOUD_ENCRYPTED = ("azure", "gcs")  # Datadog has no encryption setting for these
 ENCRYPTION_TYPES = ("SSE_KMS", "SSE_S3", "NO_OVERRIDE", "not_stated", "set_in_the_cloud_provider")
 ACCESS_TYPES = ("aws_role", "aws_access_key", "azure_app", "gcp_service_account", "unknown")
-
-
-def _first_present(mapping: Dict[str, Any], *keys: str) -> Any:
-    """The value of the first key that is present, so a real False is kept."""
-    for key in keys:
-        if key in mapping:
-            return mapping[key]
-    return None
 
 
 def host_of(address: Any) -> Optional[str]:
@@ -190,7 +182,7 @@ def extract_archive_fields(archive: Dict[str, Any]) -> Dict[str, Any]:
         "destination_path": destination.get("path"),
         # The API field is include_tags; the camelCase key is kept for existing
         # validators.
-        "includeTags": _first_present(attrs, "include_tags", "includeTags"),
+        "includeTags": first_present(attrs, "include_tags", "includeTags"),
         "query": attrs.get("query"),
     }
 
