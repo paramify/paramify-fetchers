@@ -69,6 +69,14 @@ schemas and the `paramify` CLI — not the internal code.
   and stays, so the evidence still shows a condition that accepts more than one ID. A validator that finds or counts
   external IDs gives the same result. **A validator that compares an external ID with an exact value must match the
   masked one.** Evidence that you already uploaded does not change.
+- **Four Azure DevOps fetchers fail when the account sees no projects.** With no project named in `projects`, such a run
+  passed with empty evidence. **A run that passed before can now fail** with `not_authorized`: add the account to the
+  Readers group of each project. An organization that really has no projects fails too, because Azure DevOps gives the
+  same answer for both. When there is no project to read, the counts and lists are now `null`, not 0 or empty. That is
+  so when the account sees no projects, when it sees none of the projects that you named, and when Azure DevOps refuses
+  the list. The permission entries that were read stay in the evidence. A run that reads at least one project does not
+  change. This is in `azure_devops_permissions` 0.3.0, `azure_devops_pipelines` 0.2.0,
+  `azure_devops_service_connections` 0.2.0 and `azure_devops_work_items` 0.9.0.
 - **The Datadog page lists the permissions of every fetcher in one table,** with the ones the Datadog Read Only role
   doesn't have and what happens without them. It says where Datadog lists no permission for a read. Each fetcher's
   application key description now names its permissions too. No fetcher reads anything new.
@@ -97,6 +105,12 @@ schemas and the `paramify` CLI — not the internal code.
   there is a DB cluster. **The totals change:** a validator on them can start to pass, or to fail when a cluster turns off
   what the instance's group has on. `parameter_groups_in_sync` now looks at the cluster's group too, so an instance that
   waits for a reboot to use it no longer counts.
+- **Four Azure DevOps fetchers say why they can't see a named project.** When `projects` names one that isn't in the
+  list, the run still fails, but the message no longer blames a PAT that may not exist. It says if the run signed in with
+  a PAT or Entra, if the account sees no projects at all or only not this one, and what to check: the project's Readers
+  group and a renamed project. **When the account sees no projects at all, the code is now `not_authorized`, not
+  `bad_config`.** This is in `azure_devops_permissions` 0.2.1, `azure_devops_pipelines` 0.1.1,
+  `azure_devops_service_connections` 0.1.2 and `azure_devops_work_items` 0.8.1.
 
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking
