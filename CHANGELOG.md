@@ -55,6 +55,10 @@ schemas and the `paramify` CLI — not the internal code.
 - **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
   and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
   regex, statement and rules are unchanged.
+- **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
+  task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
+  `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
+  KSI-SCR-MON.
 
 ### Changed
 

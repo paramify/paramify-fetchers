@@ -50,8 +50,8 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-PIY-RIS`](#ksi-piy-ris--reviewing-investments-in-security) | Reviewing Investments in Security | 2 | Azure and Paramify |
 | [`KSI-PIY-RSD`](#ksi-piy-rsd--reviewing-security-in-the-sdlc) | Reviewing Security in the SDLC | 3 | Azure, GitLab and Wiz |
 | [`KSI-PIY-RVD`](#ksi-piy-rvd--reviewing-vulnerability-disclosures) | Reviewing Vulnerability Disclosures | 1 | GitHub |
-| [`KSI-SCR-MIT`](#ksi-scr-mit--mitigating-supply-chain-risk) | Mitigating Supply Chain Risk | 8 | FedRAMP Marketplace, GitHub, GitLab and 2 more |
-| [`KSI-SCR-MON`](#ksi-scr-mon--monitoring-supply-chain-risk) | Monitoring Supply Chain Risk | 12 | AWS, FedRAMP Marketplace, Azure and 3 more |
+| [`KSI-SCR-MIT`](#ksi-scr-mit--mitigating-supply-chain-risk) | Mitigating Supply Chain Risk | 9 | FedRAMP Marketplace, GitHub, GitLab and 3 more |
+| [`KSI-SCR-MON`](#ksi-scr-mon--monitoring-supply-chain-risk) | Monitoring Supply Chain Risk | 13 | AWS, FedRAMP Marketplace, Azure and 4 more |
 | [`KSI-CED-RAT`](#ksi-ced-rat--reviewing-all-training) | Reviewing All Training | 10 | Cornerstone, KnowBe4, Azure and Rippling |
 | [`KSI-INR-AAR`](#ksi-inr-aar--generating-after-action-reports) | Generating After Action Reports | 5 | Azure, Datadog, GitLab and 2 more |
 | [`KSI-INR-RIR`](#ksi-inr-rir--reviewing-incident-response-procedures) | Reviewing Incident Response Procedures | 4 | Alertmanager, AWS, Azure and GitLab |
@@ -829,7 +829,7 @@ NIST 800-53 controls: RA-5.11
 
 Persistently identify, review, and mitigate potential supply chain risks.
 
-<details><summary><b>8 fetchers</b>: FedRAMP Marketplace, GitHub, GitLab and 2 more</summary>
+<details><summary><b>9 fetchers</b>: FedRAMP Marketplace, GitHub, GitLab and 3 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -838,6 +838,7 @@ Persistently identify, review, and mitigate potential supply chain risks.
 | GitLab | [Build Provenance](../fetchers/gitlab/build_provenance) |
 | Kubernetes | [Admission Policies](../fetchers/k8s/admission_policies) |
 | Oracle Cloud | [Third-Party Dependency Vulnerabilities](../fetchers/oci/dependency_vulnerabilities) |
+| ServiceNow | [Advisory Review Tasks](../fetchers/servicenow/advisory_tasks) |
 
 NIST 800-53 controls: AC-20, RA-3.1, SA-9, SA-10, SA-11, SA-15.3, SA-22, SI-7.1, SR-5, SR-6, CA-7.4, SC-18
 
@@ -847,7 +848,7 @@ NIST 800-53 controls: AC-20, RA-3.1, SA-9, SA-10, SA-11, SA-15.3, SA-22, SI-7.1,
 
 Third party software information resources are automatically monitored for upstream vulnerabilities using mechanisms that may include contractual notification requirements or active monitoring services.
 
-<details><summary><b>12 fetchers</b>: AWS, FedRAMP Marketplace, Azure and 3 more</summary>
+<details><summary><b>13 fetchers</b>: AWS, FedRAMP Marketplace, Azure and 4 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -857,6 +858,7 @@ Third party software information resources are automatically monitored for upstr
 | GitHub | [Dependabot Alerts](../fetchers/github/dependabot_alerts) |
 | Oracle Cloud | [Third-Party Dependency Vulnerabilities](../fetchers/oci/dependency_vulnerabilities) |
 | Qualys | [Vulnerability Findings](../fetchers/qualys/vulnerability_findings) |
+| ServiceNow | [Advisory Review Tasks](../fetchers/servicenow/advisory_tasks) |
 
 NIST 800-53 controls: AC-20, CA-3, IR-6.3, PS-7, RA-5, SA-9, SI-5, SR-5, SR-6, SR-8
 
@@ -940,7 +942,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-404 of 448 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+405 of 449 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
@@ -1492,10 +1494,11 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 </details>
 
-<details><summary><b>ServiceNow</b>: 3 fetchers</summary>
+<details><summary><b>ServiceNow</b>: 4 fetchers</summary>
 
 | Fetcher | KSIs |
 |---|---|
+| [`servicenow_advisory_tasks`](../fetchers/servicenow/advisory_tasks) | SCR-MIT, SCR-MON |
 | [`servicenow_after_action_reports`](../fetchers/servicenow/after_action_reports) | INR-AAR |
 | [`servicenow_cmdb_summary`](../fetchers/servicenow/cmdb_summary) | PIY-GIV |
 | [`servicenow_rro`](../fetchers/servicenow/rro) | RPL-RRO, RPL-TRC |
