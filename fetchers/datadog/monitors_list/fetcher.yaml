@@ -22,8 +22,10 @@ secrets:
 - name: app_key
   env: DATADOG_APP_KEY
   description: >-
-    Datadog application key of a service account with the Datadog Read Only role
-    (Organization Settings → Service Accounts → the account → New Key).
+    Datadog application key of a service account with monitors_read, which the
+    Datadog Read Only role has. Optional: monitors_downtime, which that role doesn't
+    include, to show which monitors are muted (Organization Settings → Service
+    Accounts → the account → New Key).
 - name: base_url
   env: DATADOG_BASE_URL
   required: false

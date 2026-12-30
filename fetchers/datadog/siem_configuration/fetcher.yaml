@@ -22,8 +22,13 @@ secrets:
 - name: app_key
   env: DATADOG_APP_KEY
   description: >-
-    Datadog application key of a service account with the Datadog Read Only role
-    (Organization Settings → Service Accounts → the account → New Key).
+    Datadog application key of a service account with
+    security_monitoring_rules_read, security_monitoring_filters_read,
+    security_monitoring_suppressions_read and
+    security_monitoring_notification_profiles_read, which the Datadog Read Only role
+    has. If a detection rule notifies a webhook, also integrations_read, which that
+    role doesn't include (Organization Settings → Service Accounts → the account →
+    New Key).
 - name: base_url
   env: DATADOG_BASE_URL
   required: false

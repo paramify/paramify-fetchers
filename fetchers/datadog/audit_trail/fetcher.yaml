@@ -1,0 +1,137 @@
+name: datadog_audit_trail
+version: 0.1.0
+status: beta
+description: Shows whether Datadog Audit Trail is recording, and who signed in or changed access, keys, organization settings or configuration.
+category: datadog
+
+supports_targets: false
+
+config_schema:
+  audit_lookback_days:
+    type: integer
+    required: false
+    default: 30
+    env: DATADOG_AUDIT_LOOKBACK_DAYS
+    description: >-
+      Days of audit events to read, from 1 to 90. Events older than the
+      retention your organization chose for Audit Trail (3 to 90 days) are
+      gone, and the API doesn't say which it is.
+  audit_event_names:
+    type: string
+    required: false
+    env: DATADOG_AUDIT_EVENT_NAMES
+    description: >-
+      The Datadog event names to read, comma-separated, in place of the
+      default: Authentication, Access Management, Teams Management, OAuth,
+      Organization Management, Audit Trail, Governance, Integration, Log
+      Management, Sensitive Data Scanner, Monitor, Cloud Security Platform and
+      Security Notification.
+  audit_events_listed:
+    type: integer
+    required: false
+    default: 500
+    env: DATADOG_AUDIT_EVENTS_LISTED
+    description: >-
+      The most events to list one by one in each category, newest first. Every
+      event in the window is counted, listed or not.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: datadog_audit_trail.json
+
+secrets:
+- name: api_key
+  env: DATADOG_API_KEY
+  description: >-
+    Datadog API key, which identifies the organization (Organization Settings → API
+    Keys).
+- name: app_key
+  env: DATADOG_APP_KEY
+  description: >-
+    Datadog application key of a service account with a role that has
+    audit_logs_read (Organization Settings → Service Accounts → the account →
+    New Key).
+- name: base_url
+  env: DATADOG_BASE_URL
+  required: false
+  description: >-
+    Datadog API base URL. Defaults to https://api.ddog-gov.com (Datadog for Government);
+    set https://api.datadoghq.com for commercial US1, or your site's API host.
+
+ksis:
+  - KSI-MLA-LET   # which event types were recorded in the window
+  - KSI-MLA-OSM   # whether anyone changed Audit Trail's own settings
+
+evidence_set:
+  reference_id: EVD-DD-AUDIT-TRAIL
+  name: Datadog Audit Trail
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/audit_trail/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_access.py — runs each search, keeps the list of failed reads and sets the status from it
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_client.py — Datadog base URL and API keys
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/datadog/_shared/datadog_paging.py — request errors, retries and the record list; a failed read is never reported as none found
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file, sets the exit code and the status file
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: audit_logs_read, which among Datadog's managed roles only the Admin role has. An application key with scopes is refused what its scopes don't name. A refused search fails the run, and the message names the permission.
+
+    Commands Executed:
+    - POST /api/v2/audit/events/search (every event type, one event) — the newest audit event in the window
+    - POST /api/v2/audit/events/search (the event names searched, without reads and log queries) — sign-ins and changes, read to the last page
+    - POST /api/v2/audit/events/search (every event type, one event from 8 to 90 days ago) — whether Datadog keeps events longer than 7 days
+    - POST /api/v2/audit/events/search (views of redacted values) — who looked at a value the Sensitive Data Scanner had redacted
+    - POST /api/v2/audit/events/search (views of keys) — who opened an API key or application key in Organization Settings
+    - POST /api/v2/audit/events/search (changes to security settings) — changes to sign-in, allowlist, Audit Trail, Sensitive Data Scanner and security rule settings, whatever event names are chosen
+
+    Output: datadog_audit_trail.json — a count for each event name, action and asset type in the window, the newest changes to each security setting, and the newest events one by one. Each event has who, what, when, which action, the client address and Datadog's status. The message, URL, request and the old and new values are left out, because they can hold a secret, and text shaped like a Datadog key is replaced with <withheld>; look an event up in Datadog by its id to see what changed. API requests, page views and other reads are not collected. Whether Audit Trail is enabled is not read here: the evidence set EVD-DD-ORG-SECURITY-SETTINGS has that setting, as security_settings.audit_trail_enabled. With it disabled, Datadog keeps events for 7 days, so new events don't show that it is enabled, and no event doesn't show that it is off. A setting change shows that someone changed the setting in the window, not what the setting is now. Datadog's docs say a sign-in event records the method used (SAML, Google or password), but not in which field, and don't mention MFA, so sign-ins are counted without either.
+
+    Summary fields:
+
+    Is Audit Trail recording?
+    - audit_trail_recording — True if the newest event of any type is from the last 24 hours; null if not, which doesn't show that it is off; never false. Recording isn't the same as enabled: Datadog can hold new events for 7 days with Audit Trail disabled
+    - latest_event_at — Time of the newest event of any type in the window; null when there was none or the search failed
+    - hours_since_latest_event — Hours since that event; null in the same cases
+    - event_older_than_7_days_at — Time of the oldest event Datadog still holds from 8 to 90 days ago. Datadog keeps events that long only with Audit Trail enabled, so a time here shows that it was. Null when there is none, which an enabled trail with a short retention or a recent start also gives, or when the search failed
+
+    Which events are covered?
+    - events_held_for_whole_window — True if Datadog still holds an event from the start of the window, give or take a day, so every count covers all of it; null if not, because events older than the retention (3 to 90 days, or 7 with Audit Trail disabled) are gone, and a 0 then covers only the days it still holds; never false
+    - lookback_days — Days of events searched (the audit_lookback_days setting, 30 unless set)
+    - window — The start and end time of the search
+    - event_names_searched — List of the Datadog event names searched (the audit_event_names setting, or the default list)
+    - event_names_with_no_events — List of those names with no event in the window; null when a search was not read to the end
+
+    Which security settings were changed?
+    - setting_changes — Number of changes to each setting in the window; 0 means Datadog holds none from it, which covers the whole window only when events_held_for_whole_window is true; null when that search was not read to the end. data.setting_changes lists the newest of each, up to the audit_events_listed setting:
+      - saml_configuration (the organization's SAML setup)
+      - sign_in_methods (the sign-in methods the organization allows)
+      - sign_in_method_overrides (Datadog noticed a person whose allowed sign-in methods differ from the organization's)
+      - saml_role_mappings (which SAML attribute gives which role or team; the event doesn't say which of the two)
+      - user_mfa (a person turned Datadog's own MFA on or off or made recovery codes, or Datadog Support reset it; Datadog says these events can also appear in other organizations that share the login, so some may come from another organization)
+      - ip_allowlist (the networks that can reach the Datadog UI and API)
+      - domain_allowlist (the email domains that can get notifications)
+      - audit_trail (the Audit Trail settings, such as turning it on or off)
+      - sensitive_data_scanner (scanning rules, scanning groups and targeted obfuscation)
+      - security_rules (security rules; test runs of a rule are left out. Muting a rule with a suppression, or changing a security filter, is a separate event that is not counted here: it is in data.events and the configuration category, when Cloud Security Platform is one of the event names searched)
+
+    What was recorded?
+    - events_total — Number of events found in the window; null when a search was not read to the end
+    - events_by_category — Number of events in each category; a category reads null when its search was not read to the end, when none of the event names searched belongs to it, or when an event can't be placed in it:
+      - sign_ins (a person signed in to Datadog)
+      - keys_and_tokens (an API key, application key or access token was created, changed or deleted)
+      - people_and_access (users, roles, teams, sign-in methods, SAML role mappings, IP allowlist, OAuth apps and access policies)
+      - organization (organization settings, SAML setup, Audit Trail settings and governance rules)
+      - configuration (integrations, log pipelines, indexes and archives, monitors, detection rules and the Sensitive Data Scanner)
+      - redacted_value_views (someone viewed a value the Sensitive Data Scanner had redacted)
+      - key_views (someone opened an API key or application key in Organization Settings)
+      - security_notifications (Datadog's own warnings, such as a leaked key, a dormant key or an unusual login)
+    - actors_total — Number of different people and services behind those events; null when a search was not read to the end, or when no event names one
+    - events_without_actor — Number of those events that name nobody; null when a search was not read to the end
+    - events_listed — Number of events listed one by one in data.events, the newest of each category up to the audit_events_listed setting (500 unless set); null when a search failed and the others found nothing
+    - events_not_listed — Number of events counted but not listed because of that limit; null when a search was not read to the end

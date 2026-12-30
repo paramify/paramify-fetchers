@@ -1,0 +1,20 @@
+key: datadog_org_audit_trail_enabled
+name: "Datadog: Audit Trail Is Turned On"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  The organization's own Audit Trail setting is on (security_settings.audit_trail_enabled is
+  true). Does not show that events are being recorded, how long they are kept, or that anyone
+  reviews them. Fails when the setting is off, or when Datadog didn't give it. Supports
+  KSI-MLA-LET. Does not check whether the collection run succeeded.
+
+regex: '"security_settings":\s*\{[^}]*?"audit_trail_enabled":\s*(?<audit_trail_enabled>true)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-ORG-SECURITY-SETTINGS
