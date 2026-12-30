@@ -36,7 +36,7 @@ def _ago(days: int) -> str:
 
 
 def _calendar_entry(version, *, status="STANDARD_SUPPORT", eos_in=300, released_ago=120):
-    return {"clusterVersion": version, "status": status,
+    return {"clusterVersion": version, "status": status.lower().replace("_", "-"), "versionStatus": status,
             "endOfStandardSupportDate": _in_days(eos_in),
             "endOfExtendedSupportDate": _in_days(eos_in + 365),
             "releaseDate": _ago(released_ago)}
@@ -129,6 +129,15 @@ def test_the_configured_calendar_takes_over_where_the_api_is_unavailable(tmp_pat
     assert row["status"] == "behind" and row["latest_available"] == "1.32"
     assert run["evidence"]["summary"]["reference_source"] == "config"
     assert run["evidence"]["metadata"]["support_calendar_versions"] == 2
+
+
+def test_a_configured_calendar_takes_either_form_of_the_status(tmp_path):
+    """AWS writes one status two ways, and a calendar copied from its `status` field has the lower-case one."""
+    calendar = json.dumps({"1.31": {"status": "standard-support", "end_of_standard_support": _in_days(300)},
+                           "1.28": {"status": "extended-support", "end_of_standard_support": _in_days(-30)}})
+    run = _run(tmp_path, {"new": "1.31", "old": "1.28"}, calendar_error=UNAVAILABLE, EKS_SUPPORT_CALENDAR=calendar)
+    assert [(r["support_status"], r["status"]) for r in run["evidence"]["results"]] == [
+        ("STANDARD_SUPPORT", "current"), ("EXTENDED_SUPPORT", "past_threshold")]
 
 
 def test_an_unavailable_api_with_no_configured_calendar_fails_rather_than_passing(tmp_path):
