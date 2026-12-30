@@ -19,7 +19,7 @@ They work with Azure DevOps Services (`https://dev.azure.com/your-org`), not wit
 
 > **For the Azure DevOps administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need a personal access token (PAT) for your organization. The fetchers do not change anything, but Azure DevOps has no read-only scope for some data. Those rows are marked.
 
-A token can never do more than the user who made it. Use an account that can read all the projects in scope.
+A token can never do more than the user who made it. Use an account that can read all the projects in scope. If it can't see any project, the fetchers that read projects fail.
 
 1. In Azure DevOps, open your **user settings** and select **Personal access tokens**.
 2. Select **New Token**. Name it `paramify-evidence`, select the organization, and set an end date.

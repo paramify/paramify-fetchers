@@ -1,0 +1,21 @@
+key: datadog_keys_all_approved
+name: "Datadog: Every Key Is Approved"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every API key, application key and access token matches an entry on the approved list
+  (keys_not_approved is empty). The approved_keys setting holds that list. An entry can be a key's
+  name or its id, and a name approves every key that has it; approved_keys_covering_several in the
+  evidence lists those. Fails when a key matches no entry, no list is set, or a list of keys was
+  not read to its end. Supports KSI-IAM-SNU. Does not check whether the collection run succeeded.
+
+regex: '"keys_not_approved":\s*(?<keys_not_approved>\[\s*\])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-API-APP-KEYS
