@@ -1,5 +1,5 @@
 name: paramify_historical_ver_activity
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows the active and accepted vulnerabilities in Paramify at one point in time, as a
   FedRAMP 20x Historical VER Activity report.

@@ -1,5 +1,5 @@
 name: paramify_accepted_vulnerabilities
-version: 0.1.0
+version: 0.1.1
 description: >-
   Lists accepted vulnerabilities from Paramify as a FedRAMP 20x Accepted Vulnerability
   Info report: those with an accepted deviation, or open 192 days or more after
