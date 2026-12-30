@@ -20,6 +20,9 @@ def check(site: Path) -> list[str]:
         if "md-content" in text and not re.search(r'<meta name="?description"? content="?[^">]+', text):
             problems.add(f"{page}: no description")
         body = re.sub(r"<script\b.*?</script[^>]*>", "", text, flags=re.S | re.I)
+        for tag in ("details", "div"):  # an extra or missing end tag breaks the layout of the page
+            if len(re.findall(rf"<{tag}\b", body)) != body.count(f"</{tag}>"):
+                problems.add(f"{page}: a <{tag}> does not have its end tag")
         for url in re.findall(r'\b(?:href|src|srcset)="([^"]*)"', body):
             url = unquote(html.unescape(url))
             if not url or re.match(r"[a-zA-Z][\w+.-]*:|//", url):

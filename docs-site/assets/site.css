@@ -503,3 +503,105 @@
 .md-typeset td:first-child a code {
   white-space: nowrap;
 }
+/* what changed */
+.pf-change[hidden],
+.pf-fold[hidden],
+.pf-group[hidden] {
+  display: none !important;
+}
+.md-typeset .pf-change {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  margin: 0;
+  padding: 0.6rem 0;
+  font-size: 0.76rem;
+}
+.pf-group > :is(.pf-change, .pf-fold, .pf-changes):not(:is(.pf-change, .pf-fold) + *) {
+  border-top: 1px solid var(--line) !important;
+}
+.pf-change > strong {
+  font: 600 0.8rem/1.45 var(--head);
+  color: var(--ink);
+}
+.md-typeset .pf-change > p {
+  margin: 0.15rem 0 0;
+}
+.md-typeset div.pf-change > p {
+  color: var(--soft);
+}
+.md-typeset .pf-change > .pf-fix {
+  color: var(--ink);
+}
+.pf-change small,
+.pf-fold small {
+  color: var(--soft);
+  font-weight: 400;
+}
+.md-typeset .pf-change details {
+  border: 0;
+  margin: 0.15rem 0 0;
+  padding: 0;
+}
+.md-typeset .pf-change details > summary {
+  color: var(--soft);
+}
+.md-typeset .pf-change details > summary,
+.md-typeset .pf-fold > summary,
+.md-typeset .pf-entry > summary {
+  background: none;
+  font-weight: 400;
+}
+.md-typeset .pf-fold {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 0.76rem;
+}
+.md-typeset .pf-fold > summary {
+  font: 600 0.8rem var(--head);
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+.pf-fold > .pf-change:last-child {
+  border-bottom: 0;
+}
+.pf-only {
+  max-width: 24rem;
+  margin: 1.2rem 0;
+}
+.pf-only label {
+  display: block;
+  font: 500 0.7rem var(--head);
+  margin-bottom: 0.35rem;
+}
+.md-typeset .pf-group details {
+  background: none;
+}
+.md-typeset .pf-group summary {
+  margin: 0;
+  min-height: 0;
+  padding: 0 1.6rem 0 0;
+  background: none;
+}
+.md-typeset .pf-group .pf-fold > summary {
+  padding: 0.6rem 1.6rem 0.6rem 0;
+}
+.md-typeset .pf-group summary::before {
+  display: none;
+}
+.md-typeset .pf-group summary::after {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.md-typeset .pf-group details[open] > summary::after {
+  transform: translateY(-50%) rotate(90deg);
+}
+.md-typeset .pf-group summary:hover {
+  color: var(--md-typeset-a-color);
+}
+.md-typeset .pf-entry[open] > summary {
+  font-weight: 600;
+}
