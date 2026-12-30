@@ -57,8 +57,8 @@ def collect(run: aws.Run) -> None:
         by_name = {d["RoleName"]: d for d in details.get("RoleDetailList") or []}
         run.results += [role_record(role, by_name.get(role["RoleName"])) for role in listed.get("Roles") or []
                         if not (skip_managed and role["Arn"].startswith("arn:aws:iam::aws:role/"))]
-    # An account with no policy answers NoSuchEntity, so an error here reads as null.
-    policy = run.call("iam", "get_account_password_policy", label=False) or {}
+    # NoSuchEntity: the account has no password policy. Policy is null then, and also when it was not read.
+    policy = run.call("iam", "get_account_password_policy", absent="NoSuchEntity") or {}
     run.results.append({"Type": "PasswordPolicy", "Policy": policy.get("PasswordPolicy")})
 
 
