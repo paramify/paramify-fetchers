@@ -1,5 +1,5 @@
 name: azure_devops_service_connections
-version: 0.1.2
+version: 0.2.0
 description: >-
   Shows how each Azure DevOps service connection authenticates, which service
   principal it uses and which pipeline runs used it, and whether variable group
@@ -32,8 +32,8 @@ target_schema:
     env: AZURE_DEVOPS_PROJECTS
     description: >
       Comma-separated project names or ids to limit collection to. Optional:
-      omit to collect every project the identity can read. A named project that is
-      missing fails the run.
+      omit to collect every project the identity can read. The run fails if a named
+      project is missing, or if the identity can't read any project.
 
 config_schema:
   lookback_days:
@@ -85,7 +85,7 @@ evidence_set:
     - GET {project}/_apis/distributedtask/variablegroups/{id} (per variable group, through the first project that lists it) — the projects that share the group, which the list above doesn't return, with or without groupIds= (each group's projects is null when this read failed)
     - GET {project}/_apis/distributedtask/securefiles (per project; preview API) — secure files, by name
 
-    Output: azure_devops_service_connections_<organization>.json — each service connection with how it authenticates, its service principal and tenant ids exactly as Azure DevOps gives them, the pipelines allowed to use it and the runs that used it, the connections grouped by service principal to join an Azure change to the run that made it, and each variable group's secret counts and Key Vault link and each secure file, with no credential or secret value.
+    Output: azure_devops_service_connections_<organization>.json — each service connection with how it authenticates, its service principal and tenant ids exactly as Azure DevOps gives them, the pipelines allowed to use it and the runs that used it, the connections grouped by service principal to join an Azure change to the run that made it, and each variable group's secret counts and Key Vault link and each secure file, with no credential or secret value. If no project can be listed, the run fails and every count and list is null.
 
     Summary fields:
 
@@ -95,7 +95,7 @@ evidence_set:
     - service_connections_total — Number of service connections, each counted once however many projects share it
     - projects_with_no_service_connections_listed — List of projects whose service connection list came back empty. Azure DevOps lists only the connections the identity holds a role on (Reader or above) and refuses nothing when it holds none, so an empty project may have connections the identity can't see; by default only Endpoint Administrators, Endpoint Creators and each connection's creator hold a role
     - service_connections_by_type — Number of service connections of each type (for example azurerm for Azure Resource Manager, Generic, GitHub, kubernetes; unknown for a connection with no type)
-    - secure_files_total — Number of secure files (certificates, keys and other files pipelines download); a project whose secure files couldn't be read adds none, and the count is never null
+    - secure_files_total — Number of secure files (certificates, keys and other files pipelines download); a project whose secure files couldn't be read adds none, and the count is null only if no project can be listed
 
     How do service connections authenticate?
     - service_connections_by_auth_method — Number of service connections using each sign-in method, with the lowercased raw scheme name for one the fetcher doesn't recognise:

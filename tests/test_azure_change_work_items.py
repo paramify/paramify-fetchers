@@ -532,6 +532,20 @@ def test_unread_record_types_are_input_failed_not_bad_config(tmp_path, monkeypat
     assert status["code"] == "input_failed" and payload["summary"]["approval_types_not_record_types"] is None
 
 
+def test_null_work_items_from_a_failed_run_are_input_failed_with_its_reason(tmp_path, monkeypatch, run_env):
+    reason = "the account, signed in with Entra, sees no projects at all."
+    nulls = {"window": WINDOW, "selection": {"work_item_types": ["Task"]}, "projects": None, "work_items": None,
+             "changesets": None, "excluded": None}
+    failed = {**inv(envelope(tmp_path / "failed.json", mod.WORK_ITEMS, nulls, partial=True)), "status": "failed",
+              "exit_code": 1, "error": reason}
+    monkeypatch.setenv(ci.INPUTS_ENV, str(index(tmp_path, [change("c", "2026-10-02T12:00:00Z")], [],
+                                                work_files=[failed])))
+    assert mod.main() == 1
+    payload, status = run_env()
+    assert status["code"] == "input_failed" and reason in status["error"]
+    assert payload["summary"]["inputs_complete"] is False and payload["summary"]["changes_without_record"] == 1
+
+
 def left_out(wid, type_="Task", **kw):
     """A record azure_devops_work_items left out of approval judging (approval_before_field exclude)."""
     return item(wid, type_=type_, approval=None, approval_read=True, approval_route="exclude", **kw)

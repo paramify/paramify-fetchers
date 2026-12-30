@@ -1,5 +1,5 @@
 name: azure_devops_work_items
-version: 0.8.1
+version: 0.9.0
 description: >-
   Shows Azure DevOps change and security work items with state, owner, planned
   date and approval: the share approved, self-approvals, linked changes, and
@@ -32,8 +32,8 @@ target_schema:
     env: AZURE_DEVOPS_PROJECTS
     description: >
       Comma-separated project names or ids to limit collection to. Optional:
-      omit to collect every project the identity can read. A named project that is
-      missing fails the run.
+      omit to collect every project the identity can read. The run fails if a named
+      project is missing, or if the identity can't read any project.
 
 config_schema:
   work_item_types:
@@ -379,7 +379,7 @@ evidence_set:
     - emergency_types — List of work item types whose approval may come after the change, as configured
     - emergency_approval_days — The emergency_approval_days setting; null when not set
     - changeset_inclusion_patterns — List of path patterns naming the TFVC paths whose changesets are in scope; empty when every linked changeset is in scope
-    - projects_collected — Number of projects whose work items were read
+    - projects_collected — Number of projects whose work items were read; null if no project could be listed
     - work_item_types_missing — List of configured types that a collected project doesn't define; null if projects or items couldn't be read
     - work_items_total — Number of work items collected; null if projects or items couldn't be read
     - work_items_by_type — Number of work items of each type; null if projects or items couldn't be read

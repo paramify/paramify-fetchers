@@ -238,7 +238,7 @@ def with_items(fake, extra, updates=None, comments=None):
 
 def test_fetcher_yaml_follows_the_shape():
     spec_ = yaml.safe_load((FETCHER_DIR / "fetcher.yaml").read_text())
-    assert spec_["name"] == mod.NAME and spec_["version"] == "0.8.1" and spec_["category"] == "azure"
+    assert spec_["name"] == mod.NAME and spec_["version"] == "0.9.0" and spec_["category"] == "azure"
     assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES", "KSI-CMT-RVP", "KSI-PIY-RSD"]
     assert spec_["evidence_set"]["reference_id"] == "EVD-AZURE-DEVOPS-WORK-ITEMS"
     config = spec_["config_schema"]
@@ -575,13 +575,25 @@ def test_an_unlisted_project_leaves_every_count_unknown(tmp_path, route):
     assert s["approval_history_collected"] is False
 
 
-def test_a_named_project_with_no_project_visible_is_not_authorized(tmp_path, monkeypatch):
-    monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", "Web")
+@pytest.mark.parametrize("named", ["Web", None])
+@pytest.mark.parametrize("projects", [Resp(body={"value": []}), err(403, "VS403403: denied")])
+def test_without_a_visible_project_the_run_is_not_authorized_and_every_figure_null(tmp_path, monkeypatch, projects,
+                                                                                   named):
+    if named:
+        monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", named)
     fake = FakeADO()
-    fake.routes[("GET", "/contoso/_apis/projects")] = Resp(body={"value": []})
+    fake.routes[("GET", "/contoso/_apis/projects")] = projects
     code, evidence, status, _, _ = run(tmp_path, fake)
-    assert code == 1 and status["code"] == "not_authorized"
-    assert ["sees no projects at all" in f["message"] for f in evidence["metadata"]["api_failures"]] == [True]
+    assert code == 1 and status["code"] == "not_authorized" and len(evidence["metadata"]["api_failures"]) == 1
+    r, s = evidence["results"], evidence["summary"]
+    assert [r[k] for k in ("projects", "work_items", "changesets", "excluded")] == [None] * 4
+    assert r["selection"]["work_item_types"] == s["work_item_types"] == ["Change Request"]
+    # What stays is a setting, or says that the history wasn't collected.
+    assert {k for k, v in s.items() if v is not None} == {
+        "lookback_days", "work_item_types", "work_item_tags", "approval_types", "approval_mentions", "approval_source",
+        "emergency_types", "changeset_inclusion_patterns", "approval_history_collected", "code_review_states",
+        "code_review_types", "security_types", "security_area_paths", "security_iteration_paths", "not_collected"}
+    assert s["approval_history_collected"] is False
 
 
 def test_links_reads_every_kind():

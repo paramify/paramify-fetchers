@@ -1,5 +1,5 @@
 name: azure_devops_pipelines
-version: 0.1.1
+version: 0.2.0
 description: >-
   Shows whether changes reach production through version-controlled pipelines whose tests can stop a deploy, behind configured environment approvals and default-branch policies.
 category: azure
@@ -30,8 +30,8 @@ target_schema:
     env: AZURE_DEVOPS_PROJECTS
     description: >
       Comma-separated project names or ids to limit collection to. Optional:
-      omit to collect every project the identity can read. A named project that is
-      missing fails the run.
+      omit to collect every project the identity can read. The run fails if a named
+      project is missing, or if the identity can't read any project.
 
 config_schema:
   lookback_days:
@@ -88,7 +88,7 @@ evidence_set:
     - GET _apis/policy/configurations (per project) — branch policies that apply to each default branch
     - GET _apis/release/definitions and GET _apis/release/deployments (per project) — classic release pipelines and their deployments in the window
 
-    Output: azure_devops_pipelines_<organization>.json — per project, each pipeline with what its final YAML tests, scans, validates, deploys and signs and whether a failing test stops each deploy, its runs and test results, each environment's checks and deployments, each traced to its run, branch, commit and test results, each repository's default-branch policies, and counts of classic releases.
+    Output: azure_devops_pipelines_<organization>.json — per project, each pipeline with what its final YAML tests, scans, validates, deploys and signs and whether a failing test stops each deploy, its runs and test results, each environment's checks and deployments, each traced to its run, branch, commit and test results, each repository's default-branch policies, and counts of classic releases. If no project can be listed, the run fails and every count and list is null.
 
     Summary fields:
 
