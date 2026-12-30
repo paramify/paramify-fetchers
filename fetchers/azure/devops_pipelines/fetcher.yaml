@@ -1,5 +1,5 @@
 name: azure_devops_pipelines
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows whether changes reach production through version-controlled pipelines whose tests can stop a deploy, behind configured environment approvals and default-branch policies.
 category: azure

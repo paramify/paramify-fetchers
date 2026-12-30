@@ -476,6 +476,15 @@ def test_unlisted_repositories_leave_the_bypass_list_unknown(tmp_path):
     assert s["entries_total"] == 15
 
 
+def test_a_named_project_with_no_project_visible_is_not_authorized(tmp_path, monkeypatch):
+    monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", "Web")
+    fake = FakeADO()
+    fake.routes[("dev.azure.com", "/contoso/_apis/projects")] = Resp(body={"value": []})
+    code, evidence, status, _ = run(tmp_path, fake)
+    assert code == 1 and status["code"] == "not_authorized"
+    assert ["sees no projects at all" in f["message"] for f in evidence["metadata"]["api_failures"]] == [True]
+
+
 def test_a_project_filter_without_the_project_list_leaves_the_repository_count_unknown(tmp_path, monkeypatch):
     monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", "Web")
     fake = FakeADO()
