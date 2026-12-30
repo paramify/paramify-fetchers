@@ -10,6 +10,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
+  that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
+  `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
+  `EXTENDED_SUPPORT` or `UNSUPPORTED`, and `support_calendar` takes either form. **A validator that matches
+  `standard-support` must match `STANDARD_SUPPORT`.**
+
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking
 
