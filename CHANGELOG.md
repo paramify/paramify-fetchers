@@ -352,6 +352,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **The [KSI mapping page](docs/ksi_mapping.md) is easier to read.** It starts with one table of all the KSIs, groups the
+  fetchers by platform, and collapses the long lists. The links to the FedRAMP Marketplace and NIST CMVP fetchers work.
 - **80 fetchers have a clearer `description`.** Each one now says which settings or records the fetcher collects, in one or
   two sentences, without KSI codes or notes on how the fetcher runs. What the fetchers collect is unchanged, and so are
   their versions. An evidence set that you already have in Paramify keeps its text.
