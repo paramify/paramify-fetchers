@@ -10,6 +10,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
+  task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
+  `include_journal` adds the work notes and comments. It is off by default.
+
 ### Fixed
 
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status

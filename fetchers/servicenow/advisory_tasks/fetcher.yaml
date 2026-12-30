@@ -1,0 +1,103 @@
+name: servicenow_advisory_tasks
+version: 0.1.0
+description: Lists the vendor security advisory review tasks in ServiceNow, each with its state, priority, disposition, advisory link and knowledge article.
+category: servicenow
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: servicenow_advisory_tasks.json
+
+secrets:
+- name: username
+  env: SERVICENOW_USERNAME
+  description: ServiceNow username for basic auth.
+- name: password
+  env: SERVICENOW_PASSWORD
+  description: ServiceNow password for basic auth.
+- name: api_url
+  env: SERVICENOW_ADVISORY_TASKS_API_URL
+  description: >-
+    Full URL of the advisory tasks endpoint, including the scoped-app path and
+    /tasks, because the scope prefix differs per instance. Each task's journal
+    is read from this URL followed by /<sys_id>. For example
+    https://<instance>.example.com/api/<scope>/paramify_advisory/tasks
+
+config_schema:
+  updated_since:
+    type: string
+    required: false
+    env: SERVICENOW_ADVISORY_TASKS_UPDATED_SINCE
+    description: >-
+      Watermark in ISO 8601 UTC, for example 2026-12-01T00:00:00Z. When set,
+      only tasks updated at or after this time are returned. Omit for a full
+      pull; the fetcher keeps no watermark of its own, so an incremental pull
+      gives partial evidence. The evidence records the endpoint's
+      high_watermark, which is the value to use for the next incremental pull.
+  state:
+    type: string
+    required: false
+    env: SERVICENOW_ADVISORY_TASKS_STATE
+    description: >-
+      Return only tasks in these states, as comma-separated state values (not
+      labels), for example 1,2. A value that no task has returns no tasks and
+      does not fail. Omit for every state.
+  active:
+    type: boolean
+    required: false
+    env: SERVICENOW_ADVISORY_TASKS_ACTIVE
+    description: Return only active tasks (true) or only inactive tasks (false). Omit for both.
+  source:
+    type: string
+    required: false
+    env: SERVICENOW_ADVISORY_TASKS_SOURCE
+    description: Return only tasks from this advisory source, given as its sys_id. Omit for every source.
+  include_journal:
+    type: boolean
+    required: false
+    default: false
+    env: SERVICENOW_ADVISORY_TASKS_INCLUDE_JOURNAL
+    description: >-
+      Add each task's work notes and comments to the evidence, with one more
+      request for each task. Off by default, because journal entries are free
+      text with usernames and can hold internal or personal data.
+
+evidence_set:
+  reference_id: EVD-SERVICENOW-ADVISORY-TASKS
+  name: ServiceNow Advisory Review Tasks
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/advisory_tasks/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/servicenow/_shared/scripted_rest.py — sends the authenticated requests, retries throttled and failed calls, and checks each reply
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A ServiceNow service account with the role that the advisory tasks Scripted REST API requires. The fetcher only reads.
+
+    Commands Executed:
+    - GET SERVICENOW_ADVISORY_TASKS_API_URL — every advisory review task, or those that the updated_since, state, active and source settings select
+    - GET SERVICENOW_ADVISORY_TASKS_API_URL/<sys_id> (per task, only with include_journal) — the task's work notes and comments
+
+    Output: servicenow_advisory_tasks.json — each task once, as the endpoint returned it, with its journal when include_journal is true (null if it could not be read), and metadata with the filters used, the instance and the latest high_watermark. If the tasks collected do not match the total that the endpoint reports, the run fails and writes no evidence.
+
+    Summary fields:
+
+    Which advisories are tracked?
+    - total_tasks — Number of advisory review tasks collected; this and every count below cover only the tasks that the filters select
+    - tasks_by_vendor — Number of tasks for each vendor label
+    - tasks_by_priority — Number of tasks for each priority label
+
+    Are they reviewed and closed?
+    - tasks_by_state — Number of tasks for each state label
+    - tasks_closed — Number of tasks with a closed_at date
+    - tasks_reviewed — Number of tasks with a reviewed_on date
+    - tasks_with_disposition — Number of tasks with a disposition recorded
+
+    What followed from the review?
+    - tasks_with_change_request — Number of tasks linked to a change request
+    - tasks_with_poam — Number of tasks with a Paramify POA&M ID
