@@ -161,7 +161,7 @@ def test_external_ids_are_masked_and_still_counted(tmp_path):
     vendor, app = results[:-1]
     text = json.dumps(vendor)
     assert external_id not in text
-    masked = "*" * 32 + "abcd"
+    masked = "#" * 32 + "abcd"
     # A validator that counts the external IDs in the evidence still finds each of them.
     assert re.findall(r'"sts:ExternalId":\s*"([^"]+)"', text) == [masked, masked]
     assert vendor["TrustPolicy"]["Statement"][0]["Principal"] == trust["Statement"][0]["Principal"]

@@ -140,14 +140,17 @@ def every_page(method: Callable[..., Dict[str, Any]], params: Dict[str, Any]) ->
 
 
 def mask_external_id(value: Any) -> Any:
-    """An external ID with asterisks for all but its last 4 characters, or for all of
-    it when it is shorter than 16. A list has each of its values masked."""
+    """An external ID with # for all but its last 4 characters, or for all of it when it
+    is shorter than 16. A list has each of its values masked. An external ID cannot have
+    a # in it. The wildcards * and ? stay: they say that more than one ID is accepted."""
     if isinstance(value, list):
         return [mask_external_id(item) for item in value]
-    if not isinstance(value, str):
+    # IAM lets a policy write a number, such as an account ID, without quotation marks.
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
         return value
-    shown = value[-4:] if len(value) >= 16 else ""
-    return "*" * (len(value) - len(shown)) + shown
+    text = str(value)
+    hidden = len(text) - 4 if len(text) >= 16 else len(text)
+    return re.sub(r"[^*?]", "#", text[:hidden]) + text[hidden:]
 
 
 def mask_external_ids(node: Any) -> Any:

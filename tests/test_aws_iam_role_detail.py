@@ -24,7 +24,7 @@ DELEGATOR = "arn:aws-us-gov:iam::222222222222:role/example-AssumeRoleDelegator"
 IDENTITY = {"Account": ACCOUNT, "Arn": f"arn:aws-us-gov:iam::{ACCOUNT}:user/reader"}
 
 EXTERNAL_ID = "00000000-0000-4000-8000-00000000abcd"
-MASKED_ID = "*" * 32 + "abcd"
+MASKED_ID = "#" * 32 + "abcd"
 TRUST = {
     "Version": "2012-10-17",
     "Statement": [{

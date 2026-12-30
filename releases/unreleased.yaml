@@ -12,6 +12,6 @@ highlights:
     detail: Public ones too, in the new list OtherSnapshots. A validator for public snapshots can start to fail
     fetchers: [aws_ebs_snapshot_status]
   - tag: security
-    title: The two IAM role fetchers mask external IDs
+    title: The AWS IAM fetchers mask external IDs
     detail: Only the last 4 characters show. A validator that compares an exact external ID must match the masked one
-    fetchers: [aws_iam_roles, aws_iam_role_detail]
+    fetchers: [aws_iam_roles, aws_iam_role_detail, aws_iam_policies, aws_iam_users_groups]

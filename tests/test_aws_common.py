@@ -333,13 +333,22 @@ def test_the_install_can_use_an_aws_login_session():
 
 
 @pytest.mark.parametrize("value, masked", [
-    ("00000000-0000-4000-8000-00000000abcd", "*" * 32 + "abcd"),
-    ("0123456789abcdef", "*" * 12 + "cdef"),
+    ("00000000-0000-4000-8000-00000000abcd", "#" * 32 + "abcd"),
+    ("0123456789abcdef", "#" * 12 + "cdef"),
     # Four characters would be a large part of a shorter one.
-    ("0123456789abcde", "*" * 15),
-    ("example", "*" * 7),
+    ("0123456789abcde", "#" * 15),
+    ("example", "#" * 7),
     ("", ""),
-    (["0123456789abcdef", "example"], ["*" * 12 + "cdef", "*" * 7]),
+    # A wildcard accepts more than one ID, so it must not look like a masked character.
+    ("*", "*"),
+    ("acme-*", "#####*"),
+    ("acme-1", "######"),
+    ("0123*5678?abcdef", "####*####?##cdef"),
+    # IAM reads a number without quotation marks as text.
+    (123456789012, "#" * 12),
+    ([123456789012, "example"], ["#" * 12, "#" * 7]),
+    (True, True),
+    (["0123456789abcdef", "example"], ["#" * 12 + "cdef", "#" * 7]),
 ])
 def test_an_external_id_shows_at_most_its_last_four_characters(aws, value, masked):
     assert aws.mask_external_id(value) == masked
@@ -355,7 +364,7 @@ def test_only_the_external_id_of_a_policy_is_masked(aws):
     assert aws.mask_external_ids({"TrustPolicy": policy, "PermissionsBoundary": None}) == {
         "TrustPolicy": {"Statement": [
             {"Sid": "one", "Principal": {"AWS": "arn:aws:iam::111111111111:root"}, "Condition": {
-                "StringLike": {"STS:externalid": "*" * 12 + "cdef", "aws:PrincipalOrgID": "o-example"},
+                "StringLike": {"STS:externalid": "#" * 12 + "cdef", "aws:PrincipalOrgID": "o-example"},
                 "Null": {"sts:ExternalId": "false"}}},
             {"Sid": "two", "Action": "sts:AssumeRole"}]},
         "PermissionsBoundary": None}
