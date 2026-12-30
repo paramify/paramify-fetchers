@@ -8,7 +8,7 @@ This is the full list for Web, made from the fetchers themselves. To set up Web,
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`web_page_text`](page_text) | Fetches one public web page and records the text it served: the visible text of an HTML page, a JSON document parsed and verbatim, or plain text as served. Credential-free. | `EVD-WEB-PAGE-TEXT` | None |
+| [`web_page_text`](page_text) | Fetches one public web page and records the text it served, the links on an HTML page, and the TLS connection and certificate that served it. Credential-free. | `EVD-WEB-PAGE-TEXT` | None |
 | [`web_tls_scan`](tls_scan) | Shows the TLS grade, certificate expiry, protocol support, and vulnerability posture of every configured public host, as scanned by the Qualys SSL Labs API. | `EVD-WEB-TLS-SCAN` | SVC-SIN |
 | [`web_vulnerability_disclosure`](vulnerability_disclosure) | Fetches a site's security.txt (RFC 9116) and follows its Policy and Encryption links: the vulnerability disclosure policy's text and the facts of the published OpenPGP key. Credential-free. | `EVD-WEB-VULNERABILITY-DISCLOSURE` | None |
 

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tests import aws_parity
 from tests.aws_fake import on
 
@@ -93,6 +95,16 @@ def test_denied_details_read_as_null_and_fail_the_run(tmp_path):
     assert role["TrustPolicy"] == TRUST
     assert (role["AttachedPolicies"], role["InstanceProfiles"], role["Tags"]) == ([], [], [])
     assert password_policy["Policy"] == {"MinimumPasswordLength": 14, "ExpirePasswords": False}
+
+
+@pytest.mark.parametrize("error, code", [("NoSuchEntity", 0), ("AccessDenied", 1), ("Throttling", 1)])
+def test_a_password_policy_that_was_not_read_fails_the_run(tmp_path, error, code):
+    run = aws_parity.run_python("iam_roles", aws_parity.case(
+        on("iam", "list_roles", {"Roles": []}), on("iam", "get_account_authorization_details", {"RoleDetailList": []}),
+        on("iam", "get_account_password_policy", error=error)), tmp_path)
+    (evidence,) = run["files"].values()
+    assert (run["exit"], evidence["results"]) == (code, [{"Type": "PasswordPolicy", "Policy": None}])
+    assert not code or "aws iam get-account-password-policy failed" in run["failure"]["error"]
 
 
 def test_role_absent_from_the_details_reads_as_null(tmp_path):

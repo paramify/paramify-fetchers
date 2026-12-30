@@ -10,6 +10,61 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
+  for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
+  and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
+  setup and the password policy are always `not_readable`, because Datadog keeps them out of its API.
+  `security_settings` has MFA enforcement for password sign-ins, session limits, invitations, sharing, Audit Trail and
+  token limits, each with Datadog's own description. It also lists every organization setting, the IP allowlist, domain
+  allowlist and SAML flags, and those changed in the last `changes_days`. Three of its reads need `org_management`,
+  which can also change settings, and `read_org_management: false` skips them. That run says what it left out and why,
+  and keeps every other figure. It still needs `user_access_read` and `audit_logs_read`. Maps to KSI-CNA-IBP,
+  KSI-MLA-LET, KSI-SVC-ACM and KSI-SVC-SIN. In this fetcher and the three below, a refused read fails the run, and the
+  message starts with the permission it needs and says to check the application key's scopes.
+- **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for each
+  API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active, disabled or
+  gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back without its owner
+  or its last use counts as unknown. It calls the list routes only, never the one that returns a key's value, and copies
+  named fields, so no value or last four characters reach the evidence. Age and unused limits come from
+  `max_key_age_days` (90) and `key_unused_days` (30). A last use older than Datadog shows is counted as unknown, not
+  unused. `approved_keys` lists the names or ids your policy allows, and the evidence then names every key that is not
+  on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP, KSI-IAM-SNU and KSI-SVC-ASM.
+- **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
+  role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
+  is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
+  name. `approved_privileged_users` lists who may be privileged; without it, privileged accounts are listed and not
+  judged. A permission with no name leaves its role unknown. Maps to KSI-IAM-ELP.
+- **`datadog_audit_trail` 0.1.0: is Datadog's Audit Trail recording, and what did it record?** Sign-ins and changes to
+  access, keys, the organization and its configuration in the last `audit_lookback_days` (30), counted by event type
+  and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,
+  request or old and new values. No event never reads as "off": `audit_trail_recording` is true or null. Datadog
+  documents a 7-day retention with Audit Trail disabled, so only an older event (`event_older_than_7_days_at`) shows
+  that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
+  Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or
+  partial, gives null counts and fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
+  organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
+  monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
+  and the ones on changed settings, pipelines, exclusion filters, archives being written to and monitors also fail when
+  there are none to check.
+  Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
+  [Datadog details page](fetchers/datadog/DETAILS.md#validators) lists them by fetcher.
+- **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
+  and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
+  regex, statement and rules are unchanged.
+
+### Changed
+
+- **The Datadog page lists the permissions of every fetcher in one table,** with the ones the Datadog Read Only role
+  doesn't have and what happens without them. It says where Datadog lists no permission for a read. Each fetcher's
+  application key description now names its permissions too. No fetcher reads anything new.
+- **`datadog_log_pipelines` now maps to KSI-SVC-SIN as well, and `datadog_log_indexes` to KSI-MLA-OSM.** The first
+  shows whether a step removes an attribute from the logs, the second how long audit logs are kept. The evidence is
+  unchanged.
+
+## [0.12.0-beta] - 2026-12-30
 ### Breaking
 
 - **`sentinelone_cloud_detection_rules` 0.2.0 moves to SentinelOne's Long Running Query API, and fails when that query
@@ -30,9 +85,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`github_org_security_settings` 0.4.0 lists outside collaborators without two-factor authentication.** The new field
+  `outside_collaborators_without_two_factor` holds their logins, and the summary has the count. GitHub shows this list
+  only to an organization owner: for any other token, and for managed user accounts, both are `null`. If the list cannot
+  be read, the run fails.
 - **The guides are now a website.** Search all the fetchers by topic, service or KSI, and open a page for each one with
   what it collects, the credentials it needs, and the commands to run it. Each push to `main` publishes the site
-  ([how it is built](docs-site/README.md)).
+  ([how it is built](docs-site/README.md)). The "What changed" page starts with what to do before
+  you update, and each release has its own page that you can filter by service or fetcher.
 - **`web_page_text` 0.2.0 records how the page was served over TLS, and its links.** `verify_ssl` is the setting the
   run used. `tls` describes the connection that served the final URL: protocol, cipher and the certificate's subject,
   issuer, DNS names, serial number, validity dates, `days_until_expiry` and SHA-256 fingerprint (null for plain HTTP).
@@ -165,48 +225,6 @@ schemas and the `paramify` CLI — not the internal code.
   didn't send is null. Patterns, keywords, suppressed values and replacement text can quote real data, so they are left
   out. The scanner's groups for code, Agent Observability, AI Guard and cloud storage are not read. Needs
   `data_scanner_read`, which the Datadog Read Only role doesn't include. Maps to KSI-SVC-SIN.
-- **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
-  for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
-  and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
-  setup and the password policy are always `not_readable`, because Datadog keeps them out of its API.
-  `security_settings` has MFA enforcement for password sign-ins, session limits, invitations, sharing, Audit Trail and
-  token limits, each with Datadog's own description. It also lists every organization setting, the IP allowlist, domain
-  allowlist and SAML flags, and those changed in the last `changes_days`. Three of its reads need `org_management`,
-  which can also change settings, and `read_org_management: false` skips them. That run says what it left out and why,
-  and keeps every other figure. It still needs `user_access_read` and `audit_logs_read`. Maps to KSI-CNA-IBP,
-  KSI-MLA-LET, KSI-SVC-ACM and KSI-SVC-SIN. In this fetcher and the three below, a refused read fails the run, and the
-  message starts with the permission it needs and says to check the application key's scopes.
-- **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for each
-  API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active, disabled or
-  gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back without its owner
-  or its last use counts as unknown. It calls the list routes only, never the one that returns a key's value, and copies
-  named fields, so no value or last four characters reach the evidence. Age and unused limits come from
-  `max_key_age_days` (90) and `key_unused_days` (30). A last use older than Datadog shows is counted as unknown, not
-  unused. `approved_keys` lists the names or ids your policy allows, and the evidence then names every key that is not
-  on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP, KSI-IAM-SNU and KSI-SVC-ASM.
-- **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
-  role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
-  is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
-  name. `approved_privileged_users` lists who may be privileged; without it, privileged accounts are listed and not
-  judged. A permission with no name leaves its role unknown. Maps to KSI-IAM-ELP.
-- **`datadog_audit_trail` 0.1.0: is Datadog's Audit Trail recording, and what did it record?** Sign-ins and changes to
-  access, keys, the organization and its configuration in the last `audit_lookback_days` (30), counted by event type
-  and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,
-  request or old and new values. No event never reads as "off": `audit_trail_recording` is true or null. Datadog
-  documents a 7-day retention with Audit Trail disabled, so only an older event (`event_older_than_7_days_at`) shows
-  that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
-  Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or
-  partial, gives null counts and fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
-- **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
-  organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
-  monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
-  and the ones on changed settings, pipelines, exclusion filters, archives being written to and monitors also fail when
-  there are none to check.
-  Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
-  [Datadog details page](fetchers/datadog/DETAILS.md#validators) lists them by fetcher.
-- **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
-  and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
-  regex, statement and rules are unchanged.
 - **`sentinelone_activities` 0.2.0 reports alerts nobody has reviewed within a review window.** It now also reads
   unresolved and in-progress threats and cloud-detection alerts, and records the age of each. The new `summary` counts
   those awaiting review within and past `review_window_days` (`SENTINELONE_REVIEW_WINDOW_DAYS`, default 7) and those
@@ -389,7 +407,7 @@ schemas and the `paramify` CLI — not the internal code.
   status and key states, each virtual interface with its type, VLAN, gateways and BGP peer state, each Direct Connect
   gateway with its associations, and each VPN connection with its routes, per-tunnel IKE and phase 1 and 2 settings,
   logging and tunnel status, plus customer gateways and a count of each. The pre-shared key, the customer gateway
-  configuration and the BGP authentication key are left out by the CLI query and again by the jq step. A failed call
+  configuration and the BGP authentication key are left out. A failed call
   reads null and the run exits 1; none configured is an empty list. A Direct Connect endpoint that cannot be reached
   is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
   Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
@@ -397,6 +415,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Two changes to scan uploads can affect a schedule.** Check them if you use `--only` or `close_cycle: after_run`:
+  - `paramify run --only` refuses a config value that refers to a secret of an entry that it leaves out, as a full run
+    does. **A run that passed before can now fail:** keep that value in a variable that no entry uses as a secret.
+  - A manifest entry whose own `assessment_id` reads a variable that is not set keeps every cycle of the run open. The
+    cycles closed before, also when the variable was left unset on purpose to use the category's value. Remove the
+    `assessment_id` reference from the entry, so that the category's value applies.
 - **The [KSI mapping page](docs/ksi_mapping.md) is easier to read.** It starts with one table of all the KSIs, groups the
   fetchers by platform, and collapses the long lists. The links to the FedRAMP Marketplace and NIST CMVP fetchers work.
 - **80 fetchers have a clearer `description`.** Each one now says which settings or records the fetcher collects, in one or
@@ -422,14 +446,13 @@ schemas and the `paramify` CLI — not the internal code.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
   their type, whether they run (the processor and every pipeline around it are on), and whether they remove an attribute
   or write fixed text to one. The summary counts and lists both kinds. Parsing rules, sample logs and lookup tables are
-  not copied. A processor that can't be read now fails the run as partial, with the pipelines kept. It now maps to
-  KSI-SVC-SIN as well. Every field from 0.3.0 is unchanged.
+  not copied. A processor that can't be read now fails the run as partial, with the pipelines kept. Every field from
+  0.3.0 is unchanged.
 - **`datadog_log_indexes` 0.4.0: exclusion filters.** Each index lists its exclusion filters with their query, sample
   rate and whether they are on. The summary counts them and names the indexes with a filter that matches and drops every
   log. A figure is null if an index comes back without its filters, or a filter without the switch or rate it needs. A
   filter that can't be read now fails the run as partial, with the indexes kept. Every field from 0.3.0 is unchanged; the
-  evidence set's text now says that `daily_limit_gb` holds log events divided by one billion, not gigabytes. It now maps
-  to KSI-MLA-OSM as well, for how long audit logs are kept.
+  evidence set's text now says that `daily_limit_gb` holds log events divided by one billion, not gigabytes.
 - **`datadog_monitors_list` 0.3.0: which monitors can't alert anyone.** Each monitor adds its draft status, whether an
   active downtime mutes it and until when, where its first alert goes (its message, a notification rule or nobody),
   priority, and created and modified dates. A monitor that names someone only for a re-notification is `escalation_only`,
@@ -482,9 +505,6 @@ schemas and the `paramify` CLI — not the internal code.
   The fetcher needs `wafv2:ListResourcesForWebACL` (`AWSWAFReadOnlyAccess` has it). Without it, those fields read
   `null` and the run fails (exit 1); so do the one-sided counts `albs_not_listed_by_their_web_acl` and
   `web_acl_listings_not_matched` when any ALB is unread from either side. The existing fields do not change.
-- **The Datadog page lists the permissions of every fetcher in one table,** with the ones the Datadog Read Only role
-  doesn't have and what happens without them. It says where Datadog lists no permission for a read. Each fetcher's
-  application key description now names its permissions too. No fetcher reads anything new.
 
 ### Fixed
 
@@ -503,8 +523,7 @@ schemas and the `paramify` CLI — not the internal code.
   unreadable reference, no cycle of the run closes. Otherwise the other assessments still do. A scan that writes a report
   with no findings still closes. **A run collected before this version doesn't close by itself:** check that every scan
   is there, then use `paramify issues close`. `_issue_reports.json` (schema 1.2) lists the scans that did not run in
-  `skipped`. A run with `--only` now also refuses a config reference to a secret of an entry it leaves out, as a full run
-  does.
+  `skipped`. Two changes can affect a schedule: see Changed.
 - **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
   replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
   and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
@@ -513,6 +532,10 @@ schemas and the `paramify` CLI — not the internal code.
   login profile, key list, MFA list or group list read as none) and `aws_glacier_encryption_status` 0.3.0 (a denied
   policy or lock read as none). **A run that passed before can now fail:** for example, when a bucket policy denies
   `s3:GetEncryptionConfiguration`. The failure names the bucket, user or vault.
+- **`aws_iam_roles` 0.4.0 fails when the account password policy could not be read.** The run passed, and the evidence read
+  as if the account had no policy. `Policy` is still `null` in both cases, but the run now passes only when AWS says that
+  there is no policy. **A run that passed before can now fail** without `iam:GetAccountPasswordPolicy` (in ReadOnlyAccess
+  and SecurityAudit, not in ViewOnlyAccess).
 - **`aws_waf_all_rules`, `aws_waf_dos_rules` and `aws_athena_encryption_status` 0.2.2 read every page.** They read only
   the first page: 100 web ACLs or 50 workgroups. A later page that fails now fails the run. The fix is in the shared AWS
   library, so any other list that boto3 cannot page by itself is read whole too.
@@ -581,7 +604,8 @@ schemas and the `paramify` CLI — not the internal code.
   hourly counts that stop short no longer add a source to the totals, and a run in which every read failed has
   `partial_failure: false`, as in the other Datadog fetchers. The second adds `custom_destinations_read`: `read`,
   `not_permitted` or `failed`. A refused read still fails the run, and the failure now names the permission.
-- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
+- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin. **Before you upgrade, check your token:** its user needs the "View roles, resources, and admin assignments" permission, or a run that passed before fails.
+- **`okta_least_privilege` 0.3.4 has up to 60 minutes to run, not 10.** Since 0.3.2 it reads the roles of each active user in turn, so a run on a large Okta organization could reach the limit and leave no evidence.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
   was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so
@@ -603,7 +627,8 @@ schemas and the `paramify` CLI — not the internal code.
   manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
   applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
   `skip_checks` accept spaces as well as commas between IDs.
-- **Paramify VER fetchers report closed and accepted issues again.** `GET /issues` returns only `OPEN` issues unless a
+- **Paramify VER fetchers report closed and accepted issues again.** The new versions: `paramify_accepted_vulnerabilities`,
+  `paramify_historical_ver_activity` and `paramify_vulnerability_detail_report`, each 0.1.1. `GET /issues` returns only `OPEN` issues unless a
   status is sent, and the fetchers sent none, so issues closed in the report period were missing from the Vulnerability
   Detail Report and Historical VER Activity, and issues Paramify marks `ACCEPTED` were missing from every report. They
   now ask for open and accepted issues, and for issues closed in the period, and read every page, so a program with more
@@ -652,8 +677,8 @@ schemas and the `paramify` CLI — not the internal code.
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
   Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
   `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
-  times, the fetcher recorded no failure, and the run exited 0 with evidence that was not complete. For example,
-  `aws_cloudtrail_configuration` read no trails and reported `no_trails_logging`. The fetchers now write each list to a
+  times. An AWS fetcher could record no failure and exit 0 with evidence that was not complete: for example,
+  `aws_cloudtrail_configuration` read no trails and reported `no_trails_logging`. The k8s and KnowBe4 fetchers failed. The fetchers now write each list to a
   temp file and read the loop from that file. Where `/dev/fd` exists, the evidence is unchanged. A test now fails when a
   fetcher shell script uses process substitution. The new versions: `aws_access_analyzer_findings` 0.3.1,
   `aws_alb_waf_coverage` 0.1.1, `aws_apigateway_tls_enforcement` 0.2.1, `aws_backup_validation` 0.3.1,
@@ -8650,7 +8675,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.12.0-beta...HEAD
+[0.12.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...v0.12.0-beta
 [0.11.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...v0.11.0-beta
 [0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...v0.9.0-beta

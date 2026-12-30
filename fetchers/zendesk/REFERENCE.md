@@ -8,7 +8,25 @@ This is the full list for Zendesk, made from the fetchers themselves. To set up 
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
+| [`zendesk_help_center_category`](help_center_category) | Lists the public articles across all sections of one Zendesk Help Center category through the Help Center API without credentials and reports publication freshness. | `EVD-ZENDESK-HELP-CENTER-CATEGORY` | CMT-LMC |
 | [`zendesk_help_center_section`](help_center_section) | Lists the public articles in one Zendesk Help Center section through the Help Center API, read anonymously, with each article's dates, body and text, and whether its page loads without signing in. Credential-free. | `EVD-ZENDESK-HELP-CENTER-SECTION` | None |
+
+## Access
+
+The permissions that each fetcher needs. The most common ones are first.
+
+| Access | Fetchers |
+|---|---|
+| None (anonymous GET requests; only public Help Center content is visible). | `zendesk_help_center_category` |
+
+## Settings
+
+**Platform** settings apply to all the fetchers that use them. Set **Fetcher** settings on each fetcher in the manifest.
+
+| Setting | Set on | Used by | Default | Description |
+|---|---|---|---|---|
+| `freshness_window_days` | Fetcher | `zendesk_help_center_category` | `30` | Window in days used to count recently created and updated articles in the category. Must be a positive integer. |
+| `include_article_text` | Fetcher | `zendesk_help_center_category` | `false` | Also write each article's full plain text. Off by default; the text's length and SHA-256 are always written. |
 
 ## Target fields
 
@@ -16,8 +34,12 @@ A target is one thing that a fetcher reads, for example one account or one serve
 
 | Field | Used by | Default | Description |
 |---|---|---|---|
-| `name` | All | Required | Label for this section, used as the discriminator in the evidence filename (sanitized to [A-Za-z0-9_-]). |
-| `section_url` | All | Required | The section's Help Center URL, e.g. https://support.example.com/hc/en-us/sections/123456789-Secure-Configuration. The host, locale and section id are read from it. A bare section id also works, together with base_url. |
-| `base_url` | All | None | Help Center origin, e.g. https://support.example.com. Used only when section_url is a bare section id. |
-| `locale` | All | None | Help Center locale, e.g. en-us. Used only when section_url is a bare section id; defaults to en-us. |
+| `name` | `zendesk_help_center_category` | Required | Label for this category, used as the discriminator in the evidence filename (sanitized to [A-Za-z0-9_-]). |
+| `category_url` | `zendesk_help_center_category` | Required | The category's Help Center URL, e.g. https://support.example.com/hc/en-us/categories/123456789-Release-Notes. The host, locale, and category id are read from it. A bare category id also works, together with base_url. |
+| `base_url` | `zendesk_help_center_category` | None | Help Center origin, e.g. https://support.example.com. Used only when category_url is a bare category id. |
+| `locale` | `zendesk_help_center_category` | None | Help Center locale, e.g. en-us. Used only when category_url is a bare category id; defaults to en-us. |
 | `verify_ssl` | All | `true` | Verify TLS certificates. Defaults to true and should stay true. |
+| `name` | `zendesk_help_center_section` | Required | Label for this section, used as the discriminator in the evidence filename (sanitized to [A-Za-z0-9_-]). |
+| `section_url` | `zendesk_help_center_section` | Required | The section's Help Center URL, e.g. https://support.example.com/hc/en-us/sections/123456789-Secure-Configuration. The host, locale and section id are read from it. A bare section id also works, together with base_url. |
+| `base_url` | `zendesk_help_center_section` | None | Help Center origin, e.g. https://support.example.com. Used only when section_url is a bare section id. |
+| `locale` | `zendesk_help_center_section` | None | Help Center locale, e.g. en-us. Used only when section_url is a bare section id; defaults to en-us. |
