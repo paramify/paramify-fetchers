@@ -40,7 +40,10 @@ for arg in "$@"; do
     case "$arg" in
         --with-issues) with_issues=1 ;;
         -*) echo "unknown option: '$arg'" >&2; usage ;;
-        *) if [ -z "$manifest" ]; then manifest="$arg"; elif [ -z "$stack" ]; then stack="$arg"; fi ;;
+        *)
+            if [ -z "$manifest" ]; then manifest="$arg"
+            elif [ -z "$stack" ]; then stack="$arg"
+            else echo "unexpected argument: '$arg'" >&2; usage; fi ;;
     esac
 done
 if [ -z "$manifest" ]; then usage; fi
