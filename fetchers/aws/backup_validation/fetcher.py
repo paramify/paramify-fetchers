@@ -48,10 +48,16 @@ def lookback_days() -> int:
     return int(text)
 
 
+def distinct(names: List[str]) -> List[str]:
+    """Each name once, in order, without the empty ones."""
+    return [name for name in dict.fromkeys(names) if name]
+
+
 def rds_record(instance: Row) -> Row:
     retention = instance.get("BackupRetentionPeriod") or 0
     replications = instance.get("DBInstanceAutomatedBackupsReplications") or []
-    replica = (replications[0].get("DBInstanceAutomatedBackupsArn") or "").split(":") if replications else []
+    arns = [(replication.get("DBInstanceAutomatedBackupsArn") or "").split(":") for replication in replications]
+    regions = [arn[3] if len(arn) > 3 else "" for arn in arns]
     latest = instance.get("LatestRestorableTime")
     key = instance.get("KmsKeyId")
     target = instance.get("BackupTarget")
@@ -64,7 +70,8 @@ def rds_record(instance: Row) -> Row:
         "BackupTarget": "region" if target is None else target,
         "LatestRestorableTime": "N/A" if latest is None else latest,
         "CrossRegionReplication": bool(replications),
-        "ReplicationDestination": replica[3] if len(replica) > 3 else "",
+        "ReplicationDestination": regions[0] if regions else "",
+        "ReplicationDestinations": distinct(regions),
         "StorageEncrypted": instance.get("StorageEncrypted") is True,
         "DeletionProtection": instance.get("DeletionProtection") is True,
         "KmsKeyId": "N/A" if key is None else key,
@@ -98,16 +105,15 @@ def read_buckets(run: aws.Run) -> Rows:
                               absent="ServerSideEncryptionConfigurationNotFoundError",
                               label=f"aws s3api get-bucket-encryption ({name}) failed")
         replicated = (replication or {}).get("ReplicationConfiguration")
-        destination = ""
-        if replicated is not None:
-            rules = replicated.get("Rules") or [{}]
-            destination = (rules[0].get("Destination") or {}).get("Bucket", "N/A")
+        rules = [] if replicated is None else replicated.get("Rules") or [{}]
+        targets = [(rule.get("Destination") or {}).get("Bucket") for rule in rules]
         records.append({
             "Type": "S3_Backup",
             "BucketName": name,
             "VersioningEnabled": when_read(versioning, (versioning or {}).get("Status") == "Enabled"),
             "ReplicationEnabled": when_read(replication, replicated is not None),
-            "ReplicationDestination": when_read(replication, destination),
+            "ReplicationDestination": when_read(replication, (targets[0] or "N/A") if targets else ""),
+            "ReplicationDestinations": when_read(replication, distinct(targets)),
             "EncryptionEnabled": when_read(encryption, (encryption or {}).get("ServerSideEncryptionConfiguration") is not None),
             "VersioningInfo": versioning,
             "ReplicationInfo": replication,

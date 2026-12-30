@@ -2,4 +2,8 @@
 # Add a row in the pull request that makes the change, and only when it breaks
 # something or is worth announcing. Format and rules: releases/README.md.
 version: unreleased
-highlights: []
+highlights:
+  - tag: fix
+    title: AWS cache, database and resource counts are right
+    detail: ElastiCache nodes counted twice, DocumentDB and Neptune called Aurora, no Resource Explorer count
+    fetchers: [aws_elasticache_encryption_status, aws_database_high_availability, aws_rds_encryption_status, aws_resource_inventory]

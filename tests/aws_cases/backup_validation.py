@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a setting, list or count that AWS refused to show is null and fails the run"
+SINCE_BASH = "a setting, list or count that AWS refused to show is null and fails the run; ReplicationDestinations lists every destination"
 
 DATABASES, BUCKETS = ("rds", "describe_db_instances"), ("s3", "list_buckets")
 VERSIONING, REPLICATION, ENCRYPTION = (("s3", f"get_bucket_{name}") for name in ("versioning", "replication", "encryption"))

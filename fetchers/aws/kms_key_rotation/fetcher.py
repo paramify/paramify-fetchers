@@ -3,7 +3,7 @@
 
 For each KMS key: rotation status, state and usage, policy, where the key material
 is held, and any scheduled deletion. Then the custom key stores and the AWS Config
-compliance for cmk-backing-key-rotation-enabled.
+compliance for the managed rule cmk-backing-key-rotation-enabled.
 
 A key whose policy denies the collecting identity is reported with rotation_status
 "unreadable" and a collection_error, and is left out of the rotation coverage
@@ -12,9 +12,6 @@ stores, list-keys, or every key being unreadable fails collection (GH #44).
 
 Output: $EVIDENCE_DIR/aws_kms_key_rotation_<target>.json
 Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_REGION
-
-NOTE: The Config rule name is a Paramify-specific conformance pack rule. Outside
-that account, expect an empty config_rule section.
 """
 
 from __future__ import annotations
@@ -27,7 +24,10 @@ from typing import Any, Dict, List, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
 
-CONFIG_RULE = "cmk-backing-key-rotation-enabled-conformance-pack-j3wepwlkw"
+# AWS's identifier of the managed rule. Each account, and each conformance pack, gives the rule a name of its own.
+CONFIG_RULE = "CMK_BACKING_KEY_ROTATION_ENABLED"
+# Rule names in one describe-compliance-by-config-rule call.
+RULE_BATCH = 25
 # Only these are kept: the answer also holds the CloudHSM trust anchor certificate
 # and the external key store proxy settings.
 STORE_FIELDS = {"custom_key_store_id": "CustomKeyStoreId", "name": "CustomKeyStoreName", "type": "CustomKeyStoreType",
@@ -108,6 +108,24 @@ def custom_key_stores(run: aws.Run) -> Optional[List[Dict[str, Any]]]:
     return [present(STORE_FIELDS, store) for store in stores]
 
 
+def rotation_rules(run: aws.Run) -> Optional[Dict[str, Any]]:
+    """The compliance with each rule that checks key rotation. An empty list: there is no such
+    rule. None: not read. This is a soft signal, so that does not fail the run."""
+    listed = run.call("config", "describe_config_rules", label=False)
+    if listed is None:
+        return None
+    names = [rule["ConfigRuleName"] for rule in listed.get("ConfigRules") or []
+             if (rule.get("Source") or {}).get("SourceIdentifier") == CONFIG_RULE]
+    found: List[Dict[str, Any]] = []
+    for start in range(0, len(names), RULE_BATCH):
+        answer = run.call("config", "describe_compliance_by_config_rule", label=False,
+                          ConfigRuleNames=names[start:start + RULE_BATCH])
+        if answer is None:
+            return None
+        found += answer.get("ComplianceByConfigRules") or []
+    return {"ComplianceByConfigRules": found}
+
+
 def summary(keys: List[Dict[str, Any]]) -> Dict[str, int]:
     readable = sum(key["rotation_enabled"] is not None for key in keys)
     rotated = sum(key["rotation_enabled"] is True for key in keys)
@@ -121,8 +139,7 @@ def summary(keys: List[Dict[str, Any]]) -> Dict[str, int]:
 
 
 def collect(run: aws.Run) -> None:
-    # A soft signal: the rule may not exist outside Paramify's account.
-    compliance = run.call("config", "describe_compliance_by_config_rule", ConfigRuleNames=[CONFIG_RULE], label=False)
+    compliance = rotation_rules(run)
     stores = custom_key_stores(run)
     listed = run.call("kms", "list_keys") or {}
     # There is no batch form of these reads, so each key costs three calls.
@@ -136,7 +153,7 @@ def collect(run: aws.Run) -> None:
     run.results = {
         "kms_keys": {"object": keys},
         "custom_key_stores": stores,
-        "config_rule": {"ComplianceByConfigRules": []} if compliance is None else compliance or None,
+        "config_rule": compliance,
         "summary": counts,
     }
     run.evidence = {"metadata": {**run.metadata, **run.failed_calls()}, "results": run.results}

@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a failed identity call, and a denied default view or count, fail the run"
+SINCE_BASH = "a failed identity call, and a denied default view or count, fail the run; the resources are counted with an index too, and resource_count_complete says if that is all"
 
 INDEXES, VIEWS, VIEW, DEFAULT, SEARCH = (("resource-explorer-2", o) for o in (
     "list_indexes", "list_views", "get_view", "get_default_view", "search"))
@@ -31,13 +31,13 @@ CASES = {
                                  on(*SEARCH, {"Count": {"TotalResources": 7}}, {"Count": {"TotalResources": 9}})),
     "later_count_page_fails": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, NO_DEFAULT,
                                    on(*SEARCH, {"Count": {"TotalResources": 7}}, error="ThrottlingException", on_page=1)),
-    # With an index there is no count.
     "populated": case(
         on(*INDEXES, {"Indexes": [index("us-gov-west-1", Type="AGGREGATOR"), index("us-gov-east-1")]}, {"Indexes": [{"Arn": "a"}]}),
         on(*VIEWS, {"Views": ["v-é", "v-1"]}, {"Views": ["v-2"]}),
         view("v-é", Filters={"FilterString": ""}, IncludedProperties=[{"Name": "tags"}]), view("v-1"),
-        view("v-2", IncludedProperties=[]), on(*DEFAULT, {"ViewArn": "v-1"})),
+        view("v-2", IncludedProperties=[]), on(*DEFAULT, {"ViewArn": "v-1"}), count(1000)),
     "lists_left_out": case(on(*INDEXES, {}), on(*VIEWS, {}), NO_DEFAULT, count(3)),
+    # With an index and no default view, there is no search.
     "view_left_out": case(ON, on(*VIEWS, {"Views": ["v-1"]}), on(*VIEW, {}), on(*DEFAULT, {"ViewArn": ""})),
     "not_in_use": case(on(*INDEXES, error="ResourceNotFoundException")),
     "not_enabled": case(on(*INDEXES, error="AccessDeniedException", message="Resource Explorer is not enabled")),
@@ -45,13 +45,15 @@ CASES = {
                                         on(*INDEXES, error="ResourceNotFoundException")),
     "indexes_denied": case(on(*INDEXES, error="AccessDeniedException"), on(*VIEWS, {"Views": ["v-1"]}), view("v-1"),
                            on(*DEFAULT, {"ViewArn": "v-1"}), count(5)),
-    "views_denied": case(ON, on(*VIEWS, error="AccessDeniedException"), on(*DEFAULT, {"ViewArn": "v-1"})),
+    "views_denied": case(ON, on(*VIEWS, error="AccessDeniedException"), on(*DEFAULT, {"ViewArn": "v-1"}), count(2)),
     "view_denied": case(ON, on(*VIEWS, {"Views": ["v-1", "v-2"]}), on(*VIEW, when={"ViewArn": "v-1"}, error="AccessDeniedException"),
-                        view("v-2"), on(*DEFAULT, {"ViewArn": "v-2"})),
-    "no_index_in_this_region": case(ON, NO_VIEWS, on(*DEFAULT, error="ResourceNotFoundException")),
+                        view("v-2"), on(*DEFAULT, {"ViewArn": "v-2"}), count(2)),
+    # AWS then searches with a view of its own.
+    "no_index_in_this_region": case(ON, NO_VIEWS, on(*DEFAULT, error="ResourceNotFoundException"), count(8)),
+    "count_denied": case(ON, NO_VIEWS, on(*DEFAULT, {"ViewArn": "v-1"}), on(*SEARCH, error="AccessDeniedException")),
     "default_and_count_denied": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, on(*DEFAULT, error="AccessDeniedException"),
                                      on(*SEARCH, error="AccessDeniedException")),
-    "default_denied_with_a_failure": case(ON, on(*VIEWS, error="ThrottlingException"), on(*DEFAULT, error="AccessDeniedException")),
+    "default_denied_with_a_failure": case(ON, on(*VIEWS, error="ThrottlingException"), on(*DEFAULT, error="AccessDeniedException"), count(2)),
     "second_page_fails": case(on(*INDEXES, {"Indexes": [index("us-gov-west-1")]}, error="ThrottlingException", on_page=1),
                               on(*VIEWS, {"Views": ["v-1"]}, error="ThrottlingException", on_page=1), NO_DEFAULT, count(1)),
     "no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken"), on(*INDEXES, error="ExpiredToken"),

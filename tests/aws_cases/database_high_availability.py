@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "only an Aurora cluster is called Aurora"
+
 INSTANCES, CLUSTERS = ("rds", "describe_db_instances"), ("rds", "describe_db_clusters")
 
 
@@ -19,6 +21,7 @@ CASES = {
                                         instance("a", MultiAZ=False, BackupRetentionPeriod=0)]},
            {"DBInstances": [instance("m-é", VpcSecurityGroups=[])]}),
         on(*CLUSTERS, {"DBClusters": [cluster("z", MultiAZ=True)]}, {"DBClusters": [cluster("a", MultiAZ=False)]})),
+    "other_engines": case(on(*INSTANCES, {}), on(*CLUSTERS, {"DBClusters": [cluster(e, Engine=e) for e in ("docdb", "neptune", "postgres")]})),
     "lists_left_out": case(on(*INSTANCES, {}), on(*CLUSTERS, {})),
     "instances_denied": case(on(*INSTANCES, error="AccessDenied"), on(*CLUSTERS, {"DBClusters": [cluster("a")]})),
     "clusters_denied": case(on(*INSTANCES, {"DBInstances": [instance("a")]}), on(*CLUSTERS, error="AccessDenied")),

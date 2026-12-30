@@ -1,9 +1,12 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "the Config rule is found by its AWS identifier, not by the name it has in one account; null when it was not read"
+
 KEYS, KEY, ROTATION, POLICY = (("kms", op) for op in ("list_keys", "describe_key", "get_key_rotation_status", "get_key_policy"))
-STORES, RULE = ("kms", "describe_custom_key_stores"), ("config", "describe_compliance_by_config_rule")
+STORES, RULES = ("kms", "describe_custom_key_stores"), ("config", "describe_config_rules")
+RULE = ("config", "describe_compliance_by_config_rule")
 NO_STORES = on(*STORES, {"CustomKeyStores": []})
-NO_RULE = on(*RULE, error="NoSuchConfigRuleException")
+NO_RULE = on(*RULES, {"ConfigRules": []})
 START = [NO_STORES, NO_RULE]
 STORE_PAGES = [
     {"CustomKeyStores": [{"CustomKeyStoreId": "cks-1", "CustomKeyStoreName": "hsm", "CustomKeyStoreType": "AWS_CLOUDHSM",
@@ -32,7 +35,9 @@ def denied(ident: str, *operations: tuple[str, str], error: str = "AccessDeniedE
 
 CASES = {
     "empty": case(*START, listed([])),
-    "populated": case(on(*STORES, *STORE_PAGES), on(*RULE, {"ComplianceByConfigRules": [
+    "populated": case(on(*STORES, *STORE_PAGES), on(*RULES, {"ConfigRules": [
+        {"ConfigRuleName": name, "Source": {"Owner": "AWS", "SourceIdentifier": ident}} for name, ident in (
+            ("other", "S3_BUCKET_VERSIONING_ENABLED"), ("cmk", "CMK_BACKING_KEY_ROTATION_ENABLED"))]}), on(*RULE, {"ComplianceByConfigRules": [
         {"ConfigRuleName": "cmk", "Compliance": {"ComplianceType": "NON_COMPLIANT", "ComplianceContributorCount": {"CappedCount": 2, "CapExceeded": False}}}]}),
         listed(["b", "a"], ["hsm", "imported", "primary"]), *key("b"), *key("a", False, KeyManager="AWS"),
         *key("hsm", False, KeyState="PendingDeletion", Origin="AWS_CLOUDHSM", CustomKeyStoreId="cks-1", CloudHsmClusterId="cluster-1",
@@ -54,9 +59,9 @@ CASES = {
     "list_second_page_fails": case(*START, listed(["a"], error="ThrottlingException", on_page=1)),
     "stores_denied": case(on(*STORES, error="AccessDeniedException"), NO_RULE, listed(["a"]), *key("a")),
     "stores_second_page_fails": case(on(*STORES, STORE_PAGES[0], error="ThrottlingException", on_page=1), NO_RULE, listed([])),
-    "stores_without_a_list": case(on(*STORES, {}), on(*RULE, {}), listed([])),
+    "stores_without_a_list": case(on(*STORES, {}), on(*RULES, {}), listed([])),
     # Not a failure of the run, but its text still takes part in the failure code.
-    "rule_denied": case(NO_STORES, on(*RULE, error="AccessDeniedException"), listed(error="ThrottlingException")),
+    "rule_denied": case(NO_STORES, on(*RULES, error="AccessDeniedException"), listed(error="ThrottlingException")),
     "no_identity": case(on("sts", "get_caller_identity", error="ExpiredToken"), *START, listed([])),
     "no_region": case(region=""),
 }

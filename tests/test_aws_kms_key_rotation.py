@@ -66,7 +66,7 @@ def _run(tmp_path: Path, keys: list | None = None, first: list | None = None, st
     """`first` rules win over the ones that answer for `keys`."""
     keys = KEYS if keys is None else keys
     rules = [*(first or []), stores,
-             on("config", "describe_compliance_by_config_rule", {"ComplianceByConfigRules": []}),
+             on("config", "describe_config_rules", {"ConfigRules": []}),
              # A page holds three keys.
              on("kms", "list_keys", *({"Keys": [{"KeyId": k["KeyId"]} for k in keys[i:i + 3]]}
                                       for i in range(0, len(keys), 3)))]
