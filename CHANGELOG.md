@@ -352,7 +352,7 @@ schemas and the `paramify` CLI — not the internal code.
   status and key states, each virtual interface with its type, VLAN, gateways and BGP peer state, each Direct Connect
   gateway with its associations, and each VPN connection with its routes, per-tunnel IKE and phase 1 and 2 settings,
   logging and tunnel status, plus customer gateways and a count of each. The pre-shared key, the customer gateway
-  configuration and the BGP authentication key are left out by the CLI query and again by the jq step. A failed call
+  configuration and the BGP authentication key are left out. A failed call
   reads null and the run exits 1; none configured is an empty list. A Direct Connect endpoint that cannot be reached
   is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
   Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
@@ -545,7 +545,8 @@ schemas and the `paramify` CLI — not the internal code.
   hourly counts that stop short no longer add a source to the totals, and a run in which every read failed has
   `partial_failure: false`, as in the other Datadog fetchers. The second adds `custom_destinations_read`: `read`,
   `not_permitted` or `failed`. A refused read still fails the run, and the failure now names the permission.
-- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
+- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin. **Before you upgrade, check your token:** its user needs the "View roles, resources, and admin assignments" permission, or a run that passed before fails.
+- **`okta_least_privilege` 0.3.4 has up to 60 minutes to run, not 10.** Since 0.3.2 it reads the roles of each active user in turn, so a run on a large Okta organization could reach the limit and leave no evidence.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
   was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so
@@ -567,7 +568,8 @@ schemas and the `paramify` CLI — not the internal code.
   manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
   applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
   `skip_checks` accept spaces as well as commas between IDs.
-- **Paramify VER fetchers report closed and accepted issues again.** `GET /issues` returns only `OPEN` issues unless a
+- **Paramify VER fetchers report closed and accepted issues again.** The new versions: `paramify_accepted_vulnerabilities`,
+  `paramify_historical_ver_activity` and `paramify_vulnerability_detail_report`, each 0.1.1. `GET /issues` returns only `OPEN` issues unless a
   status is sent, and the fetchers sent none, so issues closed in the report period were missing from the Vulnerability
   Detail Report and Historical VER Activity, and issues Paramify marks `ACCEPTED` were missing from every report. They
   now ask for open and accepted issues, and for issues closed in the period, and read every page, so a program with more
@@ -616,8 +618,8 @@ schemas and the `paramify` CLI — not the internal code.
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
   Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
   `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
-  times, the fetcher recorded no failure, and the run exited 0 with evidence that was not complete. For example,
-  `aws_cloudtrail_configuration` read no trails and reported `no_trails_logging`. The fetchers now write each list to a
+  times. An AWS fetcher could record no failure and exit 0 with evidence that was not complete: for example,
+  `aws_cloudtrail_configuration` read no trails and reported `no_trails_logging`. The k8s and KnowBe4 fetchers failed. The fetchers now write each list to a
   temp file and read the loop from that file. Where `/dev/fd` exists, the evidence is unchanged. A test now fails when a
   fetcher shell script uses process substitution. The new versions: `aws_access_analyzer_findings` 0.3.1,
   `aws_alb_waf_coverage` 0.1.1, `aws_apigateway_tls_enforcement` 0.2.1, `aws_backup_validation` 0.3.1,

@@ -29,7 +29,7 @@ How the Okta fetchers behave in unusual cases, for a person who investigates a r
 
 | Read | Fetchers | What Okta documents |
 |---|---|---|
-| Each user's admin role assignments (`GET /api/v1/users/{id}/roles`) | `okta_non_user_accounts_authentication` | OAuth scope `okta.roles.read`. Okta's admin role comparison lists viewing administrators under Super Admin only. The custom-role permission `okta.iam.read` lets an admin "view roles, resources, and admin assignments"; that it covers this endpoint is inferred, since Okta doesn't map it. |
+| Each user's admin role assignments (`GET /api/v1/users/{id}/roles`) | `okta_non_user_accounts_authentication`, `okta_least_privilege` | OAuth scope `okta.roles.read`. Okta's admin role comparison lists viewing administrators under Super Admin only. The custom-role permission `okta.iam.read` lets an admin "view roles, resources, and admin assignments"; that it covers this endpoint is inferred, since Okta doesn't map it. |
 | The API token list (`GET /api/v1/api-tokens`) | `okta_non_user_accounts_authentication`, `okta_least_privilege`, `okta_automated_account_management` | OAuth scope `okta.apiTokens.read`. Okta names no admin role for this endpoint. Inferred: in the admin role comparison a Read-only Administrator can view only its own tokens, and the closest custom-role permission is `okta.users.apitokens.read` ("view API tokens"). |
 
 With a Read-only Administrator token (inferred from the role comparison, not checked on a live tenant):
