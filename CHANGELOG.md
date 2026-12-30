@@ -10,6 +10,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`aws_ebs_snapshot_status` 0.4.0 has every snapshot that the account owns.** It listed only the snapshots of volumes
+  that still exist. A snapshot whose volume was deleted, or that is a copy, was left out, also when it was public. These
+  are now in the new list `OtherSnapshots`, beside `results`, with the same fields as before. The volume records do not
+  change. **A validator that looks for `"Public": true` or `"Encrypted": false` can now fail,** because it sees snapshots
+  that were missing.
+
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking
 
