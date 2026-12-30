@@ -8,7 +8,7 @@ This is the full list for ServiceNow, made from the fetchers themselves. To set 
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`servicenow_advisory_tasks`](advisory_tasks) | Lists the vendor security advisory review tasks in ServiceNow, each with its state, priority, disposition, advisory link and knowledge article. | `EVD-SERVICENOW-ADVISORY-TASKS` | None |
+| [`servicenow_advisory_tasks`](advisory_tasks) | Lists the vendor security advisory review tasks in ServiceNow, each with its state, priority, disposition, advisory link and knowledge article. | `EVD-SERVICENOW-ADVISORY-TASKS` | SCR-MIT, SCR-MON |
 | [`servicenow_after_action_reports`](after_action_reports) | Lists the incident after-action reports in ServiceNow, as the Paramify ITSM app's API returns them. | `EVD-SERVICENOW-AFTER-ACTION-REPORTS` | INR-AAR |
 | [`servicenow_cases`](cases) | Lists the customer service cases in ServiceNow, as the Paramify Evidence app's API returns them. | `EVD-SERVICENOW-CASES` | None |
 | [`servicenow_change_attachments`](change_attachments) | Lists the attachments on ServiceNow change records, each with its SHA-256 hash, its size against the recorded size, and whether it was retrieved and its text readable. | `EVD-SERVICENOW-CHANGE-ATTACHMENTS` | None |

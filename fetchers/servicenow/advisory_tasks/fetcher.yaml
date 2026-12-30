@@ -28,6 +28,10 @@ secrets:
     is read from this URL followed by /<sys_id>. For example
     https://<instance>.example.com/api/<scope>/paramify_advisory/tasks
 
+ksis:
+- KSI-SCR-MIT
+- KSI-SCR-MON
+
 config_schema:
   updated_since:
     type: string

@@ -14,7 +14,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
-  `include_journal` adds the work notes and comments. It is off by default.
+  `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
+  KSI-SCR-MON.
 
 ### Fixed
 

@@ -14,7 +14,7 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md). Th
 | Which customer cases do we have? | `servicenow_cases` | `EVD-SERVICENOW-CASES` | None |
 | Which changes did we make? | `servicenow_changes` | `EVD-SERVICENOW-CHANGES` | None |
 | Can someone open the files on our change records? | `servicenow_change_attachments` | `EVD-SERVICENOW-CHANGE-ATTACHMENTS` | None |
-| Do we review the security advisories from our vendors? | `servicenow_advisory_tasks` | `EVD-SERVICENOW-ADVISORY-TASKS` | None |
+| Do we review the security advisories from our vendors? | `servicenow_advisory_tasks` | `EVD-SERVICENOW-ADVISORY-TASKS` | SCR-MIT, SCR-MON |
 | What did we learn after each incident? | `servicenow_after_action_reports` | `EVD-SERVICENOW-AFTER-ACTION-REPORTS` | INR-AAR |
 | How many items are in our CMDB, and of which types? | `servicenow_cmdb_summary` | `EVD-SERVICENOW-CMDB-SUMMARY` | PIY-GIV |
 | What are our recovery targets, and did we review and test them? | `servicenow_rro` | `EVD-SERVICENOW-RRO` | RPL-RRO, RPL-TRC |
