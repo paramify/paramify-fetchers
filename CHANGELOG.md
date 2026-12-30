@@ -111,6 +111,9 @@ schemas and the `paramify` CLI — not the internal code.
   group and a renamed project. **When the account sees no projects at all, the code is now `not_authorized`, not
   `bad_config`.** This is in `azure_devops_permissions` 0.2.1, `azure_devops_pipelines` 0.1.1,
   `azure_devops_service_connections` 0.1.2 and `azure_devops_work_items` 0.8.1.
+- **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
+  space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
+  **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
 - **`aws_elasticache_encryption_status` 0.3.0 counts a replication group once.** The totals counted the group and each of
   its nodes, so `encryption_percentage` gave a large group more weight. **The totals can change.** Each cache cluster now
   has a `replication_group_id`. A list that could not be read is `null`, and so are the totals.
