@@ -1,6 +1,6 @@
 name: datadog_infra_agent_checks
 version: 0.4.2
-description: Retrieves per-host Datadog agent check results to prove configuration evaluation is actively running and passing across the fleet.
+description: Shows the latest result of each Datadog Agent check on every host, and counts the hosts that have critical or warning results.
 category: datadog
 
 supports_targets: false

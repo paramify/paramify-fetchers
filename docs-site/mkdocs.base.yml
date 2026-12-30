@@ -1,0 +1,50 @@
+site_name: Paramify Fetchers
+site_url: @@URL@@
+site_description: Open-source tool that automates compliance evidence collection for FedRAMP 20x and NIST 800-53.
+repo_url: https://github.com/paramify/paramify-fetchers
+repo_name: paramify/paramify-fetchers
+docs_dir: content
+site_dir: site
+use_directory_urls: false
+extra_css: [assets/site.css]
+extra_javascript: [assets/theme.js, assets/fetchers.js]
+extra:
+  release: "@@RELEASE@@"
+theme:
+  name: material
+  font: false
+  custom_dir: overrides
+  logo: fetchers/logos/paramify.svg
+  favicon: fetchers/logos/paramify.svg
+  palette:
+    - {media: "(prefers-color-scheme)", toggle: {icon: material/brightness-auto, name: Switch to light mode}}
+    - {media: "(prefers-color-scheme: light)", scheme: default, primary: white, accent: blue, toggle: {icon: material/weather-sunny, name: Switch to dark mode}}
+    - {media: "(prefers-color-scheme: dark)", scheme: slate, primary: black, accent: blue, toggle: {icon: material/weather-night, name: Use system setting}}
+  features: [navigation.tabs, navigation.tabs.sticky, navigation.top, navigation.path, navigation.footer, navigation.instant, navigation.instant.prefetch, navigation.instant.progress, navigation.tracking, toc.follow, search.highlight, content.code.copy, content.action.copy, content.tooltips, announce.dismiss]
+plugins:
+  - search
+  - glightbox
+  - social:
+      cards_layout_options: {background_color: "#ffffff", color: "#262626", font_family: Inter}
+  - llmstxt:
+      full_output: llms-full.txt
+      sections:
+        Start here: [index.md, docs/getting_started.md, docs/install_guide.md, docs/cli_guide.md, docs/ksi_mapping.md]
+        Platforms: [fetchers/*/index.md]
+        Guides: [docs/*_guide.md]
+markdown_extensions:
+  - tables
+  - abbr
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.snippets: {auto_append: [abbr.md]}
+  - pymdownx.tilde
+  - pymdownx.tasklist
+  - pymdownx.magiclink
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - {name: mermaid, class: mermaid, format: !!python/name:pymdownx.superfences.fence_code_format }
+  - toc: {permalink: true, slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}}

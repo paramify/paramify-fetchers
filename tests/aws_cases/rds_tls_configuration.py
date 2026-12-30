@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a parameter group that was not read is null"
+
 INSTANCES, CLUSTERS = ("rds", "describe_db_instances"), ("rds", "describe_db_clusters")
 PARAMETERS, CERTIFICATES = ("rds", "describe_db_parameters"), ("rds", "describe_certificates")
 

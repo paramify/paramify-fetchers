@@ -307,6 +307,19 @@ def test_a_repository_deleted_during_the_run_is_gone_not_failed(tmp_path, operat
     assert payload["summary"]["repositories"] == 3
 
 
+def test_a_deleted_repository_is_not_in_the_reason_for_another_one_that_failed(tmp_path):
+    gone = on("ecr", "describe_images", error="RepositoryNotFoundException", when={"repositoryName": "retired"},
+              message="The repository with name 'retired' does not exist in the registry")
+    denied = on("ecr", "describe_images", error="AccessDeniedException", when={"repositoryName": "app"},
+                message="User is not authorized to perform this")
+    result, payload = run(tmp_path, repositories(["retired", "app"]), tags("retired"), tags("app"), gone, denied)
+    withheld(result, payload)
+    # The whole reason: run_python leaves AWS's own text out of the failure it returns.
+    reason = result["stderr"].strip().splitlines()[-1]
+    assert "in repository app" in reason and "AccessDeniedException" in reason
+    assert "retired" not in reason and "RepositoryNotFoundException" not in reason
+
+
 NOT_FOUND = [{"imageId": {"imageDigest": sha("a")}, "failureCode": "ImageNotFound", "failureReason": "gone"}]
 
 

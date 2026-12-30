@@ -1,4 +1,4 @@
-# Qualys
+# Collect compliance evidence from Qualys
 
 These fetchers read your scan results from Qualys. They show if you scan every server, how old the open vulnerabilities are, and how fast you fix them. They only read. They do not start a scan.
 

@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a missing setting is bad_config"
+
 RULE, TARGETS = ("events", "describe_rule"), ("events", "list_targets_by_rule")
 FUNCTION = ("lambda", "get_function_configuration")
 ENV = {"LAMBDA_CLEANUP_RULE_NAME": "cleanup-daily", "LAMBDA_CLEANUP_FUNCTION_NAME": "cleanup"}

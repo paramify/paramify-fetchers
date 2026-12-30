@@ -1061,13 +1061,13 @@ def enforcement(evidence: dict) -> tuple:
 
 
 @pytest.mark.parametrize("answers, key_policy, expected", [
-    ([[SECURITY_KEY]] * 3, False, (True, ["security_key"], "Email and phone are default Okta 2FA methods available in "
-                                                            "the system")),
+    ([[SECURITY_KEY]] * 3, False, (True, ["security_key"], "Every active user has an active security key "
+                                                            "enrolled")),
     ([[SECURITY_KEY], ACCESS_DENIED(), [SECURITY_KEY]], False,
      (None, None, "Security key enforcement couldn't be determined")),
     ([[SECURITY_KEY], ACCESS_DENIED(), [SMS]], False, (False, [], "Multiple authentication methods available")),
-    ([[SECURITY_KEY], ACCESS_DENIED(), [SMS]], True, (True, ["security_key"], "Email and phone are default Okta 2FA "
-                                                                              "methods available in the system")),
+    ([[SECURITY_KEY], ACCESS_DENIED(), [SMS]], True, (True, ["security_key"], "At least one sign-on policy rule "
+                                                                              "requires a security key")),
 ], ids=["every user read and has a key", "a read failed, every user read has a key", "a user read has no key",
         "a policy requires a key"])
 def test_security_key_enforcement_is_unknown_not_off_when_a_factor_read_failed(okta, monkeypatch, answers, key_policy,
@@ -1085,6 +1085,47 @@ def test_security_key_enforcement_is_unknown_not_off_when_a_factor_read_failed(o
     _, evidence, _, _ = run("passwordless_authentication")
 
     assert enforcement(evidence) == expected
+
+
+@pytest.mark.parametrize("answers, key_policy, says, not_said", [
+    ([[SECURITY_KEY], [SMS], [SMS], [SMS]], True, "1 of 4 active users have an active security key enrolled",
+     "Every active user"),
+    ([[SECURITY_KEY]] * 2, True, "2 of 2 active users have an active security key enrolled", "No sign-on policy rule"),
+    ([[SECURITY_KEY], ACCESS_DENIED()], True, "could not be counted", "active users have"),
+    ([], True, "0 of 0 active users have an active security key enrolled", "Every active user"),
+    ([[SECURITY_KEY]] * 2, False, "No sign-on policy rule that requires one was found", "At least one"),
+], ids=["a rule, and most users have no key", "a rule, and every user has a key", "a rule, and a factor read failed",
+        "a rule, and no active user", "no rule, and every user has a key"])
+def test_the_security_key_note_says_only_what_was_read(okta, monkeypatch, answers, key_policy, says, not_said):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")
+    active_users(fake, len(answers))
+    for i, answer in enumerate(answers):
+        fake.route(factors_path(i), [answer if isinstance(answer, Stub) else Stub(200, answer)])
+    if key_policy:
+        fake.route("/policies", [Stub(200, [{"id": "polSignOn", "type": "OKTA_SIGN_ON"}])],
+                   when=lambda q: q.get("type") == ["OKTA_SIGN_ON"])
+        fake.route("/policies/polSignOn/rules", [Stub(200, [KEY_REQUIRED])])
+
+    _, evidence, _, _ = run("passwordless_authentication")
+
+    note = evidence["summary"]["note"]
+    assert evidence["summary"]["security_key_enforced_for_application_sign_on"] is True
+    assert says in note and not_said not in note
+    assert "100%" not in note and "YubiKey" not in note and "FIPS" not in note  # the fetcher checks no key's model
+
+
+def test_the_security_key_note_says_when_a_policy_could_not_be_read(okta, monkeypatch):
+    fake, run, _ = okta
+    monkeypatch.setenv("OKTA_FACTOR_READ_WORKERS", "1")
+    active_users(fake, 1)
+    fake.route(factors_path(0), [Stub(200, [SECURITY_KEY])])
+    fake.route("/policies", [ACCESS_DENIED()], when=lambda q: q.get("type") == ["OKTA_SIGN_ON"])
+
+    _, evidence, _, _ = run("passwordless_authentication")
+
+    note = evidence["summary"]["note"]
+    assert "a policy could not be read" in note and "No sign-on policy rule" not in note
 
 
 def test_a_user_with_two_security_keys_counts_once(okta, monkeypatch):

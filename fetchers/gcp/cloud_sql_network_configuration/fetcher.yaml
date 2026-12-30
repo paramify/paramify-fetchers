@@ -1,14 +1,8 @@
 name: gcp_cloud_sql_network_configuration
 version: 0.1.0
-description: >
-  For each Cloud SQL instance in the project, reports the boundary posture:
-  whether a public IP exists, which authorized networks reach the instance
-  (0.0.0.0/0 being the finding), whether SSL/TLS is required and at what minimum
-  version, how private connectivity is wired (VPC peering, Private Service
-  Connect, the private path for Google Cloud services), and the per-engine
-  database flags that decide connection logging and cross-database
-  authentication. Instance IP addresses are not copied — the posture fact is
-  whether a public one exists, not what it is.
+description: >-
+  Shows whether each Cloud SQL instance has a public IP address, which networks can reach
+  it, whether it requires SSL/TLS, and how its security-related database flags are set.
 category: gcp
 
 supports_targets: true

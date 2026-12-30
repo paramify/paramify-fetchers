@@ -1,6 +1,6 @@
 name: datadog_incident_timelines
 version: 0.3.1
-description: Retrieves per-incident timeline entries from Datadog to support after-action reviews and incident response documentation.
+description: Shows the timeline of each recent Datadog incident, with the time, author and content of every entry, for after-action reviews.
 category: datadog
 
 supports_targets: false

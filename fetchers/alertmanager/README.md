@@ -1,4 +1,4 @@
-# Alertmanager
+# Collect compliance evidence from Alertmanager
 
 This fetcher reads the routes, receivers, alerts, silences and notification counts of one Prometheus Alertmanager. It only reads.
 

@@ -1,10 +1,8 @@
 name: paramify_historical_ver_activity
 version: 0.1.0
 description: >-
-  Generates the FedRAMP 20x Historical VER Activity (VER-TFR-MRH) snapshot from
-  Paramify issues: a point-in-time document containing both active (non-accepted)
-  and accepted vulnerabilities, partitioned by the shared accepted definition so
-  the two arrays are consistent by construction.
+  Shows the active and accepted vulnerabilities in Paramify at one point in time, as a
+  FedRAMP 20x Historical VER Activity report.
 category: paramify
 
 supports_targets: true

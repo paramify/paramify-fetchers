@@ -1,6 +1,6 @@
 name: aws_network_resilience_high_availability
 version: 0.2.1
-description: Lists VPC subnets and NAT gateways across availability zones for network resilience evidence.
+description: Lists the VPC subnets and NAT gateways in a region, with the Availability Zone of each subnet and the subnet of each NAT gateway.
 category: aws
 
 supports_targets: true

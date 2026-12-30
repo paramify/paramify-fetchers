@@ -1,4 +1,4 @@
-# Datadog
+# Collect compliance evidence from Datadog
 
 These fetchers read monitoring, logging, security and incident data from Datadog. They also show how your Datadog organization itself is secured. They only read.
 

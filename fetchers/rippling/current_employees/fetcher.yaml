@@ -1,6 +1,6 @@
 name: rippling_current_employees
 version: 0.2.0
-description: Pulls currently active Rippling employees via the Platform API. Evidence for the current employee roster.
+description: Lists the employees who are currently active in Rippling, with the total count.
 category: rippling
 
 supports_targets: false

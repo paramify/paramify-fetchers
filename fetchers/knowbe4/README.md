@@ -1,4 +1,4 @@
-# KnowBe4
+# Collect compliance evidence from KnowBe4
 
 These fetchers read who completed which security training in KnowBe4. They only read.
 

@@ -1,4 +1,4 @@
-# Sophos
+# Collect compliance evidence from Sophos
 
 These fetchers read endpoint protection data from Sophos Central, which Sophos now also calls Sophos Fusion. They only read.
 

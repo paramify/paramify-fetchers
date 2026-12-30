@@ -38,8 +38,8 @@ def collect(run: aws.Run) -> None:
             "Type": "LoadBalancer",
             "LoadBalancerInfo": balancer,
             "AvailabilityZones": zones_text(balancer.get("AvailabilityZones") or []),
-            "TargetGroups": [] if groups is None else groups.get("TargetGroups"),
-            "Attributes": [] if attributes is None else attributes.get("Attributes"),
+            "TargetGroups": None if groups is None else groups.get("TargetGroups"),
+            "Attributes": None if attributes is None else attributes.get("Attributes"),
         })
 
 

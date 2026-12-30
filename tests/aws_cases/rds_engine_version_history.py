@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "an instance and a cluster with one identifier have a history each"
+
 INSTANCES, CLUSTERS = ("rds", "describe_db_snapshots"), ("rds", "describe_db_cluster_snapshots")
 
 

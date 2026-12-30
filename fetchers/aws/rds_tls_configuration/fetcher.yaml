@@ -1,5 +1,5 @@
 name: aws_rds_tls_configuration
-version: 0.3.1
+version: 0.4.0
 description: Shows how connections to RDS databases are secured and authenticated, with TLS enforcement and versions, IAM database authentication for each instance and cluster, and CA certificates.
 category: aws
 

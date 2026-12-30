@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -32,7 +32,8 @@ def stage_record(stage: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def api_record(api: Dict[str, Any], stages: List[Dict[str, Any]]) -> Dict[str, Any]:
+def api_record(api: Dict[str, Any], stages: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """`stages` is None when they were not read."""
     endpoint_types = (api.get("endpointConfiguration") or {}).get("types") or []
     return {
         "id": api.get("id"),
@@ -40,7 +41,7 @@ def api_record(api: Dict[str, Any], stages: List[Dict[str, Any]]) -> Dict[str, A
         "endpoint_types": endpoint_types,
         "public_endpoint": endpoint_types != ["PRIVATE"],
         "disable_execute_api_endpoint": api.get("disableExecuteApiEndpoint", False),
-        "stages": [stage_record(stage) for stage in stages],
+        "stages": None if stages is None else [stage_record(stage) for stage in stages],
     }
 
 
@@ -54,21 +55,18 @@ def domain_record(domain: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def collect(run: aws.Run) -> None:
-    apis = run.call("apigateway", "get_rest_apis") or {}
-    for api in apis.get("items") or []:
+    # null: not read. An empty list: there are none.
+    apis = run.call("apigateway", "get_rest_apis")
+    if apis is None:
+        run.results["rest_apis"] = None
+    for api in (apis or {}).get("items") or []:
         stages = run.call("apigateway", "get_stages", restApiId=api["id"],
                           label=f"aws apigateway get-stages failed for {api['id']}")
-        if stages is None:
-            stages = {"item": []}
-        # An API whose answer has no stage list at all is left out, as this evidence always has.
-        if "item" in stages:
-            run.results["rest_apis"].append(api_record(api, stages["item"]))
+        run.results["rest_apis"].append(api_record(api, None if stages is None else stages.get("item") or []))
 
     domains = run.call("apigateway", "get_domain_names")
-    if domains is not None:
-        # null, not [], when the answer has no list.
-        run.results["custom_domain_names"] = (
-            [domain_record(domain) for domain in domains["items"]] if "items" in domains else None)
+    run.results["custom_domain_names"] = None if domains is None else [
+        domain_record(domain) for domain in domains.get("items") or []]
 
 
 if __name__ == "__main__":
