@@ -62,7 +62,7 @@ def main() -> int:
     w = L.append
 
     # ---- header -------------------------------------------------------------
-    w("# Fetcher ↔ KSI mapping")
+    w("# FedRAMP 20x KSI evidence mapping")
     w("")
     w(f"**{ref['release']}**")
     w("")

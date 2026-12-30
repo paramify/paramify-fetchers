@@ -1,4 +1,4 @@
-# Kubernetes (any cluster)
+# Collect compliance evidence from Kubernetes (any cluster)
 
 These fetchers read the workloads of one Kubernetes cluster through its own API. They work with AKS, GKE, EKS and other standard clusters. They only read.
 

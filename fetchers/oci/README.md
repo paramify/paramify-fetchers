@@ -1,4 +1,4 @@
-# Oracle Cloud (OCI)
+# Collect compliance evidence from Oracle Cloud (OCI)
 
 These fetchers read the configuration of your Oracle Cloud tenancy: access, network, encryption, logging and vulnerabilities. They only read.
 

@@ -1,4 +1,4 @@
-# Web
+# Collect compliance evidence from public web pages
 
 Two of these fetchers read public web pages. They show that you publish a policy, legal terms, or a way to report a vulnerability. The third one asks Qualys SSL Labs to scan the encryption (TLS) of your public hosts.
 

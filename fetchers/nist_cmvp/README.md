@@ -1,4 +1,4 @@
-# NIST CMVP
+# Collect compliance evidence from NIST CMVP
 
 This fetcher reads the public certificate pages of the NIST Cryptographic Module Validation Program (CMVP). It shows if the encryption modules that you use have a current FIPS 140 validation. It only reads.
 

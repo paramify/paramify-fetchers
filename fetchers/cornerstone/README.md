@@ -1,4 +1,4 @@
-# Cornerstone
+# Collect compliance evidence from Cornerstone
 
 These fetchers read who completed which security training in Cornerstone Learning (Cornerstone OnDemand). They only read.
 
