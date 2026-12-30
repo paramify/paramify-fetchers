@@ -355,6 +355,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Two changes to scan uploads can affect a schedule.** Check them if you use `--only` or `close_cycle: after_run`:
+  - `paramify run --only` refuses a config value that refers to a secret of an entry that it leaves out, as a full run
+    does. **A run that passed before can now fail:** keep that value in a variable that no entry uses as a secret.
+  - A manifest entry whose own `assessment_id` reads a variable that is not set keeps every cycle of the run open. The
+    cycles closed before, also when the variable was left unset on purpose to use the category's value. Remove the
+    `assessment_id` reference from the entry, so that the category's value applies.
 - **The [KSI mapping page](docs/ksi_mapping.md) is easier to read.** It starts with one table of all the KSIs, groups the
   fetchers by platform, and collapses the long lists. The links to the FedRAMP Marketplace and NIST CMVP fetchers work.
 - **80 fetchers have a clearer `description`.** Each one now says which settings or records the fetcher collects, in one or
@@ -457,8 +463,7 @@ schemas and the `paramify` CLI — not the internal code.
   unreadable reference, no cycle of the run closes. Otherwise the other assessments still do. A scan that writes a report
   with no findings still closes. **A run collected before this version doesn't close by itself:** check that every scan
   is there, then use `paramify issues close`. `_issue_reports.json` (schema 1.2) lists the scans that did not run in
-  `skipped`. A run with `--only` now also refuses a config reference to a secret of an entry it leaves out, as a full run
-  does.
+  `skipped`. Two changes can affect a schedule: see Changed.
 - **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
   replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
   and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
