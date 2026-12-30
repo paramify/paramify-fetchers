@@ -139,6 +139,36 @@ def every_page(method: Callable[..., Dict[str, Any]], params: Dict[str, Any]) ->
     return whole
 
 
+def mask_external_id(value: Any) -> Any:
+    """An external ID with asterisks for all but its last 4 characters, or for all of
+    it when it is shorter than 16. A list has each of its values masked."""
+    if isinstance(value, list):
+        return [mask_external_id(item) for item in value]
+    if not isinstance(value, str):
+        return value
+    shown = value[-4:] if len(value) >= 16 else ""
+    return "*" * (len(value) - len(shown)) + shown
+
+
+def mask_external_ids(node: Any) -> Any:
+    """A copy of a policy, or of a record that holds policies, with the value of every
+    sts:ExternalId condition masked. The condition itself stays in the evidence."""
+    if isinstance(node, list):
+        return [mask_external_ids(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    return {key: _mask_condition(value) if key == "Condition" and isinstance(value, dict) else mask_external_ids(value)
+            for key, value in node.items()}
+
+
+def _mask_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
+    # IAM ignores the case of a condition key. The Null operator asks whether an
+    # external ID was sent, so its value is true or false and not an ID.
+    return {operator: tests if operator.lower() == "null" or not isinstance(tests, dict) else
+            {key: mask_external_id(value) if key.lower() == "sts:externalid" else value for key, value in tests.items()}
+            for operator, tests in condition.items()}
+
+
 class Run:
     """One fetcher run: its clients, its results and every call that failed."""
 

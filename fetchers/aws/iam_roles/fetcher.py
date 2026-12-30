@@ -3,7 +3,7 @@
 
 Each role with its trust policy, attached managed policies, inline policies,
 permissions boundary, instance profiles and tags, then the account password
-policy.
+policy. External IDs in the policies are masked.
 
 Output: $EVIDENCE_DIR/aws_iam_roles_<target>.json
 Optional env: EXCLUDE_AWS_MANAGED_ROLES=true skips arn:aws:iam::aws:role/* roles.
@@ -55,7 +55,8 @@ def collect(run: aws.Run) -> None:
         details = run.call("iam", "get_account_authorization_details", Filter=["Role"],
                            label="aws iam get-account-authorization-details (roles) failed") or {}
         by_name = {d["RoleName"]: d for d in details.get("RoleDetailList") or []}
-        run.results += [role_record(role, by_name.get(role["RoleName"])) for role in listed.get("Roles") or []
+        run.results += [aws.mask_external_ids(role_record(role, by_name.get(role["RoleName"])))
+                        for role in listed.get("Roles") or []
                         if not (skip_managed and role["Arn"].startswith("arn:aws:iam::aws:role/"))]
     # NoSuchEntity: the account has no password policy. Policy is null then, and also when it was not read.
     policy = run.call("iam", "get_account_password_policy", absent="NoSuchEntity") or {}

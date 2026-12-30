@@ -23,13 +23,15 @@ ROLE_ARN = f"arn:aws-us-gov:iam::{ACCOUNT}:role/example-Role"
 DELEGATOR = "arn:aws-us-gov:iam::222222222222:role/example-AssumeRoleDelegator"
 IDENTITY = {"Account": ACCOUNT, "Arn": f"arn:aws-us-gov:iam::{ACCOUNT}:user/reader"}
 
+EXTERNAL_ID = "00000000-0000-4000-8000-00000000abcd"
+MASKED_ID = "*" * 32 + "abcd"
 TRUST = {
     "Version": "2012-10-17",
     "Statement": [{
         "Effect": "Allow",
         "Principal": {"AWS": DELEGATOR},
         "Action": "sts:AssumeRole",
-        "Condition": {"StringEquals": {"sts:ExternalId": "wiz-external-id"}},
+        "Condition": {"StringEquals": {"sts:ExternalId": EXTERNAL_ID}},
     }],
 }
 SECURITY_AUDIT = "arn:aws-us-gov:iam::aws:policy/SecurityAudit"
@@ -137,7 +139,20 @@ def test_a_full_read_answers_every_question_asked_of_the_role(tmp_path):
     assert rec["Tags"] == [{"Key": "ManagedBy", "Value": "terraform"}]
     # Who may assume it — the question the trust tab on the console answers.
     assert rec["TrustPolicy"]["Statement"][0]["Principal"]["AWS"] == DELEGATOR
-    assert rec["TrustPolicy"]["Statement"][0]["Condition"]["StringEquals"]["sts:ExternalId"] == "wiz-external-id"
+    assert rec["TrustPolicy"]["Statement"][0]["Condition"]["StringEquals"]["sts:ExternalId"] == MASKED_ID
+
+
+def test_no_policy_on_the_role_shows_a_whole_external_id(tmp_path):
+    policy = _policy_doc("sts:AssumeRole")
+    policy["Statement"][0]["Condition"] = {"StringEquals": {"sts:ExternalId": EXTERNAL_ID}}
+    r, evidence, _ = _run(tmp_path, _full(**{
+        "iam get-role-policy WizInlineExtras": policy,
+        f"iam get-policy-version {CUSTOM_ARN}": policy,
+    }))
+    assert r["exit"] == 0, r["stderr"]
+    (out,) = evidence.glob("*.json")
+    assert EXTERNAL_ID not in out.read_text()
+    assert out.read_text().count(MASKED_ID) == 3, "the trust policy, the inline policy and the managed one"
 
 
 def test_attached_policies_carry_their_statements_not_just_their_names(tmp_path):

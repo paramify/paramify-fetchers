@@ -6,6 +6,8 @@ same as one that could not. The tests run the real fetcher against a fake AWS.
 """
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -144,3 +146,23 @@ def test_the_same_calls_at_any_role_count(tmp_path):
         assert len(results) == size + 1
         counts.append(calls)
     assert counts == [4, 4]
+
+
+def test_external_ids_are_masked_and_still_counted(tmp_path):
+    external_id = "00000000-0000-4000-8000-00000000abcd"
+    trust = {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Principal": {"AWS": "arn:aws-us-gov:iam::222222222222:root"}, "Action": "sts:AssumeRole",
+         "Condition": {"StringEquals": {"sts:ExternalId": external_id}}}]}
+    code, results, _, _ = _run(tmp_path, {
+        "Roles": [[_role("example-vendor") | {"AssumeRolePolicyDocument": trust}, _role("example-app")]],
+        "RoleDetailList": [[_detail("example-vendor", assume=trust), _detail("example-app")]],
+    })
+    assert code == 0
+    vendor, app = results[:-1]
+    text = json.dumps(vendor)
+    assert external_id not in text
+    masked = "*" * 32 + "abcd"
+    # A validator that counts the external IDs in the evidence still finds each of them.
+    assert re.findall(r'"sts:ExternalId":\s*"([^"]+)"', text) == [masked, masked]
+    assert vendor["TrustPolicy"]["Statement"][0]["Principal"] == trust["Statement"][0]["Principal"]
+    assert app["TrustPolicy"] == TRUST
