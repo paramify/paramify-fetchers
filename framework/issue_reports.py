@@ -30,8 +30,9 @@ import hashlib
 import json
 import logging
 import os
+from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from framework.code_stamp import CodeStamp, unknown
 from framework.contract import ConfigField, Fetcher, InvocationResult, TargetField
@@ -46,7 +47,8 @@ SIDECAR_NAME = "_issue_reports.json"
 # 1.1 adds `invocations`: one entry per issue-report invocation, including the
 # ones that failed without writing a file. The uploader needs it to tell a
 # complete run from a partial one before it may close a cycle.
-SIDECAR_SCHEMA_VERSION = "1.1"
+# 1.2 adds `skipped`: the scans that did not run, written once the run has ended.
+SIDECAR_SCHEMA_VERSION = "1.2"
 
 # Set on the index when the previous sidecar could not be read and a fresh one
 # had to be started. The value says why. A fresh index lists only the
@@ -54,6 +56,9 @@ SIDECAR_SCHEMA_VERSION = "1.1"
 # uploader must PROCESS and never PROCESS_CLOSE (closing auto-closes every open
 # issue the cycle did not see).
 CANNOT_CLOSE_FIELD = "cannot_close"
+
+# See record_skipped. An index without it is from a run that never ended, or an older version.
+SKIPPED_FIELD = "skipped"
 
 # Where the uploader records what it already sent (see the uploader's dedup note).
 INTAKE_LOG_NAME = "_intake_log.json"
@@ -123,7 +128,7 @@ def reserved_config_schema() -> Dict[str, ConfigField]:
             required=False,
             description=(
                 "after_run: close the assessment's cycle once a run's reports are "
-                "processed, if every target in the run succeeded (one report per "
+                "processed, if every scan of it left a report (one report per "
                 "cycle, e.g. a monthly scan). never: process only, and close the "
                 "cycle in Paramify or with `paramify issues close` once every file "
                 "for it has landed. Closing auto-closes open issues the cycle never "
@@ -135,6 +140,9 @@ def reserved_config_schema() -> Dict[str, ConfigField]:
 
 # The settings a target can carry itself, over its entry's.
 ASSESSMENT_FIELDS = (ASSESSMENT_ID_FIELD, ASSESSMENT_NAME_FIELD, CLOSE_CYCLE_FIELD)
+
+# Kept beside an entry's settings, never in the index: its assessment_id reference, when unset.
+UNSET_REFERENCE = "unset_reference"
 
 
 def reserved_target_schema() -> Dict[str, TargetField]:
@@ -155,12 +163,30 @@ def assessment_for(target: Optional[Mapping[str, Any]], entry: Optional[Mapping[
     merged = {n: (entry or {}).get(n) for n in ASSESSMENT_FIELDS}
     if ASSESSMENT_ID_FIELD in own:
         merged[ASSESSMENT_NAME_FIELD] = None
+    elif UNSET_REFERENCE in (entry or {}):
+        merged[UNSET_REFERENCE] = (entry or {})[UNSET_REFERENCE]
     return {**merged, **own}
 
 
 def target_label(target: Optional[Mapping[str, Any]]) -> Optional[str]:
     """What names a target in a title or a message: its first value that is not an assessment setting."""
     return next((str(v) for n, v in (target or {}).items() if v and n not in ASSESSMENT_FIELDS), None)
+
+
+def _readable(assessment: Optional[Mapping[str, Any]], who: str) -> Tuple[Dict[str, Any], Optional[str]]:
+    """The assessment settings, less an assessment_id whose ${env:} reference could not be read, and then why no
+    cycle may close: nobody can name the assessment it meant, and another scan of the run may report to it."""
+    settings = dict(assessment or {})
+    unread = settings.pop(UNSET_REFERENCE, None)
+    aid = settings.get(ASSESSMENT_ID_FIELD)
+    if isinstance(aid, str) and "${" in aid:
+        settings[ASSESSMENT_ID_FIELD], unread = None, aid
+    return settings, f"the {ASSESSMENT_ID_FIELD} {unread} of {who} could not be read" if unread else None
+
+
+def _who(name: str, target: Optional[Mapping[str, Any]]) -> str:
+    label = target_label(target)
+    return f"{name}[{label}]" if label else name
 
 
 def reports_dir(run_dir: Path) -> Path:
@@ -263,6 +289,7 @@ def record_outputs(
     outside the issue-reports directory is ignored, so an issue-report fetcher
     that also writes elsewhere cannot corrupt the index.
     """
+    assessment, cannot_close = _readable(assessment, _who(result.fetcher_name, result.target))
     prefix = f"{ISSUE_REPORTS_DIR}/"
     names = [
         name[len(prefix):]
@@ -281,19 +308,9 @@ def record_outputs(
         assessment=assessment,
         error=result.error if result.exit_code != 0 else None,
     )
-    # A target whose assessment could not be read (its variable was unset) failed for an
-    # assessment nobody can name. It may be one a sibling target reports to, so no cycle closes.
-    aid = invocation[ASSESSMENT_ID_FIELD]
-    unread = isinstance(aid, str) and aid.strip().startswith("${")
-    if unread:
-        invocation[ASSESSMENT_ID_FIELD] = None
     # A report this invocation wrote over holds its rows, not those of the target that recorded it.
     lost = [name[len(prefix):] for name in result.overwritten if name.startswith(prefix)]
-    cannot_close = None
-    if unread:
-        cannot_close = (f"target {target_label(result.target)} of {result.fetcher_name} did not run, and its "
-                        f"{ASSESSMENT_ID_FIELD} {aid} could not be read")
-    elif lost:
+    if lost and not cannot_close:
         cannot_close = f"{result.fetcher_name} overwrote {', '.join(lost)}, a report from earlier in this run"
     if not _write_index(run_dir, run_id, added, invocation, cannot_close, lost):
         return []
@@ -313,10 +330,39 @@ def record_failed_entry(
     still incomplete, and the uploader must not close a cycle on the strength of
     the other targets alone.
     """
+    assessment, cannot_close = _readable(assessment, fetcher.name)
     _write_index(run_dir, run_id, [], _invocation(
         fetcher.name, target=None, ok=False, exit_code=None, files=[],
         assessment=assessment, error=error,
-    ))
+    ), cannot_close)
+
+
+def record_skipped(run_dir: Path, skipped: Iterable[Mapping[str, Any]], ran: Iterable[str]) -> None:
+    """Complete the run's index once every entry is done, with the scans that did not run.
+
+    Each has entry_key, fetcher_name, target, reason and its assessment settings. `ran`
+    names the fetcher of each invocation that should be in the index: one that isn't was
+    lost to a failed write, so no cycle may close. A run with no index collected no
+    reports, so there is nothing to upload or close.
+    """
+    path = sidecar_path(run_dir)
+    if not path.exists():
+        return
+    try:
+        index = read_index(run_dir) or {}
+        lost = Counter(ran) - Counter(inv.get("fetcher_name") for inv in index.get("invocations") or [])
+        if lost:
+            index.setdefault(CANNOT_CLOSE_FIELD, f"{', '.join(sorted(lost))} ran, but could not be written to {path.name}")
+        index[SKIPPED_FIELD] = []
+        for scan in skipped:
+            settings, cannot_close = _readable(scan, _who(scan["entry_key"], scan["target"]))
+            if cannot_close:
+                index.setdefault(CANNOT_CLOSE_FIELD, cannot_close)
+            index[SKIPPED_FIELD].append(
+                {n: settings.get(n) for n in ("entry_key", "fetcher_name", "target", "reason", ASSESSMENT_ID_FIELD)})
+        _atomic_write_json(path, index)
+    except (OSError, ValueError) as e:
+        logger.error("issue_reports: could not complete %s (%s); the cycle will not be closed", path, e)
 
 
 def _invocation(

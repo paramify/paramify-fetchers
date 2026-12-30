@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a failed identity call, and a denied default view or count, fail the run"
+
 INDEXES, VIEWS, VIEW, DEFAULT, SEARCH = (("resource-explorer-2", o) for o in (
     "list_indexes", "list_views", "get_view", "get_default_view", "search"))
 
@@ -39,7 +41,6 @@ CASES = {
     "view_left_out": case(ON, on(*VIEWS, {"Views": ["v-1"]}), on(*VIEW, {}), on(*DEFAULT, {"ViewArn": ""})),
     "not_in_use": case(on(*INDEXES, error="ResourceNotFoundException")),
     "not_enabled": case(on(*INDEXES, error="AccessDeniedException", message="Resource Explorer is not enabled")),
-    # The run then succeeds even when the account could not be read.
     "not_in_use_without_identity": case(on("sts", "get_caller_identity", error="AccessDenied"),
                                         on(*INDEXES, error="ResourceNotFoundException")),
     "indexes_denied": case(on(*INDEXES, error="AccessDeniedException"), on(*VIEWS, {"Views": ["v-1"]}), view("v-1"),
@@ -47,10 +48,9 @@ CASES = {
     "views_denied": case(ON, on(*VIEWS, error="AccessDeniedException"), on(*DEFAULT, {"ViewArn": "v-1"})),
     "view_denied": case(ON, on(*VIEWS, {"Views": ["v-1", "v-2"]}), on(*VIEW, when={"ViewArn": "v-1"}, error="AccessDeniedException"),
                         view("v-2"), on(*DEFAULT, {"ViewArn": "v-2"})),
-    # No default view and no count are not failures.
+    "no_index_in_this_region": case(ON, NO_VIEWS, on(*DEFAULT, error="ResourceNotFoundException")),
     "default_and_count_denied": case(on(*INDEXES, {"Indexes": []}), NO_VIEWS, on(*DEFAULT, error="AccessDeniedException"),
                                      on(*SEARCH, error="AccessDeniedException")),
-    # Their text still takes part in the failure code.
     "default_denied_with_a_failure": case(ON, on(*VIEWS, error="ThrottlingException"), on(*DEFAULT, error="AccessDeniedException")),
     "second_page_fails": case(on(*INDEXES, {"Indexes": [index("us-gov-west-1")]}, error="ThrottlingException", on_page=1),
                               on(*VIEWS, {"Views": ["v-1"]}, error="ThrottlingException", on_page=1), NO_DEFAULT, count(1)),

@@ -30,6 +30,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`web_page_text` 0.2.0 records how the page was served over TLS, and its links.** `verify_ssl` is the setting the
+  run used. `tls` describes the connection that served the final URL: protocol, cipher and the certificate's subject,
+  issuer, DNS names, serial number, validity dates, `days_until_expiry` and SHA-256 fingerprint (null for plain HTTP).
+  A validator can now check for valid HTTPS from the evidence itself, not from the run's configuration. `links` lists
+  every `<a href>` on an HTML page with its visible text, the href as written and the absolute URL, so a validator can
+  check where a link points, such as a `mailto:` contact. A failed run's file now keeps `verify_ssl` and any TLS
+  details already read.
 - **`aws_ecr_image_inventory` 0.1.0 (beta): every container image in private ECR, as Inventory records.** AWS Config does
   not record images, so `aws_config_inventory` cannot list them. This fetcher writes one record for each image digest in
   each repository (`EVD-AWS-ECR-IMAGE-INVENTORY`), untagged and archived images included. A multi-architecture image has
@@ -40,8 +47,7 @@ schemas and the `paramify` CLI — not the internal code.
   index:** see the README if a lifecycle policy expires images by their last pull. Maps to KSI-PIY-GIV.
 - **`aws_inspector_ecr_report` 0.3.1 names its asset ID column.** Its new `pipeline:` block has the ID scheme
   `aws-ecr-image` and the column `Asset ID`, so `paramify preset` shows it as linked to `aws_ecr_image_inventory`. The
-  CSV does not change. `paramify validate` now refuses `delivery: direct` or `no_request: direct` on its manifest entry,
-  as for every pipeline fetcher. Remove the setting: it has no effect on a scan report.
+  CSV does not change. `paramify validate` is stricter for it: see Changed.
 - **`deploy/run-and-upload.sh --with-issues` sends scan reports too.** After the evidence and inventory, it runs
   `paramify issues upload` on the run it just collected, so one scheduled command sends everything. A run with only scan
   reports is not a failure. Every upload is tried, and the script exits non-zero when any step fails. It is off by
@@ -346,6 +352,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`paramify validate` refuses `delivery: direct` and `no_request: direct` on `aws_inspector_ecr_report` 0.3.1.** The
+  fetcher now has a `pipeline:` block, and no pipeline fetcher can have these settings. **A manifest that passed before
+  can now fail:** remove the setting from the entry. It has no effect on a scan report.
 - **`okta_least_privilege` 0.3.3 records each admin row's status and leaves out deprovisioned accounts.** A deactivated account found from an old log event is no longer listed or counted as an admin. Admins who are locked out, suspended or resetting a password stay listed with their status.
 - **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
@@ -429,6 +438,19 @@ schemas and the `paramify` CLI — not the internal code.
   check.** When a sign-on policy rule required a security key, `note` said that YubiKey 5 FIPS was enforced "as evidenced
   by 100% user enrollment", even if some users had no key. It now says what was found: the rule, and how many active users
   have a key. The other fields do not change. **Do not rely on the `note` in evidence from an earlier version.**
+- **`aws_ecr_image_inventory` 0.1.1: a repository deleted during the run is no longer in the failure reason.** When another
+  repository failed, the reason could quote the deleted one's error first. The records do not change.
+- **`paramify issues upload` no longer closes a cycle when a scan is missing from the run.** Closing marks every open
+  issue the cycle never saw as resolved. With `close_cycle: after_run`, the cycle still closed when a scan of the same
+  assessment was not discovered, passed without writing a file, was left out by `--only`, or never started because the
+  run was stopped partway. It also closed when another entry's `assessment_id` reference could not be read, and when a
+  scan could not be written to `_issue_reports.json`. The reports are now processed, the cycle stays open, and
+  `close skipped` says why. When nothing shows which assessment the scan belongs to, as after a stopped run or an
+  unreadable reference, no cycle of the run closes. Otherwise the other assessments still do. A scan that writes a report
+  with no findings still closes. **A run collected before this version doesn't close by itself:** check that every scan
+  is there, then use `paramify issues close`. `_issue_reports.json` (schema 1.2) lists the scans that did not run in
+  `skipped`. A run with `--only` now also refuses a config reference to a secret of an entry it leaves out, as a full run
+  does.
 - **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
   replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
   and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
@@ -451,6 +473,30 @@ schemas and the `paramify` CLI — not the internal code.
   group; it now holds the cluster, and the new `NodeGroupName` holds the node group. A cluster with no managed node group
   (Fargate, Auto Mode or self-managed nodes) had no record and now has one. Subnets or a node group that could not be
   read are `null`, not empty. **A validator that matches a node group name in `ClusterName` must read `NodeGroupName`.**
+- **When a run fails, its evidence no longer says "no" for what it could not read.** The value is now `null` or `UNKNOWN`:
+  the MFA of the root user (`aws_iam_mfa_status` 0.3.0), snapshots and whether they are public (`aws_ebs_snapshot_status`
+  0.3.0), `require_ssl` and the totals (`aws_redshift_encryption_status` 0.3.0), `health_status` and the counts
+  (`aws_cloudtrail_configuration` 0.3.0), the checks and lists (`aws_detect_new_aws_resource` 0.4.0), and stages, APIs
+  and domain names (`aws_apigateway_tls_enforcement` 0.3.0, which also keeps an API that has no stage). These runs
+  already failed. `aws_iam_role_detail` 0.1.3 lists a failed identity call with the other failures.
+- **Wrong values in eight AWS evidence sets are corrected.**
+  - `aws_cloudfront_distribution_security` 0.3.0: `CloudFrontDefaultCertificate` and `LoggingEnabled` say `false` when
+    they are off. They said `null`, which now means that the value was not read.
+  - `aws_rds_tls_configuration` 0.4.0: a parameter group that could not be read is `null`, not "TLS not enforced". An
+    instance with no parameter group no longer fails the run.
+  - `aws_documentdb_encryption_status` 0.2.0: `tls` is one value. For a long parameter list, it was `"None\nenabled"`.
+  - `aws_rds_engine_version_history` 0.2.0: an instance and a cluster with the same identifier have a history each. They
+    shared one, with version changes that never happened.
+  - `aws_load_balancer_high_availability` 0.3.0: target groups and attributes that could not be read are `null`, not `[]`.
+  - `aws_sqs_encryption_status` 0.3.0: the totals are `null` when a queue could not be read. It counted as not encrypted.
+  - `aws_eks_update_events` 0.1.2: the address `AWS Internal` is `aws-internal`, not `public`. A look-back of `010` is
+    10 days; it was read as octal, 8 days.
+  - `aws_eks_node_ami_currency` 0.1.3: a Bottlerocket build hash that is all digits is no longer compared as a date.
+- **A failed identity call fails the run, also when the service is not in use.** `aws_kafka_encryption_status`
+  0.2.2, `aws_memorydb_encryption_status` 0.2.2, `aws_organizations_scp` 0.3.3, `aws_resource_inventory`
+  0.1.2 and `aws_shield_dos_protection` 0.3.2 passed with evidence that named no account. `aws_resource_inventory`
+  also fails when the default view or the count was denied; a region with no index still passes.
+- **`aws_lambda_scheduled_cleanup` 0.1.2 reports a missing setting as `bad_config`,** not as a failed AWS call.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is

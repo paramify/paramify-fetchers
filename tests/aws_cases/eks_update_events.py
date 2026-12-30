@@ -2,6 +2,8 @@ import json
 
 from tests.aws_parity import case, on
 
+SINCE_BASH = "AWS Internal is not a public address, and 010 is ten days"
+
 LOOKUP = ("cloudtrail", "lookup_events")
 NAMES = ["UpdateClusterVersion", "UpdateNodegroupVersion", "UpdateNodegroupConfig", "CreateAddon", "UpdateAddon", "DeleteAddon"]
 
@@ -74,7 +76,7 @@ CASES = {
     "bad_page_cap": case(env={"EKS_EVENTS_MAX_PAGES": "many"}),
     "window_of_one_day": case(*RULES, env={"EKS_EVENTS_LOOKBACK_DAYS": "1"}),
     "window_of_ninety_days": case(QUIET, env={"EKS_EVENTS_LOOKBACK_DAYS": "90"}),
-    # A leading 0 makes the window octal, 8 days, and is recorded as 10.
+    # A leading 0 changes nothing: ten days.
     "window_with_a_leading_zero": case(QUIET, env={"EKS_EVENTS_LOOKBACK_DAYS": "010"}),
     "empty_settings_are_the_defaults": case(QUIET, env={"EKS_EVENTS_LOOKBACK_DAYS": "", "EKS_EVENTS_MAX_PAGES": ""}),
     "window_of_no_days": case(env={"EKS_EVENTS_LOOKBACK_DAYS": "0"}),

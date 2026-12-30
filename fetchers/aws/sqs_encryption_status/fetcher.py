@@ -25,8 +25,7 @@ def collect(run: aws.Run) -> None:
         name = url.split("/")[-1]
         answer = run.call("sqs", "get_queue_attributes", QueueUrl=url, label=False,
                           AttributeNames=["KmsMasterKeyId", "SqsManagedSseEnabled"])
-        # An answer with no attributes says nothing about the queue, so it fails too.
-        if not answer:
+        if answer is None:
             run.fail(f"aws sqs get-queue-attributes ({name}) failed")
             continue
         attributes = answer.get("Attributes") or {}
@@ -40,13 +39,14 @@ def collect(run: aws.Run) -> None:
             "kms_master_key_id": kms_key,
             "sqs_managed_sse_enabled": managed,
         })
-    encrypted = sum(row["encrypted"] for row in rows)
+    # null when a queue was not read.
+    encrypted = sum(row["encrypted"] for row in rows) if len(rows) == len(urls) else None
     run.results["queues"] = rows
     run.results["summary"] = {
         # Every listed queue, also one whose attributes could not be read.
         "total_queues": len(urls),
         "encrypted_queues": encrypted,
-        "encryption_percentage": encrypted * 100 // len(urls) if urls else 0,
+        "encryption_percentage": None if encrypted is None else encrypted * 100 // len(urls) if urls else 0,
     }
 
 
