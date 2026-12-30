@@ -1,6 +1,6 @@
 name: servicenow_cases
 version: 0.3.0
-description: Pulls customer service cases from the ServiceNow Paramify Evidence API and writes the JSON response as evidence.
+description: Lists the customer service cases in ServiceNow, as the Paramify Evidence app's API returns them.
 category: servicenow
 
 supports_targets: false

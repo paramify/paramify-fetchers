@@ -1,13 +1,8 @@
 name: gcp_load_balancer_tls_configuration
 version: 0.1.0
-description: >
-  Transport-encryption posture of every HTTPS/SSL load balancer front end in the
-  project: each target HTTPS proxy and target SSL proxy, the SSL policy attached
-  to it, and each policy's minimum TLS version, profile (COMPATIBLE / MODERN /
-  RESTRICTED / FIPS_202205 / CUSTOM) and resolved cipher list. Every proxy also
-  carries its effective minimum TLS version and profile, because a proxy with no
-  SSL policy runs Google's permissive default (TLS 1.0, COMPATIBLE) — the finding
-  this evidence exists to surface.
+description: >-
+  Shows the minimum TLS version, SSL policy profile and ciphers of each HTTPS and SSL load
+  balancer proxy in a Google Cloud project, including proxies on Google's default policy.
 category: gcp
 
 supports_targets: true

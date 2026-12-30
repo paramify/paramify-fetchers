@@ -352,6 +352,9 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **80 fetchers have a clearer `description`.** Each one now says which settings or records the fetcher collects, in one or
+  two sentences, without KSI codes or notes on how the fetcher runs. What the fetchers collect is unchanged, and so are
+  their versions. An evidence set that you already have in Paramify keeps its text.
 - **`paramify validate` refuses `delivery: direct` and `no_request: direct` on `aws_inspector_ecr_report` 0.3.1.** The
   fetcher now has a `pipeline:` block, and no pipeline fetcher can have these settings. **A manifest that passed before
   can now fail:** remove the setting from the entry. It has no effect on a scan report.

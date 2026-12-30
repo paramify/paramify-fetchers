@@ -1,6 +1,6 @@
 name: aws_cloudwatch_high_availability
 version: 0.2.1
-description: Lists Auto Scaling policies and CloudWatch alarms (monitoring/scaling evidence).
+description: Lists the Auto Scaling policies and CloudWatch metric alarms in a region, with the settings and current state of each alarm.
 category: aws
 
 supports_targets: true

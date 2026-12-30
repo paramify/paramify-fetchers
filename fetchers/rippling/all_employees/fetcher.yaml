@@ -1,6 +1,6 @@
 name: rippling_all_employees
 version: 0.1.1
-description: Pulls all Rippling employees (active + terminated) via the Platform API. Evidence for full employee roster including terminated employees.
+description: Lists every employee in Rippling, including terminated employees, with counts of active and terminated employees.
 category: rippling
 
 supports_targets: false
