@@ -40,7 +40,10 @@ def collect(run: aws.Run) -> None:
             "Public": None if public_ids is None else snapshot["SnapshotId"] in public_ids,
         })
 
-    for volume in (run.call("ec2", "describe_volumes") or {}).get("Volumes") or []:
+    volumes = run.call("ec2", "describe_volumes")
+    if volumes is None:
+        run.results = None
+    for volume in (volumes or {}).get("Volumes") or []:
         snapshots = None if listed is None else by_volume.get(volume["VolumeId"], [])
         run.results.append({
             "VolumeId": volume["VolumeId"],

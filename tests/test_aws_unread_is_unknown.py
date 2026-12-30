@@ -11,6 +11,7 @@ from tests.aws_fake import on
     ("iam_mfa_status", "summary_denied", lambda r: r["root_account"], {"RootMFAEnabled": None, "RootHardwareMFA": None}),
     ("iam_mfa_status", "virtual_denied", lambda r: r["root_account"], {"RootMFAEnabled": True, "RootHardwareMFA": None}),
     ("ebs_snapshot_status", "snapshots_denied", lambda r: {(v["HasSnapshot"], v["Snapshots"]) for v in r}, {(None, None)}),
+    ("ebs_snapshot_status", "volumes_denied", lambda r: r, None),
     ("ebs_snapshot_status", "public_denied", lambda r: {s["Public"] for v in r for s in v["Snapshots"]}, {None}),
     ("redshift_encryption_status", "denied", lambda r: {r["clusters"], *r["summary"].values()}, {None}),
     ("redshift_encryption_status", "parameters_second_page_fails", lambda r: {c["require_ssl"] for c in r["clusters"]}, {None}),
