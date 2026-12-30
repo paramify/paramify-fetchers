@@ -1,0 +1,26 @@
+evidence_set: EVD-WEB-PAGE-TEXT
+cases:
+- name: page_served_over_verified_tls
+  expect: PASS
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0, "status": "success"}, "payload": {"final_url":
+    "https://www.example.test/terms", "redirects": [], "http_status": 200, "content_type": "text/html", "verify_ssl":
+    true, "tls": {"verified": true, "protocol": "TLSv1.3"}, "text_length": 5, "text": "Terms"}}'
+- name: failed_after_200_empty_text
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 1, "status": "error"}, "payload": {"final_url":
+    "https://www.example.test/terms", "redirects": [], "http_status": 200, "content_type": "text/html", "verify_ssl":
+    true, "tls": {"verified": true, "protocol": "TLSv1.3"}, "text_length": 0, "text": null, "metadata":
+    {"partial_failure": true, "api_failures": [{"operation": "GET https://www.example.test/terms", "type":
+    "empty_text", "message": "The page has no text"}]}}}'
+  note: The status and TLS details are recorded before the body is read, so both web_page validators pass here.
+    Only collection_succeeded fails it. A body over 5 MB, a PDF and a truncated response look the same.
+- name: verification_off
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0, "status": "success"}, "payload": {"final_url":
+    "https://www.example.test/terms", "redirects": [], "http_status": 200, "content_type": "text/html", "verify_ssl":
+    false, "tls": {"verified": false, "protocol": "TLSv1.3"}, "text_length": 5, "text": "Terms"}}'
+- name: status_key_renamed
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0, "status": "success"}, "payload": {"final_url":
+    "https://www.example.test/terms", "redirects": [], "status_code": 200, "content_type": "text/html", "verify_ssl":
+    true, "tls": {"verified": true, "protocol": "TLSv1.3"}, "text_length": 5, "text": "Terms"}}'

@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "false is false, and null means not read"
+
 
 def dist(ident: str, certificate: dict | None = None, policy: str = "redirect-to-https", **extra) -> dict:
     return {"Id": ident, "ARN": f"arn:aws:cloudfront::111122223333:distribution/{ident}", "DomainName": f"{ident}.example",

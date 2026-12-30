@@ -137,6 +137,7 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 **Targets.** `profile` and `region` are optional on almost all AWS fetchers.
 
 - For a global service, such as IAM, S3 encryption or Route 53, add one target for each account, not for each region. The region only selects the address that the fetcher calls. Set one anyway, because AWS needs it to find the address.
+- `aws_ecr_image_inventory` lists the container images that AWS Config does not record. Add one target for each account and region that has private ECR repositories. See [ECR image inventory](ecr_image_inventory/README.md).
 - `aws_iam_role_detail` also needs `role`: the name or the ARN of one IAM role. Add one target for each role.
 - `paramify describe <fetcher>` shows the settings of a fetcher.
 

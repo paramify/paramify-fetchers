@@ -2,6 +2,8 @@ import json
 
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null or UNKNOWN"
+
 RECORDERS, STATUS, CHANNELS = (("config", "describe_configuration_recorders"), ("config", "describe_configuration_recorder_status"),
                                ("config", "describe_delivery_channels"))
 RULES, RULE, TARGETS = ("events", "list_rules"), ("events", "describe_rule"), ("events", "list_targets_by_rule")

@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a queue with no attributes is not encrypted, and unread totals are null"
+
 LIST, ATTRIBUTES = ("sqs", "list_queues"), ("sqs", "get_queue_attributes")
 URL = "https://sqs.us-gov-west-1.amazonaws.com/111122223333/"
 
@@ -22,7 +24,7 @@ CASES = {
                       queue("both", KmsMasterKeyId="", SqsManagedSseEnabled="true")),
     "blank_values": case(on(*LIST, queues("a", "b", "c")), queue("a", KmsMasterKeyId=""), queue("b", {"Attributes": {}}),
                          queue("c", SqsManagedSseEnabled="")),
-    # SQS leaves Attributes out when neither one is set, and the CLI then prints nothing: a failure.
+    # An answer with neither attribute: the queue is not encrypted. AWS sends SqsManagedSseEnabled today.
     "no_attributes": case(on(*LIST, queues("a", "b")), queue("a", {}), queue("b", SqsManagedSseEnabled="true")),
     # A queue that could not be read still counts in the total.
     "queue_denied": case(on(*LIST, queues("a", "b", "c")), queue("a", SqsManagedSseEnabled="true"),
