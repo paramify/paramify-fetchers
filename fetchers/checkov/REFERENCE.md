@@ -8,9 +8,9 @@ This is the full list for Checkov, made from the fetchers themselves. To set up 
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`checkov_bicep`](bicep) | Runs Checkov IaC security scanning over the Bicep and ARM templates in a repo. Clones the repo (generic git, any host, including Azure DevOps), or with source_type tfvc downloads an Azure DevOps TFVC folder at one changeset through the REST API (with a PAT, else signed in as the ambient Entra identity, else anonymously), and scans its .bicep files and ARM deploymentTemplate .json files, emitting passed/failed/skipped checks plus an aggregate pass percentage. A source with nothing to scan fails the run instead of reading as clean. One source per invocation; the runner fans out across targets. | `EVD-CHECKOV-BICEP` | MLA-EVC |
-| [`checkov_kubernetes`](kubernetes) | Runs Checkov IaC security scanning over the Kubernetes manifests in a repo. Clones the repo (generic git, any host) and scans its .yaml/.yml files with the kubernetes framework, emitting passed/failed/skipped checks plus an aggregate pass percentage. One repo per invocation; the runner fans out across repos. | `EVD-CHECKOV-KUBERNETES` | MLA-EVC |
-| [`checkov_terraform`](terraform) | Runs Checkov IaC security scanning over a Terraform repo. Clones the repo (generic git, any host) and scans its .tf files, emitting passed/failed/skipped checks plus an aggregate pass percentage. One repo per invocation; the runner fans out across repos. | `EVD-CHECKOV-TERRAFORM` | MLA-EVC |
+| [`checkov_bicep`](bicep) | Shows which Checkov security checks pass, fail or are skipped for the Bicep and ARM templates in a Git repository or Azure DevOps TFVC folder, with the pass percentage. | `EVD-CHECKOV-BICEP` | MLA-EVC |
+| [`checkov_kubernetes`](kubernetes) | Shows which Checkov security checks pass, fail or are skipped for the Kubernetes manifests in a Git repository, with the pass percentage. | `EVD-CHECKOV-KUBERNETES` | MLA-EVC |
+| [`checkov_terraform`](terraform) | Shows which Checkov security checks pass, fail or are skipped for the Terraform code in a Git repository, with the pass percentage. | `EVD-CHECKOV-TERRAFORM` | MLA-EVC |
 
 ## Credentials
 

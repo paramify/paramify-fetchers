@@ -8,12 +8,12 @@ This is the full list for ServiceNow, made from the fetchers themselves. To set 
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`servicenow_after_action_reports`](after_action_reports) | Pulls incident after action reports from the ServiceNow Paramify ITSM API and writes the raw JSON response as evidence. | `EVD-SERVICENOW-AFTER-ACTION-REPORTS` | INR-AAR |
-| [`servicenow_cases`](cases) | Pulls customer service cases from the ServiceNow Paramify Evidence API and writes the JSON response as evidence. | `EVD-SERVICENOW-CASES` | None |
+| [`servicenow_after_action_reports`](after_action_reports) | Lists the incident after-action reports in ServiceNow, as the Paramify ITSM app's API returns them. | `EVD-SERVICENOW-AFTER-ACTION-REPORTS` | INR-AAR |
+| [`servicenow_cases`](cases) | Lists the customer service cases in ServiceNow, as the Paramify Evidence app's API returns them. | `EVD-SERVICENOW-CASES` | None |
 | [`servicenow_change_attachments`](change_attachments) | Lists the attachments on ServiceNow change records, each with its SHA-256 hash, its size against the recorded size, and whether it was retrieved and its text readable. | `EVD-SERVICENOW-CHANGE-ATTACHMENTS` | None |
-| [`servicenow_changes`](changes) | Pulls ITSM change records from the ServiceNow Paramify ITSM API and writes the JSON response as evidence. | `EVD-SERVICENOW-CHANGES` | None |
-| [`servicenow_cmdb_summary`](cmdb_summary) | Pulls a CMDB group CI count summary from the ServiceNow Paramify Evidence API and writes the JSON response as evidence. | `EVD-SERVICENOW-CMDB-SUMMARY` | PIY-GIV |
-| [`servicenow_rro`](rro) | Pulls RRO recovery targets and RTO/RPO review records from a ServiceNow scripted REST API and writes both responses as a single combined JSON artifact. | `EVD-SERVICENOW-RRO` | RPL-RRO, RPL-TRC |
+| [`servicenow_changes`](changes) | Lists the ITSM change records in ServiceNow, as the Paramify ITSM app's API returns them, for change management evidence. | `EVD-SERVICENOW-CHANGES` | None |
+| [`servicenow_cmdb_summary`](cmdb_summary) | Shows how many configuration items (CIs) a ServiceNow CMDB group has, in total and for each CI class. | `EVD-SERVICENOW-CMDB-SUMMARY` | PIY-GIV |
+| [`servicenow_rro`](rro) | Shows the recovery time and recovery point objectives (RTO and RPO) recorded in ServiceNow, and the records of the reviews that check them. | `EVD-SERVICENOW-RRO` | RPL-RRO, RPL-TRC |
 | [`servicenow_scripted_rest`](scripted_rest) | Lists the records that one ServiceNow Scripted REST endpoint serves, with one target and one evidence set for each endpoint. | `EVD-SERVICENOW-{name}` | None |
 
 ## Access

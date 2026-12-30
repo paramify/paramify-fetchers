@@ -8,13 +8,13 @@ This is the full list for Paramify, made from the fetchers themselves. To set up
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`paramify_accepted_vulnerabilities`](accepted_vulnerabilities) | Generates the FedRAMP 20x Accepted Vulnerability Info (VER-RPT-AVI) report from Paramify issues: vulnerabilities with an accepted deviation (OPERATIONAL_REQUIREMENT / VENDOR_DEPENDENCY / RISK_ADJUSTMENT / ACCEPTED_VULNERABILITY) or that are open 192+ days past a real completed evaluation (VER-TFR-MAV). | `EVD-PARAMIFY-VER-RPT-AVI` | SVC-EIS |
+| [`paramify_accepted_vulnerabilities`](accepted_vulnerabilities) | Lists accepted vulnerabilities from Paramify as a FedRAMP 20x Accepted Vulnerability Info report: those with an accepted deviation, or open 192 days or more after evaluation. | `EVD-PARAMIFY-VER-RPT-AVI` | SVC-EIS |
 | [`paramify_authentication_activity`](authentication_activity) | Lists who signed in to the Paramify workspace and who changed its authentication settings over a recent window, from the workspace's audit log. | `EVD-PARAMIFY-AUTHENTICATION-ACTIVITY` | MLA-LET |
-| [`paramify_historical_ver_activity`](historical_ver_activity) | Generates the FedRAMP 20x Historical VER Activity (VER-TFR-MRH) snapshot from Paramify issues: a point-in-time document containing both active (non-accepted) and accepted vulnerabilities, partitioned by the shared accepted definition so the two arrays are consistent by construction. | `EVD-PARAMIFY-VER-TFR-MRH` | SVC-EIS |
+| [`paramify_historical_ver_activity`](historical_ver_activity) | Shows the active and accepted vulnerabilities in Paramify at one point in time, as a FedRAMP 20x Historical VER Activity report. | `EVD-PARAMIFY-VER-TFR-MRH` | SVC-EIS |
 | [`paramify_issues_past_sla`](issues_past_sla) | Open Paramify issues measured against the remediation timeline for their severity, computed from each issue's detection date rather than from the due date stored on the issue. | `EVD-PARAMIFY-ISSUES-PAST-SLA` | SVC-EIS |
 | [`paramify_trust_center_deliverables`](trust_center_deliverables) | Shows whether the deliverables a Paramify program is expected to share are published to its Trust Center, with each file's size and hash. | `EVD-PARAMIFY-TRUST-CENTER-DELIVERABLES` | None |
 | [`paramify_validator_results`](validator_results) | Shows the latest result of every Paramify validator carrying a chosen custom tag, on each evidence set it is paired with, and whether any is failing. | `EVD-PARAMIFY-TAGGED-VALIDATOR-RESULTS` | PIY-RIS |
-| [`paramify_vulnerability_detail_report`](vulnerability_detail_report) | Generates the FedRAMP 20x Vulnerability Detail Report (VER-RPT-VDT) from Paramify issues: all non-accepted vulnerabilities (the exact partition complement of VER-RPT-AVI), with derived overdue status and final disposition. | `EVD-PARAMIFY-VER-RPT-VDT` | SVC-EIS |
+| [`paramify_vulnerability_detail_report`](vulnerability_detail_report) | Lists the vulnerabilities in Paramify that are not accepted, with their overdue status and final disposition, as a FedRAMP 20x Vulnerability Detail Report. | `EVD-PARAMIFY-VER-RPT-VDT` | SVC-EIS |
 
 ## Access
 
