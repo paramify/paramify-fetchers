@@ -78,14 +78,22 @@ def trail_summary(name: str, arn: str, trail: Dict[str, Any], status: Dict[str, 
     }
 
 
-def summarize(trail_count: int, trails: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+def summarize(trail_count: Optional[int], trails: Dict[str, Dict[str, Any]], complete: bool) -> Dict[str, Any]:
+    """`trail_count` is None when the list was not read. `complete` is false when that or
+    a trail was not read: the counts are then null. One trail that logs is enough for HEALTHY."""
     logging = sum(trail["is_logging"] for trail in trails.values())
+    if logging:
+        health, issues = "HEALTHY", []
+    elif not complete:
+        health, issues = "UNKNOWN", ["trails_not_read"]
+    else:
+        health, issues = "REQUIRES_ATTENTION", ["no_trails_logging" if trail_count else "no_trails_configured"]
     return {
         "trail_count": trail_count,
-        "enabled_trails": logging,
-        "multi_region_trails": sum(trail["is_multi_region"] for trail in trails.values()),
-        "health_status": "HEALTHY" if logging else "REQUIRES_ATTENTION",
-        "issues": ["no_trails_configured"] if not trail_count else [] if logging else ["no_trails_logging"],
+        "enabled_trails": logging if complete else None,
+        "multi_region_trails": sum(trail["is_multi_region"] for trail in trails.values()) if complete else None,
+        "health_status": health,
+        "issues": issues,
         "trails": trails,
     }
 
@@ -97,6 +105,7 @@ def collect(run: aws.Run) -> None:
     statuses: Dict[str, Any] = {}
     summaries: Dict[str, Dict[str, Any]] = {}
     selectors: List[Dict[str, Any]] = []
+    complete = listed is not None
     for name, arn in trails:
         # list-trails returns the trails of every region. By name, these calls find
         # a trail only in its home region; by ARN, from any region, and from a
@@ -106,10 +115,12 @@ def collect(run: aws.Run) -> None:
         selectors.append({"trail_name": name, "trail_arn": arn, **record})
         answer = run.call("cloudtrail", "get_trail", Name=arn, label=f"aws cloudtrail get-trail failed for {name}")
         if answer is None:
+            complete = False
             continue
         status = run.call("cloudtrail", "get_trail_status", Name=arn,
                           label=f"aws cloudtrail get-trail-status failed for {name}")
         if status is None:
+            complete = False
             continue
         details[name], statuses[name] = answer.get("Trail"), status
         summaries[name] = trail_summary(name, arn, answer.get("Trail") or {}, status, record["management_read_write_type"])
@@ -120,7 +131,7 @@ def collect(run: aws.Run) -> None:
             "trails": trails,
             "trail_details": details,
             "trail_status": statuses,
-            "summary": summarize(len(trails), summaries),
+            "summary": summarize(None if listed is None else len(trails), summaries, complete),
             # null: the trails were not read. An empty list: there are none.
             "trail_event_selectors": None if listed is None else selectors,
         },

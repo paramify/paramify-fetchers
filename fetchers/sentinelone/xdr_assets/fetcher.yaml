@@ -1,6 +1,6 @@
 name: sentinelone_xdr_assets
 version: 0.1.1
-description: Pulls SentinelOne XDR asset inventory with health and region breakdowns.
+description: Lists the assets in the SentinelOne XDR inventory, and counts those that are active, those with a healthy infection status, and those in each region.
 category: sentinelone
 
 supports_targets: false

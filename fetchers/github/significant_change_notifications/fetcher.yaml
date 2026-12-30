@@ -1,13 +1,8 @@
 name: github_significant_change_notifications
 version: 0.2.2
 description: >-
-  FedRAMP Significant Change Notifications from pull requests flagged as
-  significant changes (a ticked "Significant Change — SCN required" checkbox
-  or a configured label). Each flagged pull request's Significant Change
-  section becomes one SCN object, validated against FedRAMP's SCN schema
-  2026-06-24 and against SCN-CSO-INF. Uses the same parser as
-  gitlab_significant_change_notifications, so one template yields the same
-  notification on either platform.
+  Turns each GitHub pull request flagged as a significant change into a FedRAMP
+  Significant Change Notification that is validated against the FedRAMP schema.
 category: github
 
 supports_targets: true

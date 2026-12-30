@@ -1,0 +1,32 @@
+validator: web_page_tls_verified
+cases:
+- name: https_verified
+  expect: PASS
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "https://www.example.test/terms",
+    "http_status": 200, "verify_ssl": true, "tls": {"verified": true, "protocol": "TLSv1.3", "cipher": "TLS_AES_256_GCM_SHA384",
+    "certificate": {"issuer": {"commonName": "R1"}, "not_after": "2027-03-01T12:00:00Z", "days_until_expiry": 62}}}}'
+- name: verification_off
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "https://www.example.test/terms",
+    "http_status": 200, "verify_ssl": false, "tls": {"verified": false, "protocol": "TLSv1.3", "cipher": "TLS_AES_256_GCM_SHA384",
+    "certificate": {"issuer": {"commonName": "R1"}, "not_after": "2027-03-01T12:00:00Z", "days_until_expiry": 62}}}}'
+- name: plain_http_tls_null
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "http://www.example.test/terms",
+    "http_status": 200, "verify_ssl": true, "tls": null}}'
+- name: https_details_unreadable
+  expect: PASS
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "https://www.example.test/terms",
+    "http_status": 200, "verify_ssl": true, "tls": {"verified": true, "protocol": null, "cipher": null, "certificate":
+    null}}}'
+  note: The fetcher could not read the details but the request verified; verified is what this asserts.
+- name: tls_key_renamed
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "https://www.example.test/terms",
+    "http_status": 200, "verify_ssl": true, "tls_info": {"verified": true, "protocol": "TLSv1.3", "cipher": "TLS_AES_256_GCM_SHA384",
+    "certificate": {"issuer": {"commonName": "R1"}, "not_after": "2027-03-01T12:00:00Z", "days_until_expiry": 62}}}}'
+- name: older_fetcher_without_tls
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "https://www.example.test/terms",
+    "http_status": 200, "verify_ssl": true}}'
+  note: web_page_text 0.1.0 wrote no tls field.

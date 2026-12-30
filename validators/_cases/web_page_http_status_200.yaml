@@ -1,0 +1,31 @@
+validator: web_page_http_status_200
+cases:
+- name: final_status_200
+  expect: PASS
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "https://www.example.test/terms",
+    "redirects": [], "http_status": 200}}'
+- name: redirected_then_200
+  expect: PASS
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "https://www.example.test/terms",
+    "redirects": [{"url": "http://example.test/", "status": 301}], "http_status": 200}}'
+  note: A redirect hop's own status (301) sits under `status`, not `http_status`, and must not be read.
+- name: final_status_500
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 1}, "payload": {"final_url": "https://www.example.test/terms",
+    "redirects": [], "http_status": 500}}'
+- name: not_found_404
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 1}, "payload": {"final_url": "https://www.example.test/terms",
+    "redirects": [], "http_status": 404}}'
+- name: network_failure_status_0
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 1}, "payload": {"final_url": null, "redirects": [],
+    "http_status": 0}}'
+- name: status_null
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "https://www.example.test/terms",
+    "redirects": [], "http_status": null}}'
+- name: status_key_renamed
+  expect: FAIL
+  artifact: '{"schema_version": "1", "metadata": {"exit_code": 0}, "payload": {"final_url": "https://www.example.test/terms",
+    "status_code": 200}}'

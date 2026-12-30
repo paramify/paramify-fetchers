@@ -1,10 +1,8 @@
 name: jira_site_inventory
 version: 0.3.0
 description: >-
-  Inventories a Jira Cloud site — deployment info, projects with leads and issue
-  counts, issue types, priorities, statuses, Jira Service Management service
-  desks — and summarizes recent issue activity by project, type, status and
-  priority, including change and incident tickets and time to resolution.
+  Lists a Jira site's projects, issue types and service desks, and summarizes recent
+  issues by project, type, status and priority, with time to resolution.
 category: jira
 
 supports_targets: false

@@ -377,9 +377,6 @@ TEXT_FORMAT_PENDING = (
     "github/vulnerability_disclosure",
     "github/workflow_runs",
     # gitlab
-    "gitlab/ci_cd_pipeline_config",
-    "gitlab/merge_request_summary",
-    "gitlab/project_summary",
     "gitlab/significant_change_notifications",
     # jira
     "jira/access_roles",
@@ -441,13 +438,10 @@ TEXT_FORMAT_PENDING = (
     "wiz/file_integrity_monitoring",
     "wiz/host_configuration_posture",
     "wiz/infrastructure_vulnerabilities",
-    "wiz/issues_report",
     "wiz/posture_issues",
     "wiz/scan_coverage",
-    "wiz/stig_compliance_report",
     "wiz/tenant_security_settings",
     "wiz/threat_detections",
-    "wiz/vulnerability_findings",
     # zendesk
     "zendesk/help_center_section",
 )

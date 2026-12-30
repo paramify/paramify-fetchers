@@ -1,5 +1,5 @@
 name: aws_resource_inventory
-version: 0.1.1
+version: 0.1.2
 description: Collects AWS Resource Explorer indexes and views as an asset inventory (index ARN/region/type and view ARN/name/filters), falling back to a Resource Explorer resource count when no index is enabled.
 category: aws
 

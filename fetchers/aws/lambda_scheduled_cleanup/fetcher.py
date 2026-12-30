@@ -30,9 +30,7 @@ def settings() -> Tuple[str, str]:
     """The rule and the function to read. Both are required."""
     rule, function = os.environ.get("LAMBDA_CLEANUP_RULE_NAME"), os.environ.get("LAMBDA_CLEANUP_FUNCTION_NAME")
     if not rule or not function:
-        # Worded and coded as this fetcher always has, although no AWS call failed.
-        raise aws.Stop("1 AWS API failure(s); first: LAMBDA_CLEANUP_RULE_NAME and LAMBDA_CLEANUP_FUNCTION_NAME "
-                       "must be set", code="partial_failure")
+        raise aws.Stop("LAMBDA_CLEANUP_RULE_NAME and LAMBDA_CLEANUP_FUNCTION_NAME must be set", code="bad_config")
     return rule, function
 
 

@@ -45,7 +45,7 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-RPL-ARP`](#ksi-rpl-arp--aligning-recovery-plan) | Aligning Recovery Plan | 2 | Azure |
 | [`KSI-RPL-RRO`](#ksi-rpl-rro--reviewing-recovery-objectives) | Reviewing Recovery Objectives | 4 | Azure and ServiceNow |
 | [`KSI-RPL-TRC`](#ksi-rpl-trc--testing-recovery-capabilities) | Testing Recovery Capabilities | 9 | Azure, Jira and ServiceNow |
-| [`KSI-PIY-GIV`](#ksi-piy-giv--generating-inventories) | Generating Inventories | 25 | Azure, AWS, Datadog and 11 more |
+| [`KSI-PIY-GIV`](#ksi-piy-giv--generating-inventories) | Generating Inventories | 26 | Azure, AWS, Datadog and 11 more |
 | [`KSI-PIY-RES`](#ksi-piy-res--reviewing-executive-support) | Reviewing Executive Support | 1 | Azure |
 | [`KSI-PIY-RIS`](#ksi-piy-ris--reviewing-investments-in-security) | Reviewing Investments in Security | 2 | Azure and Paramify |
 | [`KSI-PIY-RSD`](#ksi-piy-rsd--reviewing-security-in-the-sdlc) | Reviewing Security in the SDLC | 3 | Azure, GitLab and Wiz |
@@ -730,11 +730,11 @@ NIST 800-53 controls: CP-2.1, CP-2.3, CP-4, CP-4.1, CP-6, CP-6.1, CP-9.1, CP-10,
 
 Authoritative sources are used to automatically generate real-time inventories of all information resources when needed.
 
-<details><summary><b>25 fetchers</b>: Azure, AWS, Datadog and 11 more</summary>
+<details><summary><b>26 fetchers</b>: Azure, AWS, Datadog and 11 more</summary>
 
 | Platform | Fetchers |
 |---|---|
-| AWS | [Config Asset Inventory](../fetchers/aws/config_inventory), [Detect New AWS Resource](../fetchers/aws/detect_new_aws_resource), [Resource Inventory](../fetchers/aws/resource_inventory) |
+| AWS | [Config Asset Inventory](../fetchers/aws/config_inventory), [Detect New AWS Resource](../fetchers/aws/detect_new_aws_resource), [ECR Image Inventory](../fetchers/aws/ecr_image_inventory), [Resource Inventory](../fetchers/aws/resource_inventory) |
 | Azure | [Asset Inventory](../fetchers/azure/asset_inventory), [Microsoft Entra ID Service Principals and Non-User Account Credentials](../fetchers/azure/entra_service_principals), [Resource Inventory](../fetchers/azure/resource_inventory), [SQL Managed Instance Configuration](../fetchers/azure/sql_managed_instance_configuration), [Storage Encryption](../fetchers/azure/storage_encryption_status) |
 | CrowdStrike | [Falcon Host Inventory](../fetchers/crowdstrike/host_inventory), [Falcon Managed Hosts](../fetchers/crowdstrike/hosts) |
 | Datadog | [Agent Hosts](../fetchers/datadog/agent_hosts), [APM Services](../fetchers/datadog/apm_services), [Containers](../fetchers/datadog/containers) |
@@ -935,7 +935,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-399 of 443 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+400 of 444 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
@@ -945,7 +945,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 </details>
 
-<details><summary><b>AWS</b>: 112 fetchers</summary>
+<details><summary><b>AWS</b>: 113 fetchers</summary>
 
 | Fetcher | KSIs |
 |---|---|
@@ -987,6 +987,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 | [`aws_ebs_snapshot_status`](../fetchers/aws/ebs_snapshot_status) | RPL-ABO, SVC-SIN |
 | [`aws_ec2_instance_inventory`](../fetchers/aws/ec2_instance_inventory) | CNA-OFA |
 | [`aws_ec2_public_exposure`](../fetchers/aws/ec2_public_exposure) | CNA-MAT |
+| [`aws_ecr_image_inventory`](../fetchers/aws/ecr_image_inventory) | PIY-GIV |
 | [`aws_ecr_image_scanning`](../fetchers/aws/ecr_image_scanning) | SCR-MON |
 | [`aws_efs_encryption_status`](../fetchers/aws/efs_encryption_status) | SVC-SIN |
 | [`aws_efs_high_availability`](../fetchers/aws/efs_high_availability) | CNA-OFA |
