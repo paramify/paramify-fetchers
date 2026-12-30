@@ -498,6 +498,15 @@ def test_project_filter_reports_a_missing_project_as_bad_config(tmp_path, monkey
     assert evidence["summary"]["projects_collected"] == 1
 
 
+def test_a_named_project_with_no_project_visible_is_not_authorized(tmp_path, monkeypatch):
+    monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", "Web")
+    fake = FakeADO()
+    fake.routes["/contoso/_apis/projects"] = Resp(body={"value": []})
+    code, evidence, status, _ = run(tmp_path, fake)
+    assert code == 1 and status["code"] == "not_authorized"
+    assert ["sees no projects at all" in f["message"] for f in evidence["metadata"]["api_failures"]] == [True]
+
+
 def test_missing_environment_scope_fails_the_run_and_names_the_scope(tmp_path):
     fake = FakeADO()
     fake.routes[f"/contoso/{P}/_apis/distributedtask/environments"] = err(

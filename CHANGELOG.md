@@ -22,6 +22,12 @@ schemas and the `paramify` CLI — not the internal code.
   are now in the new list `OtherSnapshots`, beside `results`, with the same fields as before. The volume records do not
   change. **A validator that looks for `"Public": true` or `"Encrypted": false` can now fail,** because it sees snapshots
   that were missing.
+- **Four Azure DevOps fetchers say why they can't see a named project.** When `projects` names one that isn't in the
+  list, the run still fails, but the message no longer blames a PAT that may not exist. It says if the run signed in with
+  a PAT or Entra, if the account sees no projects at all or only not this one, and what to check: the project's Readers
+  group and a renamed project. **When the account sees no projects at all, the code is now `not_authorized`, not
+  `bad_config`.** This is in `azure_devops_permissions` 0.2.1, `azure_devops_pipelines` 0.1.1,
+  `azure_devops_service_connections` 0.1.2 and `azure_devops_work_items` 0.8.1.
 
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking

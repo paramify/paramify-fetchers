@@ -11,3 +11,7 @@ highlights:
     title: EBS snapshots of deleted volumes, and copies, are in the evidence
     detail: Public ones too, in the new list OtherSnapshots. A validator for public snapshots can start to fail
     fetchers: [aws_ebs_snapshot_status]
+  - tag: fix
+    title: Azure DevOps fetchers say why they can't see a named project
+    detail: An account that sees no projects at all now fails as not_authorized, not bad_config
+    fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]

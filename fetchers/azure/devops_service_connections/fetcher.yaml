@@ -1,5 +1,5 @@
 name: azure_devops_service_connections
-version: 0.1.1
+version: 0.1.2
 description: >-
   Shows how each Azure DevOps service connection authenticates, which service
   principal it uses and which pipeline runs used it, and whether variable group

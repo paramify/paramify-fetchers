@@ -59,11 +59,17 @@ class DevOpsError(Exception):
         return "internal_error"
 
 
+class ProjectAccessError(Exception):
+    """The account signed in, but Azure DevOps lists no projects for it."""
+
+
 def failure_code(exc: BaseException) -> str:
     import requests  # lazy
 
     if isinstance(exc, DevOpsError):
         return exc.failure_code
+    if isinstance(exc, ProjectAccessError):
+        return "not_authorized"
     if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
         return "target_unreachable"
     if isinstance(exc, ValueError):
@@ -300,8 +306,17 @@ def requested_projects() -> List[str]:
     return [p.strip() for p in (os.environ.get(PROJECTS_ENV) or "").split(",") if p.strip()]
 
 
+def _missing_project(client: DevOpsClient, name: str, sees_others: bool) -> Exception:
+    """Why a named project isn't in the list, which leaves out a project the account can't see and gives no error."""
+    signed_in = "a PAT" if client.auth_mode == "pat" else "Entra"
+    seen = "sees other projects but not this one" if sees_others else "sees no projects at all"
+    message = (f"project {name!r}: the account, signed in with {signed_in}, {seen}. Check that it is in the project's "
+               "Readers group and that the project wasn't renamed.")
+    return ValueError(message) if sees_others else ProjectAccessError(message)
+
+
 def list_projects(client: DevOpsClient, collector: DevOpsCollector) -> List[Dict[str, Any]]:
-    """Every well-formed project the PAT can read, narrowed to AZURE_DEVOPS_PROJECTS; a named one missing is a failure."""
+    """Every well-formed project the account can read, narrowed to AZURE_DEVOPS_PROJECTS; a named one missing is a failure."""
     def read():
         try:
             return client.list("_apis/projects", params={"stateFilter": "wellFormed", "$top": 500})
@@ -317,8 +332,7 @@ def list_projects(client: DevOpsClient, collector: DevOpsCollector) -> List[Dict
     known = {(p.get("name") or "").lower() for p in listed} | {(p.get("id") or "").lower() for p in listed}
     for name in wanted:
         if name.lower() not in known:
-            collector.record(f"{PROJECTS_ENV} lookup",
-                             ValueError(f"project {name!r} not found or not readable with this PAT"))
+            collector.record(f"{PROJECTS_ENV} lookup", _missing_project(client, name, bool(listed)))
     lowered = {w.lower() for w in wanted}
     selected = [p for p in listed if not wanted or {(p.get("name") or "").lower(), (p.get("id") or "").lower()} & lowered]
     return sorted(selected, key=lambda p: (p.get("name") or "").lower())
