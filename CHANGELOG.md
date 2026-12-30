@@ -17,6 +17,11 @@ schemas and the `paramify` CLI — not the internal code.
   `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
   `EXTENDED_SUPPORT` or `UNSUPPORTED`, and `support_calendar` takes either form. **A validator that matches
   `standard-support` must match `STANDARD_SUPPORT`.**
+- **`aws_ebs_snapshot_status` 0.4.0 has every snapshot that the account owns.** It listed only the snapshots of volumes
+  that still exist. A snapshot whose volume was deleted, or that is a copy, was left out, also when it was public. These
+  are now in the new list `OtherSnapshots`, beside `results`, with the same fields as before. The volume records do not
+  change. **A validator that looks for `"Public": true` or `"Encrypted": false` can now fail,** because it sees snapshots
+  that were missing.
 
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking
