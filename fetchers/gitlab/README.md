@@ -1,4 +1,4 @@
-# GitLab
+# Collect compliance evidence from GitLab
 
 These fetchers read your GitLab projects: pipelines, merge requests, project settings, builds, access tickets and incidents. They only read. They work with GitLab.com and with your own GitLab server.
 

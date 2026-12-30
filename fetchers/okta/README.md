@@ -1,4 +1,4 @@
-# Okta
+# Collect compliance evidence from Okta
 
 These fetchers read your Okta sign-in policies, administrators, accounts and security settings. They show how your organization controls identity and access. They only read.
 

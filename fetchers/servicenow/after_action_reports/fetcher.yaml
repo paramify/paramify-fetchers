@@ -1,6 +1,6 @@
 name: servicenow_after_action_reports
 version: 0.1.0
-description: Pulls incident after action reports from the ServiceNow Paramify ITSM API and writes the raw JSON response as evidence.
+description: Lists the incident after-action reports in ServiceNow, as the Paramify ITSM app's API returns them.
 category: servicenow
 
 supports_targets: false

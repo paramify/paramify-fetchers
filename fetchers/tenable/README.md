@@ -1,4 +1,4 @@
-# Tenable
+# Collect vulnerability findings from Tenable
 
 These fetchers get vulnerability findings from Tenable Vulnerability Management and send them to a Paramify assessment, where they become issues. They only read.
 

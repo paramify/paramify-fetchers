@@ -1,6 +1,6 @@
 name: datadog_apm_services
 version: 0.2.1
-description: Retrieves the Datadog APM service catalog to prove application services are registered and monitored with assigned owners.
+description: Lists the services defined in the Datadog service catalog, with the team, tier, languages and contact types of each, and counts those with no owning team.
 category: datadog
 
 supports_targets: false

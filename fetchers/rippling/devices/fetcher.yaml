@@ -1,6 +1,6 @@
 name: rippling_devices
 version: 0.1.1
-description: Pulls company-managed device inventory from Rippling MDM (laptops, desktops, mobile). Requires the Rippling MDM add-on to be enabled.
+description: Lists the laptops, desktops and mobile devices that Rippling manages, for accounts that have the Rippling MDM add-on.
 category: rippling
 
 supports_targets: false

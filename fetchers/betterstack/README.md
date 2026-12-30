@@ -1,4 +1,4 @@
-# Better Stack
+# Collect compliance evidence from Better Stack
 
 This fetcher reads your public Better Stack status page. It shows how available your service was, and which incidents you published. It only reads.
 

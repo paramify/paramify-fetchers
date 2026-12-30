@@ -1,6 +1,6 @@
 name: okta_passwordless_authentication
 version: 0.5.1
-description: FedRAMP KSI-IAM-APM evidence. Collects passwordless authentication evidence from Okta.
+description: Shows Okta password, MFA enrollment and sign-on policies, the authenticators available, and which active users have a security key enrolled.
 category: okta
 
 supports_targets: false
