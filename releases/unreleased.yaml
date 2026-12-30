@@ -11,3 +11,7 @@ highlights:
     title: EBS snapshots of deleted volumes, and copies, are in the evidence
     detail: Public ones too, in the new list OtherSnapshots. A validator for public snapshots can start to fail
     fetchers: [aws_ebs_snapshot_status]
+  - tag: fix
+    title: RDS TLS settings are right for Aurora, Multi-AZ clusters and MySQL
+    detail: Aurora read as not enforcing TLS. Give the role rds:DescribeDBClusterParameters first, or the run fails
+    fetchers: [aws_rds_tls_configuration]
