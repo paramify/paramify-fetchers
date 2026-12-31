@@ -169,6 +169,28 @@ schemas and the `paramify` CLI — not the internal code.
   fails when there is nothing to judge, so a subscription with no function apps or a report with no vulnerabilities
   does not pass. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the attack
   simulation and vulnerability detail report sets.
+- **`harbor_project_policy` 0.1.0: can someone pull a vulnerable, unsigned or replaced image from Harbor?** One record for
+  each project (`EVD-HARBOR-PROJECT-POLICY`): scan on push, blocking by severity, the signature rule, immutable tags, tag
+  retention, public access and allowed vulnerabilities. Harbor's signature rule checks that a signature is attached, not
+  who signed, and the evidence says so. A project counts as having an immutable tag rule, not immutable tags, because a rule
+  can protect nothing. Maps to KSI-SCR-MIT.
+- **`harbor_scan_coverage` 0.1.0: which images in Harbor were scanned, and when?** Each image with the state of its newest
+  scan, the highest severity, and whether a signature is attached (`EVD-HARBOR-SCAN-COVERAGE`), and the age of the
+  scanner's database. For a multi-platform image, Harbor reports success when the scan of one platform failed; these are
+  counted in `images_scan_incomplete`. `max_scan_age_days` sets your limit; without it, nothing is judged. A
+  multi-platform image is as old as its oldest platform, and a paused scheduler does not count as a schedule. Maps to
+  KSI-SCR-MON.
+- **`harbor_robot_accounts` 0.1.0: which Harbor robot accounts never expire, and what can they do?** System and project
+  robot accounts with their life, state and permissions (`EVD-HARBOR-ROBOT-ACCOUNTS`). `max_robot_lifetime_days` sets
+  your limit, judged from the creation and expiry dates. A robot account that can push to each project by name counts
+  like one that covers all projects. Maps to KSI-IAM-SNU.
+- **`harbor_access_control` 0.1.0: how do people sign in to Harbor, and who has which role?** Sign-in mode,
+  self-registration, administrators and project members (`EVD-HARBOR-ACCESS-CONTROL`). Names and email addresses are not
+  copied. With LDAP or OIDC, `administrator_list_complete` is null. Maps to KSI-IAM-ELP.
+- **New platform: Harbor.** Its [page](fetchers/harbor/README.md) has the steps for the administrator. All four fetchers use
+  one robot account that can only read. Harbor shortens the project list without saying so, and answers a wrong secret
+  with the public projects; the fetchers find both. They are beta, tested on Harbor 2.16.0 with Trivy. LDAP and OIDC
+  sign-in are not tested, and audit log forwarding is not collected.
 - 11 community validators for Velero evidence, on 3 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 3 Velero evidence sets.
 - **`velero_backup_coverage` 0.1.0: is every Kubernetes namespace and volume backed up, on any cloud?** One record for
   each Velero schedule, namespace and volume claim (`EVD-VELERO-BACKUP-COVERAGE`): paused and refused schedules,

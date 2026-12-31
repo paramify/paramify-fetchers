@@ -1,0 +1,85 @@
+name: harbor_robot_accounts
+version: 0.1.0
+status: beta
+description: >-
+  Shows when each Harbor robot account expires, which never do, and which can push images, reach every project
+  or manage other accounts.
+category: harbor
+source: community
+
+supports_targets: false
+
+config_schema:
+  max_robot_lifetime_days:
+    type: integer
+    required: false
+    env: HARBOR_MAX_ROBOT_LIFETIME_DAYS
+    description: >-
+      The longest life that your policy allows for a robot account, in days. Without it, the life is shown and not
+      judged. A value that is not a whole number of 1 or more fails the run.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800          # one call for each project
+
+output:
+  type: json
+  path: harbor_robot_accounts.json
+
+secrets: []              # the secret comes from the category (fetchers/_categories/harbor.yaml)
+
+ksis:
+  - KSI-IAM-SNU          # how long non-user credentials live and what they can do
+
+evidence_set:
+  reference_id: EVD-HARBOR-ROBOT-ACCOUNTS
+  name: Harbor Robot Accounts
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/harbor/robot_accounts/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/harbor/_shared/harbor_client.py — signs in, reads every page, retries, and records each failed read
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a system robot account that covers all projects, with the system permissions Project: List, Quota: List and Robot Account: List, and the project permission Robot Account: List. Without Quota: List, Harbor cannot show that projects are missing, and project_list_complete is null.
+
+    Commands Executed:
+    - GET /api/v2.0/statistics — whether Harbor accepts the account
+    - GET /api/v2.0/systeminfo — the Harbor version
+    - GET /api/v2.0/projects — every project that the account can see
+    - GET /api/v2.0/quotas — the project of each storage quota, to find projects that the account cannot see
+    - GET /api/v2.0/robots — the robot accounts of the system
+    - GET /api/v2.0/robots — the robot accounts of each project (per project)
+
+    Output: harbor_robot_accounts.json — each robot account with its level, state, dates, projects and permissions. Secrets and descriptions are not copied. Harbor does not say when a robot account was last used or when its secret was last changed. Scripts that sign in as a person are not in this list.
+
+    Summary fields:
+
+    Does the account see every project?
+    - projects_visible — Number of projects that the account can see
+    - project_list_complete — True if every project with a storage quota is visible; false if some are hidden from the account and missing here; null if this cannot be checked, because the account may not read the quotas or a visible project has none. A hidden project that was made while quotas were off is not found
+    - projects_hidden — Number of projects that the account cannot see; null if they cannot be counted
+
+    Which robot accounts exist?
+    - robots — Number of robot accounts, including the one that this fetcher uses
+    - robots_system — Number of robot accounts made by a Harbor administrator, which can cover more than one project
+    - robots_project — Number of robot accounts made inside one project
+    - robots_disabled — Number of robot accounts that are turned off
+    - robots_expired — Number of robot accounts that are turned on but past their expiry date, so they cannot sign in
+    - robots_active — Number of robot accounts that can sign in
+
+    Do they expire?
+    - active_without_expiry — Number of active robot accounts that never expire
+    - longest_active_lifetime_days — Days from creation to expiry for the active robot account that lives longest, not counting those that never expire; null if there is none or a creation date is missing
+    - max_robot_lifetime_days — Days that you allow, from the setting; null if not set
+    - active_over_max_lifetime — Number of active robot accounts that live longer than max_robot_lifetime_days or never expire; null if the setting is not set or a creation date is missing
+
+    What can they do?
+    - active_on_every_project — Number of active robot accounts that cover all projects, also new ones
+    - active_read_only — Number of active robot accounts that can only read, list and pull
+    - active_can_push — Number of active robot accounts that can push images, or copy them from one project to another
+    - active_can_push_to_every_project — Number of active robot accounts that can push images to all projects, because they cover all or because each visible project is named. The account of a single project is not counted, also when Harbor has only that project. Proxy caches are left out, because nobody can push to them
+    - active_can_manage_accounts — Number of active robot accounts that can create, change or delete users, groups, project members or robot accounts

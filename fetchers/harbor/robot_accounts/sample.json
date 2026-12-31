@@ -1,0 +1,95 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "harbor_robot_accounts",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.robots[]",
+      "records": 115,
+      "fields": {
+        "name": 115,
+        "level": 115,
+        "state": 115,
+        "created": 115,
+        "expires": 112,
+        "never_expires": 115,
+        "lifetime_days": 112,
+        "over_max_lifetime": 115,
+        "projects": 115,
+        "every_project": 115,
+        "push_projects": 6,
+        "push_to_every_project": 115,
+        "can_manage_accounts": 115,
+        "read_only": 115,
+        "permissions": 115
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "retrieved_at": "2026-12-31T06:15:49Z",
+      "harbor_version": "v2.16.0-e69b1bfa",
+      "limits": "Harbor does not say when a robot account was last used or when its secret was last changed. Scripts that sign in as a person, with a password or a CLI secret, are not robot accounts and are not in this list.",
+      "unavailable": {},
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "projects_visible": 111,
+      "project_list_complete": true,
+      "projects_hidden": 0,
+      "robots": 115,
+      "robots_system": 10,
+      "robots_project": 105,
+      "robots_disabled": 1,
+      "robots_expired": 1,
+      "robots_active": 113,
+      "active_without_expiry": 2,
+      "longest_active_lifetime_days": 90,
+      "max_robot_lifetime_days": 90,
+      "active_over_max_lifetime": 2,
+      "active_on_every_project": 6,
+      "active_read_only": 108,
+      "active_can_push": 5,
+      "active_can_push_to_every_project": 2,
+      "active_can_manage_accounts": 1
+    },
+    "results": {
+      "robots": [
+        {
+          "name": "robot$push-each-by-name",
+          "level": "system",
+          "state": "active",
+          "created": "2026-12-31T06:15:41.427Z",
+          "expires": "2027-01-30T06:15:41Z",
+          "never_expires": false,
+          "lifetime_days": 30,
+          "over_max_lifetime": false,
+          "projects": [
+            "bad-open",
+            "empty-project",
+            "good-locked"
+          ],
+          "every_project": false,
+          "push_projects": [
+            "bad-open",
+            "empty-project",
+            "good-locked"
+          ],
+          "push_to_every_project": true,
+          "can_manage_accounts": false,
+          "read_only": false,
+          "permissions": [
+            "project repository: pull",
+            "project repository: push"
+          ]
+        }
+      ]
+    }
+  }
+}

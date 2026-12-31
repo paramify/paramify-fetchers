@@ -106,6 +106,9 @@ To update later, run `paramify update`. See the [versioning guide](docs/versioni
     <td align="center" width="128"><a href="fetchers/wazuh/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/wazuh-dark.svg"><img src="fetchers/logos/wazuh.svg" alt="Wazuh" width="48" height="48"></picture></a><br><sub>Wazuh</sub></td>
     <td align="center" width="128"><a href="fetchers/velero/"><img src="fetchers/logos/velero.svg" alt="Velero" width="48" height="48"></a><br><sub>Velero</sub></td>
   </tr>
+  <tr>
+    <td align="center" width="128"><a href="fetchers/harbor/"><img src="fetchers/logos/harbor.svg" alt="Harbor" width="48" height="48"></a><br><sub>Harbor</sub></td>
+  </tr>
 </table>
 
 </div>
