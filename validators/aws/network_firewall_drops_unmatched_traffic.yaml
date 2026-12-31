@@ -1,0 +1,22 @@
+key: network_firewall_drops_unmatched_traffic
+name: Network Firewall Drops Traffic That No Rule Allows
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The policy of every AWS Network Firewall has a stateful default action that drops traffic (one that
+  starts with aws:drop_), so traffic that no stateful rule allows does not pass. Does not prove which
+  traffic the rules allow, or that all traffic is routed through the firewall. Correctly fails when a
+  policy has no such action. A policy in default rule order cannot have one and fails too, even when a
+  rule of its own drops the rest.
+
+# Counts violations; network_firewall_default_actions_read is its integrity partner.
+regex: '"StatefulDefaultActions":\s*\[(?![^\]]*"aws:drop_)'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-NETWORK-FIREWALL
