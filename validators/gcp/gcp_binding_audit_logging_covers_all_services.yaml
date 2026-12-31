@@ -1,0 +1,24 @@
+key: gcp_binding_audit_logging_covers_all_services
+name: GCP Project Audit Logging Covers All Services With Full Log Types
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The project IAM policy carries a Cloud Audit Logging config on "allServices" that enables the full
+  set of log types (ADMIN_READ, DATA_READ, DATA_WRITE), so administrative and data-plane access to
+  every service is recorded rather than only the always-on admin activity log. Does not assert that
+  any member is exempt from that logging, that the resulting logs are retained, exported or monitored,
+  or that a sink exists to receive them.
+
+regex: '"audit_full_log_types_on_all_services":\s*(?<audit_full_log_types_on_all_services>true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "true" }
+
+evidence_sets:
+  - EVD-GCP-IAM-BINDINGS
