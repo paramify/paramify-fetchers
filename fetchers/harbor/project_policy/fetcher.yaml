@@ -1,0 +1,81 @@
+name: harbor_project_policy
+version: 0.1.0
+status: beta
+description: >-
+  Shows which Harbor projects scan images on push, block vulnerable or unsigned images from being pulled,
+  keep tags from being replaced, and are open to the public.
+category: harbor
+source: community
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800          # up to two calls for each project
+
+output:
+  type: json
+  path: harbor_project_policy.json
+
+secrets: []              # the secret comes from the category (fetchers/_categories/harbor.yaml)
+
+ksis:
+  - KSI-SCR-MIT          # whether a vulnerable image can still be pulled
+
+evidence_set:
+  reference_id: EVD-HARBOR-PROJECT-POLICY
+  name: Harbor Project Policy
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/harbor/project_policy/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/harbor/_shared/harbor_client.py — signs in, reads every page, retries, and records each failed read
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a system robot account that covers all projects, with the system permissions Project: List and Quota: List, and the project permissions Tag Immutability: List and Tag Retention: Read. Without Quota: List, Harbor cannot show that projects are missing, and project_list_complete is null.
+
+    Commands Executed:
+    - GET /api/v2.0/statistics — whether Harbor accepts the account
+    - GET /api/v2.0/systeminfo — the Harbor version
+    - GET /api/v2.0/projects — every project that the account can see, with its settings and its list of allowed vulnerabilities
+    - GET /api/v2.0/quotas — how many projects Harbor has in total, to find projects that the account cannot see
+    - GET /api/v2.0/system/CVEAllowlist — the vulnerabilities allowed in every project that has no list of its own
+    - GET /api/v2.0/projects/<id>/immutabletagrules — the tags that cannot be replaced (per project)
+    - GET /api/v2.0/retentions/<id> — the rules that remove old tags, and their schedule (per project that has them)
+
+    Output: harbor_project_policy.json — each project with its settings for scanning, vulnerable images, signatures, tags and public access, and the allowed vulnerabilities. The signature rule checks only that a signature is attached to the image. Harbor does not check who signed it. The rules apply when an image is pulled, not to an image that already runs.
+
+    Summary fields:
+
+    Does the account see every project?
+    - projects_visible — Number of projects that the account can see
+    - project_list_complete — True if Harbor has no other project; false if some are hidden from the account and missing here; null if the account may not count them
+    - projects_hidden — Number of projects that the account cannot see; null if the account may not count them
+    - projects_public — Number of projects whose images anybody can pull without signing in
+    - projects_proxy_cache — Number of projects that keep copies of images from another registry
+
+    Are vulnerable images found and blocked?
+    - projects_without_scan_on_push — Number of projects where a new image is not scanned when it arrives
+    - projects_not_blocking_vulnerable_images — Number of projects where a vulnerable image can still be pulled
+    - projects_by_blocking_severity — Number of projects for each lowest severity that is blocked. Harbor also refuses an image that was never scanned:
+      - critical (only critical is blocked)
+      - high (high and critical)
+      - medium (medium and above)
+      - low (low and above)
+      - none (every scanned image with a severity of none or above)
+      - unknown (blocking is on, but Harbor gave no severity that this fetcher knows)
+      - not_blocking (blocking is off)
+
+    Which vulnerabilities are let through on purpose?
+    - system_cve_allowlist_entries — Number of vulnerabilities allowed for every project without its own list
+    - projects_with_own_cve_allowlist — Number of projects that use their own list and not the system list
+    - cve_allowlists_without_expiry — Number of lists in use, system and project, that allow at least one vulnerability and have no end date
+
+    Can an image be swapped or come from anywhere?
+    - projects_not_requiring_signature — Number of projects where an image with no Cosign and no Notation signature can be pulled
+    - projects_without_immutable_tags — Number of projects with no active rule that keeps a tag from being replaced
+    - projects_with_every_tag_immutable — Number of projects with one rule that protects every tag in every repository
+    - projects_with_scheduled_tag_retention — Number of projects that remove old tags on a schedule

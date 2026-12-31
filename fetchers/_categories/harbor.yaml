@@ -1,0 +1,37 @@
+display_name: Harbor
+description: >-
+  Harbor container registry, read through its API. What each project does with vulnerable and unsigned images,
+  which images were scanned and when, how long robot accounts live, and who can administer the registry.
+
+requires:
+  python_packages:
+    - requests
+    - python-dotenv
+
+# Shared by every harbor fetcher. The runner injects these env vars for any fetcher with category: harbor.
+config_schema:
+  base_url:
+    type: string
+    required: true
+    env: HARBOR_URL
+    description: >-
+      Harbor address, such as https://harbor.example.com. Do not add /api or /harbor.
+  username:
+    type: string
+    required: true
+    env: HARBOR_USERNAME
+    description: >-
+      Full name of the robot account, with its prefix, such as robot$paramify-evidence.
+  ca_bundle:
+    type: string
+    env: HARBOR_CA_BUNDLE
+    description: >-
+      Path to a PEM file with the certificate authority that signed Harbor's certificate, for a private one.
+      Certificates are always checked.
+
+secrets:
+  - name: secret
+    env: HARBOR_SECRET
+    description: >-
+      Secret of the robot account. A system robot account with only read and list permissions is enough for every
+      harbor fetcher; the Harbor page lists the permissions.
