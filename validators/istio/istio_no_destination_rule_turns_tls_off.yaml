@@ -1,0 +1,18 @@
+key: istio_no_destination_rule_turns_tls_off
+name: Istio Destination Rules Keep TLS On
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No DestinationRule sets TLS mode DISABLE for a host or a port, so no rule sends traffic in plain
+  text where mTLS would apply. Does not prove that the receiving side requires mTLS.
+
+regex: '"destination_rules_tls_disabled":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ISTIO-MESH-SECURITY

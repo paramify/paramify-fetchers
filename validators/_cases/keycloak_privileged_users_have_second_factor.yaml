@@ -1,0 +1,21 @@
+validator: keycloak_privileged_users_have_second_factor
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"privileged_local_users_without_second_factor": 0}}}'
+
+  - name: one
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"privileged_local_users_without_second_factor": 1}}}'
+
+  - name: ten
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"privileged_local_users_without_second_factor": 10}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"privileged_local_users_without_second_factor": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"privileged_local_users_without_second_factor_v2": 0}}}'

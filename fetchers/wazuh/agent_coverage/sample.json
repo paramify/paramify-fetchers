@@ -1,0 +1,82 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "wazuh_agent_coverage",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.agents[]",
+      "records": 4,
+      "fields": {
+        "id": 4,
+        "name": 4,
+        "status": 4,
+        "groups": 4,
+        "os": 4,
+        "version": 4,
+        "older_than_server": 4,
+        "group_settings_synced": 4,
+        "enrolled": 4,
+        "last_keepalive": 4,
+        "hours_since_keepalive": 4,
+        "silent_too_long": 4
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "api_url": "https://localhost:18400",
+      "retrieved_at": "2026-12-31T06:46:19Z",
+      "wazuh_version": "4.14.12",
+      "limits": "Wazuh knows only the hosts that were enrolled. A host that never had an agent shows only when expected_hosts names it. The Wazuh server itself is not counted.",
+      "unavailable": {},
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "server_version": "4.14.12",
+      "agents_enrolled": 4,
+      "agents_active": 4,
+      "agents_disconnected": 0,
+      "agents_pending": 0,
+      "agents_never_connected": 0,
+      "disconnected_after_seconds": 60,
+      "disconnected_agents_deleted_after_minutes": 0,
+      "max_silent_hours": 1,
+      "agents_silent_too_long": 0,
+      "agents_version_known": 4,
+      "agents_older_than_server": 0,
+      "agents_version_unknown": 0,
+      "active_agents_group_settings_not_synced": 0,
+      "names_used_more_than_once": 0,
+      "expected_hosts": 4,
+      "expected_hosts_not_enrolled": 0,
+      "expected_hosts_not_active": 0,
+      "agents_not_expected": 0
+    },
+    "results": {
+      "agents": [
+        {
+          "id": "001",
+          "name": "agent-good",
+          "status": "active",
+          "groups": [
+            "web-good"
+          ],
+          "os": "Amazon Linux 2023",
+          "version": "4.14.12",
+          "older_than_server": false,
+          "group_settings_synced": true,
+          "enrolled": "2026-12-31T06:33:08+00:00",
+          "last_keepalive": "2026-12-31T06:46:17+00:00",
+          "hours_since_keepalive": 0.0,
+          "silent_too_long": false
+        }
+      ],
+      "expected_hosts_not_enrolled": []
+    }
+  }
+}

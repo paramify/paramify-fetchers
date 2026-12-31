@@ -1,0 +1,23 @@
+validator: elastic_detection_no_rule_warns
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"detection_rules_enabled": 4, "enabled_rules_last_run_warning": [], "enabled_rules_last_run_failed": [], "enabled_rules_muted": [], "expected_spaces_read": true, "enabled_rules_not_run": []}}}'
+  - name: ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"detection_rules_enabled": 40, "enabled_rules_last_run_warning": [], "enabled_rules_last_run_failed": [], "enabled_rules_muted": [], "expected_spaces_read": true, "enabled_rules_not_run": []}}}'
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"detection_rules_enabled": 4, "enabled_rules_last_run_failed": [], "enabled_rules_muted": [], "enabled_rules_last_run_warning": ["example-a"], "expected_spaces_read": true, "enabled_rules_not_run": []}}}'
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"detection_rules_enabled": 4, "enabled_rules_last_run_failed": [], "enabled_rules_muted": [], "enabled_rules_last_run_warning": null, "expected_spaces_read": true, "enabled_rules_not_run": []}}}'
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"detection_rules_enabled": 4, "enabled_rules_last_run_failed": [], "enabled_rules_muted": [], "renamed_enabled_rules_last_run_warning": [], "expected_spaces_read": true, "enabled_rules_not_run": []}}}'
+  - name: spaces_not_proven
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"detection_rules_enabled": 4, "enabled_rules_last_run_warning": [], "enabled_rules_last_run_failed": [], "enabled_rules_muted": [], "expected_spaces_read": null, "enabled_rules_not_run": []}}}'
+  - name: a_rule_never_ran
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"detection_rules_enabled": 4, "enabled_rules_last_run_warning": [], "enabled_rules_last_run_failed": [], "enabled_rules_muted": [], "expected_spaces_read": true, "enabled_rules_not_run": ["default: example-a"]}}}'

@@ -1,0 +1,23 @@
+key: gcp_cloudsql_api_readable
+name: Cloud SQL Admin API Was Readable
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  The Cloud SQL Admin API answered for this project, so an empty instance list in the evidence means that the
+  project has none. The fetcher records an API that is turned off and does not fail the run, so this
+  check is where it shows. Does not assert anything about the posture of what was found.
+
+regex: '"cloud_sql_api_readable":\s*(?<cloud_sql_api_readable>true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "true" }
+
+evidence_sets:
+  - EVD-GCP-CLOUDSQL-BACKUP
+  - EVD-GCP-CLOUDSQL-NET

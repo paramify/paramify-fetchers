@@ -24,7 +24,7 @@ is a guided run against a test AWS Secrets Manager secret.
 | `.env.example` | Template for the secrets you inject at run time |
 
 ### Where manifests come from
-There's one source: the repo-root `manifests/` — the same folder `paramify tui`
+For an image that you build, there's one source: the repo-root `manifests/` — the same folder `paramify tui`
 builds into. **They're baked into the image at build time** (`docker compose build`
 copies your working tree), so build and test your manifests *before* you build the
 image; rebuild to pick up changes. Name them however makes sense for your schedule.
@@ -32,6 +32,87 @@ image; rebuild to pick up changes. Name them however makes sense for your schedu
 `manifests/` is gitignored (your manifests are yours, not committed), so a fresh
 clone has none — the repo ships ready-to-run samples in `examples/` (also baked in)
 that every command below uses, so the bundle works before you've built your own.
+
+## Use the published image
+
+You do not have to build an image. When Paramify publishes a release, a workflow
+builds one from the release's tag and pushes it to the GitHub Container Registry:
+`ghcr.io/paramify/paramify-fetchers`. A release from before this workflow can have
+no image.
+
+The published image is `Dockerfile.wolfi` with the packages for every fetcher, for
+`linux/amd64` and `linux/arm64`. It has only the public code. It has no manifest, no
+settings and no secrets, so you supply those when you run it. If you have your own
+fetchers, [build your own image](#2-build).
+
+> **Paramify builds each image one time, for its release.** Paramify does not promise
+> to patch an image by a given date or to build it again when a new vulnerability
+> comes out. Scan the image with your own tool before you use it. To get newer
+> packages, move to a newer release or build the image yourself.
+
+### Pull it and pin the digest
+
+The tag is the version without the `v`. While every release is a beta, there is no
+`latest` tag, so name the version.
+
+```bash
+docker pull ghcr.io/paramify/paramify-fetchers:<version>       # for example 0.13.0-beta
+docker buildx imagetools inspect ghcr.io/paramify/paramify-fetchers:<version>
+```
+
+The second command prints the `Digest` of the image. In a schedule or in production,
+use the digest and not the tag. A digest always names the same bytes:
+
+```bash
+IMAGE=ghcr.io/paramify/paramify-fetchers@sha256:<digest>
+```
+
+### Make sure that Paramify built it
+
+The workflow signs a record of where and how it built the image. This command needs
+the [GitHub CLI](https://cli.github.com/), signed in. It fails if a different
+repository or workflow built the image:
+
+```bash
+gh attestation verify "oci://$IMAGE" --repo paramify/paramify-fetchers \
+    --signer-workflow paramify/paramify-fetchers/.github/workflows/release-image.yml
+```
+
+Each platform's image also has a signed list of its packages (an SBOM, in
+CycloneDX format). To read it, use the digest that `imagetools inspect` shows for your platform:
+
+```bash
+gh attestation verify oci://ghcr.io/paramify/paramify-fetchers@sha256:<platform-digest> \
+    --repo paramify/paramify-fetchers --predicate-type https://cyclonedx.org/bom \
+    --format json --jq '.[0].verificationResult.statement.predicate' > sbom.cdx.json
+```
+
+### Run it with your own manifest
+
+Put your manifests in a `manifests` folder and your secrets in an `.env` file. Mount
+the folder when you run the image:
+
+```bash
+mkdir -p evidence            # on a Linux host, also: sudo chown 65532:65532 evidence
+
+# collect
+docker run --rm --env-file .env \
+    -v "$PWD/manifests:/app/manifests:ro" -v "$PWD/evidence:/app/evidence" \
+    "$IMAGE" paramify run manifests/<name>.yaml
+
+# collect, then upload to Paramify
+docker run --rm --env-file .env \
+    -v "$PWD/manifests:/app/manifests:ro" -v "$PWD/evidence:/app/evidence" \
+    "$IMAGE" ./deploy/run-and-upload.sh manifests/<name>.yaml
+```
+
+- `docker run` does not remove quotes from the values in an `.env` file. Write
+  `NAME=value`, not `NAME="value"`.
+- To load the secrets from AWS Secrets Manager, see
+  [Where secrets come from](#where-secrets-come-from-source-agnostic).
+- To run on a schedule, start the same container from your platform's scheduler. As an
+  alternative, mount your own crontab with `-v "$PWD/crontab:/app/deploy/crontab:ro"`
+  and use the command `scheduler`.
 
 ## 1. Configure secrets
 
