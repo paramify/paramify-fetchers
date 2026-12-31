@@ -1,0 +1,20 @@
+validator: sonarqube_projects_use_security_gate
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_on_gate_without_security_condition\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_on_gate_without_security_condition\": 3,\n      \"z\": 1\n    }\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_on_gate_without_security_condition\": null,\n      \"z\": 1\n    }\n  }\n}"
+- name: key_renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"x_projects_on_gate_without_security_condition\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: scaled
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 120,\n      \"projects_on_gate_without_security_condition\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: nothing_to_check
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 0,\n      \"projects_on_gate_without_security_condition\": 0,\n      \"z\": 1\n    }\n  }\n}"
