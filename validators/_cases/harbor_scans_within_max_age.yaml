@@ -2,22 +2,31 @@ validator: harbor_scans_within_max_age
 cases:
 - name: compliant
   expect: PASS
-  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"images": 12, "between": null, "images_scanned_before_max_age": 0, "after": 7}}}'
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "images_scanned": 12, "between": null, "images_scanned_before_max_age": 0, "after": 7}}}'
 - name: non_compliant
   expect: FAIL
-  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"images": 12, "between": null, "images_scanned_before_max_age": 3, "after": 7}}}'
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "images_scanned": 12, "between": null, "images_scanned_before_max_age": 3, "after": 7}}}'
 - name: field_null
   expect: FAIL
-  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"images": 12, "between": null, "images_scanned_before_max_age": null, "after": 7}}}'
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "images_scanned": 12, "between": null, "images_scanned_before_max_age": null, "after": 7}}}'
 - name: field_renamed
   expect: FAIL
-  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"images": 12, "between": null, "renamed_images_scanned_before_max_age": 0, "after": 7}}}'
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "images_scanned": 12, "between": null, "renamed_images_scanned_before_max_age": 0, "after": 7}}}'
 - name: ten_times_larger
   expect: PASS
-  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"images": 120, "between": null, "images_scanned_before_max_age": 0, "after": 7}}}'
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "images_scanned": 120, "between": null, "images_scanned_before_max_age": 0, "after": 7}}}'
 - name: ten_times_larger_one_bad
   expect: FAIL
-  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"images": 120, "between": null, "images_scanned_before_max_age": 1, "after": 7}}}'
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "images_scanned": 120, "between": null, "images_scanned_before_max_age": 1, "after": 7}}}'
 - name: nothing_to_check
   expect: FAIL
-  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"images": 0, "between": null, "images_scanned_before_max_age": 0, "after": 7}}}'
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "images_scanned": 0, "between": null, "images_scanned_before_max_age": 0, "after": 7}}}'
+- name: projects_hidden
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": false, "projects_hidden": 9, "images": 12, "images_scanned": 12, "between": null, "images_scanned_before_max_age": 0, "after": 7}}}'
+- name: project_list_unknown
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": null, "projects_hidden": null, "images": 12, "images_scanned": 12, "between": null, "images_scanned_before_max_age": 0, "after": 7}}}'
+- name: one_platform_is_old
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 2, "project_list_complete": true, "projects_hidden": 0, "images": 1, "images_scanned": 1, "max_scan_age_days": 30, "images_scanned_before_max_age": 1}}}'

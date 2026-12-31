@@ -12,3 +12,9 @@ cases:
 - name: field_renamed
   expect: FAIL
   artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"renamed_scheduled_rescan": true, "after": 7}}}'
+- name: scheduler_paused
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 2, "project_list_complete": true, "projects_hidden": 0, "scheduler_paused": true, "scheduled_rescan": false}}}'
+- name: scheduler_unknown
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 2, "project_list_complete": true, "projects_hidden": 0, "scheduler_paused": null, "scheduled_rescan": null}}}'

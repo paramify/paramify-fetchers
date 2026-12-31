@@ -5,9 +5,9 @@ role: configuration
 source: community
 statement: >
   Every image has a Cosign or Notation signature attached. Does not check who signed or that the signature is valid.
-  Does not check whether the collection run succeeded.
+  Does not pass if a project is hidden from the account. Does not check whether the collection run succeeded.
 
-regex: '"images":\s*[1-9]\d*,[\s\S]*?"images_without_signature":\s*(?<n>\d+)'
+regex: '"project_list_complete":\s*true,[\s\S]*?"images":\s*[1-9]\d*,[\s\S]*?"images_without_signature":\s*(?<n>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

@@ -5,9 +5,9 @@ role: configuration
 source: community
 statement: >
   No active robot account lives longer than max_robot_lifetime_days. It needs that setting; without it this does not pass. Supports KSI-IAM-SNU.
-  Does not check whether the collection run succeeded.
+  Does not pass if a project is hidden from the account. Does not check whether the collection run succeeded.
 
-regex: '"robots_active":\s*[1-9]\d*,[\s\S]*?"active_over_max_lifetime":\s*(?<n>\d+)'
+regex: '"project_list_complete":\s*true,[\s\S]*?"robots_active":\s*[1-9]\d*,[\s\S]*?"active_over_max_lifetime":\s*(?<n>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

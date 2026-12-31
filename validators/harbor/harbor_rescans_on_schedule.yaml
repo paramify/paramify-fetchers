@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  Harbor scans every image again on a schedule, so new vulnerabilities in old images are found. Does not judge how often. Supports KSI-SCR-MON.
+  Harbor scans every image again on a schedule, and its scheduler is not paused, so new vulnerabilities in old images are found. Does not judge how often. Supports KSI-SCR-MON.
   Does not check whether the collection run succeeded.
 
 regex: '"scheduled_rescan":\s*(?<scheduled_rescan>true|false)'

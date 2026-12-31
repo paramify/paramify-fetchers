@@ -4,7 +4,7 @@ type: AUTOMATED
 role: completeness
 source: community
 statement: >
-  The account sees every project in Harbor, so no project is missing from the evidence. Without the permission Quota: List this does not pass.
+  The account sees every project that has a storage quota, so none of these is missing from the evidence. A hidden project made while quotas were off is not found. Without the permission Quota: List this does not pass.
   Does not check whether the collection run succeeded.
 
 regex: '"project_list_complete":\s*(?<project_list_complete>true|false)'

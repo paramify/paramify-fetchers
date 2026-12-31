@@ -4,10 +4,10 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  Every project refuses the pull of a vulnerable image. Does not judge from which severity, and does not stop an image that already runs. Supports KSI-SCR-MIT.
-  Does not check whether the collection run succeeded.
+  Every project refuses the pull of an image with known vulnerabilities. Does not judge from which severity. Harbor lets an image with no scan through if there is no scanner or the scanner does not support it. Supports KSI-SCR-MIT.
+  Does not pass if a project is hidden from the account. Does not check whether the collection run succeeded.
 
-regex: '"projects_visible":\s*[1-9]\d*,[\s\S]*?"projects_not_blocking_vulnerable_images":\s*(?<n>\d+)'
+regex: '"projects_visible":\s*[1-9]\d*,\s*"project_list_complete":\s*true,[\s\S]*?"projects_not_blocking_vulnerable_images":\s*(?<n>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
