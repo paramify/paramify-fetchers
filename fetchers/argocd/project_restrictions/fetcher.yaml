@@ -50,7 +50,7 @@ evidence_set:
 
     What do the projects allow?
     - total_projects — Number of projects this account can see, each judged below together with what it inherits from global projects; null, as is every field below, if the projects could not be read in full
-    - projects_allowing_any_repository — Number of projects that accept any source repository, or any with one URL scheme, such as https://**; repositories that the project denies do not change this
+    - projects_allowing_any_repository — Number of projects that accept any source repository, or any with one URL scheme, such as every https address; repositories that the project denies do not change this
     - projects_allowing_any_destination — Number of projects that accept any cluster, or any with one URL scheme, such as https://*, together with any namespace; clusters and namespaces that the project denies do not change this
     - projects_allowing_any_cluster_resource — Number of projects that accept every cluster-scoped kind, such as ClusterRole
     - projects_limiting_namespace_resources — Number of projects with a deny list for namespaced kinds, or an allow list that is not */*; without one, every kind is allowed
