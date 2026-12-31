@@ -78,9 +78,12 @@ evidence_set:
     - GET /v1/auth/<path>/role?list=true — the role names (per AppRole, Kubernetes, JWT and OIDC method)
     - GET /v1/auth/<path>/role/<role> — the role's settings (per role)
 
-    Output: vault_auth_configuration_<target>.json — every auth method with its lease settings, and each role with its token and secret ID lifetimes, use limits, bound addresses and policies. Secret IDs, role IDs, tokens and users are not read. The AppRole that these fetchers use is one of the roles. In Vault, 0 means different things: a secret_id_ttl of 0 never expires, a secret_id_num_uses or token_num_uses of 0 is unlimited, and a token_ttl, token_max_ttl or method lease setting of 0 uses the next default, which ends at the system setting (32 days unless the server changes it; not read here).
+    Output: vault_auth_configuration_<target>.json — every auth method with its lease settings, and each role with its token and secret ID lifetimes, use limits, bound addresses and policies, and for Kubernetes the service accounts that can use it. Secret IDs, role IDs, tokens and users are not read. The AppRole that these fetchers use is one of the roles. In Vault, 0 means different things: a secret_id_ttl of 0 never expires, a secret_id_num_uses or token_num_uses of 0 is unlimited, and a token_ttl, token_max_ttl or method lease setting of 0 uses the next default, which ends at the system setting (32 days unless the server changes it; not read here).
 
     Summary fields:
+
+    Does this cover the whole Vault?
+    - one_namespace_only — True on Vault Enterprise: every count is for the namespace in metadata only, and other namespaces, child ones too, were not read. False on Vault Community, which has no namespaces
 
     How can something sign in?
     - auth_methods_total — Number of auth methods that are enabled, with the built-in token method
@@ -98,6 +101,9 @@ evidence_set:
     - approle_secret_id_never_expires — Number of AppRole roles whose new secret IDs never expire (secret_id_ttl is 0)
     - approle_secret_id_unlimited_uses — Number of AppRole roles whose new secret IDs can be used without limit (secret_id_num_uses is 0)
     - approle_not_address_bound — Number of AppRole roles that work from any address: no bound CIDRs for the login or for the token, or only a range that holds every address
+
+    Are Kubernetes roles limited?
+    - kubernetes_roles_any_service_account — Number of Kubernetes roles that every service account in the cluster can use, because the names and the namespaces are both *; null if any role is unread, or if a role with the name * finds its namespaces by label
 
     How long can a token live?
     - roles_token_limit_set_by — Number of roles for each thing that sets the longest life of their tokens:

@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.vault_fake import DENIED, EMPTY_LIST, load, run
+from tests.vault_fake import DENIED, EMPTY_LIST, HEALTH, load, run
 
 fetcher = load("auth_configuration")
 
@@ -52,6 +52,20 @@ def test_methods_and_roles(monkeypatch, tmp_path, assert_summary_documented):
 ])
 def test_the_limit_on_a_token_life(fields, method_max, expected):
     assert fetcher.token_maximum(role(**fields), method_max) == expected
+
+
+@pytest.mark.parametrize("names, namespaces, selector, expected", [
+    (["*"], ["*"], "", True), (["**"], ["*"], "", True), (["*"], ["app"], "", False), (["app"], ["*"], "", False),
+    (["*"], [], "{}", None), (["app"], [], "{}", False),
+])
+def test_a_kubernetes_role_for_every_service_account(monkeypatch, tmp_path, names, namespaces, selector, expected):
+    bound = role(bound_service_account_names=names, bound_service_account_namespaces=namespaces, bound_service_account_namespace_selector=selector)
+    routes = {"GET sys/auth": {"kubernetes/": method("kubernetes")}, "LIST auth/kubernetes/role": ["r"], "GET auth/kubernetes/role/r": bound,
+              "GET sys/health": (200, {**HEALTH, "enterprise": True})}
+    _, evidence, _, _ = run(fetcher, routes, monkeypatch, tmp_path)
+    assert evidence["roles"][0]["any_service_account"] is expected and evidence["roles"][0]["service_account_names"] == names
+    assert evidence["summary"]["kubernetes_roles_any_service_account"] == (None if expected is None else int(expected))
+    assert evidence["summary"]["one_namespace_only"] is True
 
 
 def test_an_unlisted_approle_method_is_unread_not_empty(monkeypatch, tmp_path):

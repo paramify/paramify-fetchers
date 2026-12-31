@@ -91,6 +91,9 @@ evidence_set:
 
     Summary fields:
 
+    Does this cover the whole Vault?
+    - one_namespace_only — True on Vault Enterprise: every count is for the namespace in metadata only, and other namespaces, child ones too, were not read. False on Vault Community, which has no namespaces
+
     Which keys exist?
     - secrets_engines_by_type — Number of secrets engines for each type
     - transit_mounts_total — Number of transit secrets engines, which hold encryption and signing keys
@@ -99,12 +102,13 @@ evidence_set:
     - keys_by_type — Number of transit keys for each type, such as aes256-gcm96
 
     Do the keys rotate?
-    - keys_with_auto_rotation — Number of keys that Vault rotates by itself on a set period
-    - keys_without_auto_rotation — Number of keys with no rotation period. A person or a job can still rotate them; the age shows if that happened
-    - keys_rotation_overdue — Number of keys with a rotation period whose version in use is more than two hours older than that period
-    - oldest_latest_version_age_days — Days since the oldest version in use was created, over all keys; null if there are no keys
+    - keys_with_auto_rotation — Number of keys that Vault rotates by itself on a set period. A managed key, or an imported key that does not allow rotation, is not one, because Vault skips it
+    - keys_without_auto_rotation — Number of keys that Vault does not rotate by itself: no rotation period, or a key that Vault skips. A person or a job can still rotate them; the age shows if that happened
+    - keys_rotation_overdue — Number of keys with a rotation period whose version in use is more than two hours older than that period; null if a key with a rotation period has no known age
+    - keys_age_unknown — Number of keys whose version in use has no creation time in Vault's answer, such as hmac and cmac keys, or a time in the future. While this is above 0, the oldest age and keys_over_max_age are null
+    - oldest_latest_version_age_days — Days since the oldest version in use was created, over all keys; null if there are no keys or if any age is unknown
     - max_key_age_days — Number of days in the max_key_age_days setting; null when it is not set
-    - keys_over_max_age — Number of keys whose version in use is older than max_key_age_days; null when that is not set
+    - keys_over_max_age — Number of keys whose version in use is older than max_key_age_days; null when that is not set or if any age is unknown
     - keys_with_older_versions_usable — Number of keys whose earlier versions still decrypt, because min_decryption_version is below the version in use
 
     Can a key leave Vault or be deleted?

@@ -26,7 +26,7 @@ def test_devices_and_seal(monkeypatch, tmp_path, assert_summary_documented):
     code, evidence, status, vault = go(monkeypatch, tmp_path)
     s = evidence["summary"]
     assert (code, status) == (0, None)
-    assert (s["audit_devices_total"], s["audit_devices_recording"], s["audit_devices_by_type"]) == (5, 4, {"file": 4, "socket": 1})
+    assert (s["audit_devices_total"], s["audit_destinations_with_every_entry"], s["audit_devices_by_type"]) == (5, 2, {"file": 4, "socket": 1})
     assert (s["audit_devices_log_raw"], s["audit_devices_accessor_in_clear"], s["audit_devices_local"]) == (1, 1, 1)
     assert (s["audit_devices_filtered"], s["audit_devices_excluding_fields"]) == (1, 1)
     assert (s["seal_type"], s["auto_unseal"], s["key_shares"], s["key_threshold"], s["storage_type"]) == ("shamir", False, 5, 3, "raft")
@@ -43,9 +43,22 @@ def test_devices_and_seal(monkeypatch, tmp_path, assert_summary_documented):
 
 def test_no_devices_is_zero_and_an_odd_option_is_unknown(monkeypatch, tmp_path):
     _, evidence, _, _ = go(monkeypatch, tmp_path, {"GET sys/audit": {}})
-    assert evidence["summary"]["audit_devices_total"] == evidence["summary"]["audit_devices_recording"] == 0
+    assert evidence["summary"]["audit_devices_total"] == evidence["summary"]["audit_destinations_with_every_entry"] == 0
     code, evidence, _, _ = go(monkeypatch, tmp_path, {"GET sys/audit": {"a/": device({"log_raw": "maybe"})}})
     assert (code, evidence["summary"]["audit_devices_log_raw"], evidence["summary"]["audit_devices_total"]) == (0, None, 1)
+
+
+@pytest.mark.parametrize("devices, expected", [
+    ([{"file_path": "/a.log"}, {"file_path": "/b.log"}], 2),
+    ([{"file_path": "/a.log", "filter": "mount_type == nothing"}, {"file_path": "/b.log", "filter": "mount_type == nothing"}], 0),
+    ([{"file_path": "/a.log", "filter": "mount_type == kv"}, {"file_path": "/b.log", "fallback": "true"}], 0),
+    ([{"file_path": "/logs/a.log"}, {"file_path": "/logs//a.log"}], 1), ([{"file_path": "stdout"}, {"file_path": "STDOUT"}], 1),
+    ([{"file_path": "/a.log", "filter": "mount_type == kv"}, {"file_path": "/a.log"}], 1),
+    ([{"file_path": "/a.log"}, {"file_path": "/b.log", "fallback": "maybe"}], None),
+])
+def test_only_destinations_that_get_every_entry_count(monkeypatch, tmp_path, devices, expected):
+    _, evidence, _, _ = go(monkeypatch, tmp_path, {"GET sys/audit": {f"d{i}/": device(options) for i, options in enumerate(devices)}})
+    assert evidence["summary"]["audit_destinations_with_every_entry"] == expected
 
 
 def test_refused_audit_read_keeps_the_seal_and_nulls_the_rest(monkeypatch, tmp_path):

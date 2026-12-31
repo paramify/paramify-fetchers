@@ -69,6 +69,7 @@ class VaultClient:
     def __init__(self, base_url: str, namespace: Optional[str] = None, verify: Any = True, session: Any = None):
         self.base_url, self.namespace, self.verify = base_url, namespace, verify
         self.session = session or requests.Session()
+        self.enterprise: Optional[bool] = None  # from sys/health; True means that there can be other namespaces
         self.failures: List[Dict[str, str]] = []
         self.codes: List[str] = []
         self._token: Optional[str] = None
@@ -237,6 +238,7 @@ def run(name: str, collect: Callable[[VaultClient, Dict[str, Optional[int]]], Di
         settings = {key: _days(env) for key, env in (config or {}).items()}
         client = VaultClient(target["base_url"], target["namespace"], target["verify"])
         health = client.status("sys/health", HEALTH) or {}
+        client.enterprise = health.get("enterprise")
         if target["namespace"] and health.get("enterprise") is False:
             # Vault Community ignores the header and answers for the whole server.
             raise VaultError("BadConfig", "namespace is set, but this Vault Community server has none; remove it", "bad_config")
