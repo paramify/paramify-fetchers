@@ -1,0 +1,21 @@
+evidence_set: EVD-ALERTMANAGER-ALERT-DELIVERY
+cases:
+  - name: all_met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"default_receiver_has_integrations": true, "notifications_attempted": 12, "notifications_failed": 0}}}'
+
+  - name: failed_notifications
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"default_receiver_has_integrations": true, "notifications_attempted": 12, "notifications_failed": 2}}}'
+
+  - name: nothing_read
+    expect: FAIL
+    note: >-
+      No check passes on values that were not read.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"default_receiver_has_integrations": null, "notifications_attempted": null, "notifications_failed": null}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      Only collection_succeeded fails.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {}, "summary": {"default_receiver_has_integrations": true, "notifications_attempted": 12, "notifications_failed": 0}}}'

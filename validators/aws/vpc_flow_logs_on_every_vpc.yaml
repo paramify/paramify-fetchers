@@ -1,0 +1,21 @@
+key: vpc_flow_logs_on_every_vpc
+name: VPC Flow Logs Are On For Every VPC
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every VPC in the region has a flow log of its own. Does not prove that the records reach a log
+  analysis tool, how long they are kept, or that anyone reviews them. A VPC with flow logs only on its
+  subnets or network interfaces counts as off. Correctly fails when any VPC has no flow log, also an
+  unused default VPC.
+
+# Counts violations; vpc_flow_log_flags_read is its integrity partner.
+regex: '"FlowLogsEnabled":\s*false'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-VPC-FLOW-LOGS

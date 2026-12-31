@@ -1,0 +1,23 @@
+key: gcp_fw_no_internet_open_rule_targets_all_instances
+name: No Internet-Open GCP Firewall Rule Applies To All Instances
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every enforced VPC firewall rule that accepts traffic from the public internet is narrowed to specific target
+  tags or target service accounts, so no internet-facing allowance lands on every instance in the
+  network by default. Does not assert that a rule is free of internet sources — a rule open to
+  0.0.0.0/0 passes here as long as it is scoped to named targets. Does not assert the target tags
+  resolve to instances that exist. Reads VPC firewall rules only, not hierarchical or network firewall
+  policies.
+
+# Counts violations; gcp_fw_instance_targeting_flags_present is its integrity partner.
+regex: '"applies_to_all_instances":\s*true(?:(?!"applies_to_all_instances":|"priority":)[\s\S])*?"open_to_internet":\s*true'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-FW-RULES
