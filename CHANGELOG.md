@@ -77,6 +77,11 @@ schemas and the `paramify` CLI — not the internal code.
   administration apart from use, rotation within 90 days, primary versions enabled. Secret Manager: no public secret
   and no overdue rotation. A project with nothing to check passes, and one check on each set fails when the API is
   turned off. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
+- **6 more community validators for Azure.** Every virtual network has a DNS policy that blocks domains, and one that
+  blocks Azure's list of malicious domains: the first checks on `EVD-AZURE-DNS-RESOLVER-POLICY`, which
+  `collection_succeeded` now covers too. AKS nodes have no public IP and only approved custom CA certificates. Every
+  Entra emergency account that the setting `emergency_accounts` names has a phishing-resistant method. No Azure role is
+  assigned at the tenant root. A manifest tracks one only when an entry lists it.
 - **A container image for each release, on the GitHub Container Registry.** You can pull
   `ghcr.io/paramify/paramify-fetchers:<version>` and do not have to build an image. A workflow builds it from the
   release's tag, for amd64 and arm64, with the packages for every fetcher. It runs as a user that is not root, and it has

@@ -1,0 +1,28 @@
+key: azure_aks_custom_ca_certificates_approved
+name: AKS Custom CA Certificates Are Approved
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every custom CA certificate that AKS adds to the trust store of a cluster's nodes could be read, and
+  is on the approved list in the fetcher setting approved_trust_anchors. Does not cover the CA list
+  that comes with the node image, or the trust stores inside containers. Correctly fails when the
+  setting is empty; set it to none if no custom certificate is allowed. Passes when no cluster is in
+  scope.
+
+# The evidence has sorted keys, so the two counts are neighbours.
+regex: '"clusters_with_unapproved_trust_anchor":\s*(?<unapproved>\d+),\s*"clusters_with_unverified_trust_anchor":\s*(?<unverified>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0; MATCH_GROUP[2] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 2 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-AKS-CONFIG
