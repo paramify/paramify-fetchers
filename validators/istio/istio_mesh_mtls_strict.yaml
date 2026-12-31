@@ -1,0 +1,19 @@
+key: istio_mesh_mtls_strict
+name: Istio Mesh Requires Strict mTLS
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The mesh-wide policy is STRICT mTLS and no namespace, workload or port policy weakens it. Does not
+  prove that every namespace is in the mesh. Correctly fails for any exception, also an approved one;
+  mtls_weaker_overrides_names in the evidence lists them.
+
+regex: '"strict_mtls_everywhere":\s*true\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ISTIO-MESH-SECURITY

@@ -1,0 +1,24 @@
+key: keycloak_privileged_users_have_second_factor
+name: Keycloak Privileged Users Have A Second Factor
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every enabled user with a privileged role who can sign in with a credential that Keycloak checks has
+  a one-time code or WebAuthn authenticator registered. Privileged means a realm-management admin
+  role, or a realm role that the fetcher setting names. Does not prove that the sign-in flow asks for
+  the second factor. Does not count users who sign in only through an external identity provider.
+  Passes when there is no privileged user.
+
+regex: '"privileged_local_users_without_second_factor":\s*(?<privileged_local_users_without_second_factor>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KEYCLOAK-USERS-AND-ROLES

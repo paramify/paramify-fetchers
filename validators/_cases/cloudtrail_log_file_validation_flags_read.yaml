@@ -1,0 +1,17 @@
+validator: cloudtrail_log_file_validation_flags_read
+cases:
+  - name: flag_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"trails": [["trail0", "arn"]], "summary": {"trail_count": 1, "enabled_trails": 1, "multi_region_trails": 1, "health_status": "HEALTHY", "issues": [], "trails": {"trail0": {"trail_name": "trail0", "is_logging": true, "is_multi_region": true, "log_file_validation_enabled": false, "read_write_type": "All"}}}, "trail_event_selectors": [{"trail_name": "trail0", "event_selectors": [], "advanced_event_selectors": [], "management_read_write_type": "All", "excluded_management_event_sources": [], "data_event_resource_types": []}]}}}'
+
+  - name: no_trails
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"trails": [], "summary": {"trail_count": 0, "enabled_trails": 0, "multi_region_trails": 0, "health_status": "HEALTHY", "issues": [], "trails": {}}, "trail_event_selectors": [{"trail_name": "trail0", "event_selectors": [], "advanced_event_selectors": [], "management_read_write_type": "All", "excluded_management_event_sources": [], "data_event_resource_types": []}]}}}'
+
+  - name: flag_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"summary": {"trails": {"a": {"validation": true}}}}}}'
+
+  - name: null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"trails": [["trail0", "arn"]], "summary": {"trail_count": 1, "enabled_trails": 1, "multi_region_trails": 1, "health_status": "HEALTHY", "issues": [], "trails": {"trail0": {"trail_name": "trail0", "is_logging": true, "is_multi_region": true, "log_file_validation_enabled": null, "read_write_type": "All"}}}, "trail_event_selectors": [{"trail_name": "trail0", "event_selectors": [], "advanced_event_selectors": [], "management_read_write_type": "All", "excluded_management_event_sources": [], "data_event_resource_types": []}]}}}'
