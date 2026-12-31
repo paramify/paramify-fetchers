@@ -1,0 +1,20 @@
+key: velero_completed_restore_within_interval
+name: 'Velero: A Restore Completed Within The Test Interval'
+type: AUTOMATED
+role: configuration
+source: community
+statement: The newest completed Velero restore without a filter is no older than the restore_test_interval_days
+  setting, which is the organization's policy; the check cannot pass while that is unset. Supports KSI-RPL-TRC.
+  A restore of chosen namespaces counts, and the check does not judge if they are enough. It does not show that
+  objects were created, since Velero leaves existing ones, that it was a planned test, or that the application worked.
+regex: '"completed_restore_within_interval":\s*true'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-VELERO-RESTORE-TESTS

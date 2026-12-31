@@ -191,6 +191,7 @@ schemas and the `paramify` CLI — not the internal code.
   one robot account that can only read. Harbor shortens the project list without saying so, and answers a wrong secret
   with the public projects; the fetchers find both. They are beta, tested on Harbor 2.16.0 with Trivy. LDAP and OIDC
   sign-in are not tested, and audit log forwarding is not collected.
+- 11 community validators for Velero evidence, on 3 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 3 Velero evidence sets.
 - **`velero_backup_coverage` 0.1.0: is every Kubernetes namespace and volume backed up, on any cloud?** One record for
   each Velero schedule, namespace and volume claim (`EVD-VELERO-BACKUP-COVERAGE`): paused and refused schedules,
   retention, the newest completed backup and its age, and whether a backup copied the volume's data. A backup with a
