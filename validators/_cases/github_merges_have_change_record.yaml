@@ -1,0 +1,21 @@
+validator: github_merges_have_change_record
+cases:
+  - name: none
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"merged_without_change_record": 0}}}'
+
+  - name: one
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"merged_without_change_record": 1}}}'
+
+  - name: ten
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"merged_without_change_record": 10}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"merged_without_change_record": null}}}'
+
+  - name: count_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"merged_without_change_record_v2": 0}}}'

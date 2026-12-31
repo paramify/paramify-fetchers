@@ -1,0 +1,13 @@
+validator: lb_listener_redirect_flags_read
+cases:
+  - name: flag_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"load_balancers": {"alb": {"total": 1, "encrypted": 1, "details": [{"arn": "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/app/example/1", "encrypted": true, "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-2021-06", "listeners": [{"port": 443, "protocol": "HTTPS", "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-2021-06", "redirects_to_https": false, "certificate_arn": null, "default_actions": ["forward"]}], "all_tls_policies": ["ELBSecurityPolicy-TLS13-1-2-2021-06"], "plaintext_listeners_not_redirecting": []}]}, "nlb": {"total": 0, "encrypted": 0, "details": []}}}, "summary": {"alb_total": 1, "alb_encrypted": 1, "nlb_total": 0, "nlb_encrypted": 0}}}'
+
+  - name: no_load_balancers
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"load_balancers": {"alb": {"total": 0, "encrypted": 0, "details": []}, "nlb": {"total": 0, "encrypted": 0, "details": []}}}, "summary": {"alb_total": 0, "alb_encrypted": 0, "nlb_total": 0, "nlb_encrypted": 0}}}'
+
+  - name: flag_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"load_balancers": {"alb": {"total": 1, "encrypted": 1, "details": [{"arn": "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/app/example/1", "encrypted": true, "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-2021-06", "listeners": [{"port": 443, "protocol": "HTTPS", "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-2021-06", "redirect": false, "certificate_arn": null, "default_actions": ["forward"]}], "all_tls_policies": ["ELBSecurityPolicy-TLS13-1-2-2021-06"], "plaintext_listeners_not_redirecting": []}]}, "nlb": {"total": 0, "encrypted": 0, "details": []}}}, "summary": {"alb_total": 1, "alb_encrypted": 1, "nlb_total": 0, "nlb_encrypted": 0}}}'

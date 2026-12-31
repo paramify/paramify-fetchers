@@ -1,0 +1,19 @@
+key: tgw_route_tables_present
+name: Transit Gateway Route Tables Are In The Evidence
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  The evidence holds at least one Transit Gateway route table, so the routes between networks can be
+  reviewed. Does not prove which routes are authorized. AWS returns route tables only to the account
+  that owns the gateway, so evidence collected in another account correctly fails: it shows no routes.
+
+regex: '"total_route_tables":\s*[1-9]\d*'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AWS-TGW-ROUTES
