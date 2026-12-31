@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Argo CD access: local accounts and API keys, single sign-on, anonymous access, and the RBAC policy with its default role."""
 
+import csv
 import logging
 import math
 import os
@@ -90,7 +91,8 @@ def parse_policy(data: Dict[str, str]) -> Dict[str, Any]:
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            fields = [f.strip().strip('"') for f in line.split(",")]
+            # Argo CD reads each line as CSV, so a quoted LDAP group can hold commas.
+            fields = [f.strip() for f in next(csv.reader([line], skipinitialspace=True))]
             if fields[0] == "p" and len(fields) == 6:
                 rules.append(dict(zip(("subject", "resource", "action", "object", "effect"), fields[1:])))
             elif fields[0] == "g" and len(fields) == 3:

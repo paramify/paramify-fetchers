@@ -212,6 +212,12 @@ def test_a_request_without_a_token_shows_if_sign_in_is_required(run, answer, req
     assert (code, ev["summary"]["sign_in_required"], ev["summary"]["anonymous_access_enabled"]) == (exit_code, required, False)
 
 
+def test_a_quoted_group_with_commas_is_one_administrator(run):
+    group = "CN=Admins,OU=Groups,DC=example,DC=com"
+    ev = run(rbac={"policy.csv": f'g, "{group}", role:admin'})[1]
+    assert ev["results"]["rbac"]["admin_subjects"] == [group, "admin"] and ev["summary"]["rbac_unread_lines"] == 0
+
+
 def test_a_key_just_over_the_maximum_age_counts(run):
     bodies = answers()
     bodies["/api/v1/account"]["items"][1]["tokens"] = [{"id": "a", "issuedAt": int(NOW - 90.04 * DAY), "expiresAt": NOW + 9}]
