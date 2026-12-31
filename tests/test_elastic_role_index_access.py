@@ -1,0 +1,138 @@
+"""elastic_role_index_access: index patterns, effective access, role mappings, API keys, and reads that fail."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from tests.elastic_fake import REFUSED, FakeClient, cluster, load
+
+fetcher = load("role_index_access")
+FUTURE, PAST = 9_000_000_000_000, 1_000
+
+
+def role(names=(), privileges=(), cluster_=(), built_in=False, run_as=(), **entry):
+    indices = [{"names": list(names), "privileges": list(privileges), **entry}] if names else []
+    return {"cluster": list(cluster_), "indices": indices, "run_as": list(run_as), "metadata": {"_reserved": True} if built_in else {}}
+
+
+ROLES = {
+    "superuser": role(["*"], ["all"], ["all"], built_in=True, run_as=["*"]),
+    "viewer": role(["/~(([.]|ilm-history-).*)/"], ["read"], built_in=True),
+    "narrow": role(["logs-app"], ["read"]),
+    "broad": role(["*"], ["read"], query="{}"),
+    "deleter": role(["logs-*"], ["delete_index"]),
+    "admin": role(cluster_=["manage_security"]),
+    "monitor": role(["*"], ["monitor", "view_index_metadata"]),
+    "off": {**role(["*"], ["read"]), "transient_metadata": {"enabled": False}},
+}
+USERS = {n: {"username": n, "roles": r, "enabled": e, "email": "PERSONAL", "full_name": "PERSONAL", "metadata": {"_reserved": True} if n == "elastic" else {}}
+         for n, r, e in (("elastic", ["superuser"], True), ("reader", ["narrow"], True), ("broad", ["broad"], True), ("eraser", ["deleter"], True),
+                         ("gives", ["admin"], True), ("watcher", ["monitor", "off"], True), ("gone", ["superuser"], False), ("odd", ["file-role"], True))}
+MAPPINGS = {
+    "everyone": {"enabled": True, "roles": ["broad"], "rules": {"field": {"username": "*"}}},
+    "group": {"enabled": True, "roles": ["narrow"], "rules": {"all": [{"field": {"groups": ["g1"]}}, {"field": {"dn": "PERSONAL"}}, {"except": {"field": {"username": "PERSONAL"}}}]}},
+    "template": {"enabled": True, "role_templates": [{}], "rules": {"field": {"groups": "g2"}}},
+    "off": {"enabled": False, "roles": ["superuser"], "rules": {"field": {"realm.name": "saml1"}}},
+}
+OWNER = [{"superuser": ROLES["superuser"]}]
+
+
+def key(name, own=None, expires=None, owner=OWNER, **extra):
+    return {"id": name, "name": name, "username": "elastic", "role_descriptors": own or {}, "expiration": expires, "limited_by": owner, **extra}
+
+
+KEYS = [key("inherits"), key("narrow", {"r": ROLES["narrow"]}, FUTURE), key("cut-by-owner", {"r": ROLES["broad"]}, FUTURE, [{"r": ROLES["monitor"]}]),
+        key("expired", expires=PAST), key("revoked", invalidated=True), key("Alerting: x", metadata={"managed": True})]
+USAGE = {"security": {
+    "realms": {"native": {"enabled": True, "name": ["n"], "size": [7]}, "file": {"enabled": True, "size": [0]}, "saml": {"enabled": True, "name": ["saml1"]}, "ldap": {"enabled": False}},
+    "roles": {"native": {"size": 6}}, "role_mapping": {"native": {"size": 4}}, "api_key_service": {"api_keys": {"active": 4}},
+    "audit": {"enabled": False}, "anonymous": {"enabled": False}}}
+
+
+def collect(patterns=("logs-*",), serverless=False, **changes):
+    client = FakeClient({"/_cluster/state/metadata": cluster(["other"], ["logs-app", "logs-sys"], aliases={"app-alias": ["logs-app"]}),
+                         "/_xpack/usage": USAGE, "/_license": {"license": {"type": "basic"}}, "/_security/role": ROLES, "/_security/user": USERS,
+                         "/_security/role_mapping": MAPPINGS, "/_security/api_key": {"api_keys": KEYS}, **changes}, serverless)
+    return client, fetcher.collect(client, {"log_patterns": list(patterns)})
+
+
+def test_a_full_run(assert_summary_documented):
+    client, result = collect()
+    s = result["summary"]
+    assert not client.failures
+    assert s["log_sources_total"] == 2 and s["users_total"] == 8 and s["users_enabled"] == 7 and s["superusers"] == ["elastic"]
+    assert s["users_can_manage_security"] == ["elastic", "gives"] and s["users_can_read_all_logs"] == ["broad", "elastic"]
+    assert s["users_can_read_any_logs"] == ["broad", "elastic", "reader"] and s["users_can_delete_logs"] == ["elastic", "eraser"]
+    assert s["users_with_roles_not_listed"] == ["odd"] and s["users_can_run_as_others"] == ["elastic"]
+    assert s["custom_roles_can_delete_logs"] == ["deleter"]
+    assert s["realms_outside_user_list"] == ["file", "saml"]
+    assert s["role_mappings_can_read_logs"] == ["everyone", "group"] and s["role_mappings_match_any_value"] == ["everyone"]
+    assert s["role_mappings_with_unknown_roles"] == ["template"] and s["role_mappings_can_manage_security"] == []
+    assert s["api_keys_active"] == 4 and s["api_keys_active_kibana_managed"] == 1
+    assert s["api_keys_active_without_expiry"] == s["api_keys_active_inheriting_owner_access"] == ["inherits"]
+    assert s["api_keys_active_can_read_logs"] == ["inherits", "narrow"]
+    assert s["audit_logging_enabled"] is False and s["license_type"] == "basic"
+    assert_summary_documented("elastic/role_index_access", s)
+
+
+def test_no_personal_data_beyond_the_user_name_is_copied():
+    result = collect()[1]
+    assert "PERSONAL" not in json.dumps(result)
+    assert next(m for m in result["role_mappings"] if m["name"] == "group")["groups"] == ["g1"]
+
+
+@pytest.mark.parametrize("pattern, name, matches", [
+    ("logs-*", "logs-a", True), ("logs-?", "logs-ab", False), ("logs.a", "logs-a", False), ("/logs-.*/", "logs-a", True),
+    ("/~(([.]|ilm-history-).*)/", "logs-a", True), ("/~(([.]|ilm-history-).*)/", ".security", False)])
+def test_index_patterns(pattern, name, matches):
+    assert bool(fetcher.matcher(pattern)(name)) is matches
+
+
+@pytest.mark.parametrize("pattern", ["/~(a)b(c)/", "/a&b/", "/logs-<1-5>/", "/(/"])
+def test_a_pattern_it_cannot_work_out_fails_the_run(pattern):
+    client, result = collect(**{"/_security/role": {**ROLES, "narrow": role([pattern], ["read"])}})
+    assert client.failures[0]["type"] == "UnsupportedPattern"
+    assert result["summary"]["users_can_read_all_logs"] is None and result["summary"]["custom_roles_can_read_all_logs"] is None
+    assert result["summary"]["superusers"] == ["elastic"]
+
+
+@pytest.mark.parametrize("names, privileges, read, delete", [
+    (["app-alias"], ["read"], 1, 0), ([".ds-logs-app-*"], ["read"], 1, 0), (["*"], ["indices:data/read/*"], 2, 0),
+    (["logs-*"], ["manage"], 0, 2), (["logs-*"], ["create_doc"], 0, 0), (["logs-*"], ["write"], 0, 2)])
+def test_aliases_backing_indices_and_exact_actions(names, privileges, read, delete):
+    sources = fetcher.log_sources(collect()[0].cluster_names(), ["logs-*"])
+    found = fetcher.access([role(names, privileges)], sources)
+    assert (len(found["read"]), len(found["delete"])) == (read, delete)
+
+
+def test_a_key_without_its_owners_privileges_is_judged_by_its_own_and_an_empty_one_is_unknown():
+    result = collect(**{"/_security/api_key": {"api_keys": [key("a", {"r": ROLES["broad"]}, owner=None), key("b", owner=None), *KEYS]}})[1]
+    rows = {k["name"]: k for k in result["api_keys"]}
+    assert rows["a"]["can_read_all_logs"] is True and rows["b"]["log_sources_can_read"] is None
+    assert result["summary"]["api_keys_active_can_read_logs"] is None
+
+
+def test_with_no_log_source_nobody_reads_all_logs():
+    s = collect(patterns=["nothing-*"])[1]["summary"]
+    assert s["log_sources_total"] == 0 and s["users_can_read_all_logs"] == []
+
+
+@pytest.mark.parametrize("path, fields", [
+    ("/_security/user", ["users_total", "superusers"]), ("/_security/role", ["users_can_read_all_logs", "custom_roles_total", "role_mappings_can_read_logs"]),
+    ("/_security/role_mapping", ["role_mappings_total"]), ("/_security/api_key", ["api_keys_active", "api_keys_active_without_expiry"]),
+    ("/_xpack/usage", ["audit_logging_enabled", "realms_enabled"]), ("/_cluster/state/metadata", ["log_sources_total", "users_can_read_all_logs", "api_keys_active"])])
+def test_a_refused_read_gives_null_and_a_failure(path, fields):
+    client, result = collect(**{path: REFUSED})
+    assert client.failures and all(result["summary"][f] is None for f in fields)
+
+
+def test_a_list_shorter_than_the_usage_report_fails_the_run():
+    client, result = collect(**{"/_security/user": {"elastic": USERS["elastic"]}})
+    assert "listed 0 native users, the usage report counts 7" in client.failures[0]["message"]
+    assert result["summary"]["superusers"] is None
+
+
+def test_serverless_is_not_supported_and_fails():
+    client, result = collect(serverless=True)
+    assert not client.asked and client.failure_code() == "bad_config" and set(result["summary"].values()) == {None}

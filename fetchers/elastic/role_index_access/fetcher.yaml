@@ -1,0 +1,117 @@
+name: elastic_role_index_access
+version: 0.1.0
+status: beta
+source: community
+description: Shows which users, roles, role mappings and API keys can read or delete Elasticsearch logs, and whether audit logging is on.
+category: elastic
+
+supports_targets: true
+
+target_schema:
+  name:
+    type: string
+    required: true
+    env: ELASTIC_TARGET_NAME
+    description: Label for this Elastic deployment, used in the evidence filename.
+  base_url:
+    type: string
+    required: true
+    env: ELASTIC_BASE_URL
+    description: Elasticsearch URL, such as https://elasticsearch.example.com:9200. Not the Kibana URL.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: ELASTIC_VERIFY_SSL
+    description: Verify the TLS certificate. Set false only for a self-signed test instance.
+  ca_bundle:
+    type: string
+    required: false
+    env: ELASTIC_CA_BUNDLE
+    description: Path to the CA bundle for a certificate from a private CA. When set, verify_ssl is ignored.
+
+config_schema:
+  log_patterns:
+    type: string
+    default: logs-*,filebeat-*,auditbeat-*,winlogbeat-*,packetbeat-*,logstash-*
+    env: ELASTIC_LOG_PATTERNS
+    description: Names of the data streams and indices that hold logs, separated by commas. * matches any text.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: elastic_role_index_access.json
+  aggregation: per_target
+
+secrets: []
+
+ksis:
+  - KSI-MLA-ALA
+
+evidence_set:
+  reference_id: EVD-ELASTIC-ROLE-INDEX-ACCESS
+  name: Elastic Role and Index Access
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/elastic/role_index_access/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/elastic/_shared/elastic_client.py — sends the requests, checks that the lists are complete and writes the evidence
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: Cluster privileges monitor and read_security. No access to log content.
+
+    Commands Executed:
+    - GET / — version, and whether the deployment is serverless
+    - GET /_cluster/state/metadata — the name and aliases of every data stream and index
+    - GET /_xpack/usage — realms, audit logging, anonymous access, and the counts that the lists below are checked against
+    - GET /_license — license type
+    - GET /_security/role — every role with its privileges
+    - GET /_security/user — every native and built-in user with its roles
+    - GET /_security/role_mapping — which users from other realms get which roles
+    - GET /_security/api_key — every API key with its owner, expiry and privileges, never the key itself
+
+    Output: elastic_role_index_access_<target>.json — one record for each user, role, role mapping, API key and enabled realm. Full names, email addresses, and the user names inside role mappings are not copied.
+
+    Summary fields:
+
+    What are the logs?
+    - log_sources_total — Number of data streams and indices whose name matches log_patterns. Every field about reading or deleting logs is about these. With 0, those fields show nobody and prove nothing
+
+    Which users have access?
+    - users_total — Number of native and built-in users. Users from any other realm, such as SAML or LDAP, are not in it: Elasticsearch has no list of them, and role mappings show what they get
+    - users_enabled — Number of enabled native and built-in users
+    - superusers — List of enabled users with the superuser role
+    - users_can_manage_security — List of enabled users who can change users and roles, and so give themselves any access
+    - users_can_read_all_logs — List of enabled users who can read every log source, also when a role limits the documents or fields. Built-in service users are included
+    - users_can_read_any_logs — List of enabled users who can read at least one log source
+    - users_can_delete_logs — List of enabled users who can delete events from, or delete, at least one log source
+    - users_can_run_as_others — List of enabled users with a role that lets them act as another user
+    - users_with_roles_not_listed — List of enabled users with a role that the role list does not have. Such a role is in a roles file, or no longer exists, and what it grants is not counted
+    - custom_roles_total — Number of roles that are not built in
+    - custom_roles_can_read_all_logs — List of roles, not built in, that can read every log source
+    - custom_roles_can_delete_logs — List of roles, not built in, that can delete events from, or delete, at least one log source
+
+    Who gets in from another realm?
+    - realms_enabled — List of enabled realm types, which are the places users sign in from
+    - realms_outside_user_list — List of enabled realm types other than native. Their users are not in the user list. The file realm is always on; its number of users is in the realm records
+    - role_mappings_total — Number of role mappings, enabled or not. Mappings kept in a file do not show
+    - role_mappings_enabled — Number of enabled role mappings
+    - role_mappings_can_read_logs — List of enabled role mappings that give the right to read at least one log source
+    - role_mappings_can_manage_security — List of enabled role mappings that give the right to change users and roles
+    - role_mappings_match_any_value — List of enabled role mappings with a condition that any value meets
+    - role_mappings_with_unknown_roles — List of enabled role mappings whose roles are made from a template, or are not in the role list, so what they grant is not known
+
+    Which API keys have access?
+    - api_keys_active — Number of API keys that are neither expired nor invalidated
+    - api_keys_active_kibana_managed — Number of active API keys that Kibana made for its own rules and tasks; they have no expiry by design and are in none of the lists below
+    - api_keys_active_without_expiry — List of active API keys with no expiry date
+    - api_keys_active_can_read_logs — List of active API keys that can read at least one log source, by their own privileges and those of their owner
+    - api_keys_active_inheriting_owner_access — List of active API keys with no privileges of their own, so they can do all that the owner could
+
+    Is access recorded?
+    - anonymous_access_enabled — True if requests without a credential are accepted; false if they are refused; null if Elasticsearch does not report it
+    - audit_logging_enabled — True if audit logging of security events is on; false if it is off or the license does not include it; null if Elasticsearch does not report it
+    - license_type — Elastic license type, such as basic or platinum; audit logging needs a paid one
