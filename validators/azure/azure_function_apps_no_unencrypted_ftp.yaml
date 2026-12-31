@@ -1,0 +1,26 @@
+key: azure_function_apps_no_unencrypted_ftp
+name: 'Function Apps: Every App Refuses Unencrypted FTP'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every function app in scope has its FTP state set to Disabled or FtpsOnly, so none accepts unencrypted FTP,
+  and there is at least one app (ftp_encrypted_or_disabled_apps equals total_function_apps). A stopped app
+  counts like a running one, and an app whose configuration was not read counts as accepting it. Does not
+  prove that FTP is off, because FtpsOnly passes, or that deployment with a user name and password is off.
+  Does not cover deployment slots (the evidence does not have them), web apps, or apps that the
+  resource_exclusions and resource_inclusions settings leave out. Correctly fails when any app has the state
+  AllAllowed, and when no function app is in scope. Does not check whether the collection run succeeded.
+
+regex: '"ftp_encrypted_or_disabled_apps":\s*(?<ftp_encrypted_or_disabled_apps>\d+)[\s\S]*?"total_function_apps":\s*(?<total_function_apps>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # ftp_encrypted_or_disabled_apps
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }            # total_function_apps
+
+evidence_sets:
+  - EVD-AZURE-FUNCAPP-CONFIG
