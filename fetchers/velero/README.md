@@ -182,6 +182,8 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 - **Snapshots that stay with the cloud provider read as unknown.** Velero records how many it made, but not of which volumes. See `volumes_data_copy_unknown`. File copies and moved snapshots do not have this limit.
 - **A backup that Velero copied from storage does not count as coverage.** A different cluster can use the same storage. After you rebuild a cluster, the coverage starts again with the first new backup.
 - **A filter can leave things out.** If a schedule has a label selector, a list of resource types or a resource policy, its namespaces are in `namespaces_scheduled_with_filters_only`. The fetchers do not read the resource policy.
+- **A label can leave one object out.** Velero skips an object that has the label `velero.io/exclude-from-backup=true`. The fetchers do not look for this label. A volume that it leaves out has no copy in the evidence, but a different object does not show.
+- **A backup counts even if Velero cannot reach its storage now.** Read `completed_backups_out_of_reach` in the backup results.
 - **Velero can also have a volume policy for all backups**, in its server settings. The fetchers do not read it, but a volume that it leaves out has no copy in the evidence.
 - **Deleted records are gone.** When a backup expires, Velero deletes its record. The evidence does not show old failures.
 - **Patterns in namespace names**, such as `team-*`, work in Velero 1.18 and later. The fetchers read a pattern in the same way for each version.
