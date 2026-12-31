@@ -2,20 +2,32 @@ validator: azure_entra_emergency_accounts_phishing_resistant
 cases:
   - name: both
     expect: PASS
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_enabled": 2, "emergency_accounts_with_phishing_resistant_method": 2}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_enabled": 2, "emergency_accounts_named": 2, "emergency_accounts_not_found": 0, "emergency_accounts_source": "configured", "emergency_accounts_with_phishing_resistant_method": 2}}}'
 
   - name: one_of_two
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_with_phishing_resistant_method": 1}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_enabled": 2, "emergency_accounts_named": 2, "emergency_accounts_not_found": 0, "emergency_accounts_source": "configured", "emergency_accounts_with_phishing_resistant_method": 1}}}'
 
   - name: no_accounts
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 0, "emergency_accounts_with_phishing_resistant_method": 0}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 0, "emergency_accounts_enabled": 0, "emergency_accounts_named": 0, "emergency_accounts_not_found": 0, "emergency_accounts_source": "candidates", "emergency_accounts_with_phishing_resistant_method": 0}}}'
+
+  - name: setting_empty_one_candidate
+    expect: FAIL
+    note: >-
+      The setting is empty, so the one account is a candidate that nobody approved.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 1, "emergency_accounts_enabled": 1, "emergency_accounts_named": 0, "emergency_accounts_not_found": 0, "emergency_accounts_source": "candidates", "emergency_accounts_with_phishing_resistant_method": 1}}}'
+
+  - name: two_named_one_not_found
+    expect: FAIL
+    note: >-
+      The account that was found has a passkey. The other name is not in the directory.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 1, "emergency_accounts_enabled": 1, "emergency_accounts_named": 2, "emergency_accounts_not_found": 1, "emergency_accounts_source": "configured", "emergency_accounts_with_phishing_resistant_method": 1}}}'
 
   - name: not_read
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_with_phishing_resistant_method": null}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_enabled": 2, "emergency_accounts_named": 2, "emergency_accounts_not_found": 0, "emergency_accounts_source": "configured", "emergency_accounts_with_phishing_resistant_method": null}}}'
 
   - name: count_renamed
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "with_passkey": 2}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_enabled": 2, "emergency_accounts_named": 2, "emergency_accounts_not_found": 0, "emergency_accounts_source": "configured", "with_passkey": 2}}}'

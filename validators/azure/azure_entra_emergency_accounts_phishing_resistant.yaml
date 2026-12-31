@@ -4,11 +4,14 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  There is at least one emergency access account, and each has a phishing-resistant method registered,
-  such as a passkey or a certificate. Does not prove that sign-in requires it, or that anyone tested
-  the account. Correctly fails when no emergency account is known.
+  The fetcher setting emergency_accounts names at least one emergency access account, and each named
+  account was found and has a phishing-resistant method, such as a passkey or a certificate. Does not
+  prove that sign-in requires it, that the account is enabled, or that anyone tested it. Correctly
+  fails when the setting is empty, or when a named account is not found.
 
-regex: '"emergency_accounts":\s*(?<emergency_accounts>[1-9]\d*),[\s\S]*?"emergency_accounts_with_phishing_resistant_method":\s*(?<with_method>\d+)'
+# Compare with the named count. "emergency_accounts" counts unapproved candidates when the setting is
+# empty, and leaves out named accounts that were not found.
+regex: '"emergency_accounts_named":\s*(?<named>[1-9]\d*),[\s\S]*?"emergency_accounts_with_phishing_resistant_method":\s*(?<with_method>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

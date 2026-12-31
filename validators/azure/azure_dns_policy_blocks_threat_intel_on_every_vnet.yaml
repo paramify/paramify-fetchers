@@ -4,10 +4,11 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  Every virtual network in scope has a DNS security policy that blocks the domains on Azure's own
-  threat intelligence list. Does not prove that any query was blocked. Fails when Azure does not
-  return that list, because it is not visible in every API version. Passes when no virtual network is
-  in scope.
+  Every virtual network in scope has a DNS security policy with an enabled Block rule for Azure's own
+  threat intelligence list. An Allow or Alert rule of higher priority can still let some of those
+  domains through; possibly_overridden_by in the evidence names it. Does not prove that any query was
+  blocked. Fails when Azure does not return that list, because it is not visible in every API version.
+  Passes when no virtual network is in scope.
 
 regex: '"virtual_networks_without_threat_intel_block":\s*(?<virtual_networks_without_threat_intel_block>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
