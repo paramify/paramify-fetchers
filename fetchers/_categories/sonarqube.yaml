@@ -1,0 +1,32 @@
+display_name: SonarQube
+description: >-
+  SonarQube Server and SonarQube Community Build, read through the SonarQube web API. Quality gates and their
+  results, which projects are scanned and when, and who can administer the server. SonarQube Cloud is not supported.
+
+requires:
+  python_packages:
+    - requests
+    - python-dotenv
+
+# Shared by every sonarqube fetcher. The runner injects these env vars for any fetcher with category: sonarqube.
+config_schema:
+  base_url:
+    type: string
+    required: true
+    env: SONARQUBE_URL
+    description: >-
+      SonarQube address, such as https://sonarqube.example.com, with the context path if the server has one.
+      SonarQube Cloud (sonarcloud.io, sonarqube.us) is not supported.
+  ca_bundle:
+    type: string
+    env: SONARQUBE_CA_BUNDLE
+    description: >-
+      Path to a PEM file with the certificate authority that signed SonarQube's certificate, for a private one.
+      Certificates are always checked.
+
+secrets:
+  - name: token
+    env: SONARQUBE_TOKEN
+    description: >-
+      A SonarQube user token (squ_...). A plain account is enough for sonarqube_quality_gates and
+      sonarqube_scan_coverage. sonarqube_access_control needs the token of an account with Administer System.

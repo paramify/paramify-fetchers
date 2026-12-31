@@ -1,0 +1,76 @@
+name: sonarqube_quality_gates
+version: 0.1.0
+status: beta
+description: >-
+  Shows each SonarQube quality gate with its conditions, the gate each project uses, and each project's
+  last result with the conditions that failed.
+category: sonarqube
+source: community
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800          # two calls for each project
+
+output:
+  type: json
+  path: sonarqube_quality_gates.json
+
+secrets: []              # the token comes from the category (fetchers/_categories/sonarqube.yaml)
+
+ksis:
+  - KSI-CMT-VTD          # code changes are tested automatically against stated conditions, and the result is kept
+
+evidence_set:
+  reference_id: EVD-SONARQUBE-QUALITY-GATES
+  name: SonarQube Quality Gates
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sonarqube/quality_gates/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sonarqube/_shared/sonarqube_client.py — signs in, reads every page, retries, and records each failed read
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a user token of a plain SonarQube account that can browse the projects. No administration permission. A private project that the account cannot browse is not in the evidence and is not counted; sonarqube_scan_coverage shows how to know if any are missing.
+
+    Commands Executed:
+    - GET /api/system/status — the server version, and whether it is up
+    - GET /api/users/current — whether the token works, and its global permissions
+    - GET /api/navigation/global — the SonarQube edition
+    - GET /api/qualitygates/list — every quality gate, and which one is the default
+    - GET /api/qualitygates/show — the conditions (per gate)
+    - GET /api/components/search_projects — every project that the token can browse, with its last analysis date
+    - GET /api/qualitygates/get_by_project — the gate that the project uses now (per project)
+    - GET /api/qualitygates/project_status — the result of the last analysis and each condition that was checked (per project)
+
+    Output: sonarqube_quality_gates.json — each quality gate with its conditions, and each visible project with its gate, last result and failing conditions. A result is for the main branch at the last analysis. A project that was never analysed has the status NONE, which is not a pass. A gate result does not show that a failed gate stops a merge or a deployment, because the pipeline or the code host decides that. A condition is a security condition if its metric is about security, vulnerabilities or security hotspots, or counts every issue (violations or new_violations). The threshold of a security condition is shown and not judged.
+
+    Summary fields:
+
+    Which quality gates exist, and do they check security?
+    - gates_total — Number of quality gates
+    - gates_without_conditions — Number of quality gates with no condition, which can never fail
+    - gates_without_security_condition — Number of quality gates with no security condition, used or not
+    - gates_in_use_without_security_condition — Number of quality gates with no security condition that a visible project uses; null if any project's gate could not be read
+    - default_gate — Name of the gate that a project gets when nobody chooses one
+    - default_gate_has_security_condition — True if the default gate has a security condition; false if not; null if the gates could not be read
+
+    Which gate does each project use?
+    - projects_visible — Number of projects that the token can browse; private projects it cannot browse are not counted
+    - projects_on_default_gate — Number of visible projects that use the default gate
+    - projects_on_gate_without_security_condition — Number of visible projects whose gate has no security condition
+
+    What was the last result?
+    - projects_analysed — Number of visible projects with an analysis
+    - projects_status_ok — Number of visible projects whose last result is OK (no checked condition failed)
+    - projects_status_error — Number of visible projects whose last result is ERROR (at least one condition failed)
+    - projects_status_none — Number of visible projects with the status NONE, which means no result, such as a project never analysed
+    - projects_status_other — Number of visible projects with any other status
+
+    How much does an OK mean?
+    - projects_ok_with_no_condition_checked — Number of visible projects with the result OK for which SonarQube checked no condition. This occurs when the gate has conditions only for new code and the project has one analysis, or when the gate has no conditions
+    - projects_checked_against_an_older_gate — Number of visible projects whose last result used a condition that the gate no longer has, because the gate changed after the analysis; a condition added since then is not detected
