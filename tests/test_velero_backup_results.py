@@ -38,6 +38,7 @@ def test_results_and_storage(assert_summary_documented):
 @pytest.mark.parametrize("later, current", [
     (backup("b2", 1), False), (backup("b2", 9), True), (backup("b2", 1, "other"), True), (backup("b2", 1, None), True),
     (backup("b2", 1, phase="PartiallyFailed"), True),
+    (backup("b2", 1, includedResources=["secrets"]), True),
     (backup("b2", 1, synced=True), True),  # another cluster's schedule can have the same name
 ])
 @pytest.mark.parametrize("phase", ["PartiallyFailed", "FailedValidation"])

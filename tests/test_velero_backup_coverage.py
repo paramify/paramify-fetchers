@@ -201,6 +201,6 @@ def test_values():
 
 
 def test_messages_hold_no_login_or_signature():
-    raw = 'Get "https://u:a/b@s3.example.com/x?sv=1&sig=SECRET": 403, then https://b.example.com/y?X-Amz-Signature=K done'
+    raw = 'Get "https://u:a/b@s3.example.com/x?sv=1&sig=SECRET": 403, then https://u:p?s@b.example.com/y?X-Amz-Signature=K done'
     assert velero.messages({"status": {"message": raw}}) == [
         'Get "https://s3.example.com/x": 403, then https://b.example.com/y done']

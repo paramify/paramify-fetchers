@@ -23,7 +23,7 @@ NEVER_RESTORED = {"nodes", "events", "events.events.k8s.io", "backups.velero.io"
                   "resticrepositories.velero.io", "csinodes.storage.k8s.io", "volumeattachments.storage.k8s.io",
                   "backuprepositories.velero.io"}
 CLOCK_SKEW_HOURS = 5 / 60  # the cluster's clock may run this far ahead of ours
-URL_LOGIN = re.compile(r"(\w+://)[^\s\"'?]*@")  # to the last @: a password can hold a slash
+URL_LOGIN = re.compile(r"(\w+://)[^\s\"']*@")  # to the last @: a password can hold a slash or a ?
 URL_QUERY = re.compile(r"(\w+://[^\s\"'?]*)\?[^\s\"']*")  # a signed URL holds its key here
 Records = Optional[List[Dict[str, Any]]]
 
@@ -225,7 +225,7 @@ def largest(values: List[Optional[float]]) -> Optional[float]:
 def messages(item: Dict[str, Any]) -> List[str]:
     """Why Velero refused or failed the record, without a login or signature that a URL may hold."""
     found = [*(status(item, "validationErrors") or []), status(item, "failureReason"), status(item, "message")]
-    return [URL_LOGIN.sub(r"\1", URL_QUERY.sub(r"\1", str(m)))[:300] for m in found if m]
+    return [URL_QUERY.sub(r"\1", URL_LOGIN.sub(r"\1", str(m)))[:300] for m in found if m]
 
 
 # --- what a backup holds ---
