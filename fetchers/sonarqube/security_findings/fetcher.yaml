@@ -1,0 +1,84 @@
+name: sonarqube_security_findings
+version: 0.1.0
+status: beta
+description: >-
+  Counts the open security issues that SonarQube finds in code, by severity, age and project, and those
+  accepted or marked as false positives.
+category: sonarqube
+source: community
+
+supports_targets: false
+
+config_schema:
+  max_open_days:
+    type: integer
+    required: false
+    env: SONARQUBE_MAX_OPEN_DAYS
+    description: >-
+      The most days your policy allows a security issue to stay open. Without it, issues are counted by age and
+      not judged. A value that is not a whole number of 1 or more fails the run.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800          # one call for each analysed project
+
+output:
+  type: json
+  path: sonarqube_security_findings.json
+
+secrets: []              # the token comes from the category (fetchers/_categories/sonarqube.yaml)
+
+ksis:
+  - KSI-SVC-EIS          # weaknesses found in code, and how long they stay open
+
+evidence_set:
+  reference_id: EVD-SONARQUBE-SECURITY-FINDINGS
+  name: SonarQube Security Findings
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sonarqube/security_findings/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sonarqube/_shared/sonarqube_client.py — signs in, reads every page, retries, and records each failed read
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a user token of a plain SonarQube account that can browse the projects. No administration permission. SonarQube 10.4 or later: an older server ignores the status filter, so the run fails instead of counting closed issues.
+
+    Commands Executed:
+    - GET /api/system/status — the server version, and whether it is up
+    - GET /api/users/current — whether the token works, and its global permissions
+    - GET /api/navigation/global — the SonarQube edition
+    - GET /api/components/search_projects — every project that the token can browse, with its last analysis date
+    - GET /api/issues/search — the number of security issues that match, never the issues themselves (per analysed project, severity, age and status)
+    - GET /api/rules/search — the number of rules that make security hotspots
+
+    Output: sonarqube_security_findings.json — the number of open security issues for each visible project, and the totals. A security issue is one that SonarQube marks as affecting security, on the main branch. Open means the status Open or Confirmed. A project never analysed has null, not 0. The run fails if the severities or the projects do not add up to the total. The date of an issue is the one that SonarQube gives it, which can be the date of the code change. Security hotspots, which older versions list apart from issues, are not counted.
+
+    Summary fields:
+
+    What was looked at?
+    - projects_visible — Number of projects that the token can browse; private projects it cannot browse are not counted
+    - projects_analysed — Number of visible projects with an analysis; the counts below are for these projects only
+    - security_hotspot_rules — Number of rules on this server that make security hotspots; if it is above 0, SonarQube can hold hotspots that this evidence does not count
+
+    Which security issues are open?
+    - open_security_issues — Number of open security issues
+    - projects_with_open_security_issues — Number of analysed projects with at least one open security issue
+    - open_blocker — Number of open security issues with the severity Blocker
+    - open_high — Number of open security issues with the severity High
+    - open_medium — Number of open security issues with the severity Medium
+    - open_low — Number of open security issues with the severity Low
+    - open_info — Number of open security issues with the severity Info
+
+    How long have they been open?
+    - open_more_than_30_days — Number of open security issues dated more than 30 days ago
+    - open_more_than_90_days — Number of open security issues dated more than 90 days ago
+    - open_more_than_180_days — Number of open security issues dated more than 180 days ago
+    - max_open_days — The longest time an issue may stay open, from the setting; null if not set
+    - open_more_than_max_days — Number of open security issues dated more than max_open_days ago; null if the setting is not set
+
+    Which were closed by a decision and not by a fix?
+    - accepted_security_issues — Number of security issues that a person accepted, so they stay in the code
+    - false_positive_security_issues — Number of security issues that a person marked as a false positive
