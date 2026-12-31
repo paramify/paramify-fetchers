@@ -74,27 +74,29 @@ evidence_set:
     - GET /_slm/policy — each snapshot policy with its last success and last failure
     - GET /_slm/status — whether snapshot lifecycle management is running
 
-    Output: elastic_index_retention_<target>.json — one record for each data stream and each index outside a data stream, and one for each snapshot policy.
+    Output: elastic_index_retention_<target>.json — one record for each data stream, each failure store that holds an index, and each index outside a data stream, and one for each snapshot policy.
 
     Summary fields:
 
     What holds data?
     - data_streams_total — Number of data streams that are not hidden
+    - failure_stores_total — Number of data streams with a failure store that holds an index. Elasticsearch puts the events that it could not index there, and deletes them by a rule of their own. In the lists below, such a store has the name of its data stream and ::failures. Every other field except data_streams_total and the snapshot fields covers data streams, failure stores and indices
     - standalone_indices_total — Number of indices outside a data stream whose name does not start with a dot
-    - hidden_total — Number of hidden data streams and indices, mostly Elastic's own; they are listed in the records and left out of every other field here except the snapshot fields
+    - hidden_total — Number of hidden data streams, failure stores and indices, mostly Elastic's own; they are listed in the records and left out of every other field here except the snapshot fields
 
     What deletes the data, and when?
     - managed_by_ilm — Number of data streams and indices with an index lifecycle management (ILM) policy that ILM carries out on the newest index
     - managed_by_data_stream_lifecycle — Number of data streams managed by a data stream lifecycle, a mechanism separate from ILM
-    - unmanaged — List of data streams and indices that neither mechanism manages, also when a policy is set but ILM skips the newest index; their data stays until a person or a script deletes it
+    - with_unmanaged_indices — List of data streams and indices with at least one index that neither mechanism manages, or whose next index will have no rule. An index that ILM skips counts as not managed, and so does a write index that was made before its template got a policy. unmanaged_indices in the records names each one; its data stays until a person or a script deletes it
     - ilm_skipped — List of data streams and indices with at least one index that ILM leaves alone because index.lifecycle.skip is on, whatever its policy says. No rule deletes that index. ilm_skipped_indices in the records names it, and deletion reads never if the newest index is skipped, partly_skipped if only older ones are
-    - never_deleted — List of data streams and indices that no rule deletes: unmanaged, or managed by a rule without a delete action or retention
-    - deletion_unknown — List of data streams and indices whose ILM policy does not exist
+    - never_deleted — List of data streams and indices that no rule deletes: the newest index is not managed, or its rule has no delete action or retention
+    - deletion_unknown — List of data streams and indices with a rule that cannot be worked out, such as an ILM policy that does not exist
     - shortest_delete_after_days — Shortest age in days at which a rule deletes data, leaving out indices that ILM skips, over all data streams and indices; null if no rule deletes. In the records, age_counted_from says whether the age starts at rollover, after the last event was written, or at index creation, which can be before it
 
     Is data kept for the required time?
-    - kept_required_days — Number of data streams and indices whose shortest deletion age is at least required_days, leaving out those in ilm_skipped; null if required_days is not set
+    - kept_required_days — Number of data streams and indices whose shortest deletion age is at least required_days, counted from after the last event was written, leaving out those in ilm_skipped; null if required_days is not set
     - deleted_before_required_days — List of data streams and indices that a rule deletes before required_days; null if required_days is not set. One that no rule deletes is in never_deleted, not here
+    - required_days_counted_from_creation — List of data streams and indices whose rule waits at least required_days, but counts them from the creation of the index, because the policy has no rollover. An event that is written later is deleted before it is required_days old, so these are not in kept_required_days; null if required_days is not set
 
     Are the lifecycle rules working?
     - ilm_operation_mode — Whether ILM is running: RUNNING, STOPPING or STOPPED. Unless it is RUNNING, ILM starts no scheduled deletion, and the fields above show only what the policies say

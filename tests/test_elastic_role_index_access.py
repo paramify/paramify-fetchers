@@ -65,6 +65,8 @@ def test_a_full_run(assert_summary_documented):
     assert s["log_sources_total"] == 2 and s["users_total"] == 8 and s["users_enabled"] == 7 and s["superusers"] == ["elastic"]
     assert s["users_can_manage_security"] == ["elastic", "gives"] and s["users_can_read_all_logs"] == ["broad", "elastic"]
     assert s["users_can_read_any_logs"] == ["broad", "elastic", "reader"] and s["users_can_delete_logs"] == ["elastic", "eraser"]
+    assert s["api_keys_active_can_manage_security"] == ["inherits"] and s["marked_api_keys_can_manage_security"] == ["Alerting: x"]
+    assert s["role_mappings_not_evaluated"] == []
     assert s["users_with_roles_not_listed"] == ["odd"] and s["users_can_run_as_others"] == ["elastic"]
     assert s["custom_roles_can_delete_logs"] == ["deleter"]
     assert s["realms_outside_user_list"] == ["file", "saml"]
@@ -107,6 +109,57 @@ def test_aliases_backing_indices_and_exact_actions(names, privileges, read, dele
     sources = fetcher.log_sources(collect()[0].cluster_names(), ["logs-*"])
     found = fetcher.access([role(names, privileges)], sources)
     assert (len(found["read"]), len(found["delete"])) == (read, delete)
+
+
+@pytest.mark.parametrize("privilege, counted", [
+    ("cluster:*", True), ("cluster:admin/xpack/security", True), ("cluster:admin/xpack/security/role/*", True), ("MANAGE_SECURITY", True),
+    ("cluster:monitor/*", False), ("manage", False)])
+def test_raw_and_named_privileges_that_manage_security(privilege, counted):
+    assert fetcher.manages_security(fetcher.access([role(cluster_=[privilege])], {})) is counted
+
+
+def test_a_right_to_shorten_the_retention_counts_as_delete():
+    sources = {"logs-a": {"logs-a"}}
+    for privilege in ("manage_data_stream_lifecycle", "indices:admin/data_stream/lifecycle", "indices:data/write"):
+        assert fetcher.access([role(["logs-*"], [privilege])], sources)["delete"] == {"logs-a"}
+
+
+def test_a_role_that_is_not_listed_gives_null_and_keeps_what_is_known():
+    users = {**USERS, "both": {"username": "both", "roles": ["deleter", "file-role"], "enabled": True}}
+    result = collect(**{"/_security/user": users})[1]
+    rows = {u["name"]: u for u in result["users"]}
+    for field in ("log_sources_can_read", "can_read_all_logs", "log_sources_can_delete_from", "can_manage_security", "can_run_as_others"):
+        assert rows["odd"][field] is None and rows["watcher"][field] in (0, False)
+    assert rows["both"]["log_sources_can_delete_from"] == 2 and rows["both"]["log_sources_can_read"] is None
+    assert result["summary"]["users_can_delete_logs"] == ["both", "elastic", "eraser"]
+    assert next(m for m in result["role_mappings"] if m["name"] == "template")["can_manage_security"] is None
+
+
+EXCEPT = {"except": {"field": {"username": "x"}}}
+
+
+@pytest.mark.parametrize("rules, result", [
+    ({"field": {"username": "/.*/"}}, True), ({"field": {"username": "**"}}, True), ({"field": {"username": ["ann", "?*"]}}, True),
+    ({"field": {"username": "/~(admin)/"}}, True), ({"field": {"username": ["/[a-m].*/", "/[k-z].*/"]}}, True), ({"field": {"dn": "*=*"}}, True),
+    ({"any": [{"field": {"groups": "g"}}, {"all": [EXCEPT]}]}, True), ({"all": []}, True),
+    ({"field": {"username": "/@/"}}, None), ({"field": {"groups": None}}, None), ({"any": [{"field": {"username": "/a&b/"}}, {"field": {"dn": "*"}}]}, True),
+    ({"field": {"username": "svc-*"}}, False), ({"field": {"dn": "*,ou=admin,dc=example"}}, False), ({"field": {"groups": ["g1", "g2"]}}, False),
+    ({"all": [{"field": {"groups": "g"}}, EXCEPT]}, False)])
+def test_role_mappings_that_let_anyone_in(rules, result):
+    assert fetcher.matches_anyone(rules) is result
+    mappings = {**MAPPINGS, "everyone": {"enabled": True, "roles": ["superuser"], "rules": rules}}
+    summary = collect(**{"/_security/role_mapping": mappings})[1]["summary"]
+    assert summary["role_mappings_match_any_value"] == {True: ["everyone"], False: [], None: None}[result]
+    assert summary["role_mappings_not_evaluated"] == (["everyone"] if result is None else [])
+
+
+@pytest.mark.parametrize("setting, license_, on", [
+    (True, {"type": "basic", "status": "active"}, False), (True, {"type": "standard", "status": "active"}, False),
+    (True, {"type": "platinum", "status": "active"}, True), (True, {"type": "trial", "status": "active"}, True),
+    (True, {"type": "platinum", "status": "expired"}, False), (True, {"type": "new-type", "status": "active"}, None), (True, None, None),
+    (False, {"type": "platinum", "status": "active"}, False), (None, {"type": "platinum", "status": "active"}, None)])
+def test_audit_logging_needs_the_setting_and_an_active_license_that_includes_it(setting, license_, on):
+    assert fetcher.audit_logging({"audit": {"enabled": setting}}, license_) is on
 
 
 def test_a_key_without_its_owners_privileges_is_judged_by_its_own_and_an_empty_one_is_unknown():

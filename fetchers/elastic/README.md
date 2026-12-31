@@ -23,7 +23,7 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md). Th
 
 ## Create access
 
-> **For the Elastic administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need an API key that can only read settings. The key cannot search or read a log, and it cannot change anything. The same key works for Elasticsearch and Kibana.
+> **For the Elastic administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need an API key that can only read settings. The key cannot search or read a log, and it cannot change a setting, a rule or a user. Two things that Kibana allows: each valid key can start the setup steps of the Security app, and `feature_stackAlerts.read` can read the alerts of stack rules. The same key works for Elasticsearch and Kibana.
 
 ### 1. Find the names of the Kibana privileges
 
@@ -33,13 +33,16 @@ The names have a version number that changes between releases. In Kibana, open *
 GET /_security/privilege/kibana-.kibana
 ```
 
-Search the answer for these three names. In 9.6 they are:
+Search the answer for these names. In 9.6 they are:
 
 | Name in 9.6 | Purpose |
 |---|---|
 | `feature_securitySolutionRulesV4.read` | Read detection rules. Use the highest `V` number that you see. An older version that has no such name keeps the rules in the Security feature: use `feature_siem.read`, or the highest `feature_siemV…read`. |
 | `feature_stackAlerts.read` | Read other alerting rules |
-| `feature_actions.read` | Read the names and types of connectors |
+
+**Optional: `feature_actions.read`.** With it, the evidence also lists the connectors, those that lost their credential, and rules whose connector is gone. Without it, those fields are null and the run still succeeds.
+
+> **Warning.** In Kibana, `feature_actions.read` also lets its holder **run** a connector (`POST /api/actions/connector/{id}/_execute`). A person who gets the key could send messages, or write to another system, through your connectors. The fetchers send only GET requests and never do this. Add the privilege only if you accept this risk.
 
 ### 2. Create the API key
 
@@ -61,8 +64,7 @@ POST /_security/api_key
           "application": "kibana-.kibana",
           "privileges": [
             "feature_securitySolutionRulesV4.read",
-            "feature_stackAlerts.read",
-            "feature_actions.read"
+            "feature_stackAlerts.read"
           ],
           "resources": ["*"]
         }
@@ -143,7 +145,7 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 |---|---|---|
 | `required_days` | `elastic_index_retention` | The number of days in your retention policy. Without it, the evidence shows the retention and does not judge it. |
 | `max_silence_minutes` | `elastic_log_source_freshness` | How long a source can be quiet. Without it, the evidence shows the newest event times and does not judge them. |
-| `expected_spaces` | `elastic_detection_rules` | The Kibana spaces that must be read. **Set it.** Kibana does not show a space that the key cannot open, so without this setting a missing space gives no error. |
+| `expected_spaces` | `elastic_detection_rules` | The Kibana spaces that must be read. **Set it.** Kibana does not show a space that the key cannot open, so without this setting a missing space gives no error, and the validators that speak for every rule fail. |
 | `log_patterns` | `elastic_role_index_access` | The names of the data streams and indices that hold logs. The default is the names that Elastic Agent, Beats and Logstash use. |
 
 `paramify describe <fetcher>` shows every setting.
@@ -159,9 +161,12 @@ You cannot get the value of a key again. Before it expires, create a new key wit
 - **Elastic Cloud Serverless is not tested.** It has no index lifecycle or snapshot policies, so those fields are null and `metadata.not_available` says why. `elastic_role_index_access` fails there, because the users are in Elastic Cloud.
 - **OpenSearch is not supported.**
 - **Users from SAML, LDAP or another realm do not show in the user list.** Elasticsearch has no list of them. The role mappings show what they get. A role mapping or role in a file on the server does not show at all.
+- **Service account tokens do not show.** The fetchers do not read them, and they do not expire. Kibana and Fleet Server often use them. To see those of one service account, use `GET /_security/service/<namespace>/<service>/credential`.
 - **A key can call itself managed.** Kibana marks the API keys of its rules as managed, but any person who creates a key can set the same mark. Marked keys are in their own lists, which start with `marked_api_keys`. Check that each one belongs to a Kibana rule or task.
 - **`shortest_delete_after_days` shows the policy, not a deletion.** When `ilm_operation_mode` is not `RUNNING`, ILM starts no deletion. ILM also leaves alone each index in `ilm_skipped`.
+- **A policy without rollover counts from the creation of the index.** An event that is written on the last day is deleted with the oldest one. Such data streams and indices are in `required_days_counted_from_creation`, also when the policy has enough days.
+- **A failure store has its own retention.** Events that Elasticsearch could not index go there. The lists show it as `<data stream>::failures`.
 - **A data stream is the smallest source that shows.** If one of ten hosts in a stream goes silent, the stream still looks fresh. A source that never sent an event has no stream. Indices outside a data stream are only counted.
-- **An event dated in the future hides the real newest event.** The evidence lists such a stream in `future_dated` and does not call it fresh or silent.
+- **An event dated in the future hides the real newest event.** The evidence lists such a stream in `future_dated` and does not call it fresh or silent. The validator for silent sources fails on it, and on a stream without events.
 - **Kibana shows only the rules of the areas that the key can read.** The run fails if detection rules or stack rules are hidden. It cannot find out if rules of another area, such as Observability or Machine Learning, are hidden. `rule_areas_read` lists the areas that it read.
 - **The evidence does not show that a person reviewed an alert,** or that a notification arrived.

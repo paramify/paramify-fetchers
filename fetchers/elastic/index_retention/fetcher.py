@@ -24,15 +24,17 @@ def policy_rule(name, policies):
     delete = phases.get("delete") or {}
     if "delete" not in (delete.get("actions") or {}):
         return {"deletion": "never", "delete_after_days": None, "age_counted_from": None}
+    kept = days(delete.get("min_age", "0ms"))
     rolls_over = any("rollover" in (p.get("actions") or {}) for p in phases.values())
-    return {"deletion": "scheduled", "delete_after_days": days(delete.get("min_age", "0ms")),
+    return {"deletion": "unknown" if kept is None else "scheduled", "delete_after_days": kept,
             "age_counted_from": "rollover" if rolls_over else "index creation"}
 
 
 def stream_rule(lifecycle):
     """When a data stream lifecycle deletes. effective_retention includes the cluster's default and maximum."""
-    kept = days((lifecycle or {}).get("effective_retention") or (lifecycle or {}).get("data_retention"))
-    return {"deletion": "never" if kept is None else "scheduled", "delete_after_days": kept,
+    text = (lifecycle or {}).get("effective_retention") or (lifecycle or {}).get("data_retention")
+    kept = days(text)
+    return {"deletion": "never" if not text else "unknown" if kept is None else "scheduled", "delete_after_days": kept,
             "age_counted_from": None if kept is None else "rollover"}
 
 
@@ -49,11 +51,13 @@ def against(required, rules, skipped):
     """How the shortest deletion compares with the required days. None while no number is required."""
     if required is None:
         return None
-    if any(r["deletion"] == "unknown" or (r["deletion"] == "scheduled" and r["delete_after_days"] is None) for r in rules):
+    if any(r["deletion"] == "unknown" for r in rules):
         return "unknown"
     ages = [r["delete_after_days"] for r in rules if r["deletion"] == "scheduled"]
     if ages and min(ages) < required:
         return "shorter"
+    if any(r["age_counted_from"] == "index creation" for r in rules):
+        return "counted_from_creation"  # an event written late in the life of the index is deleted soon after
     return "ilm_skipped" if skipped else "meets" if ages else "never_deleted"
 
 
@@ -67,6 +71,15 @@ def ilm_error(index, explained):
             "reason": info.get("reason")}
 
 
+def failure_store(stream):
+    """The failure store in the form of a data stream. Elasticsearch puts the events that it could not index there."""
+    store = stream.get("failure_store") or {}
+    indices = store.get("indices") or []
+    return {"name": f"{stream['name']}::failures", "type": "failure_store", "hidden": stream.get("hidden"),
+            "indices": indices, "lifecycle": store.get("lifecycle"),
+            "next_generation_managed_by": indices[-1].get("managed_by") if indices else None}
+
+
 def stream_row(stream, explained, policies, skipping, required):
     def managed(source, index=None):
         fallback = None if explained is None else ILM if (explained.get(index) or {}).get("managed") else NONE
@@ -74,25 +87,30 @@ def stream_row(stream, explained, policies, skipping, required):
 
     lifecycle = stream.get("lifecycle")
     indices = stream["indices"]
-    current = (managed(stream, indices[-1]["index_name"] if indices else None), stream.get("ilm_policy"))
     backing = [(managed(i, i["index_name"]), i.get("ilm_policy")) for i in indices]
     skipped = [i["index_name"] for i, (by, _) in zip(indices, backing) if by == ILM and i["index_name"] in skipping]
     backing = [(NONE, policy) if i["index_name"] in skipped else (by, policy) for i, (by, policy) in zip(indices, backing)]
-    if skipped and indices[-1]["index_name"] in skipped:
-        current = backing[-1]  # the newest index never rolls over, so the policy reaches no later index
-    rules = [rule(by, policy, lifecycle, policies) for by, policy in {current, *backing}]
+    current = backing[-1]
+    coming = (managed(stream, indices[-1]["index_name"]), stream.get("ilm_policy"))  # the template, for the next index only
+    unmanaged = [i["index_name"] for i, (by, _) in zip(indices, backing) if by == NONE]
+    # If nothing manages the newest index, no rule creates a next one, so the template counts for nothing.
+    rules = [rule(by, policy, lifecycle, policies) for by, policy in {*backing, *([] if current[0] == NONE else [coming])}]
     ages = [r["delete_after_days"] for r in rules if r["delete_after_days"] is not None]
     errors = None if explained is None else [e for i in stream["indices"] if (e := ilm_error(i["index_name"], explained))]
     now = rule(*current, lifecycle, policies)
     if skipped and now["deletion"] == "scheduled":
         now["deletion"] = "partly_skipped"
+    if any(r["deletion"] == "unknown" for r in rules):
+        now["deletion"] = "unknown"
     return {
         "name": stream["name"],
-        "type": "data_stream",
+        "type": stream.get("type", "data_stream"),
         "hidden": bool(stream.get("hidden")),
         "managed_by": current[0],
         "ilm_policy": current[1] if current[0] == ILM or skipped else None,
         "ilm_skipped_indices": skipped,
+        "unmanaged_indices": unmanaged,
+        "next_index_managed_by": coming[0],
         **now,
         "backing_indices": len(backing),
         "backing_indices_with_other_rule": sum(b != current for b in backing),
@@ -116,6 +134,7 @@ def index_row(name, state, explained, policies, skipping, required):
         "managed_by": by,
         "ilm_policy": entry.get("policy"),
         "ilm_skipped_indices": skipped,
+        "unmanaged_indices": [name] if by == NONE else [],
         **kept,
         "shortest_delete_after_days": kept["delete_after_days"],
         "ilm_errors": [error] if error else [],
@@ -163,17 +182,19 @@ def summarize(rows, snapshots, ilm_mode, slm_mode, required):
     ages = [r["shortest_delete_after_days"] for r in shown or [] if r["shortest_delete_after_days"] is not None]
     return {
         "data_streams_total": count(shown, lambda r: r["type"] == "data_stream"),
+        "failure_stores_total": count(shown, lambda r: r["type"] == "failure_store"),
         "standalone_indices_total": count(shown, lambda r: r["type"] == "index"),
         "hidden_total": count(rows, lambda r: r["hidden"]),
         "managed_by_ilm": count(shown, lambda r: r["managed_by"] == ILM),
         "managed_by_data_stream_lifecycle": count(shown, lambda r: r["managed_by"] == DSL),
-        "unmanaged": names(shown, lambda r: r["managed_by"] == NONE),
+        "with_unmanaged_indices": names(shown, lambda r: r["unmanaged_indices"] or r.get("next_index_managed_by") == NONE),
         "ilm_skipped": names(shown, lambda r: r["ilm_skipped_indices"]),
         "never_deleted": names(shown, lambda r: r["deletion"] == "never"),
         "deletion_unknown": names(shown, lambda r: r["deletion"] == "unknown"),
         "shortest_delete_after_days": min(ages, default=None),
         "kept_required_days": count(judged, lambda r: r["required_days_result"] == "meets"),
         "deleted_before_required_days": names(judged, lambda r: r["required_days_result"] == "shorter"),
+        "required_days_counted_from_creation": names(judged, lambda r: r["required_days_result"] == "counted_from_creation"),
         "ilm_operation_mode": ilm_mode,
         "with_ilm_errors": names(shown, lambda r: r["ilm_errors"]),
         "slm_operation_mode": slm_mode,
@@ -215,7 +236,8 @@ def collect(client, config):
         if complete:
             states = cluster[0] if cluster else {}
             skipping = skipped_by_ilm(settings)
-            rows = [stream_row(s, explained, policies, skipping, required) for s in streams]
+            stores = [f for f in map(failure_store, streams) if f["indices"]]
+            rows = [stream_row(s, explained, policies, skipping, required) for s in streams + stores]
             rows += [index_row(n, (states.get(n) or {}).get("state"), explained, policies, skipping, required)
                      for n in explained if n not in in_streams]
             rows.sort(key=lambda r: r["name"])

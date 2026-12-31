@@ -44,6 +44,12 @@ def test_a_full_run(assert_summary_documented):
     assert_summary_documented("elastic/log_source_freshness", summary)
 
 
+def test_a_part_of_a_minute_over_the_window_is_silent():
+    late = {"_shards": {"failed": 0}, "data_streams": [{"data_stream": n, "maximum_timestamp": NOW - 60 * MINUTE - 59_000} for n in STREAMS]}
+    summary = collect(**{"/_data_stream/*/_stats": late})[1]["summary"]
+    assert summary["fresh"] == 0 and len(summary["silent"]) == 6
+
+
 def test_nanoseconds_are_read_as_the_same_time():
     rows = {r["name"]: r for r in collect()[1]["data_streams"]}
     assert rows["logs-nanos"]["newest_event_at"] == rows["logs-fresh"]["newest_event_at"]

@@ -17,6 +17,8 @@ REQUIRED_AREAS = {"siem", "stackAlerts"}
 SEVERITIES = ("low", "medium", "high", "critical")
 RESULTS = {"ok": "succeeded", "active": "succeeded", "succeeded": "succeeded", "warning": "warning", "error": "failed",
            "failed": "failed"}
+NO_CONNECTORS = ("the credential has no read privilege for Actions and Connectors; it is optional, because Kibana also "
+                 "lets its holder run a connector")
 RECORD_ONLY = {".index", ".server-log"}  # connectors that write a record and reach nobody
 
 
@@ -101,7 +103,7 @@ def read_space(client, space):
     areas = readable_areas(client, prefix)
     detections = read_all(client, prefix + DETECTION_FIND)
     rules = read_all(client, prefix + ALERTING_FIND)
-    found = client.get(f"{prefix}/api/actions/connectors")
+    found = client.get_optional(f"{prefix}/api/actions/connectors", f"connectors of space {space}", NO_CONNECTORS)
     connectors = None if found is None else {c["id"]: c for c in found}
 
     rows = None
@@ -125,7 +127,7 @@ def read_space(client, space):
     return rows, connector_rows, areas
 
 
-def summarize(spaces, rules, connectors, areas):
+def summarize(spaces, expected, rules, connectors, areas):
     def pick(kind=None):
         return None if rules is None else [r for r in rules if r["enabled"] and kind in (None, r["kind"])]
 
@@ -133,6 +135,7 @@ def summarize(spaces, rules, connectors, areas):
     severities = None if rules is None else Counter(r["severity"] for r in detections)
     return {
         "spaces_read": spaces,
+        "expected_spaces_read": None if spaces is None or not expected else set(expected) <= set(spaces),
         "rule_areas_read": None if areas is None else sorted(areas),
         "detection_rules_total": count(rules, lambda r: r["kind"] == "detection"),
         "detection_rules_enabled": count(detections),
@@ -171,7 +174,7 @@ def collect(client, config):
         return None if not found or None in found else [row for rows in found for row in rows]
 
     rules, connectors, areas = merged(0), merged(1), merged(2)
-    return {"summary": summarize(spaces, rules, connectors, None if areas is None else set(areas)),
+    return {"summary": summarize(spaces, config["expected_spaces"], rules, connectors, None if areas is None else set(areas)),
             "rules": rules, "connectors": connectors}
 
 

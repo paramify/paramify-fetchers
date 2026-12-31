@@ -82,7 +82,7 @@ evidence_set:
 
     Are they still sending?
     - fresh — Number of data streams whose newest event is at most max_silence_minutes old; null if max_silence_minutes is not set
-    - silent — List of data streams whose newest event is older than max_silence_minutes; null if max_silence_minutes is not set
+    - silent — List of data streams whose newest event is older than max_silence_minutes. A stream in no_events or future_dated is not here, and is not shown to be sending either; null if max_silence_minutes is not set
     - no_events — List of data streams that report no event time, because they hold no event
     - future_dated — List of data streams whose newest event is dated more than 10 minutes in the future. That event hides when the last real one came in, so such a stream is counted neither as fresh nor as silent
     - oldest_newest_event_at — Newest event time of the data stream that has been quiet the longest, leaving out no_events and future_dated; null if there is none

@@ -80,11 +80,12 @@ def test_a_full_run(assert_summary_documented):
     summary = result["summary"]
     assert not client.failures
     assert summary["data_streams_total"] == 5 and summary["standalone_indices_total"] == 5 and summary["hidden_total"] == 1
-    assert summary["unmanaged"] == ["app-unmanaged", "logs-unmanaged"]
+    assert summary["with_unmanaged_indices"] == ["app-unmanaged", "logs-unmanaged"]
     assert summary["never_deleted"] == ["app-retrying", "app-unmanaged", "app-waits", "logs-dsl-forever", "logs-unmanaged"]
     assert summary["deletion_unknown"] == ["app-no-policy"]
     assert summary["shortest_delete_after_days"] == 7
-    assert summary["kept_required_days"] == 2 and summary["deleted_before_required_days"] == ["logs-dsl", "logs-short"]
+    assert summary["kept_required_days"] == 1 and summary["required_days_counted_from_creation"] == ["app-fixed"]
+    assert summary["deleted_before_required_days"] == ["logs-dsl", "logs-short"]
     assert summary["with_ilm_errors"] == ["app-no-policy", "app-retrying"]
     assert summary["snapshot_policies_last_run_failed"] == ["failing"] and summary["snapshot_policies_never_run"] == ["new"]
     assert_summary_documented("elastic/index_retention", summary)
@@ -104,9 +105,58 @@ def test_without_required_days_nothing_is_judged():
 
 def test_an_older_backing_index_with_a_shorter_policy_decides_the_result():
     mixed = stream("logs-mixed", policy="year", backing={"ilm_policy": "week"})
+    mixed["indices"].append({"index_name": ".ds-logs-mixed-000002", "managed_by": "Index Lifecycle Management", "ilm_policy": "year"})
     row = fetcher.stream_row(mixed, {}, POLICIES, set(), 365)
     assert (row["delete_after_days"], row["shortest_delete_after_days"], row["required_days_result"]) == (365, 7, "shorter")
     assert row["backing_indices_with_other_rule"] == 1
+
+
+def one(stream_):
+    """The summary and the rows when the cluster has this data stream only."""
+    explained = {i["index_name"]: {"managed": bool(i["ilm_policy"]), "policy": i["ilm_policy"]} for i in stream_["indices"]}
+    client, result = collect(required=365, **{"/_data_stream/*": {"data_streams": [stream_]}, "/*/_ilm/explain": {"indices": explained},
+                                              "/_cluster/state/metadata": cluster([], [stream_["name"]])})
+    assert not client.failures
+    return result["summary"], {r["name"]: r for r in result["log_stores"]}
+
+
+def test_a_policy_in_the_template_does_not_manage_an_index_made_before_it():
+    summary, rows = one(stream("s", policy="year", backing={"managed_by": "Unmanaged", "ilm_policy": None}))
+    assert summary["with_unmanaged_indices"] == summary["never_deleted"] == ["s"] and summary["kept_required_days"] == 0
+    row = rows["s"]
+    assert (row["managed_by"], row["next_index_managed_by"], row["required_days_result"]) == ("none", "ilm", "never_deleted")
+    assert row["unmanaged_indices"] == [".ds-s-000001"] and row["shortest_delete_after_days"] is None
+
+
+def test_an_older_index_or_a_next_index_without_a_rule_is_listed():
+    older = stream("s", policy="year", backing={"managed_by": "Unmanaged", "ilm_policy": None})
+    older["indices"].append({"index_name": ".ds-s-000002", "managed_by": "Index Lifecycle Management", "ilm_policy": "year"})
+    assert one(older)[0]["with_unmanaged_indices"] == ["s"]
+    coming = {**stream("s", policy="year"), "next_generation_managed_by": "Unmanaged", "ilm_policy": None}
+    assert one(coming)[0]["with_unmanaged_indices"] == ["s"]
+
+
+def test_an_older_index_with_a_missing_policy_makes_the_deletion_unknown():
+    older = stream("s", policy="year", backing={"ilm_policy": "gone"})
+    older["indices"].append({"index_name": ".ds-s-000002", "managed_by": "Index Lifecycle Management", "ilm_policy": "year"})
+    assert one(older)[0]["deletion_unknown"] == ["s"]
+
+
+def test_a_retention_that_cannot_be_read_is_unknown():
+    assert fetcher.stream_rule({"effective_retention": "soon"})["deletion"] == "unknown"
+    assert fetcher.policy_rule("p", {"p": ilm("soon")})["deletion"] == "unknown"
+
+
+def test_a_failure_store_is_judged_by_its_own_retention():
+    s = stream("s", policy="year")
+    s["failure_store"] = {"enabled": True, "lifecycle": {"enabled": True, "effective_retention": "30d"},
+                          "indices": [{"index_name": ".fs-s-000002", "managed_by": DSL, "ilm_policy": None}]}
+    client, result = collect(required=365, **{
+        "/_data_stream/*": {"data_streams": [s]}, "/_cluster/state/metadata": cluster([], ["s"]),
+        "/*/_ilm/explain": {"indices": {".ds-s-000001": {"managed": True, "policy": "year"}, ".fs-s-000002": {"managed": False}}}})
+    summary = result["summary"]
+    assert not client.failures and summary["data_streams_total"] == summary["failure_stores_total"] == 1
+    assert summary["deleted_before_required_days"] == ["s::failures"] and summary["with_unmanaged_indices"] == []
 
 
 def test_a_version_without_managed_by_falls_back_to_the_lifecycle_explain():
@@ -124,7 +174,7 @@ def test_a_refused_read_gives_null_and_a_failure(path):
     client, result = collect(required=365, **{path: REFUSED})
     summary = result["summary"]
     assert client.failures and result["log_stores"] is None
-    assert all(summary[k] is None for k in ("data_streams_total", "unmanaged", "never_deleted", "kept_required_days", "with_ilm_errors"))
+    assert all(summary[k] is None for k in ("data_streams_total", "with_unmanaged_indices", "never_deleted", "kept_required_days", "with_ilm_errors"))
     assert summary["snapshot_policies_total"] == 3
 
 
@@ -133,7 +183,7 @@ def test_an_index_ilm_skips_is_unmanaged_never_deleted_and_not_kept_by_a_rule():
     summary, rows = result["summary"], {r["name"]: r for r in result["log_stores"]}
     assert not client.failures and summary["ilm_skipped"] == ["app-fixed", "logs-good"] and summary["kept_required_days"] == 0
     for name in summary["ilm_skipped"]:
-        assert name in summary["unmanaged"] and name in summary["never_deleted"]
+        assert name in summary["with_unmanaged_indices"] and name in summary["never_deleted"]
         assert (rows[name]["delete_after_days"], rows[name]["required_days_result"]) == (None, "ilm_skipped")
     assert rows["app-fixed"]["ilm_policy"] == "fixed" and rows["logs-good"]["ilm_policy"] == "year"
 
@@ -158,7 +208,7 @@ def test_refused_snapshot_policies_leave_the_retention_readable():
 def test_an_index_the_credential_cannot_see_fails_the_run():
     state = cluster([*INDICES, "app-hidden-from-us"], [s["name"] for s in STREAMS])
     client, result = collect(**{"/_cluster/state/metadata": state})
-    assert "app-hidden-from-us" in client.failures[0]["message"] and result["summary"]["unmanaged"] is None
+    assert "app-hidden-from-us" in client.failures[0]["message"] and result["summary"]["with_unmanaged_indices"] is None
 
 
 def test_serverless_reads_data_streams_only_and_says_so():

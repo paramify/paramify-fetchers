@@ -49,7 +49,7 @@ def client(monkeypatch):
 
 
 @pytest.mark.parametrize("text, expected", [
-    ("30d", 30), ("12h", 0.5), ("0ms", 0), ("1440m", 1), ("-1", None), (None, None), ("30", None)])
+    ("30d", 30), ("12h", 0.5), ("0ms", 0), ("1440m", 1), ("525599m", 364.99), ("8760h", 365), ("-1", None), (None, None), ("30", None)])
 def test_days(text, expected):
     assert ec.days(text) == expected
 

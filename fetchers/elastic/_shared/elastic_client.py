@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import sys
@@ -43,17 +44,16 @@ CLUSTER_NAMES_FILTER = ",".join((
     "metadata.indices.*.state", "metadata.indices.*.system", "metadata.indices.*.aliases",
     "metadata.data_stream.data_stream.*.system", "metadata.data_stream.data_stream.*.hidden",
     "metadata.data_stream.data_stream.*.indices.index_name", "metadata.data_stream.data_stream_aliases.*.data_streams"))
-UNIT_DAYS = {"d": 1, "h": 1 / 24, "m": 1 / 1440, "s": 1 / 86400, "ms": 1 / 86400e3, "micros": 1 / 86400e6,
-             "nanos": 1 / 86400e9}
+UNITS_IN_A_DAY = {"d": 1, "h": 24, "m": 1440, "s": 86400, "ms": 86400e3, "micros": 86400e6, "nanos": 86400e9}
 
 # A fetcher's CONFIG: {metadata key: (env var, default, type)}.
 Config = Dict[str, Tuple[str, Any, Callable[[str], Any]]]
 
 
 def days(value: Any) -> Optional[float]:
-    """An Elasticsearch time value such as 30d or 12h, in days."""
+    """An Elasticsearch time value such as 30d or 12h, in days. Rounded down, so a value just short of a limit stays short."""
     match = re.fullmatch(r"(\d+(?:\.\d+)?)(d|h|m|s|ms|micros|nanos)", str(value or "").strip())
-    return round(float(match[1]) * UNIT_DAYS[match[2]], 2) if match else None
+    return math.floor(float(match[1]) / UNITS_IN_A_DAY[match[2]] * 100) / 100 if match else None
 
 
 def iso(epoch_ms: Optional[float]) -> Optional[str]:
@@ -156,6 +156,15 @@ class ElasticClient:
         except ValueError:
             self.fail(operation, "InvalidJSON", "the response is not JSON; check the URL", "internal_error")
             return None
+
+    def get_optional(self, path: str, item: str, reason: str) -> Any:
+        """The JSON body, or None when the credential has no privilege for it. That is recorded, and is not a failure."""
+        body = self.get(path)
+        if body is None and self.failures[-1]["type"] == "HTTP 403":
+            self.failures.pop()
+            self.codes.pop()
+            self.unavailable(item, reason)
+        return body
 
     def cluster_names(self) -> Optional[Tuple[Dict[str, dict], Dict[str, dict]]]:
         """Every index and data stream in the cluster by name, whatever index privileges the credential has."""
