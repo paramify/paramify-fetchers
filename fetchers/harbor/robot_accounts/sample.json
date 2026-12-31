@@ -1,0 +1,89 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "harbor_robot_accounts",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.robots[]",
+      "records": 113,
+      "fields": {
+        "name": 113,
+        "level": 113,
+        "state": 113,
+        "created": 113,
+        "expires": 110,
+        "never_expires": 113,
+        "lifetime_days": 110,
+        "over_max_lifetime": 113,
+        "projects": 113,
+        "every_project": 113,
+        "can_push": 113,
+        "can_manage_accounts": 113,
+        "read_only": 113,
+        "permissions": 113
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "retrieved_at": "2026-12-31T05:51:11Z",
+      "harbor_version": "v2.16.0-e69b1bfa",
+      "limits": "Harbor does not say when a robot account was last used or when its secret was last changed. Scripts that sign in as a person, with a password or a CLI secret, are not robot accounts and are not in this list.",
+      "unavailable": {},
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "projects_visible": 111,
+      "project_list_complete": true,
+      "projects_hidden": 0,
+      "robots": 113,
+      "robots_system": 8,
+      "robots_project": 105,
+      "robots_disabled": 1,
+      "robots_expired": 2,
+      "robots_active": 110,
+      "active_without_expiry": 2,
+      "longest_active_lifetime_days": 90,
+      "max_robot_lifetime_days": 90,
+      "active_over_max_lifetime": 2,
+      "active_on_every_project": 4,
+      "active_read_only": 107,
+      "active_can_push": 3,
+      "active_can_push_to_every_project": 1,
+      "active_can_manage_accounts": 1
+    },
+    "results": {
+      "robots": [
+        {
+          "name": "robot$evidence-some-projects",
+          "level": "system",
+          "state": "active",
+          "created": "2026-12-31T05:37:45.567Z",
+          "expires": "2027-01-30T05:37:45Z",
+          "never_expires": false,
+          "lifetime_days": 30,
+          "over_max_lifetime": false,
+          "projects": [
+            "bad-open",
+            "good-locked"
+          ],
+          "every_project": false,
+          "can_push": false,
+          "can_manage_accounts": false,
+          "read_only": true,
+          "permissions": [
+            "project accessory: list",
+            "project artifact: list",
+            "project artifact: read"
+          ]
+        }
+      ]
+    }
+  }
+}

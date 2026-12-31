@@ -1,0 +1,114 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "harbor_scan_coverage",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.scanners[]",
+      "records": 1,
+      "fields": {
+        "name": 1,
+        "default": 1,
+        "version": 1,
+        "database_updated": 1,
+        "days_since_database_update": 1
+      }
+    },
+    {
+      "path": "results.artifacts[]",
+      "records": 117,
+      "fields": {
+        "project": 117,
+        "repository": 117,
+        "digest": 117,
+        "tags": 116,
+        "type": 117,
+        "pushed": 117,
+        "image": 117,
+        "scan_state": 116,
+        "scanned_at": 8,
+        "scanner": 8,
+        "severity": 8,
+        "days_since_scan": 8,
+        "older_than_max_age": 8,
+        "signature_attached": 116
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "retrieved_at": "2026-12-31T05:51:11Z",
+      "harbor_version": "v2.16.0-e69b1bfa",
+      "limits": "A scan with no findings does not prove that the scanner knows the software in the image. The database date is the scanner's current one, not the one of each scan. Harbor's last pull date is not used, because a scan also sets it.",
+      "unavailable": {},
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "projects_visible": 111,
+      "project_list_complete": true,
+      "projects_hidden": 0,
+      "images": 116,
+      "other_artifacts": 1,
+      "images_scanned": 7,
+      "images_never_scanned": 107,
+      "images_scan_failed": 1,
+      "images_scan_incomplete": 1,
+      "images_scan_running": 0,
+      "max_scan_age_days": 30,
+      "images_scanned_before_max_age": 1,
+      "oldest_scan_days": 200,
+      "images_by_severity": {
+        "critical": 3,
+        "high": 0,
+        "medium": 0,
+        "low": 0,
+        "none": 5,
+        "unknown": 0
+      },
+      "scanners_enabled": 1,
+      "default_scanner": "Trivy v0.76.1",
+      "days_since_database_update": 0,
+      "scheduled_rescan": false,
+      "images_with_signature": 1,
+      "images_without_signature": 115
+    },
+    "results": {
+      "scanners": [
+        {
+          "name": "Trivy",
+          "default": true,
+          "version": "v0.76.1",
+          "database_updated": "2026-12-31T01:11:15Z",
+          "days_since_database_update": 0
+        }
+      ],
+      "rescan_schedule": null,
+      "artifacts": [
+        {
+          "project": "bad-open",
+          "repository": "bad-open/old",
+          "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+          "tags": [
+            "vulnerable"
+          ],
+          "type": "IMAGE",
+          "pushed": "2026-12-31T05:36:28.097Z",
+          "image": true,
+          "scan_state": "scanned",
+          "scanned_at": "2026-12-31T05:43:22.000Z",
+          "scanner": "Trivy v0.76.1",
+          "severity": "critical",
+          "days_since_scan": 0,
+          "older_than_max_age": false,
+          "signature_attached": false
+        }
+      ]
+    }
+  }
+}
