@@ -59,6 +59,11 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **6 more community validators for Azure.** Every virtual network has a DNS policy that blocks domains, and one that
+  blocks Azure's list of malicious domains: the first checks on `EVD-AZURE-DNS-RESOLVER-POLICY`, which
+  `collection_succeeded` now covers too. AKS nodes have no public IP and only approved custom CA certificates. Entra
+  emergency accounts have a phishing-resistant method. No Azure role is assigned at the tenant root. A manifest tracks
+  one only when an entry lists it.
 
 ### Changed
 

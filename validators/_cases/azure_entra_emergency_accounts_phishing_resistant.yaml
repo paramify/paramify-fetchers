@@ -1,0 +1,21 @@
+validator: azure_entra_emergency_accounts_phishing_resistant
+cases:
+  - name: both
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_enabled": 2, "emergency_accounts_with_phishing_resistant_method": 2}}}'
+
+  - name: one_of_two
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_with_phishing_resistant_method": 1}}}'
+
+  - name: no_accounts
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 0, "emergency_accounts_with_phishing_resistant_method": 0}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "emergency_accounts_with_phishing_resistant_method": null}}}'
+
+  - name: count_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"emergency_accounts": 2, "with_passkey": 2}}}'
