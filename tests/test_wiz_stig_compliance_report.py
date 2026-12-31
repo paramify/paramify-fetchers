@@ -64,8 +64,35 @@ def cloud(i, result, controls, fw_id="wf-id-305"):
     }
 
 
+_SUB = {"subscription": "CloudAccount", "projects": "Project", "tags": "Tag"}
+SCHEMA = {
+    "ConfigurationFinding": {"rule": "CloudRule", "evidence": "CloudEvidence", "resource": "CloudResource"},
+    "CloudRule": {"description": "String"},
+    "CloudEvidence": {"currentValue": "String", "expectedValue": "String"},
+    "CloudResource": {**_SUB, "isAccessibleFromInternet": "Boolean", "providerId": "String",
+                      "resourceGroupId": "String", "status": "Status"},
+    "HostConfigurationRuleAssessment": {"evidence": "HostEvidence", "resource": "HostResource"},
+    "HostConfigurationRule": {"description": "String"},
+    "HostEvidence": {"ovalAssessment": "Oval"},
+    "Oval": {"result": "R", "comment": "String", "current": "String", "expected": "String",
+             "subAssessments": "Oval"},
+    "HostResource": {**_SUB, "cloudPlatform": "String", "region": "String", "isAccessibleFromInternet": "Boolean",
+                     "providerUniqueId": "String", "resourceGroup": "Group", "status": "Status",
+                     "nativeType": "String"},
+    "CloudAccount": {"name": "String", "externalId": "String"},
+    "Group": {"externalId": "String"},
+    "Tag": {"key": "String", "value": "String"},
+    "Project": {"name": "String", "riskProfile": "Risk"},
+    "Risk": {"businessImpact": "BusinessImpact"},
+}
+
+
 class FakeWiz:
     def __init__(self):
+        self.schema: Any = {k: dict(v) for k, v in SCHEMA.items()}
+        self.refuse = ""  # a field this service account may not read
+        self.refuse_after_probe = ""  # one that only fails on real pages
+        self.refuse_on_rows = ""  # one Wiz leaves out of some rows, answering with data and errors
         self.frameworks = [FW, OTHER_FW]
         self.cloud_pages: List[List[Dict[str, Any]]] = [[]]
         self.host: List[Dict[str, Any]] = []
@@ -83,6 +110,21 @@ class FakeWiz:
         assert "mutation" not in q.split("{", 1)[0]
         self.calls.append(json)
         v = json.get("variables") or {}
+        if "__type" in q:
+            if self.schema is None:
+                return Resp(200, {"data": None, "errors": [{"message": "introspection is disabled"}]})
+            fields = self.schema.get(q.split('"')[1])
+            return Resp(200, {"data": {"__type": fields and {"fields": [
+                {"name": n, "type": {"kind": "OBJECT", "name": t}} for n, t in fields.items()]}}})
+        if (self.refuse and self.refuse in q) or (
+                self.refuse_after_probe and self.refuse_after_probe in q and v.get("first") != 1):
+            return Resp(200, {"data": None, "errors": [{"message": "Resource access denied"}]})
+        if self.refuse_on_rows and self.refuse_on_rows in q and v.get("first") != 1:
+            self.refuse_on_rows, field = "", self.refuse_on_rows
+            resp = self(url, json=json)
+            self.refuse_on_rows = field
+            resp._body["errors"] = [{"message": "Resource access denied"}]
+            return resp
         root = next(r for r in ("securityFrameworks", "configurationFindings", "hostConfigurationRuleAssessments",
                                 "hostConfigurationRules") if r + "(" in q)
         if root in self.errors:
@@ -97,17 +139,25 @@ class FakeWiz:
             assert v["filterBy"] == {"securityFramework": "wf-id-305"}
             if self.fail_subcats and "securitySubCategories" in q:
                 return Resp(200, {"data": None, "errors": [{"message": "An internal error has occurred"}]})
-            return page(root, self.cloud_pages, v)
+            pages = self.cloud_pages
+            if "securitySubCategories" not in q:  # Wiz returns only what was asked for
+                pages = [[{**n, "rule": {k: x for k, x in n["rule"].items() if k != "securitySubCategories"}}
+                          for n in p] for p in pages]
+            return page(root, pages, v)
         if root == "hostConfigurationRuleAssessments":
             want = v["filterBy"]["result"]
             assert isinstance(want, str)
             return page(root, [[n for n in self.host if n["result"] == want]], v)
         ids = v["filterBy"]["id"]
-        nodes = [{"id": i, "securitySubCategories": self.host_rules[i], "remediationInstructions": f"Fix {i}"}
+        nodes = [{"id": i, "securitySubCategories": self.host_rules[i], "remediationInstructions": f"Fix {i}",
+                  "description": f"About {i}"}
                  for i in ids if i in self.host_rules]
         if "remediationInstructions" not in q:
             for n in nodes:
                 n.pop("remediationInstructions")
+        if "description" not in q:
+            for n in nodes:
+                n.pop("description")
         return page(root, [nodes], v)
 
 
@@ -351,3 +401,135 @@ def test_failed_write_leaves_no_file(fake, tmp_path, monkeypatch):
     monkeypatch.setattr(fetcher.os, "replace", boom)
     assert fetcher.main() == 1
     assert list(tmp_path.glob("*.csv*")) == [] and not list(tmp_path.glob(".*.part"))
+
+
+ORIGINAL_COLUMNS = [
+    "Record ID", "Framework", "Control ID", "Control Title", "Rule Type", "Rule ID", "Rule Name", "Remediation",
+    "Result", "Status", "Severity", "Resource ID", "Resource Name", "Resource Type", "Cloud Platform", "Region",
+    "Subscription", "Subscription ID", "First Seen", "Last Analyzed", "Finding ID"]
+NEW_COLUMNS = ["Rule Description", "Evidence", "Internet Accessible", "Business Impact", "Wiz Projects",
+               "Provider ID", "Resource Group", "Resource Status", "Native Type"]
+
+
+def detailed_host(fake):
+    fake.cloud_pages = [[cloud(1, "PASS", [("V-1", "a")])]]
+    n = _host_node(1, "FAIL")
+    n["evidence"] = {"ovalAssessment": {
+        "result": "FAIL", "comment": "", "current": None, "expected": None,
+        "subAssessments": [
+            {"result": "FAIL", "comment": "Guest is off", "current": "Key x missing\n\nKey x missing",
+             "expected": "0", "subAssessments": None},
+            {"result": "PASS", "comment": "Second", "current": "", "expected": None, "subAssessments": []}]}}
+    n["resource"].update({
+        "cloudPlatform": "Azure", "region": "eastus", "subscription": {"name": "Prod", "externalId": "sub-1"},
+        "isAccessibleFromInternet": False, "providerUniqueId": "vm-uid", "resourceGroup": {"externalId": "rg-1"},
+        "status": "Active", "nativeType": "virtualMachine",
+        "tags": [{"key": "Tier ", "value": "N5"}, {"key": "OwnerEmail", "value": "someone@example.com"}],
+        "projects": [{"name": "B", "riskProfile": {"businessImpact": "LBI"}},
+                     {"name": "A", "riskProfile": {"businessImpact": "HBI"}}, {"name": "C", "riskProfile": None}]})
+    fake.host = [n]
+    fake.host_rules = {"hr1": [sub("V-9", "SRG", "wf-id-305")]}
+
+
+def host_row(tmp_path):
+    return next(r for r in rows(tmp_path) if r["Rule Type"] == "Host Configuration")
+
+
+def test_new_columns_come_after_the_original_ones():
+    assert fetcher.COLUMNS == ORIGINAL_COLUMNS + NEW_COLUMNS
+
+
+def test_host_descriptive_columns(fake, tmp_path):
+    detailed_host(fake)
+    assert fetcher.main() == 0
+    r = host_row(tmp_path)
+    assert {c: r[c] for c in NEW_COLUMNS} == {
+        "Rule Description": "About hr1",
+        "Evidence": "[FAIL] Guest is off | Found: Key x missing | Expected: 0\n[PASS] Second",
+        "Internet Accessible": "False", "Business Impact": "HBI", "Wiz Projects": "A; B; C",
+        "Provider ID": "vm-uid", "Resource Group": "rg-1", "Resource Status": "Active",
+        "Native Type": "virtualMachine"}
+    assert (r["Cloud Platform"], r["Region"], r["Subscription"], r["Subscription ID"]) == (
+        "Azure", "eastus", "Prod", "sub-1")
+
+
+def test_cloud_descriptive_columns(fake, tmp_path):
+    f = cloud(1, "FAIL", [("V-1", "a")])
+    f["rule"]["description"] = "About r1"
+    f["evidence"] = {"currentValue": "off", "expectedValue": "on"}
+    f["resource"].update({"isAccessibleFromInternet": True, "providerId": "p-1", "resourceGroupId": "rg-2",
+                          "status": "Active"})
+    fake.cloud_pages = [[f]]
+    assert fetcher.main() == 0
+    r = rows(tmp_path)[0]
+    assert (r["Rule Description"], r["Evidence"], r["Internet Accessible"], r["Provider ID"], r["Resource Group"]) == (
+        "About r1", "Found: off | Expected: on", "True", "p-1", "rg-2")
+    assert r["Business Impact"] == ""
+
+
+def test_only_the_named_tags_become_columns(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_STIG_TAG_COLUMNS", "tier, Environment, Tier,")
+    detailed_host(fake)
+    assert fetcher.main() == 0
+    r = host_row(tmp_path)
+    assert list(r)[len(fetcher.COLUMNS):] == ["Tag: tier", "Tag: Environment"]
+    assert (r["Tag: tier"], r["Tag: Environment"]) == ("N5", "")
+    assert "someone@example.com" not in out(tmp_path).read_text()
+
+
+def test_long_evidence_is_cut_and_says_so():
+    text = fetcher.evidence_text({"currentValue": "x" * 9000})
+    assert text.endswith("... (truncated)") and len(text) < fetcher.EVIDENCE_LIMIT + 50
+
+
+def test_field_missing_from_the_schema_is_blank_and_never_asked_for(fake, tmp_path):
+    detailed_host(fake)
+    del fake.host[0]["resource"]["isAccessibleFromInternet"]
+    del fake.schema["HostResource"]["isAccessibleFromInternet"]
+    assert fetcher.main() == 0
+    r = host_row(tmp_path)
+    assert r["Internet Accessible"] == "" and r["Provider ID"] == "vm-uid"
+    assert not any("isAccessibleFromInternet" in c["query"] for c in fake.calls
+                   if "hostConfigurationRuleAssessments" in c["query"])
+
+
+@pytest.mark.parametrize("breakage", ["no_schema", "refused", "refused_on_pages", "refused_on_rows"])
+def test_descriptive_fields_never_cost_the_results(fake, tmp_path, breakage):
+    detailed_host(fake)
+    if breakage == "no_schema":
+        fake.schema = None
+    elif breakage == "refused":
+        fake.refuse = "isAccessibleFromInternet"
+    elif breakage == "refused_on_pages":
+        fake.refuse_after_probe = "isAccessibleFromInternet"
+    else:
+        fake.refuse_on_rows = "isAccessibleFromInternet"
+    assert fetcher.main() == 0
+    assert {(r["Record ID"], r["Result"]) for r in rows(tmp_path)} == {("cf-1:V-1", "PASS"), ("h1:V-9", "FAIL")}
+
+
+@pytest.mark.parametrize("how", ["refuse", "refuse_on_rows"])
+def test_unreadable_rule_description_is_blank(fake, tmp_path, how):
+    detailed_host(fake)
+    fake.schema["CloudRule"] = {}
+    setattr(fake, how, "description")
+    assert fetcher.main() == 0
+    r = host_row(tmp_path)
+    assert (r["Rule Description"], r["Remediation"], r["Provider ID"]) == ("", "Fix hr1", "vm-uid")
+
+
+def test_refused_rows_in_the_plain_read_still_fail_the_run(fake, tmp_path):
+    # Without the descriptive fields, a partial answer is about the results: never written.
+    detailed_host(fake)
+    fake.refuse_on_rows = "shortName"
+    assert fetcher.main() == 1
+    assert not out(tmp_path).exists()
+
+
+def test_unreadable_projects_cost_only_the_project_columns(fake, tmp_path):
+    detailed_host(fake)
+    fake.refuse = "projects {"
+    assert fetcher.main() == 0
+    assert host_row(tmp_path)["Provider ID"] == "vm-uid"
+    real = [c for c in fake.calls if "hostConfigurationRuleAssessments" in c["query"] and c["variables"]["first"] != 1]
+    assert real and not any("projects {" in c["query"] for c in real)

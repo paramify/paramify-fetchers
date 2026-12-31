@@ -35,11 +35,12 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 
+from schema_fields import Schema  # type: ignore  # noqa: E402
 from wiz_client import (  # type: ignore  # noqa: E402
     WizAuthError,
     WizClient,
@@ -74,7 +75,24 @@ COLUMNS = [
     "First Seen",
     "Last Analyzed",
     "Finding ID",
+    # 0.3.0. Added after the original columns so that a preset made before them still maps.
+    # Each one is blank when the tenant does not expose the field.
+    "Rule Description",
+    "Evidence",             # what Wiz found on the resource, as text
+    "Internet Accessible",  # True | False, for the resource and not for the single check
+    "Business Impact",      # highest of the resource's Wiz projects: HBI | MBI | LBI
+    "Wiz Projects",
+    "Provider ID",          # the cloud provider's own id for the resource
+    "Resource Group",
+    "Resource Status",
+    "Native Type",
 ]
+# WIZ_STIG_TAG_COLUMNS adds one column per named resource tag after these. The prefix
+# keeps a tag such as "Status" apart from the fixed columns.
+TAG_COLUMN_PREFIX = "Tag: "
+IMPACT_ORDER = ["HBI", "MBI", "LBI"]
+EVIDENCE_LIMIT = 4000   # characters
+EVIDENCE_LEVELS = 8     # nested checks read below the top one
 
 WIZ_ROW_CAP = 10000  # Wiz stops returning configurationFindings at 10,000 rows per query
 # Every result, not just PASS and FAIL: a check that moves from FAIL to ERROR must
@@ -136,6 +154,28 @@ query WizStigHostRules($first: Int, $after: String, $filterBy: HostConfiguration
 """
 HOST_RULES_QUERY_WITH_REMEDIATION = _HOST_RULES_TEMPLATE % REMEDIATION_FIELD
 HOST_RULES_QUERY = _HOST_RULES_TEMPLATE % ""
+
+
+def _evidence_spec(levels: int) -> List[Any]:
+    spec: List[Any] = ["result", "comment", "current", "expected"]
+    return spec + [("subAssessments", _evidence_spec(levels - 1))] if levels else spec
+
+
+# Fields behind the descriptive columns. They are selected only where the tenant's
+# schema has them, and dropped if Wiz still refuses them (see detail_selection): a
+# descriptive column must never cost the pass/fail rows.
+_PROJECTS = ("projects", ["name", ("riskProfile", ["businessImpact"])])
+_TAGS = ("tags", ["key", "value"])
+CLOUD_DETAIL = [
+    ("rule", ["description"]),
+    ("evidence", ["currentValue", "expectedValue"]),
+    ("resource", ["isAccessibleFromInternet", "providerId", "resourceGroupId", "status", _TAGS, _PROJECTS]),
+]
+HOST_DETAIL = [
+    ("evidence", [("ovalAssessment", _evidence_spec(EVIDENCE_LEVELS))]),
+    ("resource", ["cloudPlatform", "region", ("subscription", ["name", "externalId"]), "isAccessibleFromInternet",
+                  "providerUniqueId", ("resourceGroup", ["externalId"]), "status", "nativeType", _TAGS, _PROJECTS]),
+]
 
 
 class StigError(Exception):
@@ -226,28 +266,147 @@ def supports_remediation(client: WizClient, operation: str, query: str, root: st
     return not rejected
 
 
+def with_detail(query: str, selection: str) -> str:
+    """The query with more fields on each node. GraphQL merges a repeated `resource { }`."""
+    return query.replace("nodes {", f"nodes {{ {selection}", 1) if selection else query
+
+
+def without_projects(spec: Sequence[Any]) -> List[Any]:
+    return [(name, [f for f in fields if f is not _PROJECTS]) for name, fields in spec]
+
+
+def detail_selection(client: WizClient, schema: Schema, type_name: str, spec: Sequence[Any], operation: str,
+                     query: str, variables: Dict[str, Any]) -> str:
+    """The part of `spec` this tenant accepts on `query`, or "" for none of it.
+
+    The schema says which fields exist. A one-row probe then catches a field that exists
+    but that this service account cannot read; projects are the likely one, so they are
+    dropped first. Without the probe, every page would fail and be retried at smaller sizes.
+    """
+    if schema.fields(type_name) is None:
+        logger.warning("Wiz did not describe %s; the descriptive columns will be blank", type_name)
+        return ""
+    for label, wanted in (("", spec), (" without projects", without_projects(spec))):
+        selection, missing = schema.selection(type_name, wanted)
+        before = len(client.api_failures)
+        client.graphql(operation, with_detail(query, selection), {**variables, "first": 1, "after": None})
+        failures = client.api_failures[before:]
+        del client.api_failures[before:]
+        if not failures:
+            if missing:
+                logger.warning("%s has no %s; those columns will be blank", type_name, ", ".join(missing))
+            return selection
+        logger.warning("Wiz refused the descriptive fields on %s%s: %s", operation, label,
+                       failures[0].get("message"))
+    return ""
+
+
+def read_all(client: WizClient, operation: str, query: str, detail: str, variables: Dict[str, Any],
+             fallbacks: Sequence[str] = (), max_records: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Every node of a query, with the descriptive fields where Wiz gives them. Stops on any failure.
+
+    A page Wiz will not return with those fields is read again without them. Wiz can also
+    return a page and refuse a field on some of its rows, which the client records as a
+    failure of the whole read. Then everything is read again without the descriptive
+    fields, so any failure that remains is about the results themselves.
+    """
+    before = len(client.api_failures)
+    fallback_before = client.fallback_pages
+    nodes = client.paginate(operation, with_detail(query, detail), operation, variables, max_records=max_records,
+                            fallback_queries=([query] if detail else []) + list(fallbacks))
+    if detail and any(f.get("partial") for f in client.api_failures[before:]):
+        logger.warning("Wiz refused a descriptive field on some %s rows; reading them again without those "
+                       "fields, so their columns will be blank", operation)
+        del client.api_failures[before:]
+        fallback_before = client.fallback_pages
+        nodes = client.paginate(operation, query, operation, variables, max_records=max_records,
+                                fallback_queries=list(fallbacks))
+    check(client, before)
+    pages = client.fallback_pages - fallback_before
+    if pages:
+        logger.warning("%d page(s) of %s could only be read with fewer fields, so some columns are blank on "
+                       "their rows", pages, operation)
+    return nodes
+
+
+def tag_columns() -> List[str]:
+    """Tag names from WIZ_STIG_TAG_COLUMNS, in order, each once (names compare without case)."""
+    names: Dict[str, str] = {}
+    for name in os.environ.get("WIZ_STIG_TAG_COLUMNS", "").split(","):
+        if name.strip():
+            names.setdefault(name.strip().lower(), name.strip())
+    return list(names.values())
+
+
+def evidence_text(evidence: Optional[Dict[str, Any]]) -> str:
+    """Wiz's evidence as one line per check: what was checked, found and expected."""
+    evidence = evidence or {}
+    lines: List[str] = []
+
+    def add(result: Any, comment: Any, current: Any, expected: Any) -> None:
+        # Wiz repeats a paragraph once per matching object; keep the first of each.
+        found = " ".join(dict.fromkeys(p.strip() for p in str(current or "").splitlines() if p.strip()))
+        parts = [str(comment or "").strip(), f"Found: {found}" if found else "",
+                 f"Expected: {expected}" if expected else ""]
+        text = " | ".join(p for p in parts if p)
+        if text:
+            lines.append(f"[{result}] {text}" if result else text)
+
+    def walk(node: Dict[str, Any]) -> None:
+        add(node.get("result"), node.get("comment"), node.get("current"), node.get("expected"))
+        for child in node.get("subAssessments") or []:
+            walk(child or {})
+
+    walk(evidence.get("ovalAssessment") or {})
+    add(None, None, evidence.get("currentValue"), evidence.get("expectedValue"))
+    text = "\n".join(dict.fromkeys(lines))
+    return text if len(text) <= EVIDENCE_LIMIT else text[:EVIDENCE_LIMIT] + " ... (truncated)"
+
+
+def detail_values(node: Dict[str, Any], description: Any) -> Dict[str, Any]:
+    """The descriptive columns of one cloud finding or host assessment."""
+    res = node.get("resource") or {}
+    projects = [p for p in res.get("projects") or [] if p]
+    impacts = {(p.get("riskProfile") or {}).get("businessImpact") for p in projects}
+    tags: Dict[str, set] = {}
+    for tag in res.get("tags") or []:
+        tags.setdefault(str(tag.get("key") or "").strip().lower(), set()).add(str(tag.get("value") or "").strip())
+    values = {
+        "Rule Description": description,
+        "Evidence": evidence_text(node.get("evidence")),
+        "Internet Accessible": res.get("isAccessibleFromInternet"),
+        "Business Impact": next((i for i in IMPACT_ORDER if i in impacts), None),
+        "Wiz Projects": "; ".join(sorted({p["name"] for p in projects if p.get("name")})),
+        "Provider ID": res.get("providerUniqueId") or res.get("providerId"),
+        "Resource Group": (res.get("resourceGroup") or {}).get("externalId") or res.get("resourceGroupId"),
+        "Resource Status": res.get("status"),
+        "Native Type": res.get("nativeType"),
+    }
+    for name in tag_columns():
+        values[TAG_COLUMN_PREFIX + name] = "; ".join(sorted(v for v in tags.get(name.lower(), ()) if v))
+    return values
+
+
 # --------------------------------------------------------------------------- collection
 
 
-def cloud_rows(client: WizClient, fw: Dict[str, Any]) -> Tuple[List[Dict[str, str]], int]:
+def cloud_rows(client: WizClient, schema: Schema, fw: Dict[str, Any]) -> Tuple[List[Dict[str, str]], int]:
     variables = {"filterBy": {"securityFramework": fw["id"]}}
     with_fix = supports_remediation(client, "configurationFindings", CLOUD_QUERY_WITH_REMEDIATION,
                                     "configurationFindings", variables)
-    before = len(client.api_failures)
-    fallback_before = client.fallback_pages
-    nodes = client.paginate(
-        "configurationFindings", CLOUD_QUERY_WITH_REMEDIATION if with_fix else CLOUD_QUERY,
-        "configurationFindings", variables,
-        max_records=env_int("WIZ_MAX_RECORDS", 50000), fallback_queries=CLOUD_FALLBACKS,
-    )
-    check(client, before)
+    query = CLOUD_QUERY_WITH_REMEDIATION if with_fix else CLOUD_QUERY
+    detail = detail_selection(client, schema, "ConfigurationFinding", CLOUD_DETAIL, "configurationFindings",
+                              query, variables)
+    nodes = read_all(client, "configurationFindings", query, detail, variables, CLOUD_FALLBACKS,
+                     env_int("WIZ_MAX_RECORDS", 50000))
     if len(nodes) >= WIZ_ROW_CAP:
         raise StigError(f"{len(nodes)} cloud findings returned; Wiz caps this query at 10,000 rows, so the "
                         "report would be truncated. Scope the framework or tenant down.")
-    if client.fallback_pages > fallback_before:
-        raise StigError("Wiz could not return STIG control mappings for some cloud findings "
-                        f"({client.fallback_pages - fallback_before} page(s)); refusing to write rows without "
-                        "control IDs. Retry, or lower WIZ_PAGE_SIZE.")
+    # The first fallback only loses descriptive columns; the last one loses the mappings.
+    no_mapping = sum(1 for n in nodes if "securitySubCategories" not in (n.get("rule") or {}))
+    if no_mapping:
+        raise StigError(f"Wiz could not return STIG control mappings for {no_mapping} cloud findings; refusing to "
+                        "write rows without control IDs. Retry, or lower WIZ_PAGE_SIZE.")
 
     rows: List[Dict[str, str]] = []
     unmapped = 0
@@ -264,7 +423,8 @@ def cloud_rows(client: WizClient, fw: Dict[str, Any]) -> Tuple[List[Dict[str, st
                             rule.get("name"), rule.get(REMEDIATION_FIELD), n, res.get("id"), res.get("name"),
                             res.get("nativeType") or res.get("type"), res.get("cloudPlatform"),
                             res.get("region"), sub.get("name"), sub.get("externalId"),
-                            n.get("firstSeenAt"), n.get("analyzedAt")))
+                            n.get("firstSeenAt"), n.get("analyzedAt"),
+                            detail_values(n, rule.get("description"))))
     if unmapped:
         # Wiz filtered these to the framework, so each one maps to a control of it.
         # Coming back without the mapping means the data is incomplete, and leaving
@@ -274,18 +434,15 @@ def cloud_rows(client: WizClient, fw: Dict[str, Any]) -> Tuple[List[Dict[str, st
     return rows, unmapped
 
 
-def host_rows(client: WizClient, fw: Dict[str, Any]) -> Tuple[List[Dict[str, str]], int]:
+def host_rows(client: WizClient, schema: Schema, fw: Dict[str, Any]) -> Tuple[List[Dict[str, str]], int]:
     # One pass per result value, the filter shape wiz_host_configuration_posture
     # uses against the live tenant (a single value, not a list).
+    detail = detail_selection(client, schema, "HostConfigurationRuleAssessment", HOST_DETAIL,
+                              "hostConfigurationRuleAssessments", HOST_QUERY, {"filterBy": {"result": "FAIL"}})
     nodes: List[Dict[str, Any]] = []
     for result in HOST_RESULTS:
-        before = len(client.api_failures)
-        nodes.extend(client.paginate(
-            "hostConfigurationRuleAssessments", HOST_QUERY, "hostConfigurationRuleAssessments",
-            {"filterBy": {"result": result}},
-            max_records=env_int("WIZ_MAX_RECORDS", 50000), fallback_queries=HOST_FALLBACKS,
-        ))
-        check(client, before)
+        nodes.extend(read_all(client, "hostConfigurationRuleAssessments", HOST_QUERY, detail,
+                              {"filterBy": {"result": result}}, HOST_FALLBACKS, env_int("WIZ_MAX_RECORDS", 50000)))
     # An assessment whose result changed between two passes is read twice; keep
     # the most recently analyzed copy so its Record ID appears once.
     nodes = dedupe(nodes)
@@ -293,23 +450,24 @@ def host_rows(client: WizClient, fw: Dict[str, Any]) -> Tuple[List[Dict[str, str
     rule_ids = sorted({(n.get("rule") or {}).get("id") for n in nodes if (n.get("rule") or {}).get("id")})
     mapping: Dict[str, List[Tuple[str, str]]] = {}
     fixes: Dict[str, str] = {}
+    descriptions: Dict[str, str] = {}
     returned: set = set()
     chunk = max(1, env_int("WIZ_HOST_RULE_LOOKUP_CHUNK", 20))
     rules_query = HOST_RULES_QUERY
     if rule_ids and supports_remediation(client, "hostConfigurationRules", HOST_RULES_QUERY_WITH_REMEDIATION,
                                          "hostConfigurationRules", {"filterBy": {"id": rule_ids[:1]}}):
         rules_query = HOST_RULES_QUERY_WITH_REMEDIATION
+    rule_detail = "description" if "description" in (schema.fields("HostConfigurationRule") or {}) else ""
     for i in range(0, len(rule_ids), chunk):
-        before = len(client.api_failures)
-        rules = client.paginate("hostConfigurationRules", rules_query, "hostConfigurationRules",
-                                {"filterBy": {"id": rule_ids[i:i + chunk]}})
-        check(client, before)
+        rules = read_all(client, "hostConfigurationRules", rules_query, rule_detail,
+                         {"filterBy": {"id": rule_ids[i:i + chunk]}})
         returned.update(r.get("id") for r in rules if r.get("id"))
         for r in rules:
             pairs = controls_for(r.get("securitySubCategories"), fw["id"])
             if pairs and r.get("id"):
                 mapping[r["id"]] = pairs
                 fixes[r["id"]] = r.get(REMEDIATION_FIELD) or ""
+                descriptions[r["id"]] = r.get("description") or ""
     unresolved = [rid for rid in rule_ids if rid not in returned]
     if unresolved:
         # A rule the lookup did not return cannot be told apart from one outside
@@ -321,11 +479,14 @@ def host_rows(client: WizClient, fw: Dict[str, Any]) -> Tuple[List[Dict[str, str
     for n in nodes:
         rule = n.get("rule") or {}
         res = n.get("resource") or {}
+        sub = res.get("subscription") or {}
         for control_id, title in mapping.get(rule.get("id") or "", []):
             rows.append(row(fw, control_id, title, "Host Configuration",
                             rule.get("externalId") or rule.get("shortName") or rule.get("id"), rule.get("name"),
-                            fixes.get(rule.get("id") or ""), n, res.get("id"), res.get("name"), res.get("type"), None, None, None, None,
-                            n.get("firstSeen"), n.get("analyzedAt")))
+                            fixes.get(rule.get("id") or ""), n, res.get("id"), res.get("name"), res.get("type"),
+                            res.get("cloudPlatform"), res.get("region"), sub.get("name"), sub.get("externalId"),
+                            n.get("firstSeen"), n.get("analyzedAt"),
+                            detail_values(n, descriptions.get(rule.get("id") or ""))))
     return rows, len(nodes)
 
 
@@ -341,7 +502,7 @@ def dedupe(nodes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def row(fw, control_id, title, rule_type, rule_id, rule_name, remediation, node, res_id, res_name, res_type,
-        platform, region, sub_name, sub_id, first_seen, analyzed) -> Dict[str, str]:
+        platform, region, sub_name, sub_id, first_seen, analyzed, detail) -> Dict[str, str]:
     values = {
         "Record ID": f"{node.get('id')}:{control_id}",
         "Framework": fw.get("name"),
@@ -364,6 +525,7 @@ def row(fw, control_id, title, rule_type, rule_id, rule_name, remediation, node,
         "First Seen": first_seen,
         "Last Analyzed": analyzed,
         "Finding ID": node.get("id"),
+        **detail,
     }
     return {k: "" if v is None else str(v) for k, v in values.items()}
 
@@ -372,7 +534,8 @@ def render_csv(rows: List[Dict[str, str]]) -> bytes:
     rows = sorted(rows, key=lambda r: (r["Control ID"], r["Rule Type"], r["Resource Name"], r["Rule ID"],
                                        r["Record ID"]))
     buf = io.StringIO()
-    writer = csv.DictWriter(buf, fieldnames=COLUMNS, lineterminator="\n")
+    writer = csv.DictWriter(buf, fieldnames=COLUMNS + [TAG_COLUMN_PREFIX + t for t in tag_columns()],
+                            lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
     return buf.getvalue().encode("utf-8")
@@ -387,10 +550,11 @@ def collect(client: WizClient, wanted: str, include_host: bool) -> Tuple[bytes, 
         raise StigError(f"Wiz framework {fw['name']!r} ({fw['id']}) is not enabled, so Wiz assesses nothing "
                         "against it. Enable it in Wiz (Policies > Frameworks) first.", "bad_config")
 
-    rows, unmapped = cloud_rows(client, fw)
+    schema = Schema(client)
+    rows, unmapped = cloud_rows(client, schema, fw)
     stats: Dict[str, Any] = {"framework": fw, "cloud_rows": len(rows), "cloud_findings_without_control": unmapped}
     if include_host:
-        h_rows, scanned = host_rows(client, fw)
+        h_rows, scanned = host_rows(client, schema, fw)
         rows.extend(h_rows)
         stats.update(host_rows=len(h_rows), host_assessments_scanned=scanned)
 

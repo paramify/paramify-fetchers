@@ -12,6 +12,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`wiz_stig_compliance_report` 0.3.0: more columns to map in Paramify.** After the existing columns: Rule
+  Description, Evidence, Internet Accessible, Business Impact, Wiz Projects, Provider ID, Resource Group, Resource
+  Status and Native Type. The new `tag_columns` setting adds a `Tag: <name>` column for each resource tag it names.
+  Cloud Platform, Region, Subscription and Subscription ID are now filled on host rows. The existing headers and
+  their order are unchanged, so a preset that maps them keeps working.
 - **19 community validators for GCP storage and databases, the first on five sets.** BigQuery datasets are not public.
   Cloud Storage buckets have versioning, public access prevention and uniform access on. Every primary Cloud SQL
   instance has automated backups and point-in-time recovery. Cloud SQL instances are set to keep seven or more backups,

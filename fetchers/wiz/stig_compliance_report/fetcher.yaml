@@ -1,5 +1,5 @@
 name: wiz_stig_compliance_report
-version: 0.2.0
+version: 0.3.0
 description: >-
   Lists the result of each STIG rule that Wiz checked on each resource, for one framework
   enabled in Wiz, as a CSV for a Paramify configuration assessment.
@@ -60,6 +60,14 @@ config_schema:
       Also read host configuration (OS benchmark) results and keep the ones
       whose rule maps to the framework. Turn off for frameworks that are
       cloud-only (Okta IDaaS STIG) to save API calls.
+  tag_columns:
+    type: string
+    required: false
+    env: WIZ_STIG_TAG_COLUMNS
+    description: >-
+      Resource tags to add as columns, by name, separated by commas (for
+      example "Environment,Criticality"). Each becomes a "Tag: <name>" column,
+      blank for a resource without the tag. Only the tags named here are written.
   min_request_interval:
     type: string
     required: false

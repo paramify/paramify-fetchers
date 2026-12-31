@@ -44,9 +44,24 @@ titles is still one row, with both titles. An assessment read in two passes
 | Result | `PASS` / `FAIL` / `ERROR` / `NOT_ASSESSED` | As Wiz reports it. Map anything other than `PASS` so the issue stays open: a check Wiz could not evaluate is not a pass |
 | Status, Severity | `OPEN`, `MEDIUM` | As Wiz reports them |
 | Resource ID, Resource Name, Resource Type | | Use Resource Name as the **asset identifier** |
-| Cloud Platform, Region, Subscription, Subscription ID | | Cloud rows only |
+| Cloud Platform, Region, Subscription, Subscription ID | | |
 | First Seen, Last Analyzed | ISO 8601 | |
 | Finding ID | | Wiz finding / assessment id |
+| Rule Description | | What the rule checks. Can map to **Weakness Description** |
+| Evidence | `[FAIL] Ensure ... \| Found: Registry key ... doesn't exist` | What Wiz found, one line per nested check, cut at 4,000 characters. Can quote settings and file paths from the machine |
+| Internet Accessible | `True` / `False` | Can map to **Internet-Reachable Vulnerability**. It describes the resource, not the single check |
+| Business Impact | `HBI` / `MBI` / `LBI` | Highest business impact of the resource's Wiz projects. Can map to **Max Asset Criticality** |
+| Wiz Projects | `Boundary; Payments` | |
+| Provider ID | | The cloud provider's own id. Can map to the inventory's **Unique Asset Identifier** if the inventory uses the same id |
+| Resource Group, Resource Status, Native Type | | |
+| `Tag: <name>` | `Tag: Environment` | One per tag named in `tag_columns`, in that order |
+
+The columns from Rule Description on were added in 0.3.0, after the original ones, so
+a preset made before them still maps by header name. Each is blank when the tenant or
+the service account cannot read its field, and the log says so.
+
+There is no column for **Likely-Exploitable Vulnerability**: Wiz has no exploitability
+data for configuration checks.
 
 ## Setup
 
