@@ -4,7 +4,7 @@
   "fetcher_version": "0.1.0",
   "source": "live",
   "captured_on": "2026-12-31",
-  "reviewed": true,
+  "reviewed": false,
   "collections": [
     {
       "path": "audit_devices[]",
@@ -14,7 +14,7 @@
         "type": 2,
         "local": 2,
         "destination": 2,
-        "records_entries": 2,
+        "records_every_entry": 2,
         "log_raw": 2,
         "hmac_accessor": 2,
         "elide_list_responses": 2,
@@ -26,7 +26,7 @@
   ],
   "payload": {
     "metadata": {
-      "collected_at": "2026-12-31T04:31:39Z",
+      "collected_at": "2026-12-31T16:03:16Z",
       "target": "testbed",
       "base_url": "example-base-url",
       "tls_verified": false,
@@ -41,7 +41,7 @@
     },
     "summary": {
       "audit_devices_total": 2,
-      "audit_devices_recording": 2,
+      "audit_destinations_with_every_entry": 2,
       "audit_devices_by_type": {
         "file": 2
       },
@@ -62,7 +62,7 @@
         "type": "file",
         "local": false,
         "destination": "file",
-        "records_entries": true,
+        "records_every_entry": true,
         "log_raw": false,
         "hmac_accessor": true,
         "elide_list_responses": false,
