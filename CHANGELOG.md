@@ -120,6 +120,11 @@ schemas and the `paramify` CLI — not the internal code.
 - **A community validator for change records on GitHub merges.** `github_merges_have_change_record` passes when every
   merged pull request links a work item or fills in the template sections you name. It needs `include_change_records` on
   in `github_pull_request_checks`. A manifest tracks it only when an entry lists it.
+- **23 community validators for Kubernetes, Istio, Loki and Alertmanager, the first on five sets.** Kubernetes workloads
+  have probes, replicas in more than one zone and disruption budgets, and run approved images. The Istio mesh requires
+  mTLS, denies by default, limits egress in its mesh-wide setting and has a root certificate that does not expire soon.
+  Loki gets logs from every expected source, and Alertmanager delivers. A manifest tracks one only when an entry lists
+  it. `collection_succeeded` now covers the five sets.
 
 ### Changed
 
