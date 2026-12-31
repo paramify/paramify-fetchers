@@ -4,11 +4,12 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  Every way through the realm's reset-credentials flow needs a phishing-resistant authenticator. Does
-  not cover recovery by an administrator or at an external identity provider. Correctly fails when a
-  link in an email is enough to get back into an account.
+  Every way through the realm's reset-credentials flow needs a phishing-resistant authenticator, or
+  Forgot password is off, so nobody can use that flow. The evidence shows which. Does not cover
+  recovery by an administrator or at an external identity provider. Correctly fails when Forgot
+  password is on and a link in an email is enough to get back into an account.
 
-regex: '"recovery_requires_phishing_resistant":\s*true\b'
+regex: '"recovery_requires_phishing_resistant":\s*true\b|"forgot_password_enabled":\s*false\b'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

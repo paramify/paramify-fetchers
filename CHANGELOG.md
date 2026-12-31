@@ -81,7 +81,7 @@ schemas and the `paramify` CLI — not the internal code.
 - **A community validator for change records on GitHub merges.** `github_merges_have_change_record` passes when every
   merged pull request links a work item or fills in the template sections you name. It needs `include_change_records` on
   in `github_pull_request_checks`. A manifest tracks it only when an entry lists it.
-- **15 community validators for Keycloak, the first on its four sets.** The realm locks accounts after failed sign-ins,
+- **16 community validators for Keycloak, the first on its four sets.** The realm locks accounts after failed sign-ins,
   asks for a phishing-resistant authenticator at sign-in and recovery, saves sign-in and admin events, and ends idle
   sessions in time. Users have a second factor and are active. Service accounts have an owner, are for machines only and
   are not realm admins. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four
@@ -113,6 +113,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`keycloak_realm_security` 0.2.0 counts remembered sessions and reads Forgot password.** `sso_session_idle_within_max`
+  looked only at the ordinary idle timeout, so it was `true` when a remembered session could sit idle for much longer.
+  While remember me is on, the remembered timeout must now be within the maximum too. **A validator on
+  `sso_session_idle_within_max` can now fail.** The new `remember_me_idle_timeout_minutes` shows that timeout. The new
+  `forgot_password_enabled` shows if anyone can start the reset-credentials flow. It needs no new permission.
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
   that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
   `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,

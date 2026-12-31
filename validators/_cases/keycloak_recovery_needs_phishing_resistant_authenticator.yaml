@@ -15,3 +15,17 @@ cases:
   - name: field_renamed
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"recovery_requires_phishing_resistant_v2": true}}}'
+
+  - name: forgot_password_off
+    expect: PASS
+    note: >-
+      Keycloak refuses the reset-credentials flow, so its steps do not matter.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"forgot_password_enabled": false, "recovery_requires_phishing_resistant": false}}}'
+
+  - name: forgot_password_on
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"forgot_password_enabled": true, "recovery_requires_phishing_resistant": false}}}'
+
+  - name: forgot_password_not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"forgot_password_enabled": null, "recovery_requires_phishing_resistant": false}}}'

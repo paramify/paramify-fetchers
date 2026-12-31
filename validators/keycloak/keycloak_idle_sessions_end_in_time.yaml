@@ -5,8 +5,9 @@ role: configuration
 source: community
 statement: >-
   The realm ends an idle session within the maximum that the fetcher setting max_idle_timeout_minutes
-  gives. The evidence has the maximum and the timeout in use. Does not prove how an application
-  behaves when the session ends. Correctly fails when no maximum is set, because there is nothing to
+  gives. While remember me is on, this includes remembered sessions. The evidence has the maximum and
+  the timeouts in use. Does not cover offline sessions. Does not prove how an application behaves when
+  the session ends. Correctly fails when no maximum is set, because there is nothing to
   compare with.
 
 regex: '"sso_session_idle_within_max":\s*true\b'
