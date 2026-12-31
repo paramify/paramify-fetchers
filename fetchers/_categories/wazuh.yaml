@@ -1,0 +1,39 @@
+display_name: Wazuh
+description: >-
+  Wazuh security monitoring, read through the Wazuh server API. Which agents report in, file integrity monitoring and
+  configuration assessment on each agent, alert outputs and rules, and who can use the API.
+
+requires:
+  python_packages:
+    - requests
+    - python-dotenv
+
+# Shared by every wazuh fetcher. The runner injects these env vars for any fetcher with category: wazuh.
+config_schema:
+  api_url:
+    type: string
+    required: true
+    env: WAZUH_API_URL
+    description: >-
+      Address of the Wazuh server API with its port, such as https://wazuh.example.com:55000. This is not the address of
+      the dashboard. In a cluster, use the master node.
+  ca_bundle:
+    type: string
+    env: WAZUH_CA_BUNDLE
+    description: >-
+      Path to a PEM file with the certificate authority that signed the API's certificate. For the certificate that Wazuh
+      makes when it is installed, use a copy of that certificate. Certificates are always checked.
+  tls_server_name:
+    type: string
+    env: WAZUH_TLS_SERVER_NAME
+    description: >-
+      Name in the API's certificate, when it is not the host name in api_url. The certificate that Wazuh makes when it is
+      installed has the name localhost.
+
+secrets:
+  - name: api_user
+    env: WAZUH_API_USER
+    description: Name of a Wazuh API user with a read-only role.
+  - name: api_password
+    env: WAZUH_API_PASSWORD
+    description: Password of that Wazuh API user.

@@ -1,0 +1,91 @@
+name: wazuh_agent_coverage
+version: 0.1.0
+status: beta
+description: >-
+  Shows which hosts enrolled in Wazuh report in, which stopped or never started, and which agents are older than the server.
+category: wazuh
+source: community
+
+supports_targets: false
+
+config_schema:
+  max_silent_hours:
+    type: integer
+    required: false
+    env: WAZUH_MAX_SILENT_HOURS
+    description: >-
+      Hours without a sign of life after which your policy calls an agent silent. Without it, the time is shown and not
+      judged. A value that is not a whole number of 1 or more fails the run.
+  expected_hosts:
+    type: string
+    required: false
+    env: WAZUH_EXPECTED_HOSTS
+    description: >-
+      Names of the hosts that must have an agent, with a comma or space between them. Capital letters do not matter.
+      Without it, a host that was never enrolled does not show.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 900
+
+output:
+  type: json
+  path: wazuh_agent_coverage.json
+
+secrets: []              # the user name and password come from the category (fetchers/_categories/wazuh.yaml)
+
+ksis:
+  - KSI-MLA-OSM   # which hosts send their events to the central system
+
+evidence_set:
+  reference_id: EVD-WAZUH-AGENT-COVERAGE
+  name: Wazuh Agent Coverage
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wazuh/agent_coverage/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wazuh/_shared/wazuh_client.py — signs in, reads every page, retries, keeps to the request limit, and records each failed read
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a Wazuh API user with a role that has the policies agents_read_agents and cluster_read. A user that may read only some agents fails the run as not_authorized, because Wazuh would leave out the others.
+
+    Commands Executed:
+    - POST /security/user/authenticate — signs in and gets a token; nothing is changed
+    - GET / — the version of the server
+    - GET /security/users/me/policies — what the user may read, because Wazuh leaves out the rest without an error
+    - GET /agents — every enrolled agent
+    - GET /cluster/status — whether the server is part of a cluster
+    - GET /cluster/nodes — the master node (in a cluster only)
+    - GET /manager/configuration/monitor/global — when Wazuh calls an agent disconnected; in a cluster, GET /cluster/{node_id}/configuration/monitor/global; in Wazuh 5, GET /cluster/{node_id}/configuration/request/global
+    - GET /manager/configuration/monitor/internal — whether Wazuh deletes disconnected agents; in a cluster, GET /cluster/{node_id}/configuration/monitor/internal; not in Wazuh 5
+
+    Output: wazuh_agent_coverage.json — each enrolled agent with its name, groups, operating system, version, status and last sign of life. The Wazuh server itself is not counted. IP addresses are not copied. Wazuh knows only hosts that were enrolled.
+
+    Summary fields:
+
+    Do the enrolled hosts report in?
+    - server_version — Version of the Wazuh server
+    - agents_enrolled — Number of agents in Wazuh, not counting the server itself
+    - agents_active — Number of agents that report in now
+    - agents_disconnected — Number of agents that reported in before and stopped
+    - agents_pending — Number of agents that are connecting
+    - agents_never_connected — Number of agents that were enrolled and never reported in
+    - disconnected_after_seconds — Seconds without a sign of life after which Wazuh calls an agent disconnected
+    - disconnected_agents_deleted_after_minutes — Minutes after which Wazuh deletes a disconnected agent; 0 if it keeps them. When it is not 0, a host that stopped can be missing from this evidence. Null in Wazuh 5, which does not show the setting
+    - max_silent_hours — Hours without a sign of life that your policy allows, from the setting; null if not set
+    - agents_silent_too_long — Number of agents whose last sign of life is more than max_silent_hours ago, not counting those that never reported in; null if the setting is not set
+
+    Are the agents up to date?
+    - agents_older_than_server — Number of agents with a version lower than the server's
+    - agents_version_unknown — Number of agents with no version, because they never sent one or stopped before they did
+    - active_agents_group_settings_not_synced — Number of active agents that do not have the latest settings of their group; null in Wazuh 5, which does not say it
+
+    Is the list right?
+    - names_used_more_than_once — Number of agent names that more than one agent has when capital letters do not count
+    - expected_hosts — Number of names in the setting expected_hosts; null if not set
+    - expected_hosts_not_enrolled — Number of expected hosts with no agent in Wazuh; null if the setting is not set
+    - expected_hosts_not_active — Number of expected hosts with no active agent, those not enrolled included; null if the setting is not set
+    - agents_not_expected — Number of agents whose name is not in expected_hosts; null if the setting is not set
