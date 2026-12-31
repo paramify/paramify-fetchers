@@ -1,0 +1,19 @@
+---
+title: Find a fetcher
+description: Search every Paramify fetcher by topic, service or FedRAMP 20x Key Security Indicator (KSI).
+hide: [navigation, toc]
+search:
+  exclude: true
+---
+
+# Find a fetcher
+
+Search by topic, service or KSI. A fetcher can support a KSI, but it does not satisfy the KSI by itself.
+
+<div class="pf">
+<form id="pf-filters" class="pf-filters"><div><label for="q">Topic or name</label><input id="q" name="q" type="search" autocomplete="off" placeholder="MFA, encryption, backup"></div><div><label for="service">Service</label><select id="service" name="service"><option value="">All services</option>@@SERVICES@@</select></div><div><label for="ksi">FedRAMP 20x KSI</label><select id="ksi" name="ksi"><option value="">All KSIs</option>@@KSIS@@</select></div></form>
+<p id="pf-count" class="pf-count" aria-live="polite">@@COUNT@@ fetchers</p>
+<div id="pf-list" class="pf-list">
+@@ROWS@@
+</div>
+</div>

@@ -1,6 +1,6 @@
 name: datadog_containers
 version: 0.2.2
-description: Retrieves real-time inventory of all running containers across the organization, including image, state, host, and Kubernetes metadata.
+description: Lists the containers that Datadog sees, with the image, digest, state, host and tags of each, and counts them by state, environment and Kubernetes namespace.
 category: datadog
 
 supports_targets: false
@@ -22,8 +22,9 @@ secrets:
 - name: app_key
   env: DATADOG_APP_KEY
   description: >-
-    Datadog application key of a service account with the Datadog Read Only role
-    (Organization Settings → Service Accounts → the account → New Key).
+    Datadog application key of a service account with the Datadog Read Only role.
+    Datadog lists no permission for the containers (Organization Settings → Service
+    Accounts → the account → New Key).
 - name: base_url
   env: DATADOG_BASE_URL
   required: false

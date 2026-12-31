@@ -1,4 +1,4 @@
-# Zendesk
+# Collect compliance evidence from Zendesk
 
 This fetcher reads one section of your public Zendesk Help Center. It shows that you publish guidance for customers, such as a secure configuration guide, and how recent it is. It only reads.
 

@@ -1,4 +1,4 @@
-# Istio
+# Collect compliance evidence from Istio
 
 These fetchers read the security settings of an Istio service mesh. They use the API of the Kubernetes cluster that the mesh runs in. They only read.
 

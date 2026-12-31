@@ -1,6 +1,6 @@
 name: aws_route53_high_availability
 version: 0.2.2
-description: Lists Route 53 health checks and their current status across observers (DNS failover evidence).
+description: Lists each Route 53 health check with its settings and the latest status that each Route 53 health checker reported.
 category: aws
 
 supports_targets: true

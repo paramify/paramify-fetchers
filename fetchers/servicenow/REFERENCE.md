@@ -8,12 +8,13 @@ This is the full list for ServiceNow, made from the fetchers themselves. To set 
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`servicenow_after_action_reports`](after_action_reports) | Pulls incident after action reports from the ServiceNow Paramify ITSM API and writes the raw JSON response as evidence. | `EVD-SERVICENOW-AFTER-ACTION-REPORTS` | INR-AAR |
-| [`servicenow_cases`](cases) | Pulls customer service cases from the ServiceNow Paramify Evidence API and writes the JSON response as evidence. | `EVD-SERVICENOW-CASES` | None |
+| [`servicenow_advisory_tasks`](advisory_tasks) | Lists the vendor security advisory review tasks in ServiceNow, each with its state, priority, disposition, advisory link and knowledge article. | `EVD-SERVICENOW-ADVISORY-TASKS` | SCR-MIT, SCR-MON |
+| [`servicenow_after_action_reports`](after_action_reports) | Lists the incident after-action reports in ServiceNow, as the Paramify ITSM app's API returns them. | `EVD-SERVICENOW-AFTER-ACTION-REPORTS` | INR-AAR |
+| [`servicenow_cases`](cases) | Lists the customer service cases in ServiceNow, as the Paramify Evidence app's API returns them. | `EVD-SERVICENOW-CASES` | None |
 | [`servicenow_change_attachments`](change_attachments) | Lists the attachments on ServiceNow change records, each with its SHA-256 hash, its size against the recorded size, and whether it was retrieved and its text readable. | `EVD-SERVICENOW-CHANGE-ATTACHMENTS` | None |
-| [`servicenow_changes`](changes) | Pulls ITSM change records from the ServiceNow Paramify ITSM API and writes the JSON response as evidence. | `EVD-SERVICENOW-CHANGES` | None |
-| [`servicenow_cmdb_summary`](cmdb_summary) | Pulls a CMDB group CI count summary from the ServiceNow Paramify Evidence API and writes the JSON response as evidence. | `EVD-SERVICENOW-CMDB-SUMMARY` | PIY-GIV |
-| [`servicenow_rro`](rro) | Pulls RRO recovery targets and RTO/RPO review records from a ServiceNow scripted REST API and writes both responses as a single combined JSON artifact. | `EVD-SERVICENOW-RRO` | RPL-RRO, RPL-TRC |
+| [`servicenow_changes`](changes) | Lists the ITSM change records in ServiceNow, as the Paramify ITSM app's API returns them, for change management evidence. | `EVD-SERVICENOW-CHANGES` | None |
+| [`servicenow_cmdb_summary`](cmdb_summary) | Shows how many configuration items (CIs) a ServiceNow CMDB group has, in total and for each CI class. | `EVD-SERVICENOW-CMDB-SUMMARY` | PIY-GIV |
+| [`servicenow_rro`](rro) | Shows the recovery time and recovery point objectives (RTO and RPO) recorded in ServiceNow, and the records of the reviews that check them. | `EVD-SERVICENOW-RRO` | RPL-RRO, RPL-TRC |
 | [`servicenow_scripted_rest`](scripted_rest) | Lists the records that one ServiceNow Scripted REST endpoint serves, with one target and one evidence set for each endpoint. | `EVD-SERVICENOW-{name}` | None |
 
 ## Access
@@ -22,6 +23,7 @@ The permissions that each fetcher needs. The most common ones are first.
 
 | Access | Fetchers |
 |---|---|
+| A ServiceNow service account with the role that the advisory tasks Scripted REST API requires. The fetcher only reads. | `servicenow_advisory_tasks` |
 | Network access to the ServiceNow instance and a user with read access to the Paramify ITSM scoped app's after action reports endpoint. Credentials are sent as HTTP basic auth. The fetcher never creates or modifies records. | `servicenow_after_action_reports` |
 | A ServiceNow user with read access to the Paramify ITSM scoped app's change attachments endpoint and its content endpoint. The fetcher never creates or modifies records. | `servicenow_change_attachments` |
 | Network access to the ServiceNow instance and a user with read access to the Paramify CMDB export scoped app's summary endpoint. Credentials are sent as HTTP basic auth. The fetcher never creates or modifies records. | `servicenow_cmdb_summary` |
@@ -36,6 +38,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 |---|---|---|
 | `SERVICENOW_USERNAME` | All | ServiceNow username for basic auth. |
 | `SERVICENOW_PASSWORD` | All | ServiceNow password for basic auth. |
+| `SERVICENOW_ADVISORY_TASKS_API_URL` | `servicenow_advisory_tasks` | Full URL of the advisory tasks endpoint, including the scoped-app path and /tasks, because the scope prefix differs per instance. Each task's journal is read from this URL followed by /&lt;sys_id>. For example https://&lt;instance>.example.com/api/&lt;scope>/paramify_advisory/tasks |
 | `SERVICENOW_AFTER_ACTION_REPORTS_API_URL` | `servicenow_after_action_reports` | Full URL of the after action reports endpoint, including the scoped-app path — the path is not assumed, because the scope prefix differs per instance. For example https://&lt;instance>.example.com/api/&lt;scope>/paramify_itsm/after_action_reports |
 | `SERVICENOW_CASES_API_URL` | `servicenow_cases` | Full URL of the cases endpoint, including the scoped-app path — the path is not assumed, because the scope prefix differs per instance. For example https://&lt;instance>.example.com/api/sn_customerservice/paramify_evidence/cases |
 | `SERVICENOW_CHANGE_ATTACHMENTS_API_URL` | `servicenow_change_attachments` | Full URL of the change attachments endpoint, including the scoped-app path, because the scope prefix differs per instance. Each attachment's content is read from this URL followed by /&lt;attachmentId>/content. For example https://&lt;instance>.example.com/api/&lt;scope>/paramify_itsm/change_attachments |
@@ -50,6 +53,11 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Setting | Set on | Used by | Default | Description |
 |---|---|---|---|---|
+| `updated_since` | Fetcher | `servicenow_advisory_tasks` | None | Watermark in ISO 8601 UTC, for example 2026-12-01T00:00:00Z. When set, only tasks updated at or after this time are returned. Omit for a full pull; the fetcher keeps no watermark of its own, so an incremental pull gives partial evidence. The evidence records the endpoint's high_watermark, which is the value to use for the next incremental pull. |
+| `state` | Fetcher | `servicenow_advisory_tasks` | None | Return only tasks in these states, as comma-separated state values (not labels), for example 1,2. A value that no task has returns no tasks and does not fail. Omit for every state. |
+| `active` | Fetcher | `servicenow_advisory_tasks` | None | Return only active tasks (true) or only inactive tasks (false). Omit for both. |
+| `source` | Fetcher | `servicenow_advisory_tasks` | None | Return only tasks from this advisory source, given as its sys_id. Omit for every source. |
+| `include_journal` | Fetcher | `servicenow_advisory_tasks` | `false` | Add each task's work notes and comments to the evidence, with one more request for each task. Off by default, because journal entries are free text with usernames and can hold internal or personal data. |
 | `last_run` | Fetcher | `servicenow_after_action_reports`, `servicenow_cases`, `servicenow_change_attachments`, `servicenow_changes` | Varies | Different for each fetcher. To see it, run `paramify describe <fetcher>`. |
 | `include_text` | Fetcher | `servicenow_change_attachments` | `false` | Write each attachment's text into the evidence (a Word .docx's paragraphs or a UTF-8 file, up to 100,000 characters each and 2,000,000 in all). Off by default: change records can carry configuration exports, logs and personal data, and the hash and size prove the file exists without its content. |
 | `max_attachment_bytes` | Fetcher | `servicenow_change_attachments` | `104857600` | Largest attachment read, in bytes (default 100 MiB). A larger one, by its record's sizeBytes, the reply's Content-Length or the bytes received, is recorded as skipped_too_large and not read further. |

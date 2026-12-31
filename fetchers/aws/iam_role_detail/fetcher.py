@@ -3,6 +3,7 @@
 
 Creation date, last activity, ARN, maximum session duration, trust policy,
 attached and inline permission statements, permissions boundary and tags.
+External IDs in the policies are masked.
 
 Required env (from the manifest target): IAM_ROLE, a role name or a role ARN
 
@@ -143,10 +144,8 @@ def collect(run: aws.Run) -> None:
     name = role_name(asked)
     # Two roles in one account must not overwrite each other's file.
     run.target_id += "_" + re.sub(r"[^A-Za-z0-9._-]", "_", name)
-    # A failed identity call fails the run but is not one of the role's own failures.
-    run.api_failures.clear()
     try:
-        run.results.append(role_record(run, name))
+        run.results.append(aws.mask_external_ids(role_record(run, name)))
     finally:
         run.evidence = {"metadata": {**run.metadata, "role_requested": asked, "role_name": name, **run.failed_calls()},
                         "results": run.results}

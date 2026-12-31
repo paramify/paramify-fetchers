@@ -28,8 +28,8 @@ def collect(run: aws.Run) -> None:
     for dist in (listed.get("DistributionList") or {}).get("Items") or []:
         # The list carries everything but the logging flag.
         config = run.call("cloudfront", "get_distribution_config", region=REGION, Id=dist["Id"],
-                          label=f"aws cloudfront get-distribution-config ({dist['Id']}) failed") or {}
-        logging = (config.get("DistributionConfig") or {}).get("Logging") or {}
+                          label=f"aws cloudfront get-distribution-config ({dist['Id']}) failed")
+        logging = ((config or {}).get("DistributionConfig") or {}).get("Logging") or {}
         certificate = dist.get("ViewerCertificate") or {}
         web_acl = dist.get("WebACLId") or ""
         run.results.append({
@@ -39,11 +39,11 @@ def collect(run: aws.Run) -> None:
             "Enabled": dist.get("Enabled"),
             "ViewerProtocolPolicy": (dist.get("DefaultCacheBehavior") or {}).get("ViewerProtocolPolicy"),
             "MinimumProtocolVersion": certificate.get("MinimumProtocolVersion"),
-            # false reads as null, as this evidence always has.
-            "CloudFrontDefaultCertificate": certificate.get("CloudFrontDefaultCertificate") or None,
+            "CloudFrontDefaultCertificate": certificate.get("CloudFrontDefaultCertificate", False),
             "WebACLId": web_acl,
             "WafEnabled": web_acl != "",
-            "LoggingEnabled": logging.get("Enabled") or None,
+            # null: the configuration was not read.
+            "LoggingEnabled": None if config is None else logging.get("Enabled", False),
         })
 
 

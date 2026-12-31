@@ -51,7 +51,7 @@ paramify ksi --json | jq '.ksis[] | select(.id == "KSI-RPL-ABO") | {status, fetc
 | *organizational* | HR, training or process, not configuration | Evidence it by hand in Paramify |
 
 **A mapping is a lead, not proof.** It says the evidence speaks to the
-indicator, not that it satisfies it ([why](ksi_mapping.md#fetcher--ksi-mapping)).
+indicator, not that it satisfies it ([why](ksi_mapping.md#what-a-mapping-claims)).
 
 ## 3. Find what your tools leave out
 
@@ -98,7 +98,7 @@ re-key:
 
 ![paramify ksi cropped to its header, the two gap rows and the summary, then a warning that KSI-RPL-03 in aws_backup_validation is absent from the reference](img/ksi_mapping/04-unknown-ksi.png)
 
-Then [regenerate the mapping doc](ksi_mapping.md#fetcher--ksi-mapping). To
+Then [regenerate the mapping doc](ksi_mapping.md#update-this-page). To
 close a gap, the agent's `create-fetcher` or `onboard-platform` skill can build
 the fetcher ([AI agent section](../README.md#drive-it-with-an-ai-agent)).
 
@@ -114,7 +114,7 @@ the fetcher ([AI agent section](../README.md#drive-it-with-an-ai-agent)).
 | `jq: command not found` | Install jq, or read the [per-fetcher view](ksi_mapping.md#by-fetcher). |
 | `RuntimeError: Could not locate repo root` | Run `paramify` from inside your clone of the repo. |
 
-**More detail:** [what a mapping claims](ksi_mapping.md#fetcher--ksi-mapping) ·
+**More detail:** [what a mapping claims](ksi_mapping.md#what-a-mapping-claims) ·
 [statements and NIST controls](ksi_mapping.md#indicators-and-what-covers-them) ·
 [open gaps](ksi_mapping.md#coverage) ·
 [how organizational is judged](../framework/reference/ksis.yaml) ·

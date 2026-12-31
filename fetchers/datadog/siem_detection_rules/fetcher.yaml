@@ -1,6 +1,6 @@
 name: datadog_siem_detection_rules
 version: 0.3.1
-description: Retrieves custom Datadog SIEM detection rules to prove active threat detection is configured.
+description: Lists the custom detection rules in Datadog Cloud SIEM, with the queries, conditions, severities and notifications of each, and whether it is enabled.
 category: datadog
 
 supports_targets: false
@@ -22,7 +22,8 @@ secrets:
 - name: app_key
   env: DATADOG_APP_KEY
   description: >-
-    Datadog application key of a service account with the Datadog Read Only role
+    Datadog application key of a service account with security_monitoring_rules_read
+    and security_monitoring_filters_read, which the Datadog Read Only role has
     (Organization Settings → Service Accounts → the account → New Key).
 - name: base_url
   env: DATADOG_BASE_URL

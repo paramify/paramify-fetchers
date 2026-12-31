@@ -1,0 +1,23 @@
+validator: network_firewall_no_uninspected_pass
+cases:
+  - name: forwarded
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:forward_to_sfe"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "StatefulDefaultActions": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'
+
+  - name: dropped
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:drop"], "StatelessFragmentDefaultActions": ["aws:drop"], "StatefulDefaultActions": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'
+
+  - name: pass
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:forward_to_sfe"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "StatefulDefaultActions": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}, {"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:pass"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "StatefulDefaultActions": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'
+
+  - name: fragments_pass
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:forward_to_sfe"], "StatelessFragmentDefaultActions": ["aws:pass"], "StatefulDefaultActions": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'
+
+  - name: key_renamed
+    expect: PASS
+    note: >-
+      Counts violations. network_firewall_default_actions_read fails here.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"Defaults": ["aws:pass"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "StatefulDefaultActions": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'

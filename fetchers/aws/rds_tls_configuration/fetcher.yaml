@@ -1,5 +1,5 @@
 name: aws_rds_tls_configuration
-version: 0.3.1
+version: 0.5.0
 description: Shows how connections to RDS databases are secured and authenticated, with TLS enforcement and versions, IAM database authentication for each instance and cluster, and CA certificates.
 category: aws
 
@@ -37,13 +37,14 @@ evidence_set:
   instructions: |
     Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/rds_tls_configuration/fetcher.py
 
-    Access: rds:DescribeDBInstances, rds:DescribeDBClusters, rds:DescribeDBParameters and rds:DescribeCertificates. The AWS managed policies SecurityAudit and ReadOnlyAccess include them. sts:GetCallerIdentity needs no permission. Without rds:DescribeDBClusters, clusters is null and the run fails.
+    Access: rds:DescribeDBInstances, rds:DescribeDBClusters, rds:DescribeDBParameters, rds:DescribeDBClusterParameters and rds:DescribeCertificates. The AWS managed policies ViewOnlyAccess, SecurityAudit and ReadOnlyAccess include them. sts:GetCallerIdentity needs no permission. Without rds:DescribeDBClusters, clusters is null and the run fails. Without rds:DescribeDBClusterParameters, the run fails if there is a DB cluster.
 
     Commands Executed:
     - aws sts get-caller-identity — record the account that the evidence comes from
     - aws rds describe-db-instances — engine, CA certificate, parameter group and IAM database authentication setting of each DB instance
-    - aws rds describe-db-clusters — engine and IAM database authentication setting of each DB cluster
-    - aws rds describe-db-parameters — TLS parameters (per parameter group in use)
+    - aws rds describe-db-clusters — engine, parameter group and IAM database authentication setting of each DB cluster
+    - aws rds describe-db-parameters — TLS parameters (per parameter group in use by an instance)
+    - aws rds describe-db-cluster-parameters — TLS parameters (per parameter group in use by a cluster)
     - aws rds describe-certificates — the CA certificates that are available
 
-    Output: aws_rds_tls_configuration_<profile>_<region>.json — each DB instance with its TLS configuration and IAM database authentication setting, each DB cluster with its IAM database authentication setting, the parameter groups in use, the available CA certificates, and totals. iam_database_authentication_enabled is true or false as AWS returns it, and null when AWS returns no value. AWS supports IAM database authentication for MariaDB, MySQL, PostgreSQL and Aurora, not for every engine or version, so read the value together with engine and engine_version. For an instance in a DB cluster, the cluster controls the setting: use db_cluster_identifier to find the cluster. clusters is null when the clusters could not be read, and an empty list when there are none.
+    Output: aws_rds_tls_configuration_<profile>_<region>.json — each DB instance with its TLS configuration and IAM database authentication setting, each DB cluster with its IAM database authentication setting, the parameter groups in use, the available CA certificates, and totals. iam_database_authentication_enabled is true or false as AWS returns it, and null when AWS returns no value. AWS supports IAM database authentication for MariaDB, MySQL, PostgreSQL and Aurora, not for every engine or version, so read the value together with engine and engine_version. For an instance in a DB cluster, the cluster controls the setting: use db_cluster_identifier to find the cluster. clusters is null when the clusters could not be read, and an empty list when there are none. tls_configuration is what applies to the instance. For an instance in a DB cluster (Aurora or Multi-AZ), these are the settings of the parameter group of the cluster, which is in cluster_parameter_groups, and cluster_parameter_group_sync_status says whether the instance already uses them. parameter_groups_in_sync counts the instances whose deciding parameter group is in-sync: cluster_parameter_group_sync_status for an instance in a DB cluster, and parameter_group_sync_status for the others. It is null when the status of an instance in a DB cluster could not be read. ssl_min_protocol_version is the lowest TLS version that the database accepts. For MySQL and MariaDB it is the lowest version in tls_version. If tls_version has no value, it is TLSv1.2 where AWS supports nothing lower (MySQL 8.0, Aurora MySQL 3.04.0 and MariaDB 10.11, and later), and unknown otherwise. A tls_configuration of nulls could not be read; the run fails, and the TLS totals are null.

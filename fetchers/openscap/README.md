@@ -1,4 +1,4 @@
-# OpenSCAP
+# Collect compliance evidence from OpenSCAP
 
 This fetcher reads the result files of your OpenSCAP scans. It shows if your servers follow a security baseline, such as a DISA STIG or a CIS benchmark. It only reads the files. It does not start a scan.
 

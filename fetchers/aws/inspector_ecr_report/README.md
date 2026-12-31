@@ -65,7 +65,7 @@ values. Normal Inspector finding ARNs and asset identities remain unchanged.
 | Severity | Native CRITICAL, HIGH, MEDIUM, LOW, INFORMATIONAL or UNTRIAGED; configure assessment risk mapping explicitly. |
 | Status | ACTIVE; this version does not import suppressed/closed findings. |
 | AWS Account ID, Region | Finding scope. |
-| Asset ID | Account/region/repository@digest; use as the affected resource identity. |
+| Asset ID | Account/region/repository@digest; use as the affected resource identity. [`aws_ecr_image_inventory`](../ecr_image_inventory/README.md) writes the same value as each image's unique ID, so findings can link to Inventory. |
 | Repository, Image Digest, Image Tags | Image attribution; tags are a JSON array. |
 | Repository ARN | The ECR repository's ARN from DescribeRepositories; matches the repository's inventory record. Added in 0.3.0. |
 | First Observed At, Last Observed At, Updated At | AWS finding timestamps; First Observed At supplies detection date. |

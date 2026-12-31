@@ -95,8 +95,8 @@ def test_denied_details_read_as_null_and_fail_the_run(tmp_path):
     assert _new(user) == [None, None, None, None]
     # The evidence from the other calls is still written, as before.
     assert user["AccessKeys"] == [["AKIAEXAMPLE", "Active", "2026-01-01T00:00:00+00:00"]]
-    assert user["Groups"] == []
-    assert [(g["Policies"], g["InlinePolicies"]) for g in results["groups"]] == [([], None), ([], None)]
+    assert user["Groups"] is None
+    assert [(g["Policies"], g["InlinePolicies"]) for g in results["groups"]] == [(None, None), (None, None)]
 
 
 def test_user_or_group_absent_from_the_details_reads_as_null(tmp_path):
@@ -109,3 +109,20 @@ def test_user_or_group_absent_from_the_details_reads_as_null(tmp_path):
     assert code == 0
     assert [_new(u) for u in results["users"]] == [[[], [], False, None], [None, None, None, None]]
     assert [g["InlinePolicies"] for g in results["groups"]] == [[], None]
+
+
+def test_the_external_id_in_an_inline_policy_is_masked(tmp_path):
+    document = {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": "sts:AssumeRole", "Resource": "*",
+         "Condition": {"StringEquals": {"sts:ExternalId": "00000000-0000-4000-8000-00000000abcd"}}}]}
+    inline = [{"PolicyName": "assume", "PolicyDocument": document}]
+    code, results, _, _ = _run(tmp_path, {
+        "Users": [[_user("example-user")]],
+        "UserDetailList": [[{"UserName": "example-user", "UserPolicyList": inline}]],
+        "Groups": [[{"GroupName": "example-group"}]],
+        "GroupDetailList": [[{"GroupName": "example-group", "GroupPolicyList": inline}]],
+    })
+    assert code == 0
+    for record in (*results["users"], *results["groups"]):
+        (statement,) = record["InlinePolicies"][0]["PolicyDocument"]["Statement"]
+        assert statement["Condition"] == {"StringEquals": {"sts:ExternalId": "#" * 32 + "abcd"}}

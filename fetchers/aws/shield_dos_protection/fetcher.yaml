@@ -1,5 +1,5 @@
 name: aws_shield_dos_protection
-version: 0.3.1
+version: 0.3.2
 description: Reports AWS Shield Advanced subscription status, the list of Shield-protected resources (protection id, name, resource ARN, protection ARN) and the attacks Shield Advanced detected in a look-back window. No subscription is valid evidence that Shield Advanced DoS protection is not enabled.
 category: aws
 

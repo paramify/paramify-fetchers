@@ -44,6 +44,24 @@ def test_the_same_calls_at_any_snapshot_count(tmp_path):
     assert list(snaps[0]) == ["SnapshotId", "VolumeId", "Encrypted", "StartTime", "Public"]
 
 
+def test_a_snapshot_whose_volume_is_gone_is_kept(tmp_path):
+    """Each record is a volume, so a public snapshot of a deleted volume was not in the evidence."""
+    run = aws_parity.run_python("ebs_snapshot_status", aws_parity.cases("ebs_snapshot_status")["populated"], tmp_path)
+    (evidence,) = run["files"].values()
+    assert run["exit"] == 0, run["stderr"]
+    assert [r["VolumeId"] for r in evidence["results"]] == ["vol-2", "vol-1", "vol-0"]
+    assert [(s["SnapshotId"], s["VolumeId"], s["Public"]) for s in evidence["OtherSnapshots"]] == [("snap-9", "vol-gone", True)]
+
+
+@pytest.mark.parametrize("case, expected", [
+    ("snapshots_denied", None), ("public_denied", []), ("volumes_denied", ["snap-1"]), ("empty", [])])
+def test_other_snapshots_is_null_only_when_the_snapshots_were_not_read(tmp_path, case, expected):
+    run = aws_parity.run_python("ebs_snapshot_status", aws_parity.cases("ebs_snapshot_status")[case], tmp_path)
+    (evidence,) = run["files"].values()
+    assert run["exit"] == (case != "empty")
+    assert evidence["OtherSnapshots"] == expected or [s["SnapshotId"] for s in evidence["OtherSnapshots"]] == expected
+
+
 @pytest.mark.parametrize("empty", ["public", "volumes", "snapshots"])
 def test_an_answer_without_its_list_is_an_empty_list(tmp_path, empty):
     """The bash version could not join a missing list and wrote no volumes at all."""

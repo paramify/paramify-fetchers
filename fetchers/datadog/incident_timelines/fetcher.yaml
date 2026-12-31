@@ -1,6 +1,6 @@
 name: datadog_incident_timelines
 version: 0.3.1
-description: Retrieves per-incident timeline entries from Datadog to support after-action reviews and incident response documentation.
+description: Shows the timeline of each recent Datadog incident, with the time, author and content of every entry, for after-action reviews.
 category: datadog
 
 supports_targets: false
@@ -22,7 +22,8 @@ secrets:
 - name: app_key
   env: DATADOG_APP_KEY
   description: >-
-    Datadog application key of a service account with the Datadog Read Only role
+    Datadog application key of a service account with incident_read, which the
+    Datadog Read Only role has. Datadog lists no permission for the timelines
     (Organization Settings → Service Accounts → the account → New Key).
 - name: base_url
   env: DATADOG_BASE_URL

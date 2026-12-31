@@ -1,0 +1,29 @@
+evidence_set: EVD-LB-ENC-STATUS
+cases:
+  - name: fips_and_redirect
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"load_balancers": {"alb": {"total": 1, "encrypted": 1, "details": [{"arn": "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/app/example/1", "encrypted": true, "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04", "listeners": [{"port": 80, "protocol": "HTTP", "ssl_policy": "none", "redirects_to_https": true, "certificate_arn": null, "default_actions": ["redirect"]}, {"port": 443, "protocol": "HTTPS", "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04", "redirects_to_https": false, "certificate_arn": null, "default_actions": ["forward"]}], "all_tls_policies": ["ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04"], "plaintext_listeners_not_redirecting": []}]}, "nlb": {"total": 0, "encrypted": 0, "details": []}}}, "summary": {"alb_total": 1, "alb_encrypted": 1, "nlb_total": 0, "nlb_encrypted": 0}}}'
+
+  - name: weak_policy
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"load_balancers": {"alb": {"total": 1, "encrypted": 1, "details": [{"arn": "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/app/example/1", "encrypted": true, "ssl_policy": "ELBSecurityPolicy-2016-08", "listeners": [{"port": 80, "protocol": "HTTP", "ssl_policy": "none", "redirects_to_https": true, "certificate_arn": null, "default_actions": ["redirect"]}, {"port": 443, "protocol": "HTTPS", "ssl_policy": "ELBSecurityPolicy-2016-08", "redirects_to_https": false, "certificate_arn": null, "default_actions": ["forward"]}], "all_tls_policies": ["ELBSecurityPolicy-2016-08"], "plaintext_listeners_not_redirecting": []}]}, "nlb": {"total": 0, "encrypted": 0, "details": []}}}, "summary": {"alb_total": 1, "alb_encrypted": 1, "nlb_total": 0, "nlb_encrypted": 0}}}'
+
+  - name: plain_http
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"load_balancers": {"alb": {"total": 1, "encrypted": 1, "details": [{"arn": "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/app/example/1", "encrypted": true, "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04", "listeners": [{"port": 80, "protocol": "HTTP", "ssl_policy": "none", "redirects_to_https": false, "certificate_arn": null, "default_actions": ["forward"]}, {"port": 443, "protocol": "HTTPS", "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04", "redirects_to_https": false, "certificate_arn": null, "default_actions": ["forward"]}], "all_tls_policies": ["ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04"], "plaintext_listeners_not_redirecting": []}]}, "nlb": {"total": 0, "encrypted": 0, "details": []}}}, "summary": {"alb_total": 1, "alb_encrypted": 1, "nlb_total": 0, "nlb_encrypted": 0}}}'
+
+  - name: policy_key_renamed
+    expect: FAIL
+    note: >-
+      Only the integrity check on policies fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"load_balancers": {"alb": {"total": 1, "encrypted": 1, "details": [{"arn": "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/app/example/1", "encrypted": true, "ssl_policy": null, "listeners": [{"port": 80, "protocol": "HTTP", "ssl_policy": "none", "redirects_to_https": true, "certificate_arn": null, "default_actions": ["redirect"]}, {"port": 443, "protocol": "HTTPS", "policy": "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04", "redirects_to_https": false, "certificate_arn": null, "default_actions": ["forward"]}], "all_tls_policies": ["none"], "plaintext_listeners_not_redirecting": []}]}, "nlb": {"total": 0, "encrypted": 0, "details": []}}}, "summary": {"alb_total": 1, "alb_encrypted": 1, "nlb_total": 0, "nlb_encrypted": 0}}}'
+
+  - name: redirect_flag_renamed
+    expect: FAIL
+    note: >-
+      Only the integrity check on redirects fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"load_balancers": {"alb": {"total": 1, "encrypted": 1, "details": [{"arn": "arn:aws:elasticloadbalancing:us-east-1:111111111111:loadbalancer/app/example/1", "encrypted": true, "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04", "listeners": [{"port": 443, "protocol": "HTTPS", "ssl_policy": "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04", "redirect": false, "certificate_arn": null, "default_actions": ["forward"]}], "all_tls_policies": ["ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04"], "plaintext_listeners_not_redirecting": []}]}, "nlb": {"total": 0, "encrypted": 0, "details": []}}}, "summary": {"alb_total": 1, "alb_encrypted": 1, "nlb_total": 0, "nlb_encrypted": 0}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {}, "summary": {}}}'

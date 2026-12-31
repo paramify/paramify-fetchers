@@ -44,7 +44,6 @@ from datadog_paging import (  # noqa: E402
     ShortWalk,
     error_result,
     failure_result,
-    paginate_page_number,
     records_at,
     request_json,
     walk,
@@ -57,20 +56,31 @@ from fetcher_status import error_text  # noqa: E402
 logger = logging.getLogger("datadog_monitors_list")
 
 
-def fetch_all_monitors(base_url: str, headers: Dict[str, str]) -> List[Dict[str, Any]]:
-    """Every monitor. GET /api/v1/monitor pages with `page` (from 0) and
-    `page_size` and returns a bare JSON list. Raises PagingError if the first
-    page fails; a later failure comes back on the returned list's `.error`."""
-    return paginate_page_number(
-        f"{base_url}/api/v1/monitor",
-        headers,
-        operation="Datadog list monitors",
-        page_size=100,
-        size_param="page_size",
-        number_param="page",
-        records_key=None,
-        params={"with_downtimes": "true"},
-    )
+MONITOR_PAGE = 100
+MONITOR_TIMEOUT = 120  # seconds: Datadog documents page_size only with `page`, so one answer can hold every monitor
+
+
+def monitors_after(payload: Any, last_id: int) -> List[Dict[str, Any]]:
+    """One page of monitors. Each must have a higher id than the one before, or the next page could skip or repeat one."""
+    page = records_at(payload, None)
+    for monitor in page:
+        found = monitor.get("id") if isinstance(monitor, dict) else None
+        if not isinstance(found, int) or found <= last_id:
+            raise ValueError("the monitors did not come back in the order of their ids, so one may be missing or repeated")
+        last_id = found
+    return page
+
+
+def fetch_all_monitors(base_url: str, headers: Dict[str, str]) -> PagedRecords:
+    """Every monitor. Each page starts after the last id read, so one added or deleted meanwhile moves no other.
+
+    Raises PagingError if the first page fails; a later failure comes back on the returned list's `.error`."""
+    def fetch(last_id: int) -> Tuple[List[Dict[str, Any]], Optional[int]]:
+        page = monitors_after(request_json("GET", f"{base_url}/api/v1/monitor", headers, params={
+            "with_downtimes": "true", "id_offset": last_id, "page_size": MONITOR_PAGE}, timeout=MONITOR_TIMEOUT), last_id)
+        return page, (page[-1]["id"] if page else None)  # only an empty page is the end
+
+    return walk("Datadog list monitors", fetch, 0, lambda last_id: f"id_offset={last_id}")
 
 
 DOWNTIMES_PATH = "/api/v2/downtime"
@@ -181,6 +191,11 @@ def extract_notification_targets(message: str) -> List[str]:
     return targets
 
 
+def first_alert_targets(message: str) -> List[str]:
+    """The @-mentions the first alert reaches: not the ones named only for a re-notification or a recovery."""
+    return extract_notification_targets(_LATER_BLOCK.sub(" ", message))
+
+
 def _option(monitor: Dict[str, Any], key: str) -> Any:
     """A v1 monitor option. The API nests these under ``options``; a top-level
     key is read only as a fallback for older payloads."""
@@ -200,7 +215,7 @@ def extract_monitor_fields(monitor: Dict[str, Any]) -> Dict[str, Any]:
         # Kept whole: a cut message drops the @-mentions that name who is paged.
         "query": monitor.get("query") or "",
         "message": message,
-        "notification_targets": extract_notification_targets(message),
+        "notification_targets": first_alert_targets(message),
         "tags": monitor.get("tags", []),
         "thresholds": _option(monitor, "thresholds"),
         "notify_no_data": _option(monitor, "notify_no_data"),
@@ -250,9 +265,9 @@ def extract_downtime(item: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def silences(downtime: Dict[str, Any], monitor: Dict[str, Any]) -> Optional[bool]:
-    """Whether the downtime covers the monitor; None when the monitor came without the id or tags it goes by."""
+    """Whether the downtime covers the monitor; None when it goes by tags and the monitor came without them."""
     if downtime["monitor_id"] is not None:
-        return None if monitor.get("id") is None else downtime["monitor_id"] == monitor["id"]
+        return downtime["monitor_id"] == monitor["id"]
     if downtime["monitor_tags"] == ["*"]:
         return True
     tags = monitor.get("tags")
@@ -345,7 +360,7 @@ def target_fields(monitor: Dict[str, Any], rules: List[Dict[str, Any]], complete
     escalation = extract_notification_targets(" ".join([_option(monitor, "escalation_message") or "", *later]))
     reach = [(rule["name"] or rule["id"], rule_reach(rule, monitor)) for rule in rules]
     found = {answer for _, answer in reach}
-    if extract_notification_targets(_LATER_BLOCK.sub(" ", message)):
+    if first_alert_targets(message):
         target: Optional[str] = "message"
     elif "yes" in found:
         target = "notification_rule"

@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null or UNKNOWN"
+
 LIST, SELECTORS, TRAIL, STATUS = (("cloudtrail", "list_trails"), ("cloudtrail", "get_event_selectors"),
                                   ("cloudtrail", "get_trail"), ("cloudtrail", "get_trail_status"))
 

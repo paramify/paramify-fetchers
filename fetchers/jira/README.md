@@ -1,4 +1,4 @@
-# Jira
+# Collect compliance evidence from Jira
 
 These fetchers read your Jira Cloud site: finding, change and incident tickets, projects, administrators and the audit log. They only read.
 

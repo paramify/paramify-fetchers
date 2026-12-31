@@ -1,0 +1,67 @@
+validator: datadog_monitors_none_draft
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: |-
+      {
+        "metadata": {
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "data": [
+            {
+              "name": "Example monitor 0",
+              "draft_status": "published",
+              "alert_target": "message"
+            },
+            {
+              "name": "Example monitor 1",
+              "draft_status": "published",
+              "alert_target": "message"
+            }
+          ],
+          "summary": {
+            "total_monitors": 20,
+            "monitors_by_draft_status": {
+              "published": 20,
+              "draft": 0,
+              "unknown": 0
+            },
+            "monitors_muted_without_end": 0,
+            "monitors_without_alert_target": []
+          }
+        }
+      }
+
+  - name: compliant_compact_json
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"data":[{"name":"Example monitor 0","draft_status":"published","alert_target":"message"},{"name":"Example monitor 1","draft_status":"published","alert_target":"message"}],"summary":{"total_monitors":20,"monitors_by_draft_status":{"published":20,"draft":0,"unknown":0},"monitors_muted_without_end":0,"monitors_without_alert_target":[]}}}'
+
+  - name: compliant_ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "Example monitor 0", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 1", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 2", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 3", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 4", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 5", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 6", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 7", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 8", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 9", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 10", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 11", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 12", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 13", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 14", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 15", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 16", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 17", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 18", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 19", "draft_status": "published", "alert_target": "message"}], "summary": {"total_monitors": 200, "monitors_by_draft_status": {"published": 200, "draft": 0, "unknown": 0}, "monitors_muted_without_end": 0, "monitors_without_alert_target": []}}}'
+
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "Example monitor 0", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 1", "draft_status": "published", "alert_target": "message"}], "summary": {"total_monitors": 20, "monitors_by_draft_status": {"published": 19, "draft": 1, "unknown": 0}, "monitors_muted_without_end": 0, "monitors_without_alert_target": []}}}'
+
+  - name: one_non_compliant_at_ten_times
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "Example monitor 0", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 1", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 2", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 3", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 4", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 5", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 6", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 7", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 8", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 9", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 10", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 11", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 12", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 13", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 14", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 15", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 16", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 17", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 18", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 19", "draft_status": "published", "alert_target": "message"}], "summary": {"total_monitors": 200, "monitors_by_draft_status": {"published": 199, "draft": 1, "unknown": 0}, "monitors_muted_without_end": 0, "monitors_without_alert_target": []}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "Example monitor 0", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 1", "draft_status": "published", "alert_target": "message"}], "summary": {"total_monitors": 20, "monitors_by_draft_status": {"published": null, "draft": 0, "unknown": 0}, "monitors_muted_without_end": 0, "monitors_without_alert_target": []}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "Example monitor 0", "draft_status": "renamed_published", "alert_target": "message"}, {"name": "Example monitor 1", "draft_status": "renamed_published", "alert_target": "message"}], "summary": {"total_monitors": 20, "monitors_by_draft_status": {"renamed_published": 20, "draft": 0, "unknown": 0}, "monitors_muted_without_end": 0, "monitors_without_alert_target": []}}}'
+
+  - name: no_monitors
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "Example monitor 0", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 1", "draft_status": "published", "alert_target": "message"}], "summary": {"total_monitors": 0, "monitors_by_draft_status": {"published": 0, "draft": 0, "unknown": 0}, "monitors_muted_without_end": 0, "monitors_without_alert_target": []}}}'
+
+  - name: draft_status_not_given
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "Example monitor 0", "draft_status": "published", "alert_target": "message"}, {"name": "Example monitor 1", "draft_status": "published", "alert_target": "message"}], "summary": {"total_monitors": 20, "monitors_by_draft_status": {"published": 19, "draft": 0, "unknown": 1}, "monitors_muted_without_end": 0, "monitors_without_alert_target": []}}}'

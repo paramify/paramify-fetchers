@@ -24,28 +24,31 @@ def rows(items: Optional[List[Dict[str, Any]]], *fields: str) -> List[List[Any]]
 
 
 def inline(policies: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
-    return [{"PolicyName": p.get("PolicyName"), "PolicyDocument": p.get("PolicyDocument")} for p in policies or []]
+    return [{"PolicyName": p.get("PolicyName"), "PolicyDocument": aws.mask_external_ids(p.get("PolicyDocument"))}
+            for p in policies or []]
 
 
 def user_record(run: aws.Run, user: Dict[str, Any], detail: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """`detail` is None when the user's details were not read. Its own policies and
-    boundary are then null: [] and false mean the user has none."""
+    """`detail` is None when the user's details were not read. What was not read is null:
+    [] and false mean the user has none."""
     name, known = user["UserName"], detail or {}
     boundary = known.get("PermissionsBoundary")
     # These have no bulk source that is current (the credential report can be four
     # hours old), so they stay one call each per user.
-    keys = run.call("iam", "list_access_keys", UserName=name, label=f"aws iam list-access-keys ({name}) failed") or {}
-    devices = run.call("iam", "list_mfa_devices", UserName=name, label=f"aws iam list-mfa-devices ({name}) failed") or {}
-    # A user with no console password answers NoSuchEntity, so an error here reads as false.
-    login = run.call("iam", "get_login_profile", UserName=name, label=False)
+    keys = run.call("iam", "list_access_keys", UserName=name, label=f"aws iam list-access-keys ({name}) failed")
+    devices = run.call("iam", "list_mfa_devices", UserName=name, label=f"aws iam list-mfa-devices ({name}) failed")
+    # NoSuchEntity: the user has no console password.
+    login = run.call("iam", "get_login_profile", UserName=name, absent="NoSuchEntity",
+                     label=f"aws iam get-login-profile ({name}) failed")
     return {
         "UserName": name,
         "CreateDate": user.get("CreateDate"),
         "PasswordLastUsed": user.get("PasswordLastUsed"),
-        "Groups": known.get("GroupList") or [],
-        "AccessKeys": rows(keys.get("AccessKeyMetadata"), "AccessKeyId", "Status", "CreateDate"),
-        "MFADevices": rows(devices.get("MFADevices"), "SerialNumber", "EnableDate"),
-        "HasLoginProfile": login is not None,
+        "Groups": None if detail is None else known.get("GroupList") or [],
+        "AccessKeys": None if keys is None else rows(
+            keys.get("AccessKeyMetadata"), "AccessKeyId", "Status", "CreateDate"),
+        "MFADevices": None if devices is None else rows(devices.get("MFADevices"), "SerialNumber", "EnableDate"),
+        "HasLoginProfile": None if login is None else bool(login),
         "AttachedPolicies": None if detail is None else rows(
             known.get("AttachedManagedPolicies"), "PolicyName", "PolicyArn"),
         "InlinePolicies": None if detail is None else inline(known.get("UserPolicyList")),
@@ -59,7 +62,8 @@ def group_record(group: Dict[str, Any], detail: Optional[Dict[str, Any]]) -> Dic
     return {
         "GroupName": group["GroupName"],
         "CreateDate": group.get("CreateDate"),
-        "Policies": rows(known.get("AttachedManagedPolicies"), "PolicyName", "PolicyArn"),
+        "Policies": None if detail is None else rows(
+            known.get("AttachedManagedPolicies"), "PolicyName", "PolicyArn"),
         "InlinePolicies": None if detail is None else inline(known.get("GroupPolicyList")),
     }
 

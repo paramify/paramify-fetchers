@@ -1731,6 +1731,17 @@ class OktaIAMEvidenceFetcher:
         # Summary
         users_checked = known(len(active_users), active_users, factors_failed)
         users_with_security_key = known(users_with_key, active_users, factors_failed)
+        # Say only what was read: a rule that requires a key does not show who has one, or which model it is.
+        if "security_key" in required_factors:
+            enforced_note = "At least one sign-on policy rule requires a security key. " + (
+                "The users who have one could not be counted, because the users or their factors could not all be read."
+                if users_with_security_key is None else
+                f"{users_with_security_key} of {users_checked} active users have an active security key enrolled.")
+        else:
+            enforced_note = "Every active user has an active security key enrolled. " + (
+                "Whether a sign-on policy rule requires one is unknown, because a policy could not be read."
+                if policies_failed else
+                "No sign-on policy rule that requires one was found, so this shows enrollment, not a requirement.")
         evidence["summary"] = {
             "password_policies_count": known(len(password_policies), password_policies),
             "password_policy_requirements": password_policy_requirements,
@@ -1743,7 +1754,7 @@ class OktaIAMEvidenceFetcher:
             "total_active_users_checked": users_checked,
             "security_key_enrollment_percentage": percentage(users_with_security_key, users_checked),
             "note": {
-                True: "Email and phone are default Okta 2FA methods available in the system. Security key (YubiKey 5 FIPS) is enforced as the required authentication method for application sign-on, as evidenced by 100% user enrollment.",
+                True: enforced_note,
                 False: "Multiple authentication methods available. Review access policies to determine enforcement.",
                 None: "Security key enforcement couldn't be determined: a policy, user or factor read failed, or the factor read budget ran out, so neither a policy requiring a security key nor a key for every active user could be confirmed, and neither ruled out.",
             }[security_key_enforced],

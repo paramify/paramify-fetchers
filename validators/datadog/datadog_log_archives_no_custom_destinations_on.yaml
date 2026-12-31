@@ -1,0 +1,24 @@
+key: datadog_log_archives_no_custom_destinations_on
+name: "Datadog: No Logs Are Forwarded Elsewhere"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Datadog forwards no logs to a custom destination (enabled_custom_destinations is 0). Makes no
+  exception for an approved destination; enabled_custom_destination_hosts in the evidence names
+  the hosts. Does not cover log archives, or copies made before logs reach Datadog. Fails when a
+  custom destination is on, or when the destinations or their state were not read. Supports
+  KSI-SVC-SIN. Does not check whether the collection run succeeded.
+
+regex: '"enabled_custom_destinations":\s*(?<enabled_custom_destinations>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # enabled_custom_destinations
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-LOG-ARCHIVES

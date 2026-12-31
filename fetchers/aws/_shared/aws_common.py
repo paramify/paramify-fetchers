@@ -123,6 +123,55 @@ def api_name(service: str, operation: str) -> str:
     return f"{service}:{next((n for n in names if xform_name(n) == operation), operation)}"
 
 
+def every_page(method: Callable[..., Dict[str, Any]], params: Dict[str, Any]) -> Dict[str, Any]:
+    """The answer of a call that boto3 has no paginator for, with its lists whole."""
+    whole = dict(method(**params))
+    page, seen = whole, set()
+    while key := next((k for k in ("NextToken", "nextToken", "NextMarker") if page.get(k)), None):
+        token = page.pop(key)
+        if token in seen:
+            raise ValueError("the same page token came back twice")
+        seen.add(token)
+        page = dict(method(**params, **{key: token}))
+        for name, rows in page.items():
+            if isinstance(rows, list):
+                whole[name] = [*(whole.get(name) or []), *rows]
+    return whole
+
+
+def mask_external_id(value: Any) -> Any:
+    """An external ID with # for all but its last 4 characters, or for all of it when it
+    is shorter than 16. A list has each of its values masked. An external ID cannot have
+    a # in it. The wildcards * and ? stay: they say that more than one ID is accepted."""
+    if isinstance(value, list):
+        return [mask_external_id(item) for item in value]
+    # IAM lets a policy write a number, such as an account ID, without quotation marks.
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return value
+    text = str(value)
+    hidden = len(text) - 4 if len(text) >= 16 else len(text)
+    return re.sub(r"[^*?]", "#", text[:hidden]) + text[hidden:]
+
+
+def mask_external_ids(node: Any) -> Any:
+    """A copy of a policy, or of a record that holds policies, with the value of every
+    sts:ExternalId condition masked. The condition itself stays in the evidence."""
+    if isinstance(node, list):
+        return [mask_external_ids(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+    return {key: _mask_condition(value) if key == "Condition" and isinstance(value, dict) else mask_external_ids(value)
+            for key, value in node.items()}
+
+
+def _mask_condition(condition: Dict[str, Any]) -> Dict[str, Any]:
+    # IAM ignores the case of a condition key. The Null operator asks whether an
+    # external ID was sent, so its value is true or false and not an ID.
+    return {operator: tests if operator.lower() == "null" or not isinstance(tests, dict) else
+            {key: mask_external_id(value) if key.lower() == "sts:externalid" else value for key, value in tests.items()}
+            for operator, tests in condition.items()}
+
+
 class Run:
     """One fetcher run: its clients, its results and every call that failed."""
 
@@ -198,7 +247,7 @@ class Run:
                                   "message": message or self.error or label})
 
     def call(self, service: str, operation: str, *, label: Union[str, None, Literal[False]] = None,
-             region: Optional[str] = None, paginate: bool = True, named: str = "",
+             region: Optional[str] = None, paginate: bool = True, named: str = "", absent: str = "",
              **params: Any) -> Optional[Dict[str, Any]]:
         """The whole answer to one read, every page merged, or None when it failed.
 
@@ -207,7 +256,8 @@ class Run:
         label=False when the caller decides whether the error is a failure (see
         `service_unavailable` and `error`). Pass paginate=False for a call that
         wants the first page only. `named` is the call's name in `api_failures`, when
-        it is not "<service>:<Operation>".
+        it is not "<service>:<Operation>". `absent` is the error code by which AWS says
+        that the setting does not exist: that is an answer, {}, and not a failure.
         """
         self.error = ""
         self.operation = named
@@ -216,9 +266,13 @@ class Run:
             self.operation = named or f"{service}:{client.meta.method_to_api_mapping[operation]}"
             if paginate and client.can_paginate(operation):
                 response = client.get_paginator(operation).paginate(**params).build_full_result()
+            elif paginate:
+                response = every_page(getattr(client, operation), params)
             else:
                 response = dict(getattr(client, operation)(**params))
         except Exception as exc:  # noqa: BLE001 -- recorded: one failed call never loses the rest
+            if absent and (getattr(exc, "response", None) or {}).get("Error", {}).get("Code") == absent:
+                return {}
             self.error = " ".join(str(exc).split())[:500] or type(exc).__name__
             self.errors.append(self.error)
             self.operation = self.operation or api_name(service, operation)

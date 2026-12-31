@@ -23,7 +23,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -31,45 +31,57 @@ import aws_common as aws  # noqa: E402
 ENABLED_STATES = ("ENABLED", "ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS")
 
 
+def rows(answer: Optional[Dict[str, Any]], key: str) -> Optional[List[Dict[str, Any]]]:
+    """A list from an answer, None when the call failed."""
+    return None if answer is None else answer.get(key) or []
+
+
 def config_setup(run: aws.Run) -> Dict[str, Any]:
     # The labels keep the CLI's name for the service.
     recorders = run.call("config", "describe_configuration_recorders",
-                         label="aws configservice describe-configuration-recorders failed") or {}
+                         label="aws configservice describe-configuration-recorders failed")
     status = run.call("config", "describe_configuration_recorder_status",
-                      label="aws configservice describe-configuration-recorder-status failed") or {}
+                      label="aws configservice describe-configuration-recorder-status failed")
     channels = run.call("config", "describe_delivery_channels",
-                        label="aws configservice describe-delivery-channels failed") or {}
+                        label="aws configservice describe-delivery-channels failed")
     return {
-        "recorders": recorders.get("ConfigurationRecorders") or [],
-        "status": status.get("ConfigurationRecordersStatus") or [],
-        "delivery_channels": channels.get("DeliveryChannels") or [],
+        "recorders": rows(recorders, "ConfigurationRecorders"),
+        "status": rows(status, "ConfigurationRecordersStatus"),
+        "delivery_channels": rows(channels, "DeliveryChannels"),
     }
 
 
-def rules_named(run: aws.Run, name: str) -> Dict[str, Any]:
+def rules_named(run: aws.Run, name: str) -> Optional[Dict[str, Any]]:
+    listed = run.call("events", "list_rules")
+    if listed is None:
+        return None
     found = {}
-    for rule in (run.call("events", "list_rules") or {}).get("Rules") or []:
+    for rule in listed.get("Rules") or []:
         if rule.get("Name") != name:
             continue
         targets = run.call("events", "list_targets_by_rule", Rule=name,
-                           label=f"aws events list-targets-by-rule ({name}) failed") or {}
+                           label=f"aws events list-targets-by-rule ({name}) failed")
         details = run.call("events", "describe_rule", Name=name, label=f"aws events describe-rule ({name}) failed") or {}
         found[name] = {
             "rule": rule,
-            "targets": targets.get("Targets") or [],
-            "schedule": details.get("ScheduleExpression") or "",
+            "targets": rows(targets, "Targets"),
+            # The list has it too, for when the details could not be read.
+            "schedule": details.get("ScheduleExpression") or rule.get("ScheduleExpression") or "",
         }
     return found
 
 
-def topics_named(run: aws.Run, name: str) -> Dict[str, Any]:
+def topics_named(run: aws.Run, name: str) -> Optional[Dict[str, Any]]:
+    listed = run.call("sns", "list_topics")
+    if listed is None:
+        return None
     found = {}
-    for topic in (run.call("sns", "list_topics") or {}).get("Topics") or []:
+    for topic in listed.get("Topics") or []:
         if topic.get("TopicArn", "").split(":")[-1] != name:
             continue
         subscriptions = run.call("sns", "list_subscriptions_by_topic", TopicArn=topic["TopicArn"],
-                                 label=f"aws sns list-subscriptions-by-topic ({name}) failed") or {}
-        found[name] = {"topic": topic, "subscriptions": subscriptions.get("Subscriptions") or []}
+                                 label=f"aws sns list-subscriptions-by-topic ({name}) failed")
+        found[name] = {"topic": topic, "subscriptions": rows(subscriptions, "Subscriptions")}
     return found
 
 
@@ -86,22 +98,29 @@ def passed(ok: bool) -> str:
     return "PASS" if ok else "FAIL"
 
 
-def rule_check(entry: Dict[str, Any], topic_arn: str) -> Dict[str, str]:
-    """`entry` is empty when the rule was not found, `topic_arn` when the topic was not."""
+def rule_check(entry: Optional[Dict[str, Any]], topic_arn: Optional[str]) -> Dict[str, str]:
+    """`entry` is empty when the rule was not found, `topic_arn` when the topic was not.
+    Either is None when its list was not read: what depends on it is then UNKNOWN."""
+    if entry is None:
+        return dict.fromkeys(("present", "enabled", "event_pattern", "sns_target", "trigger_type"), "UNKNOWN")
     rule = entry.get("rule") or {}
     pattern = rule.get("EventPattern", "")
     has_pattern, has_schedule = is_event_pattern(pattern), bool(entry.get("schedule"))
     triggers = [name for name, given in (("event", has_pattern), ("schedule", has_schedule)) if given]
+    targets = entry.get("targets", [])
     return {
         "present": passed(bool(entry)),
         "enabled": passed(rule.get("State") in ENABLED_STATES),
         "event_pattern": "NOT_APPLICABLE" if not pattern and has_schedule else passed(has_pattern),
-        "sns_target": passed(topic_arn != "" and any(target.get("Arn") == topic_arn for target in entry.get("targets") or [])),
+        "sns_target": "UNKNOWN" if topic_arn is None or targets is None else passed(
+            topic_arn != "" and any(target.get("Arn") == topic_arn for target in targets)),
         "trigger_type": "_and_".join(triggers) or "unconfigured",
     }
 
 
-def interval_check(entry: Dict[str, Any]) -> Dict[str, str]:
+def interval_check(entry: Optional[Dict[str, Any]]) -> Dict[str, str]:
+    if entry is None:
+        return {"status": "UNKNOWN", "schedule": "", "reason": "The EventBridge rules could not be read."}
     schedule = entry.get("schedule") or ""
     if schedule:
         status = passed(re.search(r"^rate\((1 minute|[2-5] minutes)\)$", schedule) is not None)
@@ -121,8 +140,8 @@ def collect(run: aws.Run) -> None:
     rules = run.results["eventbridge"]["rules"] = rules_named(run, rule_name)
     topics = run.results["sns"]["topics"] = topics_named(run, topic_name)
 
-    entry = rules.get(rule_name) or {}
-    topic_arn = topics[topic_name]["topic"]["TopicArn"] if topic_name in topics else ""
+    entry = None if rules is None else rules.get(rule_name) or {}
+    topic_arn = None if topics is None else topics[topic_name]["topic"]["TopicArn"] if topic_name in topics else ""
     run.results["validation_results"] = {
         "interval_checks": {rule_name: interval_check(entry)},
         "rule_checks": {rule_name: rule_check(entry, topic_arn)},

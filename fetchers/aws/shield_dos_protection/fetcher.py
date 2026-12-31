@@ -88,9 +88,6 @@ def collect(run: aws.Run) -> None:
         # An account that never opted in answers SubscriptionRequiredException; one that
         # cancelled answers INACTIVE. Both mean "not enabled".
         state = "INACTIVE"
-        # This path has always ended the run as a success, also when the caller's
-        # identity could not be read.
-        run.failures.clear()
     else:
         state = "UNKNOWN"
         run.fail("aws shield get-subscription-state failed")
