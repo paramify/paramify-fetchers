@@ -23,7 +23,7 @@ def result(restore: Record) -> str:
     phase = velero.status(restore, "phase")
     if phase == "Completed":
         return "completed" if (velero.status(restore, "progress") or {}).get("itemsRestored") else "restored_nothing"
-    return {"PartiallyFailed": "partially_failed", "Failed": "failed", "FailedValidation": "refused"}.get(phase, "unfinished")
+    return velero.FAILURES.get(str(phase), "unfinished")
 
 
 def restore_record(restore: Record, backups: velero.Records, volumes: velero.Records, now: datetime) -> Record:
@@ -42,6 +42,7 @@ def restore_record(restore: Record, backups: velero.Records, volumes: velero.Rec
         "days_ago": days(velero.hours_since(velero.status(restore, "completionTimestamp"), now)),
         "included_namespaces": plan.get("includedNamespaces") or ["*"],
         "excluded_namespaces": plan.get("excludedNamespaces") or [],
+        "filters": velero.filters(plan, velero.NEVER_RESTORED), "restore_pvs": plan.get("restorePVs"),
         "into_other_namespaces": plan.get("namespaceMapping") or {},
         "items": int((velero.status(restore, "progress") or {}).get("itemsRestored") or 0),
         "errors": velero.count(restore, "errors"), "warnings": velero.count(restore, "warnings"),
@@ -54,17 +55,24 @@ def days(hours: Optional[float]) -> Optional[float]:
     return None if hours is None else round(hours / 24, 1)
 
 
-def summarize(restores: Optional[List[Record]], volumes_read: bool, interval: Optional[int]) -> Record:
+def settled(failure: Record, completed: List[Record]) -> bool:
+    """A later completed restore settles a failure, but one with filters settles only a failure with the same ones."""
+    return any(str(r["created_at"]) > str(failure["created_at"]) and r["filters"] in ([], failure["filters"])
+               for r in completed)
+
+
+def summarize(restores: Optional[List[Record]], volumes_read: bool, interval: Optional[int], now: datetime) -> Record:
     """Null where a read the field depends on failed. With no restore on record, the age fields are null as well."""
     items, read = restores or [], restores is not None
-    good = [r for r in items if r["result"] == "completed" and velero.when(r["completed_at"])]
+    done = [r for r in items if r["result"] == "completed" and velero.when(r["completed_at"])]
+    good = [r for r in done if not r["filters"]]
     with_data = [r for r in good if r["volumes_restored"] and not r["volumes_not_restored"]]
     last = max(good, key=lambda r: r["completed_at"], default=None)
     last_data = max(with_data, key=lambda r: r["completed_at"], default=None)
     newest = max(items, key=lambda r: str(r["created_at"]), default=None)
 
-    def within(restore: Optional[Record], known: bool) -> Optional[bool]:
-        return bool(restore and restore["days_ago"] <= interval) if interval and known else None
+    def recent(restore: Optional[Record], known: bool) -> Optional[bool]:
+        return bool(restore and velero.within(restore["completed_at"], interval * 24, now)) if interval and known else None
 
     def named(selected: List[Record]) -> List[str]:
         return [str(r["name"]) for r in selected]
@@ -74,18 +82,18 @@ def summarize(restores: Optional[List[Record]], volumes_read: bool, interval: Op
         "restores": len(items) if read else None,
         "restores_by_result": {k: sum(1 for r in items if r["result"] == k) if read else None for k in (
             "completed", "restored_nothing", "partially_failed", "failed", "refused", "unfinished")},
+        "restores_completed_with_filters": named([r for r in done if r["filters"]]) if read else None,
         "last_restore_result": newest["result"] if newest else None,
         "last_completed_restore": last["name"] if last else None,
         "days_since_completed_restore": last["days_ago"] if last else None,
         "restores_failed_since_last_completed": named([
-            r for r in items if r["result"] in ("partially_failed", "failed", "refused")
-            and (not last or str(r["created_at"]) >= str(last["created_at"]))]) if read else None,
+            r for r in items if r["result"] in velero.FAILURES.values() and not settled(r, done)]) if read else None,
         "restores_completed_with_volume_data": len(with_data) if read and volumes_read else None,
         "days_since_restore_with_volume_data": last_data["days_ago"] if last_data and volumes_read else None,
-        "longest_completed_restore_minutes": velero.largest([r["minutes"] for r in good]),
+        "longest_completed_restore_minutes": velero.largest([r["minutes"] for r in done]),
         "restore_test_interval_days": interval,
-        "completed_restore_within_interval": within(last, read),
-        "restore_with_volume_data_within_interval": within(last_data, read and volumes_read),
+        "completed_restore_within_interval": recent(last, read),
+        "restore_with_volume_data_within_interval": recent(last_data, read and volumes_read),
     }
 
 
@@ -96,7 +104,7 @@ def collect(reader: velero.ClusterReader, interval: Optional[int], now: datetime
         parts = [reader.velero(kind) for kind in VOLUME_KINDS]
         volumes = None if None in parts else [v for part in parts for v in part or []]
     items = None if restores is None else [restore_record(r, backups, volumes, now) for r in restores]
-    return reader.evidence(now, summarize(items, volumes is not None, interval), {"restores": items})
+    return reader.evidence(now, summarize(items, volumes is not None, interval, now), {"restores": items})
 
 
 def run() -> Dict[str, Any]:

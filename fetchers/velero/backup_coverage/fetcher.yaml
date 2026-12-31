@@ -61,7 +61,7 @@ evidence_set:
     - GET /api/v1/namespaces — every namespace that should be backed up
     - GET /api/v1/persistentvolumeclaims — every volume that should be backed up
 
-    Output: velero_backup_coverage.json — one record per schedule, one per namespace outside the excluded namespaces, and one per bound volume claim. A schedule runs when Velero accepted it and it is not paused. A completed backup here is one that this cluster took, whose phase is Completed and that has not expired. It holds a namespace or volume only when it started after that namespace or volume was made. Its age counts from its start. A backup that Velero copied from storage can come from another cluster, so it does not count; after a cluster is rebuilt, the first new backup does. The records show what a backup selected, not its contents. A resource policy or a pod annotation can still leave volumes out, which the volume records show. An object labeled velero.io/exclude-from-backup is left out as well, which only shows here when it is a volume. A backup counts even when its storage cannot be reached now; the backup results evidence shows that.
+    Output: velero_backup_coverage.json — one record per schedule, one per namespace outside the excluded namespaces, and one per bound volume claim. A schedule runs when Velero accepted it and it is not paused. A completed backup here is one that this cluster took, whose phase is Completed and that has not expired. It holds a namespace or volume only when it started after that namespace or volume was made. Its age counts from its start. A backup that Velero copied from storage can come from another cluster, so it does not count; after a cluster is rebuilt, the first new backup does. The records show what a backup selected, not its contents. A resource policy or a pod annotation can still leave volumes out, which the volume records show. A namespace labeled velero.io/exclude-from-backup=true is left out by Velero whatever a schedule says, so it reads as not scheduled. One other object with that label is left out as well, which only shows here when it is a volume. A filter is a label selector, a list of included or excluded resource types (even one type, such as events) or a resource policy; a backup with one can leave part of a namespace out, so it does not count as a backup of the namespace. A backup counts even when its storage cannot be reached now; the backup results evidence shows that.
 
     Summary fields:
 
@@ -69,22 +69,25 @@ evidence_set:
     - schedules — Number of Velero schedules; null if schedules could not be read, as are the fields below unless noted
     - schedules_running — Number of schedules that Velero accepted and that are not paused
     - schedules_paused — List of paused schedules, which make no backups
+    - schedules_running_with_filters — List of running schedules with a filter; these are judged below on their own filtered backups, so read the namespace fields for the recovery point
     - schedules_refused — List of schedules that Velero refused, such as one with times it cannot read
     - shortest_retention_hours — Hours that the running schedule with the shortest retention keeps a backup, from its setting or else from its newest completed backup; null if no schedule runs, one gives neither, or backups could not be read
 
     Is every namespace in a schedule?
     - namespaces — Number of namespaces in scope; null if namespaces could not be read, as are the namespace fields below
+    - namespaces_excluded_by_label — List of namespaces with the label velero.io/exclude-from-backup=true, which no schedule can select
     - namespaces_scheduled — Number of namespaces that a running schedule selects without a filter
-    - namespaces_scheduled_with_filters_only — List of namespaces that running schedules select only with a filter (a label selector, a list of resource types or a resource policy), so part of the namespace can be left out
-    - namespaces_not_scheduled — List of namespaces that no running schedule selects
+    - namespaces_scheduled_with_filters_only — List of namespaces that running schedules select only with a filter, so part of the namespace can be left out
+    - namespaces_not_scheduled — List of namespaces that no running schedule selects, including those excluded by label
 
     Do the schedules produce backups?
-    - schedules_without_completed_backup — List of running schedules with no completed backup; null if backups could not be read, as are the fields below
-    - namespaces_without_completed_backup — List of namespaces that no completed backup holds, filtered or not
+    - schedules_without_completed_backup — List of running schedules with no completed backup, or, for a schedule without a filter, none without a filter; null if backups could not be read, as are the fields below
+    - namespaces_without_completed_backup — List of namespaces that no completed backup without a filter holds
+    - namespaces_with_filtered_backups_only — List of namespaces with no completed backup without a filter, where at least one completed backup with a filter holds a part
     - backups_from_storage_not_counted — Number of backups left out of this evidence because Velero copied their record from storage
     - max_backup_age_hours — Hours the newest completed backup may be old, from the max_backup_age_hours setting; null if unset
     - schedules_over_max_age — List of running schedules whose newest completed backup is older than max_backup_age_hours, or that have none; null if that is unset
-    - namespaces_over_max_age — List of namespaces whose newest completed backup is older than max_backup_age_hours, or that have none; a backup without filters is preferred to a newer one with filters; null if that is unset
+    - namespaces_over_max_age — List of namespaces whose newest completed backup without a filter is older than max_backup_age_hours, or that have none; the exact age is compared, not the rounded one; null if that is unset
 
     Is the data in the volumes copied?
     - volumes — Number of bound volume claims in the namespaces in scope; null if claims, pod volume backups or data uploads could not be read, as are the fields below

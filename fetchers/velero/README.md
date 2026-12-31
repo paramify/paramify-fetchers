@@ -181,8 +181,9 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 - **A backup of a namespace can leave its volumes out.** Velero then still calls the backup `Completed`. Read `volumes_without_data_copy` with the namespace results.
 - **Snapshots that stay with the cloud provider read as unknown.** Velero records how many it made, but not of which volumes. See `volumes_data_copy_unknown`. File copies and moved snapshots do not have this limit.
 - **A backup that Velero copied from storage does not count as coverage.** A different cluster can use the same storage. After you rebuild a cluster, the coverage starts again with the first new backup.
-- **A filter can leave things out.** If a schedule has a label selector, a list of resource types or a resource policy, its namespaces are in `namespaces_scheduled_with_filters_only`. The fetchers do not read the resource policy.
-- **A label can leave one object out.** Velero skips an object that has the label `velero.io/exclude-from-backup=true`. The fetchers do not look for this label. A volume that it leaves out has no copy in the evidence, but a different object does not show.
+- **A backup with a filter is not a full backup.** A filter is a label selector, a list of included or excluded resource types, or a resource policy. Even one excluded type, such as `events`, is a filter. A namespace that has only such backups is in `namespaces_with_filtered_backups_only`, and it does not meet `max_backup_age_hours`. The fetchers do not read the resource policy.
+- **A label can leave a namespace out.** If a namespace has the label `velero.io/exclude-from-backup=true`, no schedule can select it. It is in `namespaces_excluded_by_label` and `namespaces_not_scheduled`. If it does not need a backup, add it to `excluded_namespaces`.
+- **The same label can leave one object out.** A volume with the label has no copy in the evidence. For other objects, the fetchers do not look for the label.
 - **A backup counts even if Velero cannot reach its storage now.** Read `completed_backups_out_of_reach` in the backup results.
 - **Velero can also have a volume policy for all backups**, in its server settings. The fetchers do not read it, but a volume that it leaves out has no copy in the evidence.
 - **Deleted records are gone.** When a backup expires, Velero deletes its record. The evidence does not show old failures.
@@ -193,6 +194,7 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 - **"No restore on record" does not prove that nobody did a restore.** Velero deletes the restores of a backup together with the backup. If you keep backups for 30 days, you cannot show a restore test from 60 days ago. Collect this evidence more often than your backups expire, or soon after each test.
 - **A restore in a different cluster** is on record only in that cluster. If you test there, run the fetcher there.
 - **`Completed` does not mean that something was restored.** Velero does not replace an object that is already in the cluster. For a good test, restore into a new namespace, with a volume. Then `restores_completed_with_volume_data` shows that data came back.
+- **A restore with a filter does not count as a restore test.** It can bring back only a small part. See `restores_completed_with_filters`. A restore of only some namespaces counts, but the fetcher does not judge if these namespaces are sufficient. Read `included_namespaces`.
 - **The records do not say why somebody did a restore**, or if they examined the application after it.
 
 **Storage**

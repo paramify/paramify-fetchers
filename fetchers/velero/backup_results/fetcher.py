@@ -13,9 +13,8 @@ import velero_records as velero  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
 
 NAME = "velero_backup_results"
-RESULTS = {"Completed": "completed", "PartiallyFailed": "partially_failed", "Failed": "failed",
-           "FailedValidation": "refused", "Deleting": "deleting"}
-RESULT_NAMES = (*RESULTS.values(), "unfinished")
+RESULTS = {"Completed": "completed", **velero.FAILURES, "Deleting": "deleting"}
+RESULT_NAMES = (*dict.fromkeys(RESULTS.values()), "unfinished")
 # The encryption settings of the AWS and Google Cloud plugins. Azure has none: the storage account decides.
 ENCRYPTION_SETTINGS = ("serverSideEncryption", "kmsKeyId", "customerKeyEncryptionFile", "customerKeyEncryptionSecret",
                        "kmsKeyName")
@@ -40,13 +39,14 @@ def location_record(location: Record, now: datetime) -> Record:
 
 
 def failure_is_current(backup: Record, backups: List[Record]) -> bool:
-    """Failed, with no later completed backup of its schedule. One copied from storage never settles this cluster's."""
-    if velero.status(backup, "phase") not in velero.FAILED_PHASES:
+    """Failed, with no later completed backup of its schedule. One taken here does not settle one copied
+    from storage, nor the reverse: another cluster's schedule can have the same name."""
+    if velero.status(backup, "phase") not in velero.FAILURES:
         return False
     schedule, made = velero.label(backup, velero.SCHEDULE_LABEL), velero.when(velero.meta(backup, "creationTimestamp"))
     ran = velero.when(velero.status(backup, "startTimestamp")) or made
     return not any(schedule and velero.label(b, velero.SCHEDULE_LABEL) == schedule
-                   and velero.status(b, "phase") == "Completed" and velero.synced(b) <= velero.synced(backup)
+                   and velero.status(b, "phase") == "Completed" and velero.synced(b) == velero.synced(backup)
                    and ran and (later := velero.when(velero.status(b, "startTimestamp"))) and later > ran
                    for b in backups)
 
@@ -93,7 +93,8 @@ def summarize(backups: Optional[List[Record]], locations: Optional[List[Record]]
         "backups_with_current_failure": names([b for b in items if b["failure_is_current"]]) if b_read else None,
         "backups_completed_with_warnings": sum(1 for b in done if b["warnings"]) if b_read else None,
         "backups_with_missing_snapshots": names([
-            b for b in items if b["result"] != "unfinished" and b["snapshots_completed"] < b["snapshots_attempted"]])
+            b for b in items if b["result"] != "unfinished" and b["phase"] not in velero.RUNNING_WITH_ERRORS
+            and b["snapshots_completed"] < b["snapshots_attempted"]])
         if b_read else None,
         "longest_completed_backup_minutes": velero.largest([b["minutes"] for b in done]) if b_read else None,
         "longest_unfinished_hours": velero.largest([b["hours_unfinished"] for b in items if b["result"] == "unfinished"])

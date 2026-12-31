@@ -14,7 +14,8 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **`velero_backup_coverage` 0.1.0: is every Kubernetes namespace and volume backed up, on any cloud?** One record for
   each Velero schedule, namespace and volume claim (`EVD-VELERO-BACKUP-COVERAGE`): paused and refused schedules,
-  retention, the newest completed backup and its age, and whether a backup copied the volume's data.
+  retention, the newest completed backup and its age, and whether a backup copied the volume's data. A backup with a
+  filter does not count as a backup of the namespace, and a namespace that a label excludes reads as not scheduled.
   `max_backup_age_hours` sets your recovery point objective; without it, ages are given and not judged. Snapshots that
   stay with the storage provider read as unknown, because Velero does not record which volumes they are of. Maps to
   KSI-RPL-ABO. New category `velero`: a kubeconfig or the in-cluster service account that can only list. It reads the
@@ -24,7 +25,7 @@ schemas and the `paramify` CLI — not the internal code.
   no later success, and how long ago Velero last checked the storage. Maps to KSI-RPL-ABO.
 - **`velero_restore_tests` 0.1.0: when did a restore last work?** One record for each restore
   (`EVD-VELERO-RESTORE-TESTS`) with its backup, result, duration and the volumes it wrote back. A restore that Velero
-  calls Completed but that selected nothing is its own result. No restore on record is reported as that, not as proof
+  calls Completed but that selected nothing is its own result, and one with a filter does not count as a test. No restore on record is reported as that, not as proof
   that none was done: Velero deletes a restore with its backup. Maps to KSI-RPL-TRC.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read

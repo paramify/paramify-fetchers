@@ -15,6 +15,7 @@ from fetcher_run import run_fetcher  # noqa: E402
 
 NAME = "velero_backup_coverage"
 DEFAULT_EXCLUDED = "kube-system,kube-public,kube-node-lease"
+EXCLUDE_LABEL = "velero.io/exclude-from-backup"
 COPIES = {"podvolumebackups": "file_copy", "datauploads": "snapshot_moved"}
 logger = logging.getLogger(NAME)
 Record = Dict[str, Any]
@@ -46,7 +47,9 @@ def schedule_record(schedule: Record, backups: velero.Records, now: datetime) ->
     plan, name = template(schedule), velero.meta(schedule, "name")
     mine = None if backups is None else [b for b in backups if velero.label(b, velero.SCHEDULE_LABEL) == name
                                          and not velero.synced(b)]
-    good = None if mine is None else velero.newest([b for b in mine if velero.usable(b, now)])
+    # A schedule with filters is judged on its own filtered backups; one without them needs a backup without them.
+    good = None if mine is None else velero.newest([b for b in mine if velero.usable(b, now) and (
+        velero.filters(plan) or not velero.filters(b.get("spec") or {}))])
     kept = velero.duration_hours(plan.get("ttl"))
     if kept is None and good is not None:
         kept = velero.hours_between(velero.status(good, "startTimestamp"), velero.status(good, "expiration"))
@@ -73,18 +76,20 @@ def held_by(backups: List[Record], namespace: str, since: Any) -> List[Record]:
 
 def namespace_record(namespace: Record, schedules: velero.Records, backups: velero.Records, now: datetime) -> Record:
     name = velero.meta(namespace, "name")
-    chosen = [s for s in schedules or [] if velero.selects(template(s), name)]
+    left_out = velero.label(namespace, EXCLUDE_LABEL) == "true"  # Velero then drops the whole namespace
+    chosen = [] if left_out else [s for s in schedules or [] if velero.selects(template(s), name)]
     held = held_by(backups or [], name, velero.meta(namespace, "creationTimestamp"))
     whole = [b for b in held if not velero.filters(b.get("spec") or {})]
 
     def names(items: List[Record]) -> Optional[List[str]]:
         return None if schedules is None else sorted(str(velero.meta(s, "name")) for s in items)
 
-    return {"name": name,
+    return {"name": name, "excluded_by_label": left_out,
             "schedules": names([s for s in chosen if runs(s) and not velero.filters(template(s))]),
             "schedules_with_filters": names([s for s in chosen if runs(s) and velero.filters(template(s))]),
             "schedules_not_running": names([s for s in chosen if not runs(s)]),
-            "last_completed_backup": backup_ref(velero.newest(whole or held), now)}
+            "last_completed_backup": backup_ref(velero.newest(whole), now),
+            "last_filtered_backup": backup_ref(velero.newest([b for b in held if b not in whole]), now)}
 
 
 def claim_uid(copy: Record) -> Optional[str]:
@@ -112,7 +117,7 @@ def volume_record(claim: Record, backups: List[Record], copies: List[Record], no
 
 
 def summarize(schedules: Optional[List[Record]], namespaces: Optional[List[Record]], volumes: Optional[List[Record]],
-              backups: velero.Records, limit: Optional[int]) -> Record:
+              backups: velero.Records, limit: Optional[int], now: datetime) -> Record:
     """Null where a read the field depends on failed."""
     plans, spaces, claims = schedules or [], namespaces or [], volumes or []
     running = [s for s in plans if s["running"]]
@@ -120,7 +125,7 @@ def summarize(schedules: Optional[List[Record]], namespaces: Optional[List[Recor
     n_sched, n_back = namespaces is not None and s_read, namespaces is not None and b_read
 
     def over(items: List[Record], ref: str) -> List[Record]:
-        return [i for i in items if i[ref] is None or i[ref]["age_hours"] is None or i[ref]["age_hours"] > (limit or 0)]
+        return [i for i in items if i[ref] is None or not velero.within(i[ref]["started_at"], limit or 0, now)]
 
     def named(items: List[Record]) -> List[str]:
         return [i["name"] for i in items]
@@ -132,10 +137,13 @@ def summarize(schedules: Optional[List[Record]], namespaces: Optional[List[Recor
         "schedules": len(plans) if s_read else None,
         "schedules_running": len(running) if s_read else None,
         "schedules_paused": named([s for s in plans if s["paused"]]) if s_read else None,
+        "schedules_running_with_filters": named([s for s in running if s["filters"]]) if s_read else None,
         "schedules_refused": named([s for s in plans if s["phase"] == "FailedValidation"]) if s_read else None,
         "shortest_retention_hours": (min(s["retention_hours"] for s in running) if running and all(
             s["retention_hours"] for s in running) else None) if s_read and b_read else None,
         "namespaces": len(spaces) if namespaces is not None else None,
+        "namespaces_excluded_by_label": named([n for n in spaces if n["excluded_by_label"]])
+        if namespaces is not None else None,
         "namespaces_scheduled": sum(1 for n in spaces if n["schedules"]) if n_sched else None,
         "namespaces_scheduled_with_filters_only": named([n for n in spaces if not n["schedules"]
                                                          and n["schedules_with_filters"]]) if n_sched else None,
@@ -145,6 +153,8 @@ def summarize(schedules: Optional[List[Record]], namespaces: Optional[List[Recor
         if s_read and b_read else None,
         "namespaces_without_completed_backup": named([n for n in spaces if not n["last_completed_backup"]])
         if n_back else None,
+        "namespaces_with_filtered_backups_only": named([
+            n for n in spaces if not n["last_completed_backup"] and n["last_filtered_backup"]]) if n_back else None,
         "backups_from_storage_not_counted": sum(1 for b in backups or [] if velero.synced(b)) if b_read else None,
         "max_backup_age_hours": limit,
         "schedules_over_max_age": named(over(running, "last_completed_backup"))
@@ -179,7 +189,7 @@ def collect(reader: velero.ClusterReader, excluded: Set[str], limit: Optional[in
     volumes = None if claims is None or usable is None or copies is None else [
         volume_record(c, usable, copies, now) for c in claims
         if velero.meta(c, "namespace") not in excluded and velero.status(c, "phase") == "Bound"]
-    return reader.evidence(now, summarize(plans, spaces, volumes, backups, limit),
+    return reader.evidence(now, summarize(plans, spaces, volumes, backups, limit, now),
                            {"schedules": plans, "namespaces": spaces, "volumes": volumes},
                            excluded_namespaces=sorted(excluded))
 

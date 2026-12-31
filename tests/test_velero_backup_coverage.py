@@ -7,6 +7,7 @@ import pytest
 from tests.velero_fake import (
     NOW,
     Api,
+    ago,
     backup,
     claim,
     copy,
@@ -73,6 +74,40 @@ def test_a_filtered_schedule_is_not_full_coverage():
     s = cover(**good(schedules=[schedule(labelSelector={"matchLabels": {"a": "b"}})]))["summary"]
     assert (s["namespaces_scheduled"], s["namespaces_scheduled_with_filters_only"], s["namespaces_not_scheduled"]) \
         == (0, ["team-a"], [])
+
+
+def test_a_label_excludes_a_namespace_from_every_schedule():
+    labelled = namespace("team-x", labels={"velero.io/exclude-from-backup": "true"})
+    kept = namespace("team-y", labels={"velero.io/exclude-from-backup": "false"})  # Velero matches only "true"
+    s = cover(**good(namespaces=[namespace(), labelled, kept], backups=[backup(excludedNamespaces=["team-x"])]))["summary"]
+    assert (s["namespaces_scheduled"], s["namespaces_excluded_by_label"], s["namespaces_not_scheduled"]) \
+        == (2, ["team-x"], ["team-x"])
+    assert s["namespaces_without_completed_backup"] == ["team-x"]
+
+
+@pytest.mark.parametrize("part", [{"includedResources": ["secrets"]}, {"labelSelector": {"matchLabels": {"no": "match"}}}])
+def test_a_filtered_backup_is_not_a_recovery_point(part):
+    s = cover(26, **good(backups=[backup(**part)]))["summary"]
+    for field in ("namespaces_over_max_age", "namespaces_without_completed_backup", "namespaces_with_filtered_backups_only"):
+        assert s[field] == ["team-a"]
+    assert s["schedules_over_max_age"] == s["schedules_without_completed_backup"] == ["daily"]
+
+
+def test_a_filtered_schedule_is_judged_on_its_own_backups_and_named():
+    part = {"includedResources": ["secrets"]}
+    s = cover(26, **good(schedules=[schedule(**part)], backups=[backup(**part)]))["summary"]
+    assert (s["schedules_running_with_filters"], s["schedules_without_completed_backup"]) == (["daily"], [])
+    assert s["namespaces_over_max_age"] == ["team-a"]
+
+
+@pytest.mark.parametrize("hours, late", [(25.99, []), (26.04, ["team-a"]), (-1, ["team-a"])])
+def test_the_limit_is_compared_with_the_exact_age(hours, late):
+    assert cover(26, **good(backups=[backup(hours=hours)]))["summary"]["namespaces_over_max_age"] == late
+
+
+def test_ages():
+    assert velero.hours_since(ago(-0.05), NOW) == 0  # a few minutes of clock difference
+    assert velero.hours_since(ago(-1), NOW) is None and velero.hours_since(None, NOW) is None
 
 
 def test_a_newer_filtered_backup_does_not_hide_an_old_full_one():

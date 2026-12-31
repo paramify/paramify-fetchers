@@ -33,7 +33,8 @@ def test_no_restore_on_record_is_a_fact_not_a_failure():
     assert s["completed_restore_within_interval"] is False and s["days_since_completed_restore"] is None
 
 
-@pytest.mark.parametrize("interval, hours, within", [(None, 24, None), (30, 24, True), (30, 24 * 31, False)])
+@pytest.mark.parametrize("interval, hours, within", [
+    (None, 24, None), (30, 24, True), (30, 24 * 31, False), (30, 24 * 30 + 1.6, False), (30, -5, False)])
 def test_interval(interval, hours, within):
     s = collect(interval, restores=[restore(hours=hours)], podvolumerestores=[volume_restore()])["summary"]
     assert s["completed_restore_within_interval"] is within and s["restore_with_volume_data_within_interval"] is within
@@ -42,6 +43,33 @@ def test_interval(interval, hours, within):
 @pytest.mark.parametrize("bad", [restore(items=0), restore(phase="PartiallyFailed"), restore(phase="InProgress")])
 def test_only_a_completed_restore_with_items_counts(bad):
     assert collect(90, restores=[bad])["summary"]["completed_restore_within_interval"] is False
+
+
+PART = {"includedResources": ["configmaps"]}
+
+
+@pytest.mark.parametrize("part", [PART, {"labelSelector": {"matchLabels": {"a": "b"}}}, {"restorePVs": False}])
+def test_a_filtered_restore_is_not_a_test_and_settles_no_full_failure(part):
+    s = collect(30, restores=[restore("full", 48, "Failed"), restore("part", 2, items=1, **part)],
+                podvolumerestores=[volume_restore("part")])["summary"]
+    assert s["completed_restore_within_interval"] is False and s["restore_with_volume_data_within_interval"] is False
+    assert (s["restores_failed_since_last_completed"], s["restores_completed_with_filters"]) == (["full"], ["part"])
+
+
+@pytest.mark.parametrize("failed, later, left", [
+    (PART, PART, []), (PART, {}, []), ({}, {}, []), (PART, {"restorePVs": False}, ["bad"]),
+    ({}, {"includedNamespaces": ["team-a"]}, []),  # a chosen namespace is a valid test; it is not a filter
+    ({}, {"excludedResources": ["nodes", "events", "backups.velero.io"]}, []),  # Velero adds these itself
+])
+def test_what_settles_a_failed_restore(failed, later, left):
+    s = collect(restores=[restore("bad", 48, "PartiallyFailed", **failed), restore("ok", 2, **later)])["summary"]
+    assert s["restores_failed_since_last_completed"] == left
+
+
+@pytest.mark.parametrize("phase", ["WaitingForPluginOperationsPartiallyFailed", "FinalizingPartiallyFailed"])
+def test_a_restore_that_can_only_end_partially_failed_is_a_failure(phase):
+    s = collect(restores=[restore("ok", 48), restore("new", 2, phase)])["summary"]
+    assert (s["last_restore_result"], s["restores_failed_since_last_completed"]) == ("partially_failed", ["new"])
 
 
 def test_a_volume_that_did_not_come_back_is_not_volume_data():

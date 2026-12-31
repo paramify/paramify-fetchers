@@ -51,7 +51,7 @@ evidence_set:
     - GET podvolumerestores — the volumes whose files a restore wrote back
     - GET datadownloads — the volumes a restore filled from a moved snapshot; Velero has these from version 1.12
 
-    Output: velero_restore_tests.json — one record per restore. No restore on record does not prove that none was done: a person can delete a restore, Velero deletes a backup's restores together with the backup, so a restore is on record no longer than its backup, and a restore in another cluster is recorded there. The records do not say if a restore was a test or a real recovery, or if anybody checked the application afterwards. Velero does not replace an object that is already in the cluster and still calls the restore Completed, so a restore that wrote volume data back is stronger evidence than a completed one.
+    Output: velero_restore_tests.json — one record per restore. No restore on record does not prove that none was done: a person can delete a restore, Velero deletes a backup's restores together with the backup, so a restore is on record no longer than its backup, and a restore in another cluster is recorded there. The records do not say if a restore was a test or a real recovery, or if anybody checked the application afterwards. Velero does not replace an object that is already in the cluster and still calls the restore Completed, so a restore that wrote volume data back is stronger evidence than a completed one. A restore with a filter (a label selector, a list of resource types, a resource policy, or restorePVs set to false) can bring back only a small part, so it does not count as a restore test. A restore of chosen namespaces does count, because a planned test is often of one namespace: the evidence lists the namespaces, and does not judge whether they are enough.
 
     Summary fields:
 
@@ -61,21 +61,22 @@ evidence_set:
     - restores_by_result — Number of restores for each result:
       - completed (Velero's Completed, with at least one item)
       - restored_nothing (Velero's Completed, but the restore selected no item)
-      - partially_failed (Velero's PartiallyFailed: it ended, with at least one error)
+      - partially_failed (Velero's PartiallyFailed, or a phase that can only end there: WaitingForPluginOperationsPartiallyFailed or FinalizingPartiallyFailed; it has at least one error)
       - failed (Velero's Failed: it stopped on an error)
       - refused (Velero's FailedValidation: it never ran, for example because the backup does not exist)
       - unfinished (waiting or running, in any other phase)
+    - restores_completed_with_filters — List of completed restores with a filter, which the fields below do not count unless noted
     - last_restore_result — Whether the newest restore worked: one of the results above; null if there is none
 
     Did it work, and how long ago?
-    - last_completed_restore — Whether there is a completed restore: the name of the newest one; null if there is none
-    - days_since_completed_restore — Days since the newest completed restore ended; null if there is none
-    - restores_failed_since_last_completed — List of partially failed, failed or refused restores requested at the same time as the newest completed restore or later, or all of them if none completed
-    - restores_completed_with_volume_data — Number of completed restores that wrote back the data of at least one volume, and of every volume they started; null if podvolumerestores or datadownloads could not be read. A volume made from a snapshot at the storage provider has no such record
+    - last_completed_restore — Whether there is a completed restore without a filter: the name of the newest one; null if there is none
+    - days_since_completed_restore — Days since the newest completed restore without a filter ended; null if there is none
+    - restores_failed_since_last_completed — List of partially failed, failed or refused restores with no completed restore requested later. A later restore with a filter settles only a failure with the same filter. The namespaces of the two are not compared
+    - restores_completed_with_volume_data — Number of completed restores without a filter that wrote back the data of at least one volume, and of every volume they started; null if podvolumerestores or datadownloads could not be read. A volume made from a snapshot at the storage provider has no such record
     - days_since_restore_with_volume_data — Days since the newest of those ended; null if there is none
-    - longest_completed_restore_minutes — Minutes the slowest completed restore took, to compare with a recovery time objective; null if there is none
+    - longest_completed_restore_minutes — Minutes the slowest completed restore took, filtered or not, to compare with a recovery time objective; null if there is none
 
     Is that within your interval?
     - restore_test_interval_days — Days allowed between restore tests, from the restore_test_interval_days setting; null if unset
-    - completed_restore_within_interval — True if the newest completed restore is no older than restore_test_interval_days; false if it is older or there is none; null if that is unset
-    - restore_with_volume_data_within_interval — True if the newest restore that wrote volume data back is no older than restore_test_interval_days; false if it is older or there is none; null if that is unset
+    - completed_restore_within_interval — True if the newest completed restore without a filter is no older than restore_test_interval_days; false if it is older or there is none; null if that is unset
+    - restore_with_volume_data_within_interval — True if the newest restore without a filter that wrote volume data back is no older than restore_test_interval_days; false if it is older or there is none; null if that is unset

@@ -46,6 +46,23 @@ def test_a_failure_is_settled_by_a_later_success_of_the_same_schedule(later, cur
     assert ("b1" in out["summary"]["backups_with_current_failure"]) is current
 
 
+def test_a_success_here_does_not_settle_a_failure_copied_from_storage():
+    s = collect(backups=[backup("theirs", 10, phase="Failed", synced=True), backup("mine", 2)])["summary"]
+    assert s["backups_with_current_failure"] == ["theirs"]
+
+
+@pytest.mark.parametrize("phase", ["WaitingForPluginOperationsPartiallyFailed", "FinalizingPartiallyFailed"])
+def test_a_backup_that_can_only_end_partially_failed_is_a_failure(phase):
+    busy = backup("new", 2, phase=phase, status={"csiVolumeSnapshotsAttempted": 1})
+    s = collect(backups=[backup("old", 30), busy])["summary"]
+    assert (s["backups_by_result"]["partially_failed"], s["backups_by_result"]["unfinished"]) == (1, 0)
+    assert s["backups_with_current_failure"] == ["new"] and s["backups_with_missing_snapshots"] == []
+
+
+def test_a_check_in_the_future_has_no_age():
+    assert collect(backupstoragelocations=[location(checked=-72)])["summary"]["oldest_location_check_hours"] is None
+
+
 def test_a_location_never_checked_has_no_age():
     s = collect(backupstoragelocations=[location(), {"metadata": {"name": "new"}, "spec": {}}])["summary"]
     assert s["oldest_location_check_hours"] is None and s["storage_locations_not_available"] == ["new"]

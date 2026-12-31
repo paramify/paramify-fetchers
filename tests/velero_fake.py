@@ -45,8 +45,8 @@ def backup(name="daily-1", hours=2, of="daily", phase="Completed", keep=720, syn
             "status": {"phase": phase, "expiration": ago(hours - keep), **started, **ended, **(status or {})}}
 
 
-def namespace(name="team-a", hours=1000, phase="Active"):
-    return {"metadata": {"name": name, "creationTimestamp": ago(hours)}, "status": {"phase": phase}}
+def namespace(name="team-a", hours=1000, phase="Active", labels=None):
+    return {"metadata": {"name": name, "labels": labels or {}, "creationTimestamp": ago(hours)}, "status": {"phase": phase}}
 
 
 def claim(ns="team-a", uid="u1", hours=1000, phase="Bound"):

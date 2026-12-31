@@ -6,16 +6,23 @@ import os
 import re
 from datetime import datetime, timezone
 from fnmatch import fnmatchcase
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
 GROUP = "velero.io"
 TIMEOUT = (10, 60)  # seconds to connect and to read; the client has no default
 PAGE = 500
 CODES = {401: "auth_failed", 403: "not_authorized", 404: "bad_config", 429: "rate_limited"}
 SCHEDULE_LABEL, BACKUP_LABEL, RESTORE_LABEL = (f"{GROUP}/{n}-name" for n in ("schedule", "backup", "restore"))
-FAILED_PHASES = ("PartiallyFailed", "Failed", "FailedValidation")
-# Velero adds these to every backup itself: a snapshot object is not part of what the namespace holds.
+# Both are still running, but an error is already on record and they can only end as PartiallyFailed.
+RUNNING_WITH_ERRORS = ("WaitingForPluginOperationsPartiallyFailed", "FinalizingPartiallyFailed")
+FAILURES = {"PartiallyFailed": "partially_failed", **dict.fromkeys(RUNNING_WITH_ERRORS, "partially_failed"),
+            "Failed": "failed", "FailedValidation": "refused"}
+# Velero adds these exclusions itself: snapshot objects to every backup, and the rest to every restore.
 SNAPSHOT_KINDS = {"volumesnapshots.snapshot.storage.k8s.io", "volumesnapshotcontents.snapshot.storage.k8s.io"}
+NEVER_RESTORED = {"nodes", "events", "events.events.k8s.io", "backups.velero.io", "restores.velero.io",
+                  "resticrepositories.velero.io", "csinodes.storage.k8s.io", "volumeattachments.storage.k8s.io",
+                  "backuprepositories.velero.io"}
+CLOCK_SKEW_HOURS = 5 / 60  # the cluster's clock may run this far ahead of ours
 URL_LOGIN = re.compile(r"(\w+://)[^/@\s]+@")
 Records = Optional[List[Dict[str, Any]]]
 
@@ -179,9 +186,22 @@ def hours_between(start: Any, end: Any) -> Optional[float]:
     return round((last - first).total_seconds() / 3600, 2) if first and last else None
 
 
-def hours_since(value: Any, now: datetime) -> Optional[float]:
+def exact_hours_since(value: Any, now: datetime) -> Optional[float]:
+    """None for a time in the future: a wrong clock says nothing about age."""
     then = when(value)
-    return round(max(0.0, (now - then).total_seconds() / 3600), 1) if then else None
+    hours = (now - then).total_seconds() / 3600 if then else None
+    return None if hours is None or hours < -CLOCK_SKEW_HOURS else max(0.0, hours)
+
+
+def hours_since(value: Any, now: datetime) -> Optional[float]:
+    """For display. Compare exact_hours_since with a limit, so that rounding never moves an age inside it."""
+    hours = exact_hours_since(value, now)
+    return None if hours is None else round(hours, 1)
+
+
+def within(value: Any, limit_hours: float, now: datetime) -> bool:
+    hours = exact_hours_since(value, now)
+    return hours is not None and hours <= limit_hours
 
 
 def minutes_taken(item: Dict[str, Any]) -> Optional[float]:
@@ -229,8 +249,9 @@ def selects(backup_spec: Dict[str, Any], namespace: str) -> bool:
     return not listed("excludedNamespaces") and (not backup_spec.get("includedNamespaces") or listed("includedNamespaces"))
 
 
-def filters(backup_spec: Dict[str, Any]) -> List[str]:
-    """The settings that can leave part of a selected namespace out."""
+def filters(backup_spec: Dict[str, Any], always_out: Iterable[str] = ()) -> List[str]:
+    """The settings of a backup or restore that can leave part of a selected namespace out. `always_out` are the kinds
+    that Velero excludes itself."""
     found = []
     selectors = [backup_spec.get("labelSelector"), *(backup_spec.get("orLabelSelectors") or [])]
     if any(s and (s.get("matchLabels") or s.get("matchExpressions")) for s in selectors):
@@ -240,11 +261,13 @@ def filters(backup_spec: Dict[str, Any]) -> List[str]:
         if kinds and "*" not in kinds:
             found.append(f"only {', '.join(kinds)}")
     for field in ("excludedResources", "excludedNamespaceScopedResources"):
-        kinds = [k for k in backup_spec.get(field) or [] if k not in SNAPSHOT_KINDS]
+        kinds = [k for k in backup_spec.get(field) or [] if k not in SNAPSHOT_KINDS.union(always_out)]
         if kinds:
             found.append(f"not {', '.join(kinds)}")
     if backup_spec.get("resourcePolicy"):
         found.append(f"resource policy {backup_spec['resourcePolicy'].get('name')}")
+    if backup_spec.get("restorePVs") is False:
+        found.append("no volumes from snapshots")
     return found
 
 
