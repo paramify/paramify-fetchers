@@ -15,9 +15,13 @@ NOW = int(time.time())
 PROJECTS = [fake.project(1, "team-a"), fake.project(2, "team-b")]
 
 
+def created(days_ago):
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(NOW - days_ago * 86400))
+
+
 def robot(number, name, level="project", days=30, left=10, disable=False, where="team-a", access=(("repository", "pull"),), kind="project"):
     return {"id": number, "name": f"robot${name}", "level": level, "duration": days, "disable": disable, "description": "private words",
-            "expires_at": -1 if days == -1 else NOW + left * 86400, "creation_time": "2026-12-01T00:00:00.000Z",
+            "expires_at": -1 if days == -1 else NOW + left * 86400, "creation_time": created(max(left - days, 0) if days == -1 else days - left),
             "permissions": [{"kind": kind, "namespace": where, "access": [{"resource": r, "action": a} for r, a in access]}]}
 
 
@@ -69,6 +73,32 @@ def test_a_list_that_is_not_whole_counts_nothing(harness, changes):
 
 def test_a_missing_lifetime_is_not_judged(harness, monkeypatch):
     monkeypatch.setenv("HARBOR_MAX_ROBOT_LIFETIME_DAYS", "90")
-    bare = {k: v for k, v in TEAM_A[0].items() if k != "duration"}
+    bare = {**TEAM_A[0], "creation_time": None}
     _, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(a=fake.Paged([bare]))))
     assert ev["summary"]["active_over_max_lifetime"] is None and ev["summary"]["active_without_expiry"] == 1
+    assert ev["summary"]["longest_active_lifetime_days"] is None
+
+
+def test_the_real_expiry_is_judged_and_not_a_duration_of_0(harness, monkeypatch):
+    monkeypatch.setenv("HARBOR_MAX_ROBOT_LIFETIME_DAYS", "90")
+    old = {**robot(20, "old-version", days=3650, left=3000), "duration": 0}
+    _, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(system=fake.Paged([old]))))
+    assert (ev["summary"]["active_over_max_lifetime"], ev["summary"]["longest_active_lifetime_days"]) == (1, 3650)
+
+
+def grants(**by_project):
+    """A system robot account with its own actions in each project; `every` is all projects."""
+    return fake.Paged([{**robot(30, "mixed", "system"), "permissions": [
+        {"kind": "project", "namespace": "*" if name == "every" else name, "access": [{"resource": "repository", "action": a} for a in actions]}
+        for name, actions in by_project.items()]}])
+
+
+@pytest.mark.parametrize("system, everywhere", [
+    (grants(a=["pull", "push"], b=["push"]), 1), (grants(every=["pull"], a=["push"]), 0), (grants(every=["push"]), 1), (grants(a=["push"]), 0)])
+def test_push_to_every_project_is_judged_by_where_it_can_push(harness, system, everywhere):
+    # Nobody can push to the proxy cache, so a robot account that leaves it out still pushes everywhere.
+    projects = [fake.project(1, "a"), fake.project(2, "b"), fake.project(3, "cache", registry_id=1)]
+    lists = {None: system}
+    server = fake.FakeHarbor(projects, {"/robots": lambda params: lists.get(params.get("q"), fake.Paged([]))})
+    s = harness.run(server)[1]["summary"]
+    assert (s["active_can_push"], s["active_can_push_to_every_project"]) == (1, everywhere)

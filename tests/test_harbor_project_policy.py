@@ -46,7 +46,7 @@ def test_counts_every_project_and_what_it_lets_through(harness, assert_summary_d
     assert (s["projects_not_blocking_vulnerable_images"], s["projects_not_requiring_signature"]) == (102, 102)
     assert (s["projects_by_blocking_severity"]["high"], s["projects_by_blocking_severity"]["not_blocking"]) == (1, 102)
     # A rule that is off protects nothing; one on v* protects some tags.
-    assert (s["projects_without_immutable_tags"], s["projects_with_every_tag_immutable"]) == (101, 1)
+    assert (s["projects_without_immutable_tag_rule"], s["projects_with_every_tag_immutable"]) == (101, 1)
     assert s["projects_with_scheduled_tag_retention"] == 1
     # The system list has no end date, the project's own one has.
     assert (s["system_cve_allowlist_entries"], s["projects_with_own_cve_allowlist"], s["cve_allowlists_without_expiry"]) == (1, 1, 1)
@@ -60,16 +60,45 @@ def test_a_severity_that_is_not_known_is_counted_apart(harness, value, level):
     assert harness.run(server)[1]["summary"]["projects_by_blocking_severity"][level] == 1
 
 
+@pytest.mark.parametrize("change", [
+    {"tag_selectors": [{"decoration": "excludes", "pattern": "**"}]}, {"tag_selectors": []},
+    {"scope_selectors": {"repository": [{"decoration": "repoExcludes", "pattern": "**"}]}}])
+def test_a_rule_that_covers_nothing_is_not_an_immutable_tag_rule(harness, change):
+    rule = fake.Paged([{"id": 1, **EVERYTHING, **change}])
+    _, ev = harness.run(fake.FakeHarbor([LOCKED], routes(**{"/projects/1/immutabletagrules": rule})))
+    assert ev["summary"]["projects_without_immutable_tag_rule"] == 1
+
+
+@pytest.mark.parametrize("paused, scheduled", [({"paused": True}, 0), ({"paused": False}, 1), (fake.refused(), None), ({}, None)])
+def test_retention_does_not_run_while_the_scheduler_is_paused(harness, paused, scheduled):
+    _, ev = harness.run(fake.FakeHarbor([LOCKED, OPEN], routes(**{"/schedules/all/paused": paused})))
+    assert ev["summary"]["projects_with_scheduled_tag_retention"] == scheduled
+
+
+def test_a_retention_rule_that_keeps_everything_is_shown_by_name(harness):
+    keep = {"rules": [{"template": "always"}, {"template": "latestPushedK", "disabled": True}], "trigger": {"settings": {"cron": "0 0 0 * * *"}}}
+    _, ev = harness.run(fake.FakeHarbor([LOCKED], routes(**{"/retentions/7": keep})))
+    assert ev["results"]["projects"][0]["tag_retention_rules"] == ["always"]
+
+
 def test_projects_hidden_from_the_account_are_found(harness):
-    code, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(**{"/quotas": fake.Paged([], total=110)})))
+    quotas = fake.quotas(*(p["project_id"] for p in PROJECTS), *range(900, 907))
+    code, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(**{"/quotas": quotas})))
     assert code == 0 and (ev["summary"]["project_list_complete"], ev["summary"]["projects_hidden"]) == (False, 7)
 
 
-@pytest.mark.parametrize("quotas", [fake.refused(), fake.Paged([], total=5)])
+def test_a_hidden_project_is_not_balanced_by_a_visible_one_without_a_quota(harness):
+    # Project 1 was made while quotas were off; project 99 is hidden.
+    server = fake.FakeHarbor([fake.project(1, "a"), fake.project(2, "b")], routes(**{"/quotas": fake.quotas(2, 99)}))
+    code, ev = harness.run(server)
+    assert code == 0 and (ev["summary"]["project_list_complete"], ev["summary"]["projects_hidden"]) == (False, None)
+
+
+@pytest.mark.parametrize("quotas", [fake.refused(), fake.quotas(1, 2), fake.Paged([{"id": 5, "ref": {}}])])
 def test_a_project_list_that_cannot_be_checked_is_not_called_complete(harness, quotas):
     code, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(**{"/quotas": quotas})))
     assert code == 0 and ev["summary"]["project_list_complete"] is None and ev["summary"]["projects_hidden"] is None
-    assert "count every project" in ev["metadata"]["unavailable"]
+    assert "check that no project is missing" in ev["metadata"]["unavailable"]
 
 
 def test_a_wrong_secret_is_not_read_as_a_registry_with_two_public_projects(harness):
@@ -81,8 +110,8 @@ def test_a_wrong_secret_is_not_read_as_a_registry_with_two_public_projects(harne
 
 
 @pytest.mark.parametrize("path, unknown, known", [
-    ("/projects/2/immutabletagrules", ["projects_without_immutable_tags", "projects_with_every_tag_immutable"], "projects_public"),
-    ("/retentions/7", ["projects_with_scheduled_tag_retention"], "projects_without_immutable_tags"),
+    ("/projects/2/immutabletagrules", ["projects_without_immutable_tag_rule", "projects_with_every_tag_immutable"], "projects_public"),
+    ("/retentions/7", ["projects_with_scheduled_tag_retention"], "projects_without_immutable_tag_rule"),
     ("/system/CVEAllowlist", ["system_cve_allowlist_entries", "cve_allowlists_without_expiry"], "projects_public"),
 ])
 def test_a_refused_read_nulls_what_depends_on_it(harness, path, unknown, known):

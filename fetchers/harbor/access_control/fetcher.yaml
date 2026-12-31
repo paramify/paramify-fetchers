@@ -41,7 +41,7 @@ evidence_set:
     - GET /api/v2.0/statistics — whether Harbor accepts the account
     - GET /api/v2.0/systeminfo — the Harbor version and the sign-in settings
     - GET /api/v2.0/projects — every project that the account can see
-    - GET /api/v2.0/quotas — how many projects Harbor has in total, to find projects that the account cannot see
+    - GET /api/v2.0/quotas — the project of each storage quota, to find projects that the account cannot see
     - GET /api/v2.0/users — every account, with its administrator flag
     - GET /api/v2.0/users/1 — the built-in administrator, which Harbor leaves out of the list
     - GET /api/v2.0/projects/<id>/members — the people and groups with a role (per project)
@@ -63,8 +63,8 @@ evidence_set:
 
     Does the account see every project?
     - projects_visible — Number of projects that the account can see
-    - project_list_complete — True if Harbor has no other project; false if some are hidden from the account and missing here; null if the account may not count them
-    - projects_hidden — Number of projects that the account cannot see; null if the account may not count them
+    - project_list_complete — True if every project with a storage quota is visible; false if some are hidden from the account and missing here; null if this cannot be checked, because the account may not read the quotas or a visible project has none. A hidden project that was made while quotas were off is not found
+    - projects_hidden — Number of projects that the account cannot see; null if they cannot be counted
 
     Who can do what in projects?
     - project_memberships — Number of roles given in projects, where one person in two projects is two; the person who creates a project becomes its administrator

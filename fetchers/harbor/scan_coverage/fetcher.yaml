@@ -50,11 +50,12 @@ evidence_set:
     - GET /api/v2.0/statistics — whether Harbor accepts the account
     - GET /api/v2.0/systeminfo — the Harbor version
     - GET /api/v2.0/projects — every project that the account can see
-    - GET /api/v2.0/quotas — how many projects Harbor has in total, to find projects that the account cannot see
+    - GET /api/v2.0/quotas — the project of each storage quota, to find projects that the account cannot see
     - GET /api/v2.0/projects/<id>/artifacts — every image with its newest scan and its signatures (per project)
     - GET /api/v2.0/scanners — the scanners that Harbor can use
     - GET /api/v2.0/scanners/<id>/metadata — the version of the scanner and the date of its vulnerability database (per scanner)
     - GET /api/v2.0/system/scanAll/schedule — whether Harbor scans every image again on a schedule
+    - GET /api/v2.0/schedules/all/paused — whether an administrator paused Harbor's scheduler; every account may read this
 
     Output: harbor_scan_coverage.json — each image with its project, digest, tags, the state and date of its newest scan, the highest severity found, and whether a signature is attached. The vulnerabilities themselves are not listed. A multi-platform image is one record. A scan with no findings does not prove that the scanner knows the software in the image. Harbor's last pull date is not used, because a scan also sets it, so the evidence does not show which images are in use.
 
@@ -62,8 +63,8 @@ evidence_set:
 
     Does the account see every project?
     - projects_visible — Number of projects that the account can see
-    - project_list_complete — True if Harbor has no other project; false if some are hidden from the account and missing here; null if the account may not count them
-    - projects_hidden — Number of projects that the account cannot see; null if the account may not count them
+    - project_list_complete — True if every project with a storage quota is visible; false if some are hidden from the account and missing here; null if this cannot be checked, because the account may not read the quotas or a visible project has none. A hidden project that was made while quotas were off is not found
+    - projects_hidden — Number of projects that the account cannot see; null if they cannot be counted
 
     Was every image scanned?
     - images — Number of container images, with or without a tag
@@ -76,12 +77,13 @@ evidence_set:
 
     How recent are the scans?
     - max_scan_age_days — Days since the last scan that you allow, from the setting; null if not set
-    - images_scanned_before_max_age — Number of images whose newest scan is more than max_scan_age_days old, not counting images without a finished scan; null if the setting is not set
-    - oldest_scan_days — Days since the oldest of the newest scans; null if no image has a finished scan
-    - scheduled_rescan — True if Harbor scans every image again on a schedule; false if only new images or manual scans are done
+    - images_scanned_before_max_age — Number of images whose newest scan started more than max_scan_age_days ago, by the hour. A multi-platform image counts with its oldest platform. Images without a finished scan are not counted, so 0 means nothing when images_scanned is 0; null if the setting is not set
+    - oldest_scan_days — Full days since the oldest of the newest scans; null if no image has a finished scan
+    - scheduler_paused — True if an administrator paused Harbor's scheduler, so that nothing starts on a schedule; null if it cannot be read
+    - scheduled_rescan — True if Harbor scans every image again on a schedule; false if there is no schedule or the scheduler is paused; null if the scheduler cannot be read
 
     What did the scans find?
-    - images_by_severity — Number of images with a finished scan, for each highest severity found:
+    - images_by_severity — Number of images whose scan finished for every platform, for each highest severity found. Images in images_scan_incomplete are not here:
       - critical (at least one critical vulnerability)
       - high (at least one high, no critical)
       - medium (at least one medium, nothing higher)
@@ -92,7 +94,7 @@ evidence_set:
     Is the scanner up to date?
     - scanners_enabled — Number of scanners that are turned on
     - default_scanner — Name and version of the scanner that projects use unless they choose a different one
-    - days_since_database_update — Days since the vulnerability database of the default scanner was made; null if the scanner does not say
+    - days_since_database_update — Days since the vulnerability database of the default scanner was made; null if the scanner gives no date or one that cannot be read
 
     Are images signed?
     - images_with_signature — Number of images with a Cosign or Notation signature attached; Harbor does not check who signed

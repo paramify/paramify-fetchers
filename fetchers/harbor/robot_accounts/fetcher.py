@@ -2,10 +2,11 @@
 """Harbor robot accounts: when each one expires, what it can do, and in which projects."""
 
 import logging
+import math
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
@@ -21,6 +22,7 @@ from harbor_client import (  # noqa: E402
     int_setting,
     iso,
     list_projects,
+    moment,
 )
 
 logger = logging.getLogger("harbor_robot_accounts")
@@ -33,9 +35,20 @@ LIMITS = ("Harbor does not say when a robot account was last used or when its se
           "person, with a password or a CLI secret, are not robot accounts and are not in this list.")
 
 
-def read_robot(robot: Dict[str, Any], max_lifetime: Optional[int]) -> Dict[str, Any]:
-    expires, lifetime = robot["expires_at"], robot.get("duration")
+def lifetime_days(robot: Dict[str, Any]) -> Optional[int]:
+    """Days from creation to expiry; None when it never expires or has no creation date. Harbor's own `duration` can be 0
+    for a robot account from an old version that lives for years."""
+    created = moment(robot.get("creation_time"))
+    if created is None or robot["expires_at"] == NEVER:
+        return None
+    # Harbor adds calendar days, so a change of the clock can make the life an hour longer.
+    return math.ceil((robot["expires_at"] - created.timestamp()) / 86400 - 0.1)
+
+
+def read_robot(robot: Dict[str, Any], max_lifetime: Optional[int], projects: Set[str]) -> Dict[str, Any]:
+    expires, lifetime = robot["expires_at"], lifetime_days(robot)
     allowed = [(p, a) for p in robot.get("permissions") or [] for a in p.get("access") or []]
+    push = {p.get("namespace") for p, a in allowed if a.get("resource") in ("repository", "*") and a.get("action") in ("push", "*")}
     changes = [(p, a) for p, a in allowed if a.get("action") not in READ_ACTIONS]
     if robot.get("disable"):
         state = "disabled"
@@ -46,11 +59,11 @@ def read_robot(robot: Dict[str, Any], max_lifetime: Optional[int]) -> Dict[str, 
         over = expires == NEVER or lifetime > max_lifetime
     return {
         "name": robot["name"], "level": robot.get("level"), "state": state, "created": robot.get("creation_time"),
-        "expires": iso(expires), "never_expires": expires == NEVER, "lifetime_days": lifetime if lifetime != NEVER else None,
+        "expires": iso(expires), "never_expires": expires == NEVER, "lifetime_days": lifetime,
         "over_max_lifetime": over,
         "projects": sorted({p["namespace"] for p in robot.get("permissions") or [] if p.get("kind") == "project"}),
         "every_project": any(p.get("kind") == "project" and p.get("namespace") == "*" for p in robot.get("permissions") or []),
-        "can_push": any(a.get("resource") in ("repository", "*") and a.get("action") in ("push", "*") for _, a in allowed),
+        "push_projects": sorted(push), "push_to_every_project": "*" in push or bool(projects) and projects <= push,
         "can_manage_accounts": any(a.get("resource") in (*ACCOUNTS, "*") for _, a in changes),
         "read_only": not changes,
         "permissions": sorted({f"{p.get('kind')} {a.get('resource')}: {a.get('action')}" for p, a in allowed}),
@@ -74,6 +87,7 @@ def list_robots(client: HarborClient, projects: Optional[List[Dict[str, Any]]]) 
 
 def summarize(listed: Dict[str, Any], robots: Optional[List[Dict[str, Any]]], max_lifetime: Optional[int]) -> Dict[str, Any]:
     active = None if robots is None else [r for r in robots if r["state"] == "active"]
+    lives = None if active is None else [r["lifetime_days"] for r in active if not r["never_expires"]]
     return {
         **listed,
         "robots": count(robots, lambda r: True),
@@ -83,13 +97,13 @@ def summarize(listed: Dict[str, Any], robots: Optional[List[Dict[str, Any]]], ma
         "robots_expired": count(robots, lambda r: r["state"] == "expired"),
         "robots_active": count(active, lambda r: True),
         "active_without_expiry": count(active, lambda r: r["never_expires"]),
-        "longest_active_lifetime_days": None if active is None else max((r["lifetime_days"] for r in active if r["lifetime_days"]), default=None),
+        "longest_active_lifetime_days": None if lives is None or None in lives else max(lives, default=None),
         "max_robot_lifetime_days": max_lifetime,
         "active_over_max_lifetime": count(active, lambda r: r["over_max_lifetime"]) if max_lifetime else None,
         "active_on_every_project": count(active, lambda r: r["every_project"]),
         "active_read_only": count(active, lambda r: r["read_only"]),
-        "active_can_push": count(active, lambda r: r["can_push"]),
-        "active_can_push_to_every_project": count(active, lambda r: r["can_push"] and r["every_project"]),
+        "active_can_push": count(active, lambda r: bool(r["push_projects"])),
+        "active_can_push_to_every_project": count(active, lambda r: r["push_to_every_project"]),
         "active_can_manage_accounts": count(active, lambda r: r["can_manage_accounts"]),
     }
 
@@ -99,7 +113,9 @@ def read() -> Dict[str, Any]:
     client = connect()
     projects, listed = list_projects(client)
     found = list_robots(client, projects)
-    robots = None if found is None else [read_robot(r, max_lifetime) for r in found]
+    # Harbor lets nobody push to a proxy cache.
+    names = {p["name"] for p in projects or [] if not p.get("registry_id")}
+    robots = None if found is None else [read_robot(r, max_lifetime, names) for r in found]
     return evidence(client, summarize(listed, robots, max_lifetime), {"robots": robots}, LIMITS)
 
 

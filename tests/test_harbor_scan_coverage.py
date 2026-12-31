@@ -59,7 +59,7 @@ def test_counts_each_scan_state_apart(harness, monkeypatch, assert_summary_docum
     states = [s[f"images_{k}"] for k in ("scanned", "never_scanned", "scan_failed", "scan_incomplete", "scan_running")]
     assert states == [2, 106, 2, 1, 1] and sum(states) == s["images"]
     assert (s["images_scanned_before_max_age"], s["oldest_scan_days"]) == (1, 200)
-    assert {k: v for k, v in s["images_by_severity"].items() if v} == {"critical": 1, "high": 1, "none": 1}
+    assert {k: v for k, v in s["images_by_severity"].items() if v} == {"critical": 1, "none": 1}
     assert (s["scanners_enabled"], s["default_scanner"], s["days_since_database_update"], s["scheduled_rescan"]) == (1, "Trivy v0.76.1", 3, False)
     # An SBOM is an accessory too, but not a signature.
     assert (s["images_with_signature"], s["images_without_signature"]) == (1, 111)
@@ -87,6 +87,33 @@ def test_a_success_without_a_percentage_is_not_called_scanned(harness):
 def test_a_rescan_schedule_is_read(harness):
     schedule = {"schedule": {"type": "Daily", "cron": "0 0 0 * * *"}, "status": "Running"}
     assert harness.run(fake.FakeHarbor(PROJECTS, routes(**{"/system/scanAll/schedule": schedule})))[1]["summary"]["scheduled_rescan"] is True
+
+
+@pytest.mark.parametrize("paused, scheduled", [({"paused": True}, False), (fake.refused(), None)])
+def test_a_schedule_does_not_count_while_the_scheduler_is_paused(harness, paused, scheduled):
+    changes = {"/system/scanAll/schedule": {"schedule": {"type": "Daily", "cron": "0 0 0 * * *"}}, "/schedules/all/paused": paused}
+    code, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(**changes)))
+    assert code == 0 and ev["summary"]["scheduled_rescan"] is scheduled
+
+
+@pytest.mark.parametrize("scans, old, oldest", [
+    ([scan(30)], 1, 30),  # 30 days and 1 hour
+    ([scan(29)], 0, 29),
+    ([{**scan(1), "start_time": ago(200)}], 1, 200),  # one platform of two was scanned 200 days ago
+    ([{**scan(1), "start_time": "0001-01-01T00:00:00.000Z"}, scan(1)], None, None),
+    ([None], 0, None)])
+def test_age_is_exact_and_the_oldest_platform_counts(harness, monkeypatch, scans, old, oldest):
+    monkeypatch.setenv("HARBOR_MAX_SCAN_AGE_DAYS", "30")
+    images = fake.Paged([artifact(i, s) for i, s in enumerate(scans, 1)])
+    _, ev = harness.run(fake.FakeHarbor(PROJECTS[:1], routes(**{"/projects/1/artifacts": images})))
+    assert (ev["summary"]["images_scanned_before_max_age"], ev["summary"]["oldest_scan_days"]) == (old, oldest)
+
+
+@pytest.mark.parametrize("date, days", [(ago(3).replace(".000Z", "+0000"), 3), ("1767000000", None), ("last week", None), (1767000000, None)])
+def test_a_strange_database_date_does_not_lose_the_evidence(harness, date, days):
+    metadata = {"scanner": {"version": "1"}, "properties": {"harbor.scanner-adapter/vulnerability-database-updated-at": date}}
+    code, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(**{"/scanners/u1/metadata": metadata})))
+    assert code == 0 and ev["summary"]["days_since_database_update"] == days and ev["summary"]["images"] == 112
 
 
 def test_a_scanner_with_no_database_date_is_unknown_not_zero(harness):

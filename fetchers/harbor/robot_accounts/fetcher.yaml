@@ -50,7 +50,7 @@ evidence_set:
     - GET /api/v2.0/statistics — whether Harbor accepts the account
     - GET /api/v2.0/systeminfo — the Harbor version
     - GET /api/v2.0/projects — every project that the account can see
-    - GET /api/v2.0/quotas — how many projects Harbor has in total, to find projects that the account cannot see
+    - GET /api/v2.0/quotas — the project of each storage quota, to find projects that the account cannot see
     - GET /api/v2.0/robots — the robot accounts of the system
     - GET /api/v2.0/robots — the robot accounts of each project (per project)
 
@@ -60,8 +60,8 @@ evidence_set:
 
     Does the account see every project?
     - projects_visible — Number of projects that the account can see
-    - project_list_complete — True if Harbor has no other project; false if some are hidden from the account and missing here; null if the account may not count them
-    - projects_hidden — Number of projects that the account cannot see; null if the account may not count them
+    - project_list_complete — True if every project with a storage quota is visible; false if some are hidden from the account and missing here; null if this cannot be checked, because the account may not read the quotas or a visible project has none. A hidden project that was made while quotas were off is not found
+    - projects_hidden — Number of projects that the account cannot see; null if they cannot be counted
 
     Which robot accounts exist?
     - robots — Number of robot accounts, including the one that this fetcher uses
@@ -73,13 +73,13 @@ evidence_set:
 
     Do they expire?
     - active_without_expiry — Number of active robot accounts that never expire
-    - longest_active_lifetime_days — Days from the start to the end of the longest life of an active robot account that expires; null if there is none
+    - longest_active_lifetime_days — Days from creation to expiry for the active robot account that lives longest, not counting those that never expire; null if there is none or a creation date is missing
     - max_robot_lifetime_days — Days that you allow, from the setting; null if not set
-    - active_over_max_lifetime — Number of active robot accounts that live longer than max_robot_lifetime_days or never expire; null if the setting is not set
+    - active_over_max_lifetime — Number of active robot accounts that live longer than max_robot_lifetime_days or never expire; null if the setting is not set or a creation date is missing
 
     What can they do?
     - active_on_every_project — Number of active robot accounts that cover all projects, also new ones
     - active_read_only — Number of active robot accounts that can only read, list and pull
     - active_can_push — Number of active robot accounts that can push images
-    - active_can_push_to_every_project — Number of active robot accounts that can push images and cover all projects
+    - active_can_push_to_every_project — Number of active robot accounts that can push images to all projects, because they cover all or because each visible project is named. Proxy caches are left out, because nobody can push to them
     - active_can_manage_accounts — Number of active robot accounts that can create, change or delete users, groups, project members or robot accounts

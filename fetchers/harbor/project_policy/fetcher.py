@@ -19,6 +19,8 @@ from harbor_client import (  # noqa: E402
     evidence,
     iso,
     list_projects,
+    runs_on_schedule,
+    scheduler_paused,
 )
 
 logger = logging.getLogger("harbor_project_policy")
@@ -42,19 +44,27 @@ def covers_all(rule: Dict[str, Any]) -> bool:
         s.get("pattern") == "**" and s.get("decoration") in ("matches", "repoMatches") for s in [*tags, *repositories])
 
 
-def read_project(client: HarborClient, project: Dict[str, Any]) -> Dict[str, Any]:
+def can_match(rule: Dict[str, Any]) -> bool:
+    """False for a rule that is off, or that says it covers no tag or no repository."""
+    parts = (rule.get("tag_selectors"), (rule.get("scope_selectors") or {}).get("repository"))
+    return not rule.get("disabled") and all(parts) and not any(
+        s.get("pattern") == "**" and s.get("decoration") in ("excludes", "repoExcludes") for part in parts for s in part)
+
+
+def read_project(client: HarborClient, project: Dict[str, Any], paused: Optional[bool]) -> Dict[str, Any]:
     name, meta = project["name"], project["metadata"]
     on = {key: meta.get(key) == "true" for key in ("public", "auto_scan", "auto_sbom_generation", "prevent_vul",
                                                     "enable_content_trust", "enable_content_trust_cosign")}
     found = client.get_all(f"list the immutable tag rules of {name}", f"/projects/{project['project_id']}/immutabletagrules", "id",
                            needs="Tag Immutability: List")
-    rules = None if found is None else [r for r in found if not r.get("disabled")]
+    rules = None if found is None else [r for r in found if can_match(r)]
     scheduled: Optional[bool] = False
+    retention: Optional[List[Any]] = []
     if meta.get("retention_id"):
         policy = client.get(f"read the tag retention of {name}", f"/retentions/{meta['retention_id']}", needs="Tag Retention: Read",
                             field="rules")
-        scheduled = None if policy is None else bool(
-            ((policy.get("trigger") or {}).get("settings") or {}).get("cron") and any(not r.get("disabled") for r in policy["rules"] or []))
+        retention = None if policy is None else [r.get("template") for r in policy["rules"] or [] if not r.get("disabled")]
+        scheduled = None if policy is None else bool(retention) and runs_on_schedule((policy.get("trigger") or {}).get("settings"), paused)
     # Harbor uses the system list when a project does not say.
     own = meta.get("reuse_sys_cve_allowlist") == "false"
     severity = (meta.get("severity") or "").lower()
@@ -66,13 +76,14 @@ def read_project(client: HarborClient, project: Dict[str, Any]) -> Dict[str, Any
         "requires_cosign_signature": on["enable_content_trust_cosign"], "requires_notation_signature": on["enable_content_trust"],
         "immutable_tag_rules": None if rules is None else len(rules),
         "every_tag_immutable": None if rules is None else any(covers_all(r) for r in rules),
-        "tag_retention_scheduled": scheduled,
+        "tag_retention_rules": retention, "tag_retention_scheduled": scheduled,
         "cve_allowlist_used": "project" if own else "system",
         "cve_allowlist": allowlist(project.get("cve_allowlist")) if own else None,
     }
 
 
-def summarize(projects: Optional[List[Dict[str, Any]]], listed: Dict[str, Any], system_list: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def summarize(projects: Optional[List[Dict[str, Any]]], listed: Dict[str, Any], system_list: Optional[Dict[str, Any]],
+              paused: Optional[bool]) -> Dict[str, Any]:
     levels = [*SEVERITIES, "unknown", "not_blocking"]
     lists = None if projects is None or system_list is None else [
         system_list, *(p["cve_allowlist"] for p in projects if p["cve_allowlist_used"] == "project")]
@@ -91,9 +102,10 @@ def summarize(projects: Optional[List[Dict[str, Any]]], listed: Dict[str, Any], 
         "cve_allowlists_without_expiry": count(lists, lambda entry: bool(entry["cves"]) and entry["expires"] is None),
         "projects_not_requiring_signature": count(
             projects, lambda p: not (p["requires_cosign_signature"] or p["requires_notation_signature"])),
-        "projects_without_immutable_tags": count(
+        "projects_without_immutable_tag_rule": count(
             projects, lambda p: None if p["immutable_tag_rules"] is None else p["immutable_tag_rules"] == 0),
         "projects_with_every_tag_immutable": count(projects, lambda p: p["every_tag_immutable"]),
+        "scheduler_paused": paused,
         "projects_with_scheduled_tag_retention": count(projects, lambda p: p["tag_retention_scheduled"]),
     }
 
@@ -101,13 +113,14 @@ def summarize(projects: Optional[List[Dict[str, Any]]], listed: Dict[str, Any], 
 def read() -> Dict[str, Any]:
     client = connect()
     found, listed = list_projects(client)
-    projects = client.each("projects", found, lambda p: read_project(client, p))
+    paused = scheduler_paused(client)
+    projects = client.each("projects", found, lambda p: read_project(client, p, paused))
     system_list = allowlist(client.get("read the system CVE allowlist", "/system/CVEAllowlist", field="items"))
-    return evidence(client, summarize(projects, listed, system_list), {"system_cve_allowlist": system_list, "projects": projects}, LIMITS)
+    return evidence(client, summarize(projects, listed, system_list, paused), {"system_cve_allowlist": system_list, "projects": projects}, LIMITS)
 
 
 def collect() -> Dict[str, Any]:
-    return collect_with(read, summarize(None, dict(NO_PROJECTS), None))
+    return collect_with(read, summarize(None, dict(NO_PROJECTS), None, None))
 
 
 if __name__ == "__main__":

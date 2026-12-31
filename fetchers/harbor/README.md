@@ -40,7 +40,7 @@ As installed, Harbor lets every account create projects, also a robot account wi
    | Permission | Why |
    |---|---|
    | Project: List | to find every project |
-   | Quota: List | to count every project, and so find projects that the account cannot see |
+   | Quota: List | to find projects that the account cannot see |
    | Scanner: List and Read | for the scanner version and the date of its database |
    | Scan All: Read | to see if images are scanned again on a schedule |
    | Robot Account: List | for the robot accounts of the system |
@@ -135,15 +135,18 @@ These settings are optional. In the TUI, select the fetcher in the manifest list
 | `harbor_scan_coverage` | `max_scan_age_days` | Your maximum days since the last scan. Without it, the evidence shows the age but does not judge it. |
 | `harbor_robot_accounts` | `max_robot_lifetime_days` | Your maximum life of a robot account. Without it, the evidence shows the life but does not judge it. |
 
-- **Hidden projects.** Harbor leaves projects out of its list without saying so. The fetchers compare the list with the number of quotas. If `project_list_complete` is false, the account does not cover all projects, and `projects_hidden` says how many are missing.
+- **Hidden projects.** Harbor leaves projects out of its list without saying so. The fetchers compare the list with the storage quotas, because each quota names its project. If `project_list_complete` is false, the account does not cover all projects. A project that was made while quotas were off has no quota. If the account sees such a project, `project_list_complete` is null. If the account does not see it, the fetchers cannot find it.
 - **A signature is not checked.** Harbor can refuse an image with no signature. It does not check who made the signature, and it has no key to check it with. To prove who signed, check the signature where the image is deployed.
 - **Rules apply to a pull.** They do not stop an image that already runs, or one that a server already has.
-- **A multi-platform image can hide a failed scan.** Harbor says that the scan succeeded when one platform was scanned. The evidence counts such an image in `images_scan_incomplete`.
+- **A multi-platform image can hide a failed scan.** Harbor says that the scan succeeded when one platform was scanned. The evidence counts such an image in `images_scan_incomplete`. The age of a scan is the age of the oldest platform.
 - **No findings is not proof.** A scanner that does not know the software in an image also reports no findings.
+- **A paused scheduler.** An administrator can pause Harbor's scheduler. Its schedules then stay in place, but nothing starts. `scheduled_rescan` is false during this time.
+- **An immutable tag rule can protect nothing.** A rule can name tags or repositories that do not exist. The evidence shows that a project has a rule, not that the rule covers its tags.
 - **Images in use.** Harbor's last pull date also changes when an image is scanned, so the evidence does not show which images are in use.
 - **Administrators from a group.** With LDAP or OIDC, a group can give administrator rights that Harbor does not show in the user list. `administrator_list_complete` is then null.
+- **Custom roles.** The evidence shows the name of each role. It does not show what a role that you made can do, so `users_who_administer_a_project` counts only Harbor's own role `projectAdmin`.
 - **Audit log forwarding is not collected.** Harbor shows that setting only to a system administrator, not to a robot account.
-- **Tested version.** The fetchers were tested on Harbor 2.16.0 with the Trivy scanner and accounts that Harbor keeps. LDAP, OIDC and other scanners were not tested.
+- **Tested version.** The fetchers were tested on Harbor 2.16.0 with the Trivy scanner and accounts that Harbor keeps. LDAP, OIDC and other scanners were not tested. These were tested only with made-up answers: a paused scheduler, a project with no quota, and a robot account from an old Harbor version.
 
 ## Change the secret
 
