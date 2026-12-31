@@ -55,6 +55,13 @@ schemas and the `paramify` CLI — not the internal code.
 - **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
   and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
   regex, statement and rules are unchanged.
+- **12 community validators on 4 AWS IAM evidence sets, the first on each.** IAM users: no active access key, no console
+  password, no policy on the user itself (`EVD-IAM-USERS-GROUPS`). Password policy: at least 14 characters and the last
+  24 passwords blocked (`EVD-IAM-PASSWORD-POLICY`). Customer-managed policies: no Allow on changes to CloudTrail or on
+  reading every secret (`EVD-IAM-POLICIES`). IAM Access Analyzer: an active analyzer for unused access
+  (`EVD-ACCESS-ANALYZER`). Each check that counts violations has a partner that fails when the field was not read. A
+  manifest tracks one only when an entry lists it. `iam_role_no_wildcard_trust_principal` and
+  `iam_role_trust_principal_present` now also apply to `EVD-IAM-ROLES`, and `collection_succeeded` to all five sets.
 - **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and

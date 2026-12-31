@@ -1,0 +1,25 @@
+key: iam_customer_policies_no_cloudtrail_changes
+name: Customer IAM Policies Cannot Change CloudTrail
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No customer-managed IAM policy has an Allow statement that names a CloudTrail action which can stop,
+  delete or change a trail (cloudtrail:* or an action that starts with Stop, Delete, Update or Put).
+  Deny statements do not count. Does not cover AWS-managed policies, inline policies, service control
+  policies, or a statement that allows every action with "*". Correctly fails when a customer-managed
+  policy allows such an action, also when a condition limits it. A policy meant for the team that runs
+  CloudTrail fails too, and needs a recorded decision.
+
+# The tempered span stays inside one policy statement and accepts the statement's keys in any
+# order, because IAM returns them in the order the author wrote them. Counts violations;
+# iam_customer_policy_documents_read is its integrity partner.
+regex: '\{(?=(?:(?!\},\s*\{|\}\s*\])[\s\S])*?"Effect":\s*"Allow")(?:(?!\},\s*\{|\}\s*\])[\s\S])*?"cloudtrail:(?:\*|Stop|Delete|Update|Put)'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-POLICIES

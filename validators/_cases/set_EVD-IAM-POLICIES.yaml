@@ -1,0 +1,25 @@
+evidence_set: EVD-IAM-POLICIES
+cases:
+  - name: scoped_policies
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["s3:GetObject", "cloudtrail:LookupEvents"], "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}, {"PolicyName": "b", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/b", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "sqs:SendMessage", "Resource": "arn:aws:sqs:us-east-1:111111111111:q"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: cloudtrail_changes_allowed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "cloudtrail:*", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: every_secret
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "secretsmanager:*", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: documents_renamed
+    expect: FAIL
+    note: >-
+      Only the integrity check fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "Document": null, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      An empty list from a failed run is not an account with no policies.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": []}}'

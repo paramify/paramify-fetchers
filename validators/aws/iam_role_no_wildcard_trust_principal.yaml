@@ -3,8 +3,8 @@ name: IAM Role Trust Admits No Wildcard Principal
 type: AUTOMATED
 role: configuration
 statement: >-
-  No statement in the role's trust policy names "*" as a principal, as a bare string or inside
-  a principal object, so the role cannot be assumed by any arbitrary AWS account. Asserts the
+  No statement in the trust policy of any role in the evidence names "*" as a principal, as a bare
+  string or inside a principal object, so no role can be assumed by any arbitrary AWS account. Asserts the
   absence of a wildcard principal only: it does not assert WHICH accounts are trusted, nor that
   a named principal is still one you intend to trust.
   Correctly fails when a trust statement is opened to "*".
@@ -19,3 +19,4 @@ validation_rules:
 
 evidence_sets:
   - EVD-IAM-ROLE-DETAIL
+  - EVD-IAM-ROLES
