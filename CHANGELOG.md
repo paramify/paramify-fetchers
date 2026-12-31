@@ -12,6 +12,24 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`wazuh_agent_coverage` 0.1.0: which hosts report to Wazuh?** Each enrolled agent with its status, last sign of life
+  and version (`EVD-WAZUH-AGENT-COVERAGE`). Wazuh knows only hosts that were enrolled; `expected_hosts` finds the others.
+  `max_silent_hours` sets your limit; without it, nothing is judged. Maps to KSI-MLA-OSM.
+- **`wazuh_endpoint_checks` 0.1.0: do file integrity monitoring and configuration assessment run on each host?** The
+  running settings of each active agent, its last scans, and the score and failed checks of each assessment policy
+  (`EVD-WAZUH-ENDPOINT-CHECKS`). Results from before a check was switched off are not counted. Maps to KSI-SVC-VRI and
+  KSI-MLA-EVC.
+- **`wazuh_detection_settings` 0.1.0: does Wazuh write alerts, and where do they go?** The processes, alert files,
+  outputs and event counts of each server node, and which rules are off, custom or replaced
+  (`EVD-WAZUH-DETECTION-SETTINGS`). `built_in_rules_silenced` counts built-in rules that a custom rule stops from making
+  an alert. Keys and webhook addresses are not copied. Maps to KSI-MLA-OSM.
+- **`wazuh_api_access` 0.1.0: who can use the Wazuh server API?** Each API user with its roles and what they can change,
+  the built-in accounts, and the sign-in rules that give administrator rights (`EVD-WAZUH-API-ACCESS`). Dashboard users
+  are in the Wazuh indexer and are not listed. Maps to KSI-IAM-ELP.
+- **New platform: Wazuh.** Its [page](fetchers/wazuh/README.md) has the steps for the administrator. The four fetchers are
+  beta. They were tested on Wazuh 4.14.12 and 5.0.0. On Wazuh 5, `wazuh_endpoint_checks` and `wazuh_detection_settings`
+  stop and say so, because their data is not in its server API. A user that can read only some agents, users, rules or
+  nodes fails the run, because Wazuh leaves out the rest without an error.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
