@@ -120,6 +120,30 @@ def test_what_people_wrote_and_the_token_stay_out_of_the_evidence():
     assert "no-reply@" not in text
 
 
+def test_an_email_file_that_a_person_shares_is_not_an_alert():
+    shared = {**EMAIL, "user": "U09", "text": "PRIVATE-CHAT look at this"}
+    result = run(conversations_history=[{"ok": True, "messages": [shared], "has_more": False}])
+    assert result["summary"]["alerts_received"] == 0 and result["summary"]["other_messages"] == 1
+    assert "PRIVATE-CHAT" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("mention", ["<@U09|Jane Example>", "<@U09>"])
+def test_a_mention_never_names_anyone(mention):
+    form = {**WEBHOOK, "text": f"{mention} wrote: the job is late"}
+    result = run(conversations_history=[{"ok": True, "messages": [form], "has_more": False}])
+    assert result["alerts"][0]["headline"] == "@someone wrote: the job is late"
+    assert "Jane" not in json.dumps(result) and "U09" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("change, sender", [
+    ({"files": [{"mode": "email", "title": "x", "from": [{"address": "Jane Example"}]}]}, "Email"),
+    ({"bot_id": "B04", "username": "Jane Example"}, "Email from alarms.example.com"),
+])
+def test_an_email_is_named_by_its_domain_only(change, sender):
+    result = run(conversations_history=[{"ok": True, "messages": [{**EMAIL, **change}], "has_more": False}])
+    assert result["summary"]["alerts_by_source"] == {sender: 1}
+
+
 def test_match_words_are_whole_words_in_any_case(monkeypatch):
     monkeypatch.setenv("SLACK_MATCH_WORDS", "triggered, Disk Encryption, alarm, ALARM, err, never seen,")
     result = run()

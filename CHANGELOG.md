@@ -16,7 +16,8 @@ schemas and the `paramify` CLI — not the internal code.
   fetcher. One target for each channel, all in `EVD-SLACK-CHANNEL-ALERTS`. It lists each alert in the last
   `lookback_days` (30) with its time, sender, first line and link, and counts alerts for each sender. An alert is a
   message from an app, bot or webhook, or an email sent to the channel. `match_words` counts only messages that have one
-  of your words, and shows the words that no message had. Messages that people wrote are counted and never copied. If any
+  of your words, and shows the words that no message had. Messages that people post themselves are counted and not
+  copied. The first line of anything an app, a workflow or an email posts is copied, also when a person wrote it. If any
   page of messages can't be read, the counts are null and the run fails. Maps to KSI-MLA-OSM. `collection_succeeded`
   covers the set, and the community validator `slack_channel_alert_received` checks that at least one alert arrived. It
   has not run against a live workspace yet.

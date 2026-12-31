@@ -5,7 +5,8 @@ role: configuration
 source: community
 statement: >
   At least one alert reached the Slack channel in the period that was read (alerts_received is 1 or
-  more). Supports KSI-MLA-OSM. A quiet period with no alert also fails, so set lookback_days to a
+  more). Any message from an app, a workflow or an email counts as an alert, whatever it says,
+  unless match_words is set on the channel. Supports KSI-MLA-OSM. A quiet period with no alert also fails, so set lookback_days to a
   period in which the channel always gets one. Does not show that a person read the alert, or that
   every alert that was sent arrived. Fails when the messages could not be read.
 

@@ -14,7 +14,9 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md). Th
 
 You choose the channels. Each one gives its own evidence file, and all the files go to the same evidence set.
 
-The fetcher counts a message as an alert when an app, a bot or a webhook posted it, or when it is an email that was sent to the channel. For each alert, the evidence has the time, the sender, the first line and a link. **Messages that people wrote are counted, but their text and authors are never in the evidence.**
+The fetcher counts a message as an alert when an app, a bot or a webhook posted it, or when it is an email that was sent to the channel. For each alert, the evidence has the time, the sender, the first line and a link. Messages that people post themselves are counted, but not copied.
+
+> **Caution:** The first line of anything that an app, a workflow or an email posts is copied, **also when a person wrote it**. This includes a message that a person posts through an app, a workflow form, and the subject of an email, or its first line if it has no subject. The sender is the name that the app posts under, which can be a person's name. For an email, it is only the domain. A mention of a person becomes `@someone`.
 
 This fetcher is new and is marked BETA. It has not run against a live workspace yet. Compare the first evidence file with the channel.
 
@@ -129,10 +131,10 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 - **`match_words`.** Leave it out at first, so every message from a tool counts. Set it when tools also post other things in the channel, or when you must show a specific type of alert. The evidence then has the number of alerts for each word, and lists the words that no message had. A word must match as a whole word. Capital letters make no difference.
 - **`lookback_days`.** The default is 30. If a channel gets an alert only a few times each year, use a longer period. No alert in the period is not a failure of the run: the evidence shows `alerts_received` as 0.
 - **The first line of an alert can be sensitive.** It can name a system, a customer or a vulnerability. Read the evidence before you share it.
-- **Apps that post for a person** count as apps, because Slack marks them in the same way. Use `match_words` to leave them out.
+- **Apps that post for a person, and workflows,** count as apps, because Slack marks them in the same way. Their first line is copied. Use `match_words` to leave them out.
 - **Replies in threads are not read.** Neither are messages that somebody deleted, or that your workspace's retention setting removed.
 - **An alert in the channel does not show that a person read it.** That needs its own evidence.
-- **A validator that you can turn on.** `slack_channel_alert_received` passes when at least one alert arrived in the period. It checks every channel's file, so do not use it with a channel that can be quiet for the full period.
+- **A validator that you can turn on.** `slack_channel_alert_received` passes when at least one alert arrived in the period. It checks every channel's file, so do not use it with a channel that can be quiet for the full period. Any message from an app, a workflow or an email counts, unless you set `match_words`.
 - **GovSlack.** Set the address first: `paramify manifest set-platform-config slack api_url=https://slack-gov.com/api -f slack`.
 
 ## Change the token

@@ -31,6 +31,7 @@ HEADLINE_CHARS = 200
 CHANNEL_ID = re.compile(r"^[CG][A-Z0-9]{6,}$")
 # Any other subtype is a notice from Slack (joined, renamed, pinned), even when an app caused it.
 APP_SUBTYPES = (None, "bot_message", "file_share", "thread_broadcast")
+MENTION = "@someone"
 # Slack puts this in `text` when an app sent only blocks and no fallback.
 NO_TEXT = "This content can't be displayed"
 
@@ -111,7 +112,8 @@ def retry_wait(header: Optional[str], attempt: int) -> int:
 # --- reading a message ---
 
 def clean(text: str) -> str:
-    """Slack's markup as a person sees it: a link or mention by its label, and entities unescaped."""
+    """Slack's markup as a person sees it: a link by its label, and entities unescaped. A mention names nobody."""
+    text = re.sub(r"<@[^<>]*>", MENTION, text)
     text = re.sub(r"<([^<>|]*)\|([^<>]*)>", r"\2", text)
     text = re.sub(r"<([^<>|]+)>", r"\1", text)
     return html.unescape(text)
@@ -131,10 +133,15 @@ def block_text(node: Any) -> List[str]:
                   for t in block_text(node.get(key))]
 
 
-def is_email(message: Dict[str, Any]) -> bool:
+def has_email_file(message: Dict[str, Any]) -> bool:
     files = [f for f in message.get("files") or [] if isinstance(f, dict)]
     return any("email" in (f.get("mode"), f.get("filetype")) for f in files) or (
         bool(files) and message.get("user") == "USLACKBOT")
+
+
+def is_email(message: Dict[str, Any]) -> bool:
+    """An email sent to the channel, which Slackbot posts. An email file that a person shares is that person's message."""
+    return message.get("user") in (None, "", "USLACKBOT") and has_email_file(message)
 
 
 def is_from_app(message: Dict[str, Any]) -> bool:
@@ -163,9 +170,9 @@ def headline(found: List[str]) -> Optional[str]:
 
 def source(message: Dict[str, Any]) -> str:
     """The sender's display name. For an email, only the domain: the address can be a person's."""
-    if is_email(message) and not message.get("bot_id"):
+    if has_email_file(message):
         senders = [s.get("address") or "" for f in message["files"] for s in f.get("from") or [] if isinstance(s, dict)]
-        domain = senders[0].rpartition("@")[2].strip("> ").lower() if senders else ""
+        domain = senders[0].rpartition("@")[2].strip("> ").lower() if senders and "@" in senders[0] else ""
         return f"Email from {domain}" if domain else "Email"
     profile = message.get("bot_profile") or {}
     return message.get("username") or profile.get("name") or f"App {message['bot_id']}"
