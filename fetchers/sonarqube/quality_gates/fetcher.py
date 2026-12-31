@@ -113,17 +113,8 @@ def summarize(gates: Optional[List[Dict[str, Any]]], projects: Optional[List[Dic
 def read() -> Dict[str, Any]:
     client = connect()
     gates = read_gates(client)
-    projects = list_projects(client)
-    results: Optional[List[Dict[str, Any]]] = None
-    if projects is not None:
-        results = []
-        for project in projects:
-            if client.gave_up:
-                client.fail("read the remaining projects", "Stopped", "too many reads failed", "partial_failure")
-                break
-            results.append(read_result(client, project, gates))
-    complete = results if results is not None and len(results) == len(projects) else None
-    result = evidence(client, summarize(gates, complete), {"quality_gates": gates, "projects": results})
+    projects = client.each("projects", list_projects(client), lambda p: read_result(client, p, gates))
+    result = evidence(client, summarize(gates, projects), {"quality_gates": gates, "projects": projects})
     result["metadata"]["limits"] = LIMITS
     return result
 

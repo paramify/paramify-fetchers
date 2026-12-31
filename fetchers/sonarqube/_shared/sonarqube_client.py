@@ -8,7 +8,7 @@ import logging
 import os
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlsplit
 
 import requests
@@ -84,10 +84,6 @@ class SonarQubeClient:
         self.unavailable: Dict[str, str] = {}
         self.server: Dict[str, Any] = {}
         self.token_permissions: List[str] = []
-
-    @property
-    def gave_up(self) -> bool:
-        return len(self.api_failures) >= MAX_FAILURES
 
     def fail(self, operation: str, kind: str, message: str, code: str) -> None:
         self.api_failures.append({"operation": operation, "type": kind, "message": message})
@@ -171,6 +167,15 @@ class SonarQubeClient:
             return self.fail(operation, "Incomplete", f"read {len(items)} of the {total} SonarQube reports; the list may have "
                              "changed during the run", "partial_failure")
         return list(items.values())
+
+    def each(self, what: str, items: Optional[List[Any]], read: Callable[[Any], Any]) -> Optional[List[Any]]:
+        """read(item) for every item. After MAX_FAILURES failed reads it stops and gives None, not a short list."""
+        records = []
+        for item in items or []:
+            if len(self.api_failures) >= MAX_FAILURES:
+                return self.fail(f"read the remaining {what}", "Stopped", "too many reads failed", "partial_failure")
+            records.append(read(item))
+        return None if items is None else records
 
 
 def _error_text(response: Any) -> str:
