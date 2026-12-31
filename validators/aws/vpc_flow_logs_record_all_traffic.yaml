@@ -1,0 +1,20 @@
+key: vpc_flow_logs_record_all_traffic
+name: VPC Flow Logs Record Accepted And Rejected Traffic
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No VPC flow log records only accepted or only rejected traffic: every one has the traffic type ALL.
+  Does not prove that every VPC has a flow log; vpc_flow_logs_on_every_vpc does. A VPC with a second,
+  partial flow log beside a complete one fails too.
+
+# Counts violations; vpc_flow_log_traffic_types_read is its integrity partner.
+regex: '"TrafficType":\s*"(?:ACCEPT|REJECT)"'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-VPC-FLOW-LOGS

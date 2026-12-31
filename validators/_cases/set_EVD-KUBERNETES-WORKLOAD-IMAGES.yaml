@@ -1,0 +1,21 @@
+evidence_set: EVD-KUBERNETES-WORKLOAD-IMAGES
+cases:
+  - name: all_met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"containers": 12, "containers_from_unapproved_source": 0}}}'
+
+  - name: unapproved_image
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"containers": 12, "containers_from_unapproved_source": 3}}}'
+
+  - name: nothing_read
+    expect: FAIL
+    note: >-
+      No check passes on values that were not read.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"containers": null, "containers_from_unapproved_source": null}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      Only collection_succeeded fails.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {}, "summary": {"containers": 12, "containers_from_unapproved_source": 0}}}'

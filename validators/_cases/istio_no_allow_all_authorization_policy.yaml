@@ -1,0 +1,17 @@
+validator: istio_no_allow_all_authorization_policy
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"authorization_policies_allowing_all": []}}}'
+
+  - name: one_listed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"authorization_policies_allowing_all": ["app/allow-all"]}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"authorization_policies_allowing_all": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"authorization_policies_allowing_all_v2": []}}}'

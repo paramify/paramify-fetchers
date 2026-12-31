@@ -1,0 +1,22 @@
+key: sg_inbound_rule_fields_present
+name: Security Group Inbound Rule Fields Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one inbound security group rule is in the evidence with the fields that the checks on open
+  rules read, in the same order. A zero count of open rules then reflects the groups and not an
+  unreadable payload. Does not prove that every group was read. Also fails for an account whose groups
+  have no inbound rules at all, because that looks the same as a payload whose keys changed.
+
+# The same keys, in the same order, as the checks that count open rules. A renamed or reordered
+# key fails here.
+regex: '"INBOUND RULES",\s*"Protocol":\s*"[^"]*",\s*"FromPort":\s*(?:-?\d+|null),\s*"ToPort":\s*(?:-?\d+|null),\s*"CIDRs":\s*"[^"]*",\s*"IPv6CIDRs":\s*"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-SECURITY-GROUPS

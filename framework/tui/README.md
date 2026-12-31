@@ -28,3 +28,4 @@ and to test on its own.
 
 A person reads each change to uploads, manifest writes, credentials and running
 fetchers. For wording and layout, the snapshot difference is enough.
+`python tools/quality.py review origin/main` lists the files to read in a branch.

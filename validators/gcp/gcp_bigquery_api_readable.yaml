@@ -1,0 +1,22 @@
+key: gcp_bigquery_api_readable
+name: BigQuery API Was Readable
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  The BigQuery API answered for this project, so an empty dataset list in the evidence means that the
+  project has none. The fetcher records an API that is turned off and does not fail the run, so this
+  check is where it shows. Does not assert anything about the posture of what was found.
+
+regex: '"bigquery_api_readable":\s*(?<bigquery_api_readable>true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "true" }
+
+evidence_sets:
+  - EVD-GCP-BIGQUERY-CONFIG
