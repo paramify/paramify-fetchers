@@ -1,0 +1,25 @@
+validator: tgw_every_attachment_has_route_table
+cases:
+  - name: all_associated
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": 3, "unassociated_attachments": 0, "total_route_tables": 2, "total_associations": 3, "total_routes": 5}}}}'
+
+  - name: scaled
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": 300, "unassociated_attachments": 0, "total_route_tables": 20, "total_associations": 300, "total_routes": 5}}}}'
+
+  - name: one_unassociated
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": 3, "unassociated_attachments": 1, "total_route_tables": 2, "total_associations": 3, "total_routes": 5}}}}'
+
+  - name: no_attachments
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": 0, "unassociated_attachments": 0, "total_route_tables": 2, "total_associations": 0, "total_routes": 5}}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": null, "unassociated_attachments": null, "total_route_tables": 2, "total_associations": null, "total_routes": 5}}}}'
+
+  - name: counts_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"summary": {"attachments": 3, "unassociated": 0}}}}'

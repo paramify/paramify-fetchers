@@ -1,0 +1,17 @@
+validator: k8s_workloads_have_liveness_probes
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_without_liveness_probe": []}}}'
+
+  - name: one_listed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_without_liveness_probe": ["app/Deployment/web"]}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_without_liveness_probe": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_without_liveness_probe_v2": []}}}'

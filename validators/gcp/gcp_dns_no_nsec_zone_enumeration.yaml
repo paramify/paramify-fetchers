@@ -1,0 +1,22 @@
+key: gcp_dns_no_nsec_zone_enumeration
+name: No Cloud DNS Zone Proves Non-Existence With NSEC
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No signed Cloud DNS managed zone uses plain NSEC for authenticated denial of existence. NSEC chains
+  every name in the zone to the next, so anyone who can query the zone can walk it end to end and
+  enumerate every record in it — NSEC3 hashes the names and is Cloud DNS's own default. Does not
+  assert NSEC3 salt or iteration parameters, and says nothing about unsigned zones, which carry no
+  proof-of-non-existence setting at all.
+
+# Counts violations; gcp_dns_non_existence_proof_fields_present is its integrity partner.
+regex: '"dnssec_non_existence":\s*"[Nn][Ss][Ee][Cc]"'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-DNS

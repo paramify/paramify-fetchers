@@ -1,0 +1,13 @@
+validator: gcp_sa_no_never_expiring_keys
+cases:
+  - name: every_key_expires
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"service_accounts": [{"email": "sa-one@example", "keys": [{"id": "k1", "user_managed": false, "never_expires": false}, {"id": "k2", "user_managed": true, "never_expires": false}]}]}}}'
+
+  - name: one_user_managed_key_never_expires
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"service_accounts": [{"email": "sa-one@example", "keys": [{"id": "k1", "user_managed": false, "never_expires": false}, {"id": "k2", "user_managed": true, "never_expires": true}]}]}}}'
+
+  - name: expiry_flag_renamed_upstream
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"service_accounts": [{"email": "sa-one@example", "keys": [{"id": "k1", "user_managed": false, "key_never_expires": false}, {"id": "k2", "user_managed": true, "key_never_expires": true}]}]}}}'
