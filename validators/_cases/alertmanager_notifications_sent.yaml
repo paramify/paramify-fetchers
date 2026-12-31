@@ -1,0 +1,17 @@
+validator: alertmanager_notifications_sent
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"notifications_attempted": 12}}}'
+
+  - name: none_since_start
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"notifications_attempted": 0}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"notifications_attempted": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"notifications_attempted_v2": 12}}}'

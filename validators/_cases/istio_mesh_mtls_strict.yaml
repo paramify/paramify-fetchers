@@ -1,0 +1,17 @@
+validator: istio_mesh_mtls_strict
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"strict_mtls_everywhere": true}}}'
+
+  - name: permissive_override
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"strict_mtls_everywhere": false}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"strict_mtls_everywhere": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"strict_mtls_everywhere_v2": true}}}'

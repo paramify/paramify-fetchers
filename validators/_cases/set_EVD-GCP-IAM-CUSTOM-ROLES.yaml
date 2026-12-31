@@ -1,0 +1,45 @@
+evidence_set: EVD-GCP-IAM-CUSTOM-ROLES
+cases:
+  - name: no_custom_role_opens_an_escalation_path
+    expect: PASS
+    note: >-
+      The target posture: two custom roles, neither classified into any escalation category, both
+      rollups zero, and the organization's roles readable so those zeros cover the whole bindable
+      population.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"custom_roles": [{"role_id": "evidenceReader", "scope": "project", "privilege_escalation_categories": [], "read_only": true}, {"role_id": "logViewer", "scope": "project", "privilege_escalation_categories": [], "read_only": true}]}, "summary": {"total_custom_roles": 2, "organization_scope": "organizations/123456789012", "organization_roles_readable": true, "organization_scoped_roles": 0, "roles_granting_set_iam_policy": 0, "roles_granting_role_management": 0}}}'
+
+  - name: a_custom_role_grants_set_iam_policy_and_role_management
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"custom_roles": [{"role_id": "evidenceReader", "scope": "project", "privilege_escalation_categories": [], "read_only": true}, {"role_id": "escalator", "scope": "project", "privilege_escalation_categories": ["act_as_service_account", "role_management", "service_account_key_creation", "set_iam_policy"], "read_only": false}]}, "summary": {"total_custom_roles": 2, "organization_scope": "organizations/123456789012", "organization_roles_readable": true, "organization_scoped_roles": 0, "roles_granting_set_iam_policy": 1, "roles_granting_role_management": 1}}}'
+
+  - name: escalation_classifications_renamed_upstream
+    expect: FAIL
+    note: >-
+      privilege_escalation_categories renamed while a role that plainly escalates is still in the
+      list, and everything else reading compliant. Alone, gcp_customrole_no_escalation_path_grants
+      counts zero violations and reports PASS; gcp_customrole_escalation_categories_present is what
+      fails, so the set fails. Delete that validator and this case goes green while the evidence
+      proves nothing — the silent false pass the integrity role exists to prevent.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"custom_roles": [{"role_id": "evidenceReader", "scope": "project", "escalation_categories": [], "read_only": true}, {"role_id": "escalator", "scope": "project", "escalation_categories": ["set_iam_policy"], "read_only": false}]}, "summary": {"total_custom_roles": 2, "organization_scope": "organizations/123456789012", "organization_roles_readable": true, "organization_scoped_roles": 0, "roles_granting_set_iam_policy": 0, "roles_granting_role_management": 0}}}'
+
+  - name: no_custom_roles_defined
+    expect: PASS
+    note: >-
+      The project's roles and the organization's roles were both read, and there are none.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"custom_roles": []}, "summary": {"no_privilege_escalation_percentage": 0, "organization_roles_readable": true, "organization_scope": "organizations/123456789012", "organization_scoped_roles": 0, "privilege_escalation_category_counts": {"set_iam_policy": 0}, "role_stages": {}, "roles_granting_role_management": 0, "roles_granting_set_iam_policy": 0, "total_custom_roles": 0}}}'
+
+  - name: no_custom_roles_and_organization_not_readable
+    expect: FAIL
+    note: >-
+      The fetcher tolerates a refused organization read and exits 0 with the same total of 0, so
+      this zero can hide organization roles that are bindable in the project.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"custom_roles": []}, "summary": {"no_privilege_escalation_percentage": 0, "organization_roles_readable": false, "organization_scope": "organizations/123456789012", "organization_scoped_roles": 0, "privilege_escalation_category_counts": {"set_iam_policy": 0}, "role_stages": {}, "roles_granting_role_management": 0, "roles_granting_set_iam_policy": 0, "total_custom_roles": 0}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      ERROR is the semantically right verdict — compliance is unknown, not bad — but the API
+      discards disposition, so FAIL is the best reachable answer today. What matters is that it does
+      not PASS. collection_succeeded is what catches this; none of the validators above anchor on
+      exit_code.
+    artifact: '{"metadata": {"exit_code": 1, "status": "failed", "error": "PermissionDenied"}, "payload": {}}'

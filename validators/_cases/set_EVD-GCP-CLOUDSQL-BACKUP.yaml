@@ -1,0 +1,64 @@
+evidence_set: EVD-GCP-CLOUDSQL-BACKUP
+cases:
+  - name: backups_and_pitr_across_the_fleet
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}, {"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-two", "point_in_time_recovery_enabled": true, "retained_backup_count": 14}]}, "summary": {"backup_enabled_instances": 2, "backup_enabled_percentage": 100, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 14, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 2, "point_in_time_recovery_percentage": 100, "primary_instances": 2, "read_replica_instances": 0, "total_instances": 2}}}'
+
+  - name: primary_with_a_read_replica
+    expect: PASS
+    note: >-
+      A replica cannot have its own backups, so it does not count against the project.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}, {"backup_enabled": false, "instance_type": "READ_REPLICA_INSTANCE", "is_primary": false, "name": "db-replica", "point_in_time_recovery_enabled": false, "retained_backup_count": null}]}, "summary": {"backup_enabled_instances": 1, "backup_enabled_percentage": 50, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 50, "primary_instances": 1, "read_replica_instances": 1, "total_instances": 2}}}'
+
+  - name: an_instance_has_automated_backups_off
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}, {"backup_enabled": false, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-two", "point_in_time_recovery_enabled": true, "retained_backup_count": 14}]}, "summary": {"backup_enabled_instances": 1, "backup_enabled_percentage": 50, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 14, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 2, "point_in_time_recovery_percentage": 100, "primary_instances": 2, "read_replica_instances": 0, "total_instances": 2}}}'
+
+  - name: pitr_off_on_one_instance
+    expect: FAIL
+    note: >-
+      Backups and retention read compliant; only gcp_sqlbackup_pitr_all_instances fails. Recovery
+      falls back to the last scheduled backup on db-two.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}, {"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-two", "point_in_time_recovery_enabled": false, "retained_backup_count": 14}]}, "summary": {"backup_enabled_instances": 2, "backup_enabled_percentage": 100, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 14, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 50, "primary_instances": 2, "read_replica_instances": 0, "total_instances": 2}}}'
+
+  - name: retention_below_the_weekly_floor
+    expect: FAIL
+    note: >-
+      Isolated on gcp_sqlbackup_retention_meets_weekly_floor. Backups and PITR are both on
+      everywhere, so the set fails purely on db-two keeping three restore points where the floor is
+      seven. The maximum still clears it — anchoring on the minimum is what catches this.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}, {"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-two", "point_in_time_recovery_enabled": true, "retained_backup_count": 3}]}, "summary": {"backup_enabled_instances": 2, "backup_enabled_percentage": 100, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 3, "point_in_time_recovery_instances": 2, "point_in_time_recovery_percentage": 100, "primary_instances": 2, "read_replica_instances": 0, "total_instances": 2}}}'
+
+  - name: backup_flag_renamed_upstream
+    expect: FAIL
+    note: >-
+      Backups are off, but the renamed flag hides it from
+      gcp_sqlbackup_automated_backups_all_instances. Only gcp_sqlbackup_backup_flags_present fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backups_on": false, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 0, "backup_enabled_percentage": 0, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 100, "primary_instances": 1, "read_replica_instances": 0, "total_instances": 1}}}'
+
+  - name: pitr_flag_renamed_upstream
+    expect: FAIL
+    note: >-
+      PITR is off, but the renamed flag hides it from gcp_sqlbackup_pitr_all_instances. Only
+      gcp_sqlbackup_pitr_flags_present fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "pitr_on": false, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 1, "backup_enabled_percentage": 100, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 0, "point_in_time_recovery_percentage": 0, "primary_instances": 1, "read_replica_instances": 0, "total_instances": 1}}}'
+
+  - name: project_with_no_cloud_sql_instances
+    expect: PASS
+    note: >-
+      The API answered and the project has no instances.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"backup_enabled_instances": 0, "backup_enabled_percentage": 0, "cloud_sql_api_readable": true, "maximum_retained_backup_count": null, "minimum_retained_backup_count": null, "point_in_time_recovery_instances": 0, "point_in_time_recovery_percentage": 0, "primary_instances": 0, "read_replica_instances": 0, "total_instances": 0}}}'
+
+  - name: cloud_sql_api_disabled_in_the_project
+    expect: FAIL
+    note: >-
+      Same empty list, but nothing was read. Only gcp_cloudsql_api_readable fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"backup_enabled_instances": 0, "backup_enabled_percentage": 0, "cloud_sql_api_readable": false, "maximum_retained_backup_count": null, "minimum_retained_backup_count": null, "point_in_time_recovery_instances": 0, "point_in_time_recovery_percentage": 0, "primary_instances": 0, "read_replica_instances": 0, "total_instances": 0}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      ERROR is the semantically right verdict — compliance is unknown, not bad — but the API
+      discards disposition, so FAIL is the best reachable answer today. What matters is that it does
+      not PASS.
+    artifact: '{"metadata": {"exit_code": 1, "status": "failed", "error": "PermissionDenied"}, "payload": {}}'

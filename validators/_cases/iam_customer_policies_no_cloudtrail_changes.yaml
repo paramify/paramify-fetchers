@@ -1,0 +1,71 @@
+validator: iam_customer_policies_no_cloudtrail_changes
+cases:
+  - name: read_only
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["s3:GetObject", "cloudtrail:LookupEvents"], "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: deny_guardrail
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Deny", "Action": "cloudtrail:StopLogging", "Resource": "*"}, {"Effect": "Allow", "Action": ["s3:GetObject", "cloudtrail:LookupEvents"], "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: no_customer_policies
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": []}}'
+
+  - name: stop_logging_allowed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["s3:GetObject", "cloudtrail:LookupEvents"], "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}, {"PolicyName": "ops", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/ops", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["ec2:*", "cloudtrail:StopLogging"], "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: wildcard_second_statement
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["s3:GetObject", "cloudtrail:LookupEvents"], "Resource": "*"}, {"Effect": "Allow", "Action": "cloudtrail:*", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: action_before_effect
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Action": "cloudtrail:DeleteTrail", "Effect": "Allow", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: condition_before_effect
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Action": "cloudtrail:UpdateTrail", "Condition": {"StringEquals": {"aws:PrincipalTag/team": "${aws:ResourceTag/team}"}}, "Effect": "Allow", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: deny_next_to_allow
+    expect: PASS
+    note: >-
+      The Allow of the next statement does not join the denied action.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Action": "cloudtrail:*", "Effect": "Deny", "Resource": "*"}, {"Action": "s3:GetObject", "Effect": "Allow", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: documents_renamed
+    expect: PASS
+    note: >-
+      Counts violations. iam_customer_policy_documents_read fails here.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "x", "Document": null}]}}'
+
+  - name: other_letter_case
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "CloudTrail:StopLogging", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: lower_case
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "cloudtrail:stoplogging", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: short_wildcard
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "cloudtrail:S*", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: single_character_wildcard
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "cloudtrail:Delet?Trail", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: leading_wildcard
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "cloudtrail:*Logging", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: read_only_wildcards
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["cloudtrail:Describe*", "cloudtrail:Get*", "CloudTrail:List*", "cloudtrail:StartLogging"], "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: not_action_on_another_service
+    expect: PASS
+    note: >-
+      A known limit in the statement. This statement allows StopLogging.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "NotAction": ["iam:*"], "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'

@@ -1,0 +1,104 @@
+name: vault_policies
+version: 0.1.0
+description: >-
+  Shows what every Vault ACL policy grants, which ones reach every mount or give sudo on wildcard paths, and which auth roles use them.
+category: vault
+source: community
+status: beta
+
+supports_targets: true
+
+target_schema:
+  name:
+    type: string
+    required: true
+    env: VAULT_TARGET_NAME
+    description: Label for this Vault cluster, used in the evidence filename.
+  base_url:
+    type: string
+    required: true
+    env: VAULT_ADDR
+    description: Address of the Vault API, such as https://vault.example.com:8200.
+  namespace:
+    type: string
+    required: false
+    env: VAULT_NAMESPACE
+    description: >-
+      Vault Enterprise or HCP Vault namespace to read, such as admin. Leave it empty for the root namespace and for
+      Vault Community. Child namespaces are not read; give each one its own target.
+  approle_mount:
+    type: string
+    required: false
+    default: approle
+    env: VAULT_APPROLE_MOUNT
+    description: Path of the AppRole auth method that role_id and secret_id belong to.
+  ca_bundle:
+    type: string
+    required: false
+    env: VAULT_CACERT
+    description: Path to the CA bundle that signed Vault's certificate, for a private CA. When set, verify_ssl is ignored.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: VAULT_VERIFY_SSL
+    description: Verify Vault's TLS certificate. Set false only for a test instance.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800
+
+output:
+  type: json
+  path: vault_policies.json
+  aggregation: per_target
+
+secrets: []          # role_id, secret_id and token come from the category (fetchers/_categories/vault.yaml)
+
+ksis:
+  - KSI-IAM-ELP
+
+evidence_set:
+  reference_id: EVD-VAULT-POLICIES
+  name: Vault Policies
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/vault/policies/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/vault/_shared/vault_client.py — signs in, reads Vault, and writes the evidence and any failure
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A Vault policy with list on sys/policies/acl and read on sys/policies/acl/*, and the access of the Vault auth configuration fetcher, to show which roles use each policy. Without that second part, used_by_roles is null and the run fails. To end its token after the run, the AppRole also needs update on auth/token/revoke-self, which Vault's default policy gives.
+
+    Commands Executed:
+    - POST /v1/auth/<approle>/login and POST /v1/auth/token/revoke-self — sign in with the AppRole, and end that token after the run; not sent when a token is supplied
+    - GET /v1/sys/health — version, and whether this Vault can answer (no permission)
+    - GET /v1/sys/policies/acl?list=true — the policy names
+    - GET /v1/sys/policies/acl/<policy> — the policy text (per policy)
+    - GET /v1/sys/auth — every auth method, to find the roles
+    - GET /v1/auth/<path>/role?list=true — the role names (per AppRole, Kubernetes, JWT and OIDC method)
+    - GET /v1/auth/<path>/role/<role> — the policies the role gives (per role)
+
+    Output: vault_policies_<target>.json — each ACL policy as paths and capabilities, without its text, comments or parameter rules, and the roles that use it. Rules in one policy for the same path are joined, and deny wins, as in Vault. A policy that this fetcher cannot parse is counted as unparsed, and then every count of what policies grant is null. The built-in root policy has no text and can do everything, so it is listed and not judged. Policies that people, tokens, identity groups or other auth methods hold are not matched, and Sentinel policies are not read.
+
+    Summary fields:
+
+    Does this cover the whole Vault?
+    - one_namespace_only — True on Vault Enterprise: every count is for the namespace in metadata only, and other namespaces, child ones too, were not read. False on Vault Community, which has no namespaces
+
+    Were all policies read?
+    - policies_total — Number of ACL policies, with the built-in root and default policies
+    - policies_unread — Number of policies whose text could not be read, root left out
+    - policies_parsed — Number of policies whose rules were understood, root left out
+    - policies_unparsed — Number of policies that this fetcher could not parse, so what they grant is unknown; null if any was unread
+
+    Which policies grant too much?
+    - policies_granting_every_mount — Number of policies with a rule for * or for a path that starts with +/ and so names no mount, such as +/* or +/config, with any capability other than deny
+    - policies_with_sudo_on_wildcard — Number of policies that give sudo on a path with * or +
+    - policies_with_sudo — Number of policies that give sudo on any path
+    - policies_templated — Number of policies with a path filled in for each caller, such as {{identity.entity.id}}
+
+    Who uses the broad ones?
+    - roles_using_broad_policies — Number of AppRole, Kubernetes, JWT and OIDC roles that hold a policy that grants every mount or gives sudo on a wildcard path; null if any role or policy is unread, or if Vault has none of these auth methods. People, tokens and other methods are not counted
+    - auth_methods_roles_not_read — List of auth methods whose roles or users are not matched to policies

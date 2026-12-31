@@ -1,0 +1,13 @@
+evidence_set: EVD-ACCESS-ANALYZER
+cases:
+  - name: active_analyzer
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}], "unused_access": {"analyzer_status": "configured", "analyzers": 1, "active_analyzers": 1}}}'
+
+  - name: external_access_only
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [], "unused_access": {"analyzer_status": "not_configured", "analyzers": 0, "active_analyzers": 0}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": [], "unused_access": {"analyzer_status": "unknown", "analyzers": null, "active_analyzers": null}}}'

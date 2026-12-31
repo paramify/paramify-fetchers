@@ -1,0 +1,37 @@
+validator: argocd_no_project_token_without_expiry
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_projects\": 3,\n \
+    \     \"unrestricted_projects\": 1,\n      \"applications_in_unrestricted_projects\"\
+    : 0,\n      \"applications_with_missing_project\": 0,\n      \"project_role_tokens\"\
+    : 2,\n      \"project_role_tokens_without_expiry\": 0\n    }\n  }\n}"
+- name: good_ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_projects\": 30,\n\
+    \      \"unrestricted_projects\": 10,\n      \"applications_in_unrestricted_projects\"\
+    : 0,\n      \"applications_with_missing_project\": 0,\n      \"project_role_tokens\"\
+    : 20,\n      \"project_role_tokens_without_expiry\": 0\n    }\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_projects\": 3,\n \
+    \     \"unrestricted_projects\": 1,\n      \"applications_in_unrestricted_projects\"\
+    : 0,\n      \"applications_with_missing_project\": 0,\n      \"project_role_tokens\"\
+    : 2,\n      \"project_role_tokens_without_expiry\": 1\n    }\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_projects\": 3,\n \
+    \     \"unrestricted_projects\": 1,\n      \"applications_in_unrestricted_projects\"\
+    : 0,\n      \"applications_with_missing_project\": 0,\n      \"project_role_tokens\"\
+    : 2,\n      \"project_role_tokens_without_expiry\": null\n    }\n  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_projects\": 3,\n \
+    \     \"unrestricted_projects\": 1,\n      \"applications_in_unrestricted_projects\"\
+    : 0,\n      \"applications_with_missing_project\": 0,\n      \"project_role_tokens\"\
+    : 2,\n      \"renamed_project_role_tokens_without_expiry\": 0\n    }\n  }\n}"

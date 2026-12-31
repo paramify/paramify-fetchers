@@ -1,0 +1,22 @@
+key: iam_users_no_direct_policies
+name: IAM Users Have No Policies Of Their Own
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No IAM user has a managed or inline policy set on the user itself, so permissions come only through
+  groups and roles. The CIS AWS Foundations Benchmark recommends this. Does not prove what the groups
+  and roles allow. Correctly fails when any user has a policy of its own.
+
+# Reads the two lists in the order the fetcher writes them: AttachedPolicies, then InlinePolicies.
+# Group records use other key names, so a group's policies do not count.
+# iam_users_policy_lists_read is its integrity partner.
+regex: '"AttachedPolicies":\s*(?:\[\s*\[|\[\s*\],\s*"InlinePolicies":\s*\[\s*\{)'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-USERS-GROUPS
