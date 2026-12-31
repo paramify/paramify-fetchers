@@ -1,0 +1,17 @@
+validator: vpc_flow_log_traffic_types_read
+cases:
+  - name: type_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Id": "vpc-1", "Name": "", "Default": false, "CidrBlock": "10.0.0.0/16", "FlowLogsEnabled": true, "FlowLogs": [{"Destination": "s3", "LogDestination": "arn:aws:s3:::example-logs", "TrafficType": "REJECT", "Status": "ACTIVE"}]}]}}'
+
+  - name: no_flow_logs
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Id": "vpc-1", "Name": "", "Default": false, "CidrBlock": "10.0.0.0/16", "FlowLogsEnabled": false, "FlowLogs": []}]}}'
+
+  - name: type_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Id": "vpc-1", "Name": "", "Default": false, "CidrBlock": "10.0.0.0/16", "FlowLogsEnabled": true, "FlowLogs": [{"Destination": "s3", "LogDestination": "arn:aws:s3:::example-logs", "Traffic": "ALL", "Status": "ACTIVE"}]}]}}'
+
+  - name: null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Id": "vpc-1", "Name": "", "Default": false, "CidrBlock": "10.0.0.0/16", "FlowLogsEnabled": true, "FlowLogs": [{"Destination": "s3", "LogDestination": "arn:aws:s3:::example-logs", "TrafficType": null, "Status": "ACTIVE"}]}]}}'
