@@ -1,0 +1,26 @@
+key: sg_only_https_from_internet
+name: Security Groups Admit Only HTTPS From The Internet
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every inbound security group rule that is open to 0.0.0.0/0 or ::/0 is for port 443 and no other
+  port. All-traffic rules, ICMP rules and wider ranges such as 443-8443 count as violations. This is
+  the strict form of the three checks on all traffic, SSH and RDP, for a boundary whose policy is that
+  only HTTPS comes in. If your policy allows another port, such as 80 for a redirect, use those three
+  checks in its place or add the port to the regex. Does not cover outbound rules, sources given as a
+  prefix list, or whether the group is attached to anything. Correctly fails when any group in the
+  region opens another port.
+
+# Reads the rule's keys in the order the fetcher writes them. [^}] keeps the match inside one
+# rule. AWS stores every /0 range as 0.0.0.0/0 or ::/0, so no other range can match. Counts
+# violations; sg_inbound_rule_fields_present is its integrity partner.
+regex: '"INBOUND RULES",\s*"Protocol":\s*"[^"]*",\s*"FromPort":(?!\s*443,\s*"ToPort":\s*443,)[^}]*?(?:0\.0\.0\.0|::)/0'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-SECURITY-GROUPS
