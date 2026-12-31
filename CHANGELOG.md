@@ -22,6 +22,10 @@ schemas and the `paramify` CLI — not the internal code.
   `aws_sns_encryption_status` 0.3.0 and `aws_sqs_encryption_status` 0.4.0. These runs already failed. An Athena
   workgroup, Firehose or Kinesis stream, SNS topic, SQS queue, permission set or Resource Explorer view whose details
   could not be read was left out; it now keeps its record, with `null` for what is missing.
+- **The validator `sqs_queue_encryption_flags_present` fails when no queue could be read.** It looked for the key
+  `encrypted`, whatever its value. A queue whose attributes AWS refused now has that key, with `null`, so the validator
+  would have passed. It now needs `true` or `false`. Its answer on every other run stays the same. To update it in a
+  workspace that has it, run `paramify validators sync --update`.
 
 ## [0.13.0-beta] - 2026-12-31
 ### Breaking

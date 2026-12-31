@@ -12,3 +12,8 @@ cases:
   - name: payload_emptied
     expect: FAIL
     artifact: '{"metadata":{"exit_code":1},"payload":{}}'
+
+  - name: flags_null
+    expect: FAIL
+    note: AWS refused the attributes of every queue
+    artifact: '{"metadata":{"exit_code":1},"payload":{"results":{"queues":[{"name":"a","encrypted":null},{"name":"b","encrypted":null}]}}}'
