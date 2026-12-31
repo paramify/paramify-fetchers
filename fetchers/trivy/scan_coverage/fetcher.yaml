@@ -1,7 +1,7 @@
 name: trivy_scan_coverage
 version: 0.1.0
 description: >-
-  Shows whether every Kubernetes container that runs, now or in a CronJob, has a Trivy vulnerability report for the image it runs, whether each workload has a configuration audit, and how old the reports are.
+  Shows whether every container that runs, now or in a CronJob, has a current Trivy vulnerability report, whether each workload has a configuration audit, and how old they are.
 category: trivy
 source: community
 status: beta
