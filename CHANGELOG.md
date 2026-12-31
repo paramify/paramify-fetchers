@@ -115,6 +115,7 @@ schemas and the `paramify` CLI — not the internal code.
   space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
   **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
 
+## [0.12.1-beta] - 2026-12-30
 ### Security
 
 - **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
@@ -8732,7 +8733,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.12.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.12.1-beta...HEAD
+[0.12.1-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.12.0-beta...v0.12.1-beta
 [0.12.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...v0.12.0-beta
 [0.11.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...v0.11.0-beta
 [0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta
