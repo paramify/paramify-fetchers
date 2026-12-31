@@ -1,0 +1,89 @@
+name: trivy_scan_coverage
+version: 0.1.0
+description: >-
+  Shows whether every container that runs, now or in a CronJob, has a current Trivy vulnerability report, whether each workload has a configuration audit, and how old they are.
+category: trivy
+source: community
+status: beta
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: trivy_scan_coverage.json
+
+secrets: []          # credentials come from the kubeconfig or the in-cluster service account (fetchers/_categories/trivy.yaml)
+
+ksis:
+  - KSI-SCR-MON
+  - KSI-MLA-EVC
+
+evidence_set:
+  reference_id: EVD-TRIVY-SCAN-COVERAGE
+  name: Trivy Scan Coverage
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/trivy/scan_coverage/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/trivy/_shared/trivy_reports.py — reads the cluster page by page and matches each report to the container it belongs to
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A Kubernetes identity with a ClusterRole allowing list on pods, jobs.batch, cronjobs.batch, and the vulnerabilityreports and configauditreports of aquasecurity.github.io. It reads no secrets and no exposed-secret reports, and writes nothing. Trivy Operator must run in the cluster.
+
+    Commands Executed:
+    - GET /api/v1/pods — every pod's containers, their image references, the digest each node pulled and the pod's controller
+    - GET /apis/batch/v1/jobs — only when a pod in scope belongs to a Job: which CronJob started it, because the reports belong to the CronJob
+    - GET /apis/batch/v1/cronjobs — the containers of each CronJob, which count between its runs too
+    - GET /apis/aquasecurity.github.io/v1alpha1/vulnerabilityreports — each container's vulnerability report: the image it is for, its time, the Trivy version and the counts by severity
+    - GET /apis/aquasecurity.github.io/v1alpha1/configauditreports — each workload's configuration audit: its time, the scanner version and the failed checks by severity
+
+    Output: trivy_scan_coverage.json — one record per workload outside the excluded namespaces, with its containers, the report found for each, and its configuration audit. A container is each distinct init, app or running ephemeral container of a workload with the image it runs, so identical replicas count once. A CronJob counts at all times, also when it is suspended: between its runs its containers come from its template, with pods 0, and match a report by tag unless the image is pinned to a digest. A workload is one controller, so a Deployment in the middle of a rollout counts twice. Pods that finished are left out. Trivy Operator deletes a vulnerability report when its lifetime ends (24 hours unless changed) and then scans again, so a container without a report was either never scanned or is waiting for its next scan; the evidence cannot tell which. It keeps a configuration audit until the workload or the checks change, so an old audit is normal and its age is given, not judged. A report shows that Trivy scanned the image, not that its vulnerability database was current. Trivy can be set to leave out severities, so a severity that reads 0 can be one it does not report. A container matched by tag only can run a different image from the one scanned, if the tag moved, as latest does.
+
+    Summary fields:
+
+    What runs?
+    - namespaces — Number of namespaces with a workload in scope; null if pods, jobs or CronJobs could not be read, as are the fields below unless noted
+    - workloads — Number of workloads (controllers with a pod, CronJobs, or pods with no built-in controller) in scope
+    - containers — Number of distinct containers in those workloads, including those of a CronJob between its runs
+    - trivy_scan_pods_left_out — Number of pods of Trivy Operator's own scan and node collector jobs, which are not counted above
+
+    Is everything that runs scanned?
+    - containers_scanned — Number of containers with a vulnerability report for the image they run, by digest, or by repository and tag when the pod or the report gives no digest; null if vulnerability reports could not be read, as are the fields under this question and the next two
+    - containers_scanned_percentage — Percentage of containers that are scanned: containers_scanned / containers, rounded down; null if containers is 0
+    - containers_report_for_other_image — Number of containers whose only report is for an image they do not run now, such as the one before an update
+    - containers_without_report — Number of containers with no vulnerability report
+    - containers_matched_by_tag_only — Number of scanned containers matched by repository and tag, because the pod or the report gives no digest, or a CronJob is between its runs
+    - workloads_not_fully_scanned — List of workloads with at least one container that is not scanned, as namespace/kind/name
+    - namespaces_without_reports — List of namespaces in scope where no container has a vulnerability report, such as one the operator is set to skip
+
+    Are the scans recent?
+    - max_report_age_hours — Hours a vulnerability report may be old, from the max_report_age_hours setting; null if unset
+    - oldest_report_age_hours — Hours since the oldest report among the scanned containers was updated, rounded up; null if none is scanned, or a report has no time or one in the future
+    - containers_report_older_than_max — Number of scanned containers whose report is older than max_report_age_hours; null if that is unset or oldest_report_age_hours is null
+    - scanner_versions — List of the Trivy versions that wrote those reports
+
+    What did the scans find?
+    - vulnerabilities_by_severity — Number of vulnerabilities in the scanned containers' reports for each severity, null if none is scanned:
+      - critical (Trivy's CRITICAL)
+      - high (Trivy's HIGH)
+      - medium (Trivy's MEDIUM)
+      - low (Trivy's LOW)
+      - unknown (Trivy has no severity for it)
+    - containers_on_unsupported_os — Number of scanned containers whose operating system release is past its end of support, as Trivy reports it
+    - containers_no_os_and_no_findings — Number of scanned containers where Trivy recognized no operating system and found nothing; the image can be minimal, or hold software that Trivy cannot identify
+
+    Is every workload's configuration audited?
+    - workloads_with_config_audit — Number of workloads with a configuration audit report; null if configuration audits could not be read, as are the fields below
+    - workloads_without_config_audit — List of workloads with no configuration audit report, as namespace/kind/name
+    - oldest_config_audit_age_hours — Hours since the oldest of those audits was updated, rounded up; null if there is none, or an audit has no time or one in the future
+    - failed_config_checks_by_severity — Number of failed configuration checks for each severity, null if there is no audit:
+      - critical (Trivy's CRITICAL)
+      - high (Trivy's HIGH)
+      - medium (Trivy's MEDIUM)
+      - low (Trivy's LOW)

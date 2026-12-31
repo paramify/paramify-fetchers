@@ -1,0 +1,18 @@
+key: argocd_no_application_last_sync_failed
+name: 'Argo CD Sync: No Application''s Last Sync Failed'
+type: AUTOMATED
+role: configuration
+source: community
+statement: No application's last sync ended as Failed or Error. Does not cover applications that were never synced.
+  Supports KSI-CMT-RMV.
+regex: '"last_sync_failed_applications":\s*(?<last_sync_failed_applications>0)\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-ARGOCD-APPLICATION-SYNC

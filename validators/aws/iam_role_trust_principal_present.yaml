@@ -18,3 +18,4 @@ validation_rules:
 
 evidence_sets:
   - EVD-IAM-ROLE-DETAIL
+  - EVD-IAM-ROLES

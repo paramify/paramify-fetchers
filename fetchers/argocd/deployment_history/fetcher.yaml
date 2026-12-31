@@ -1,0 +1,78 @@
+name: argocd_deployment_history
+version: 0.1.0
+description: >-
+  Lists the recent deployments Argo CD keeps for each application, with the Git revision, the time, and whether automation or a named user started them.
+category: argocd
+source: community
+status: beta
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: argocd_deployment_history.json
+
+secrets: []          # token comes from the category (fetchers/_categories/argocd.yaml)
+
+ksis:
+  - KSI-CMT-LMC   # each deployment is recorded with its revision, time and initiator
+  - KSI-CMT-RMV   # deployments come from version-controlled revisions
+
+evidence_set:
+  reference_id: EVD-ARGOCD-DEPLOYMENT-HISTORY
+  name: Argo CD Deployment History
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/argocd/deployment_history/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/argocd/_shared/argocd_client.py — signs in with the token, reads with GET only, and checks that no application is hidden
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: An Argo CD account with only the apiKey capability and get on every object of applications, projects and clusters. Argo CD leaves applications out of its list without an error when the account may not see them, so the fetcher checks its own permission first, then compares the list with the number of applications the controller counts for each cluster. If any are missing, the run fails and the figures are null. It also fails if the controller has not reported a count for a cluster in the last 10 minutes. A deny rule that hides a cluster also hides its count, so applications hidden on that cluster are not noticed.
+
+    Commands Executed:
+    - GET /api/v1/account/can-i/applications/get/*/* — confirms the account may see every application; the same for clusters and projects
+    - GET /api/v1/applications — each application's retained history and last operation
+    - GET /api/v1/projects — which projects exist, for the count comparison
+    - GET /api/v1/clusters — the controller's count of applications for each cluster
+    - GET /api/version — the Argo CD version
+
+    Output: argocd_deployment_history.json — each application's retained deployments with revision, source, time, duration and who started them, and its last operation. This is a window and not a full log: Argo CD keeps the last 10 successful full syncs of an application unless revisionHistoryLimit says otherwise. Failed, partial and dry-run syncs, and self-heal corrections, never enter the history and show only as the last operation. Operation messages and manifests are not copied.
+
+    Summary fields:
+
+    How far back does the record go?
+    - total_applications — Number of applications; null, as is every field below, if the list could not be read in full
+    - applications_with_history — Number of applications with at least one retained deployment
+    - applications_with_full_history — Number of applications whose history has reached its limit, so older deployments may have been dropped
+    - applications_keeping_no_history — Number of applications with revisionHistoryLimit set to 0
+    - deployments_retained — Number of deployments in the retained history of all applications
+    - earliest_deployment_at — Time of the oldest retained deployment; null if there is none
+    - latest_deployment_at — Time of the newest retained deployment; null if there is none
+
+    Who started the deployments?
+    - automated_deployments — Number of retained deployments that Argo CD started itself
+    - user_deployments — Number of retained deployments that a named account started, from the UI, the CLI or the API; a pipeline's account counts as one
+    - unattributed_deployments — Number of retained deployments with no initiator on record, such as those from an older Argo CD version
+    - deploying_users — Number of different accounts that started the user deployments
+
+    Did they come from Git?
+    - deployments_without_revision — Number of retained deployments with no source revision on record, as after a sync of manifests uploaded by a person
+    - deployments_returning_to_earlier_revision — Number of retained deployments of a revision that the same application had deployed before, with another one in between; a rollback looks like this, and so does switching back to an old tag
+
+    How did the last operation go?
+    - last_operations_by_result — Number of applications for each result of the last sync operation; applications with no operation are left out:
+      - Succeeded (the sync finished)
+      - Failed (the sync did not apply every resource)
+      - Error (the sync could not run)
+      - Running (the sync is in progress)
+      - Terminating (the sync is being stopped)
+    - last_operations_self_heal — Number of applications whose last operation was Argo CD reverting a change made directly in the cluster
+    - last_operations_partial — Number of applications whose last operation synced only some of the resources, as self-heal does
+    - last_operations_from_local_manifests — Number of applications whose last operation used manifests uploaded by a person in place of the source
