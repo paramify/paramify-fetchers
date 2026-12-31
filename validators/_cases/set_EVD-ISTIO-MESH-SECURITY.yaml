@@ -1,0 +1,21 @@
+evidence_set: EVD-ISTIO-MESH-SECURITY
+cases:
+  - name: all_met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"authorization_policies_allowing_all": [], "destination_rules_tls_disabled": [], "gateway_servers_plaintext": [], "gateway_servers_weak_tls": [], "namespaces_in_mesh": 3, "namespaces_in_mesh_with_default_deny": 3, "outbound_traffic_policy": "REGISTRY_ONLY", "root_certificate_days_remaining": 365, "strict_mtls_everywhere": true, "workload_cert_ttl_hours": 24.0}}}'
+
+  - name: plaintext_gateway
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"authorization_policies_allowing_all": [], "destination_rules_tls_disabled": [], "gateway_servers_plaintext": ["ingress/public:80"], "gateway_servers_weak_tls": [], "namespaces_in_mesh": 3, "namespaces_in_mesh_with_default_deny": 3, "outbound_traffic_policy": "REGISTRY_ONLY", "root_certificate_days_remaining": 365, "strict_mtls_everywhere": true, "workload_cert_ttl_hours": 24.0}}}'
+
+  - name: nothing_read
+    expect: FAIL
+    note: >-
+      No check passes on values that were not read.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"authorization_policies_allowing_all": null, "destination_rules_tls_disabled": null, "gateway_servers_plaintext": null, "gateway_servers_weak_tls": null, "namespaces_in_mesh": null, "namespaces_in_mesh_with_default_deny": null, "outbound_traffic_policy": null, "root_certificate_days_remaining": null, "strict_mtls_everywhere": null, "workload_cert_ttl_hours": null}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      Only collection_succeeded fails.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {}, "summary": {"strict_mtls_everywhere": true, "destination_rules_tls_disabled": [], "outbound_traffic_policy": "REGISTRY_ONLY", "gateway_servers_weak_tls": [], "gateway_servers_plaintext": [], "authorization_policies_allowing_all": [], "namespaces_in_mesh": 3, "namespaces_in_mesh_with_default_deny": 3, "root_certificate_days_remaining": 365, "workload_cert_ttl_hours": 24.0}}}'

@@ -1,0 +1,21 @@
+validator: iam_customer_policy_documents_read
+cases:
+  - name: document_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["s3:GetObject", "cloudtrail:LookupEvents"], "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: no_customer_policies
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": []}}'
+
+  - name: null_document
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": null, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: empty_document
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: document_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "Document": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": ["s3:GetObject", "cloudtrail:LookupEvents"], "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'

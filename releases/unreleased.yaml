@@ -4,6 +4,10 @@
 version: unreleased
 highlights:
   - tag: fix
+    title: A bucket enforces TLS only if it denies every plain HTTP request
+    detail: A rule for some users, some actions or only the objects no longer counts, so a bucket can now fail
+    fetchers: [aws_component_ssl_enforcement_status]
+  - tag: fix
     title: EKS clusters in standard support no longer read as past_threshold
     detail: Every cluster did. support_status is now STANDARD_SUPPORT. Check validators that match standard-support
     fetchers: [aws_eks_cluster_version_support]
@@ -30,6 +34,13 @@ highlights:
   - tag: fix
     title: deploy/run-and-upload.sh refuses a third argument
     detail: It ignored one before. If a scheduled command has one, remove it or put the stack name in quotes
+  - tag: new
+    title: A container image for each release
+    detail: Pull it from ghcr.io/paramify/paramify-fetchers and mount your manifests. See deploy/README.md
   - tag: security
-    title: The container image is built on a newer Python image
-    detail: It fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd and shadow. Rebuild your image
+    title: The Wolfi image gets the fixed builds of its base packages
+    detail: Its glibc had known vulnerabilities with a fix. If you build it, build it again with --no-cache
+  - tag: fix
+    title: IAM Identity Center instances and permission sets are reported
+    detail: The evidence always said there were none. The role needs sso:ListPermissionSets and sso:DescribePermissionSet
+    fetchers: [aws_iam_identity_center]

@@ -1,0 +1,24 @@
+key: gcp_dns_public_zones_dnssec_signed
+name: Public Cloud DNS Zones Are All DNSSEC Signed
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every public Cloud DNS managed zone in the project has DNSSEC turned on: the fetcher's public-only
+  rollup reports zero unsigned public zones. Private zones are deliberately out of scope — they have
+  no public resolution path for DNSSEC to protect, and the fetcher carries `dnssec_applicable` per
+  zone to record that. Does not assert that the project has any zone at all, that the signing
+  algorithms are strong, or anything about private, forwarding or peering zones.
+
+regex: '"unsigned_public_zones":\s*(?<unsigned_public_zones>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-DNS

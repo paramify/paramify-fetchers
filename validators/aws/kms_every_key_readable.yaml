@@ -1,0 +1,22 @@
+key: kms_every_key_readable
+name: KMS Rotation Status Was Read For Every Key
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  The fetcher read the rotation status of every KMS key in the region, and there is at least one key.
+  A key whose policy denies the collecting role does not fail the run, so this check is where it
+  shows. Does not prove anything about how the keys are configured.
+
+regex: '"total_keys":\s*[1-9]\d*,\s*"readable_keys":\s*\d+,\s*"unreadable_keys":\s*(?<unreadable_keys>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KMS-ROT

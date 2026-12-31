@@ -1,0 +1,41 @@
+display_name: Argo CD
+description: >-
+  Argo CD, read through its REST API: applications, projects, deployment history, accounts and sign-in settings.
+  access_control also reads two ConfigMaps through the Kubernetes API. GET only.
+
+requires:
+  python_packages:
+    - requests
+    - pyyaml
+    - kubernetes
+    - python-dotenv
+
+# Shared by every argocd fetcher. The runner injects these env vars for any fetcher with category: argocd.
+config_schema:
+  base_url:
+    type: string
+    required: true
+    env: ARGOCD_BASE_URL
+    description: >-
+      Argo CD address, such as https://argocd.example.com. Include the path if Argo CD is served below one.
+  ca_bundle:
+    type: string
+    required: false
+    env: ARGOCD_CA_BUNDLE
+    description: >-
+      Path to a PEM file with the certificate authority that signed Argo CD's certificate, when it is a private one.
+      Certificates are always checked.
+
+secrets:
+  - name: token
+    env: ARGOCD_TOKEN
+    description: >-
+      API key of a local Argo CD account that has the apiKey capability and only these permissions, each with get on
+      every object: applications, projects, clusters, repositories and accounts. The built-in role:readonly also works.
+
+# Only for the ConfigMap reads of access_control: a kubeconfig, or the in-cluster service account.
+auth:
+  passthrough_env:
+    - KUBECONFIG
+    - KUBERNETES_SERVICE_HOST
+    - KUBERNETES_SERVICE_PORT

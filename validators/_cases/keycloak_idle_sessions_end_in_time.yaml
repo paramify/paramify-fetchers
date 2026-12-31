@@ -1,0 +1,17 @@
+validator: keycloak_idle_sessions_end_in_time
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"sso_session_idle_within_max": true}}}'
+
+  - name: too_long
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"sso_session_idle_within_max": false}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"sso_session_idle_within_max": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"sso_session_idle_within_max_v2": true}}}'

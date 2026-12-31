@@ -95,6 +95,14 @@ To update later, run `paramify update`. See the [versioning guide](docs/versioni
     <td align="center" width="128"><a href="fetchers/loki/"><img src="fetchers/logos/loki.svg" alt="Loki" width="48" height="48"></a><br><sub>Loki</sub></td>
     <td align="center" width="128"><a href="fetchers/openscap/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/openscap-dark.svg"><img src="fetchers/logos/openscap.svg" alt="OpenSCAP" width="48" height="48"></picture></a><br><sub>OpenSCAP</sub></td>
     <td align="center" width="128"><a href="fetchers/kubernetes/"><img src="fetchers/logos/kubernetes.svg" alt="Kubernetes" width="48" height="48"></a><br><sub>Kubernetes</sub></td>
+    <td align="center" width="128"><a href="fetchers/argocd/"><img src="fetchers/logos/argocd.svg" alt="Argo CD" width="48" height="48"></a><br><sub>Argo CD</sub></td>
+    <td align="center" width="128"><a href="fetchers/elastic/"><img src="fetchers/logos/elastic.svg" alt="Elastic" width="48" height="48"></a><br><sub>Elastic</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="128"><a href="fetchers/sonarqube/"><img src="fetchers/logos/sonarqube.svg" alt="SonarQube" width="48" height="48"></a><br><sub>SonarQube</sub></td>
+    <td align="center" width="128"><a href="fetchers/trivy/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/trivy-dark.svg"><img src="fetchers/logos/trivy.svg" alt="Trivy" width="48" height="48"></picture></a><br><sub>Trivy</sub></td>
+    <td align="center" width="128"><a href="fetchers/vault/"><img src="fetchers/logos/vault.svg" alt="HashiCorp Vault" width="48" height="48"></a><br><sub>HashiCorp Vault</sub></td>
+    <td align="center" width="128"><a href="fetchers/slack/"><img src="fetchers/logos/slack.svg" alt="Slack" width="48" height="48"></a><br><sub>Slack</sub></td>
   </tr>
 </table>
 

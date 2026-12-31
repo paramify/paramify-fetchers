@@ -12,6 +12,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`wiz_stig_compliance_report` 0.3.0: more columns to map in Paramify.** After the existing columns: Rule
+  Description, Evidence, Internet Accessible, Business Impact, Wiz Projects, Provider ID, Resource Group, Resource
+  Status and Native Type. The new `tag_columns` setting adds a `Tag: <name>` column for each resource tag it names.
+  Evidence can quote secrets from a machine, so it stays blank unless the new `include_evidence` setting is on.
+  Cloud Platform, Region, Subscription and Subscription ID are now filled on host rows. The existing headers and
+  their order are unchanged, so a preset that maps them keeps working.
 - 13 community validators for Wazuh evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Wazuh evidence sets.
 - **`wazuh_agent_coverage` 0.1.0: which hosts report to Wazuh?** Each enrolled agent with its status, last sign of life
   and version (`EVD-WAZUH-AGENT-COVERAGE`). Wazuh knows only hosts that were enrolled; `expected_hosts` finds the others.
@@ -32,6 +38,133 @@ schemas and the `paramify` CLI — not the internal code.
   beta. They were tested on Wazuh 4.14.12 and 5.0.0. On Wazuh 5, `wazuh_endpoint_checks` and `wazuh_detection_settings`
   stop and say so, because their data is not in its server API. A user that can read only some agents, users, rules or
   nodes fails the run, because Wazuh leaves out the rest without an error.
+- **19 community validators for GCP storage and databases, the first on five sets.** BigQuery datasets are not public.
+  Cloud Storage buckets have versioning, public access prevention and uniform access on. Every primary Cloud SQL
+  instance has automated backups and point-in-time recovery. Cloud SQL instances are set to keep seven or more backups,
+  have a customer-managed key, have no authorized network open to the internet, and require encrypted connections. A
+  project with no datasets or no instances passes the BigQuery, Cloud SQL backup and Cloud SQL network sets if the API
+  was read. A manifest tracks one only when an entry lists it.
+  `collection_succeeded` now covers the five sets.
+- **`slack_channel_alerts` 0.1.0 (beta): do alerts reach the Slack channel where people watch for them?** The first Slack
+  fetcher. One target for each channel, all in `EVD-SLACK-CHANNEL-ALERTS`. It lists each alert in the last
+  `lookback_days` (30) with its time, sender, first line and link, and counts alerts for each sender. An alert is a
+  message from an app, bot or webhook, or an email sent to the channel. `match_words` counts only messages that have one
+  of your words, and shows the words that no message had. Messages that people post themselves are counted and not
+  copied. The first line of anything an app, a workflow or an email posts is copied, also when a person wrote it. If any
+  page of messages can't be read, the counts are null and the run fails. Maps to KSI-MLA-OSM. `collection_succeeded`
+  covers the set, and the community validator `slack_channel_alert_received` checks that at least one alert arrived. It
+  has not run against a live workspace yet.
+- 21 community validators for Elastic evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Elastic evidence sets.
+- **Elastic, a new platform with four fetchers, one Elasticsearch or Kibana deployment per target.** They send only GET
+  requests, with an API key that cannot read log content. A list that Elasticsearch shortens because of a missing
+  privilege fails the run. Kibana hides a space without a sign, so there the run fails only if `expected_spaces` names
+  the space. Tested on 9.6.0 with the free Basic license; paid features, Elastic Cloud and
+  Serverless are not tested. See the [Elastic page](fetchers/elastic/README.md).
+  - `elastic_index_retention` 0.1.0 (`EVD-ELASTIC-INDEX-RETENTION`): when each data stream and index is deleted, by index
+    lifecycle management or a data stream lifecycle, which ones nothing manages or
+    `index.lifecycle.skip` leaves out, which ones count the days from the creation of the index, failure stores, lifecycle errors, and snapshot policies
+    with their last success and failure. `required_days` is optional; without it nothing is judged. KSI-MLA-OSM.
+  - `elastic_log_source_freshness` 0.1.0 (`EVD-ELASTIC-LOG-SOURCE-FRESHNESS`): the newest event time of each data stream
+    against an optional `max_silence_minutes`. A stream with an event dated in the future counts neither as fresh nor as
+    silent. KSI-MLA-OSM and KSI-MLA-LET.
+  - `elastic_detection_rules` 0.1.0 (`EVD-ELASTIC-DETECTION-RULES`): detection rules and other alerting rules in every
+    Kibana space the key can open, with severity, last run, mutes and connector types. `expected_spaces` fails the run
+    when a space that it names is hidden. The list of connectors is optional, because its privilege also lets a key run a connector. KSI-MLA-OSM and KSI-MLA-RVL.
+  - `elastic_role_index_access` 0.1.0 (`EVD-ELASTIC-ROLE-INDEX-ACCESS`): which users, roles, role mappings and API keys can
+    read or delete logs, API keys without an expiry (keys that call themselves managed are listed apart), and whether audit logging is on and the license includes it. KSI-MLA-ALA.
+- 15 community validators for SonarQube evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 SonarQube evidence sets.
+- **`sonarqube_quality_gates` 0.1.0: does a gate check each SonarQube project, and what was the last result?** Each
+  quality gate with its conditions, the gate each project uses, and the last result with the conditions that failed
+  (`EVD-SONARQUBE-QUALITY-GATES`). A project never analysed has the status `NONE`, which is counted apart from `OK`.
+  `projects_ok_with_no_condition_checked` counts results of `OK` for which SonarQube checked nothing, such as the first
+  analysis of a project on the default gate. A gate result does not show that the pipeline blocks a merge, and the
+  evidence says so. It needs only a plain account. Maps to KSI-CMT-VTD.
+- **`sonarqube_scan_coverage` 0.1.0: which SonarQube projects are analysed, and how recently?** Every project that the
+  token can browse with its last analysis, and those never analysed (`EVD-SONARQUBE-SCAN-COVERAGE`).
+  `max_scan_age_days` sets your limit; without it, nothing is judged. Private projects that the token cannot browse are
+  missing from SonarQube's answer. Only a token with Administer System can show them; with a plain token,
+  `project_list_complete` is null; the gates and findings evidence says the same. An analysis dated in the future is
+  never recent. Maps to KSI-CMT-VTD and KSI-SVC-EIS.
+- **`sonarqube_security_findings` 0.1.0: how many security issues are open, and for how long?** Open security issues by
+  severity, age and project, and those accepted or marked as false positives (`EVD-SONARQUBE-SECURITY-FINDINGS`). It
+  reads totals, not issues, so SonarQube's limit of 10,000 results does not cut a count short. The run fails if the
+  parts do not add up. Issues that an update put in the sandbox are counted apart. Security hotspots are not counted.
+  It needs SonarQube 10.7 or later. Maps to KSI-SVC-EIS.
+- **`sonarqube_access_control` 0.1.0: who can administer SonarQube?** Forced sign-in, global permissions and how each
+  account got them, last connections, and tokens with no expiry (`EVD-SONARQUBE-ACCESS-CONTROL`). It needs a token with
+  Administer System, so it is a separate fetcher that you can leave out. Names, email addresses and token names are not
+  copied. Maps to KSI-IAM-ELP.
+- **New platform: SonarQube.** Its [page](fetchers/sonarqube/README.md) has the steps for the administrator. The four
+  fetchers are beta. They were tested on SonarQube Community Build 26.12. SonarQube Cloud is not supported.
+- 11 community validators for HashiCorp Vault evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 HashiCorp Vault evidence sets.
+- **`vault_audit_devices` 0.1.0: does HashiCorp Vault record every request?** One record for each audit device
+  (`EVD-VAULT-AUDIT-DEVICES`): type, local or replicated, the kind of destination, and whether it writes secrets in
+  clear (`log_raw`), filters entries or discards them. Also the seal type and key shares. HashiCorp advises two devices,
+  because Vault stops answering when it cannot write to any, so the count is a fact and not a verdict. File paths and
+  addresses are not copied. Maps to KSI-MLA-LET. This is the first of four fetchers for Vault, one cluster per target,
+  signed in with an AppRole or a token. They send reads only, apart from the AppRole login and the call that ends the
+  token from it. An empty list, a missing path and a refused read are told apart, so a refused one is null and fails the
+  run. Tested on Vault 2.2.3 Community; Enterprise, HCP Vault and the `namespace` setting are not tested.
+- **`vault_key_rotation` 0.1.0: do Vault's transit keys rotate?** One record for each key (`EVD-VAULT-KEY-ROTATION`):
+  rotation period, the age of the version in use, whether rotation is late, and whether the key can be exported, backed
+  up in clear or deleted. `max_key_age_days` has no default, and age is not judged without it. PKI certificates are not
+  read. Maps to KSI-SVC-ASM.
+- **`vault_auth_configuration` 0.1.0: how do machines sign in to Vault?** Every auth method, and each AppRole,
+  Kubernetes, JWT and OIDC role (`EVD-VAULT-AUTH-CONFIGURATION`): lifetimes, use limits, bound addresses and policies.
+  It says what 0 means for each field, such as a secret ID that never expires. Methods whose roles are not read are
+  listed. Maps to KSI-IAM-SNU.
+- **`vault_policies` 0.1.0: what does each Vault policy allow?** Every ACL policy as paths and capabilities
+  (`EVD-VAULT-POLICIES`), with the policies that grant every mount or give `sudo` on a wildcard path, and the auth roles
+  that use each one. A policy that it cannot parse is counted as unparsed, and the counts of broad policies are then
+  null. Maps to KSI-IAM-ELP.
+- 7 community validators for Trivy evidence, on 2 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 2 Trivy evidence sets.
+- **`trivy_scan_coverage` 0.1.0: is everything that runs in the cluster scanned, and recently?** One record for each
+  workload (`EVD-TRIVY-SCAN-COVERAGE`), with the Trivy Operator vulnerability report of every container and the
+  workload's configuration audit: their age, scanner version and counts by severity. A report counts only when it is
+  for the image digest that runs now, so the report from before an update is not coverage. `max_report_age_hours` sets
+  the age limit for vulnerability reports; without it, ages are given and not judged. The age of an audit is never
+  judged, because Trivy keeps one until the workload or the checks change. Maps to KSI-SCR-MON and KSI-MLA-EVC. New category `trivy`:
+  a kubeconfig or the in-cluster service account that can only list pods, jobs, CronJobs and Trivy's reports. A refused read
+  leaves its fields null and fails the run.
+- **`trivy_cluster_compliance` 0.1.0: which NSA, CIS and Pod Security controls does the cluster fail?** One record for
+  each Trivy benchmark (`EVD-TRIVY-CLUSTER-COMPLIANCE`): version, schedule, last update and failed controls with their
+  severity. Trivy counts manual controls as passes; here they are separate. A control with no failure is not called
+  passed, because Trivy also counts zero for a part it cannot see, which can be the
+  control plane of a managed cluster. The evidence gives
+  how many nodes and control plane components it did assess, and the number and age of the configuration audits that
+  the benchmarks count from. With no audit, no report or a control not evaluated, the failure figures are null, not
+  zero. Maps to KSI-MLA-EVC.
+- **`trivy_vulnerability_report` 0.1.0: Trivy Operator's findings as a CSV for a vulnerability assessment.** One row for
+  each vulnerable package in each container that runs now or in a CronJob, with image digest, fixed version, severity and CVSS score. It
+  writes no file when a read fails or a container has no current report, or no container is in scope, because Paramify would resolve the
+  missing findings. It needs its own CSV intake preset: the operator's reports are not Trivy's native JSON.
+- 18 community validators for Argo CD evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Argo CD evidence sets.
+- **Argo CD is a new platform, with four fetchers (beta).** They read Argo CD's REST API with GET only. Argo CD leaves
+  applications an account may not see out of its list without an error, so each fetcher that lists applications checks its
+  permission and compares the list with the controller's own count. If any are hidden, the run fails and the figures are null.
+  - **`argocd_application_sync` 0.1.0: does each application match Git, and is drift corrected?** Sync status, health, sync
+    policy, the kind of revision each source follows, ignored differences, and the age of the last comparison
+    (`EVD-ARGOCD-APPLICATION-SYNC`). Manual sync is reported, not judged, and drift is counted separately. Maps to
+    KSI-SVC-ACM, KSI-CNA-EIS and KSI-CMT-RMV.
+  - **`argocd_project_restrictions` 0.1.0: what can each project deploy, and where?** Repositories, destinations, resource
+    kinds, sync windows, roles and their tokens, with what a project inherits from global projects, and the applications in
+    an unrestricted project (`EVD-ARGOCD-PROJECT-RESTRICTIONS`). Maps to KSI-IAM-ELP.
+  - **`argocd_deployment_history` 0.1.0: what was deployed, when, and by whom?** The deployments Argo CD keeps for each
+    application (10 by default, so a window and not a full log) and its last operation (`EVD-ARGOCD-DEPLOYMENT-HISTORY`). Maps
+    to KSI-CMT-LMC and KSI-CMT-RMV.
+  - **`argocd_access_control` 0.1.0: who can sign in, and what can they do?** Local accounts, API key expiry, single sign-on,
+    anonymous access and the RBAC policy (`EVD-ARGOCD-ACCESS-CONTROL`). The policy is not in Argo CD's API, so it also reads
+    two ConfigMaps through Kubernetes; `read_configmaps: false` leaves them out and says so. Maps to KSI-IAM-ELP and
+    KSI-IAM-SNU.
+- **11 community validators for Azure function apps, phishing simulations and the vulnerability detail report.** Function
+  apps (`EVD-AZURE-FUNCAPP-CONFIG`): every app requires HTTPS and TLS 1.2 or later, refuses unencrypted FTP, has public
+  network access off, and has a managed identity. Attack simulation training (`EVD-AZURE-ATTACK-SIMULATION-TRAINING`):
+  the simulations were read, one completed in the lookback, at least 90% of users were simulated, and no assigned
+  training is overdue. The 90% and the 92-day lookback are defaults: set your own. Vulnerability detail report
+  (`EVD-PARAMIFY-VER-RPT-VDT`): no open vulnerability is overdue, and every one has a completed evaluation. Each check
+  fails when there is nothing to judge, so a subscription with no function apps or a report with no vulnerabilities
+  does not pass. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the attack
+  simulation and vulnerability detail report sets.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
@@ -44,6 +177,11 @@ schemas and the `paramify` CLI — not the internal code.
   the IP allowlist, the organization has none: the run passes, and `ip_allowlist_read` says so. Maps to KSI-CNA-IBP,
   KSI-MLA-LET, KSI-SVC-ACM and KSI-SVC-SIN. In this fetcher and the three below, a refused read fails the run, and the
   message starts with the permission it needs and says to check the application key's scopes.
+- **8 community validators for AWS load balancers and WAF.** Load balancers (`EVD-LB-ENC-STATUS`): every TLS policy
+  starts at TLS 1.2, every TLS policy is a FIPS policy, and HTTP listeners redirect to HTTPS. WAF (`EVD-WAF-ALL-RULES`,
+  its first): a managed rule group is in use, and no rule only counts. Each check that counts violations has a partner
+  that fails when the field was not read. A manifest tracks one only when an entry lists it. `collection_succeeded` now
+  covers the WAF set.
 - **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for each
   API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active, disabled or
   gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back without its owner
@@ -52,11 +190,24 @@ schemas and the `paramify` CLI — not the internal code.
   `max_key_age_days` (90) and `key_unused_days` (30). A last use older than Datadog shows is counted as unknown, not
   unused. `approved_keys` lists the names or ids your policy allows, and the evidence then names every key that is not
   on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP, KSI-IAM-SNU and KSI-SVC-ASM.
+- **14 community validators on 4 AWS network evidence sets, the first on each.** Security groups: no all-traffic, SSH or
+  RDP rule open to the internet over IPv4 or IPv6, also as part of a port range, and a strict check that only HTTPS is
+  open (`EVD-SECURITY-GROUPS`). VPC flow logs: on for every VPC, for accepted and rejected traffic
+  (`EVD-VPC-FLOW-LOGS`). Transit Gateway: every attachment has a route table (`EVD-AWS-TGW-ROUTES`). Network Firewall:
+  unmatched traffic is dropped, and none passes uninspected by default (`EVD-NETWORK-FIREWALL`). Each check that counts
+  violations has a partner that fails when the field was not read. A manifest tracks one only when an entry lists it.
+  `collection_succeeded` now covers the four sets.
 - **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
   role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
   is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
   name. `approved_privileged_users` lists who may be privileged; without it, privileged accounts are listed and not
   judged. A permission with no name leaves its role unknown. Maps to KSI-IAM-ELP.
+- **11 community validators for AWS CloudTrail, KMS and RDS, the first on each set.** CloudTrail: every trail is logging
+  with log file validation on, one covers all regions, and one records every management event (`EVD-CLOUDTRAIL-CONFIG`).
+  KMS: encryption keys rotate, the status of every key was read, and no key waits for deletion (`EVD-KMS-ROT`). RDS:
+  every database is encrypted at rest (`EVD-RDS-ENC`). Each check that counts violations has a partner that fails when
+  the field was not read. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the three
+  sets.
 - **`datadog_audit_trail` 0.1.0: is Datadog's Audit Trail recording, and what did it record?** Sign-ins and changes to
   access, keys, the organization and its configuration in the last `audit_lookback_days` (30), counted by event type
   and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,
@@ -65,6 +216,11 @@ schemas and the `paramify` CLI — not the internal code.
   that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
   Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or
   partial, gives null counts and fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **22 community validators for GCP identity and logging, the first on five sets.** API keys are restricted, inside
+  their rotation age and never open to all Cloud APIs. The project IAM policy has no public or over-broad service
+  account grant, and audit logging covers every service. Custom roles give no way to escalate privileges. Service
+  accounts have no user-managed, never-expiring or old keys. Log sinks and alert policies are on, and log buckets keep
+  30 days or more. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the five sets.
 - **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
   organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
   monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
@@ -72,16 +228,73 @@ schemas and the `paramify` CLI — not the internal code.
   there are none to check.
   Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
   [Datadog details page](fetchers/datadog/DETAILS.md#validators) lists them by fetcher.
+- **22 community validators for GCP networks, the first on four sets.** Public DNS zones are signed, without NSEC or
+  RSASHA1. No VPC firewall rule opens every port, a sensitive port, or every instance to the internet. Load balancers and
+  SSL policies start at TLS 1.2 without the COMPATIBLE profile. Every subnet has flow logs, except proxy-only subnets,
+  which cannot have them. The default network is gone. The DNS, load balancer and VPC sets each have a check that fails
+  when the API is off, so a project with no zones or no load balancers passes only when the API was read. A manifest
+  tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
 - **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
   and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
   regex, statement and rules are unchanged.
+- **12 community validators on 4 AWS IAM evidence sets, the first on each.** IAM users: no active access key, no console
+  password, no policy on the user itself (`EVD-IAM-USERS-GROUPS`). Password policy: at least 14 characters and the last
+  24 passwords blocked (`EVD-IAM-PASSWORD-POLICY`). Customer-managed policies: no Allow on changes to CloudTrail or on
+  reading every secret (`EVD-IAM-POLICIES`). IAM Access Analyzer: an active analyzer for unused access
+  (`EVD-ACCESS-ANALYZER`). Each check that counts violations has a partner that fails when the field was not read. A
+  manifest tracks one only when an entry lists it. `iam_role_no_wildcard_trust_principal` and
+  `iam_role_trust_principal_present` now also apply to `EVD-IAM-ROLES`, and `collection_succeeded` to all five sets.
+- **`iam_role_no_wildcard_trust_principal` counts Allow statements only.** A trust policy that denies `*`, for example to
+  keep out principals from other organizations, no longer fails. An Allow to `*` still fails, also with a condition.
 - **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **25 community validators for GCP compute, keys and secrets, the first on four sets.** GKE: no legacy ABAC, shielded
+  nodes, node auto-upgrade and Workload Identity. Compute Engine: OS Login and Shielded VM on every instance, no IP
+  forwarding outside GKE nodes, no default service account with full API access. Cloud KMS: no public grant,
+  administration apart from use, rotation within 90 days, primary versions enabled. Secret Manager: no public secret
+  and no overdue rotation. A project with nothing to check passes, and one check on each set fails when the API is
+  turned off. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
+- **6 more community validators for Azure.** Every virtual network has a DNS policy that blocks domains, and one that
+  blocks Azure's list of malicious domains: the first checks on `EVD-AZURE-DNS-RESOLVER-POLICY`, which
+  `collection_succeeded` now covers too. AKS nodes have no public IP and only approved custom CA certificates. Every
+  Entra emergency account that the setting `emergency_accounts` names has a phishing-resistant method. No Azure role is
+  assigned at the tenant root. A manifest tracks one only when an entry lists it.
+- **A community validator for KnowBe4 awareness training.** `knowbe4_awareness_training_90_percent_complete` passes when
+  90% or more of the active users passed the training campaigns that `security_awareness_campaigns` names. It fails when
+  a named campaign is not found. A manifest tracks it only when an entry lists it. `collection_succeeded` now covers
+  `EVD-SECURITY-AWARENESS-TRAINING`.
+- **A container image for each release, on the GitHub Container Registry.** You can pull
+  `ghcr.io/paramify/paramify-fetchers:<version>` and do not have to build an image. A workflow builds it from the
+  release's tag, for amd64 and arm64, with the packages for every fetcher. It runs as a user that is not root, and it has
+  no manifest, settings or secrets. Each image has a signed record of where it was built and a signed list of its
+  packages (SBOM). The tag is the version without the `v`, and there is no `latest` tag while every release is a beta.
+  Paramify builds an image one time, for its release, and does not promise to patch it. See
+  [the container guide](deploy/README.md#use-the-published-image).
+- **A community validator for change records on GitHub merges.** `github_merges_have_change_record` passes when every
+  merged pull request links a work item or fills in the template sections you name. It needs `include_change_records` on
+  in `github_pull_request_checks`. A manifest tracks it only when an entry lists it.
+- **23 community validators for Kubernetes, Istio, Loki and Alertmanager, the first on five sets.** Kubernetes workloads
+  have probes, replicas in more than one zone and disruption budgets, and run approved images. The Istio mesh requires
+  mTLS, denies by default, limits egress in its mesh-wide setting and has a root certificate that does not expire soon.
+  Loki gets logs from every expected source, and Alertmanager delivers. A manifest tracks one only when an entry lists
+  it. `collection_succeeded` now covers the five sets.
+- **16 community validators for Keycloak, the first on its four sets.** The realm locks accounts after failed sign-ins,
+  asks for a phishing-resistant authenticator at sign-in and recovery, saves sign-in and admin events, and ends idle
+  sessions in time. Users have a second factor and are active. Service accounts have an owner, are for machines only and
+  are not realm admins. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four
+  sets.
 
 ### Changed
 
+- **`gcp_kms_key_configuration` 0.1.1 judges a key with the roles granted on its key ring.** A key inherits them, but
+  administration on the ring and use on the key did not count as a violation. **`separation_of_duties_violated` on a key
+  can now be true where it was false.** `kms_admin_members` and `kms_use_members` of a key now include the ring's
+  members. `iam_bindings` is still the key's own policy.
+- **`gcp_gke_cluster_configuration` 0.1.2 fails when Google Cloud leaves a zone out of the cluster list.** Google Cloud
+  names the zones that did not answer, and the fetcher ignored them. **A run that passed before can now fail** with
+  `target_unreachable`. The clusters that were read stay in the evidence.
 - **The four AWS IAM fetchers with policies mask external IDs:** `aws_iam_roles` 0.5.0, `aws_iam_role_detail` 0.2.0,
   `aws_iam_policies` 0.4.0 and `aws_iam_users_groups` 0.5.0. The evidence had the whole value of each `sts:ExternalId`
   condition. It now has a `#` for each character and then the last 4 characters, or only `#` when the value is shorter
@@ -106,6 +319,23 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`gcp_firewall_rules` 0.2.0 finds every rule that opens all ports to the internet, and only those.**
+  `exposes_all_ports` was `true` only for a rule without a port list. So a rule for UDP `0-65535` was missed, and a rule
+  for ICMP or ESP, which have no ports, was counted. It is now `true` for protocol `all`, and for TCP, UDP or SCTP with no
+  port list or with ranges that together cover 1-65535. The fetcher also reads a protocol given by number, so TCP as `6`
+  now counts in `internet_exposed_sensitive_services`. **`rules_exposing_all_ports_to_internet` can go up or down.**
+- **`keycloak_realm_security` 0.2.0 counts remembered sessions and reads Forgot password.** `sso_session_idle_within_max`
+  looked only at the ordinary idle timeout, so it was `true` when a remembered session could sit idle for much longer.
+  While remember me is on, the remembered timeout must now be within the maximum too. **A validator on
+  `sso_session_idle_within_max` can now fail.** The new `remember_me_idle_timeout_minutes` shows that timeout. The new
+  `forgot_password_enabled` shows if anyone can start the reset-credentials flow. It needs no new permission.
+- **`aws_component_ssl_enforcement_status` 0.3.0 says that a bucket enforces TLS only when every plain HTTP request is
+  denied.** A rule for some users, some actions or only the objects counted before. It now counts only if it covers
+  everyone, all actions, the bucket and its objects. It can leave out AWS services with `aws:PrincipalIsAWSService`
+  `false`, as AWS advises. Valid rules that were missed now count: `BoolIfExists`, a value in a list, or a policy with a
+  single statement. **A bucket that passed before can now fail.** A policy or parameter group that could not be read is
+  `null`, not "not enforced", and a denied bucket policy now fails the run. When the list of buckets or databases could
+  not be read, its totals are `null`, not 0.
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
   that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
   `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
@@ -134,7 +364,29 @@ schemas and the `paramify` CLI — not the internal code.
 - **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
   space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
   **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
+- **Close cycle on the Pipelines tab lists only the assessments the manifest's scan reports go to.** It could offer a
+  platform default that every entry overrides, or one that belongs to another kind of fetcher, and it left out
+  assessments set per target. It passed a `${env:}` reference as if it were the assessment ID. The list now follows
+  the same rules as a run, and reads `.env` again each time. The list and the question before the close show the
+  assessment ID beside the name. After a close that fails, the banner says so; it stayed on "Closing…".
+- **The TUI no longer shows the name of another assessment.** When an entry sets its own `assessment_id` and the
+  platform sets `assessment_name`, the Fetchers and Pipelines tabs showed the platform's name. They now show the ID.
+- **`aws_iam_identity_center` 0.3.0 reports Identity Center.** It looked for fields that AWS does not return, so it always
+  said that there were no instances and no permission sets, and the `Details` of each SAML and OIDC provider were `null`.
+  All three are now read. The role needs `sso:ListPermissionSets` and `sso:DescribePermissionSet` (in ReadOnlyAccess and
+  SecurityAudit); without them the run fails. One case does not fail: another account owns the instance, and AWS refuses
+  to list its permission sets. The instance stays in the evidence, `permission_sets` is `null`, and the new
+  `PermissionSetsError` of the instance gives the reason. For the permission sets of an organization, run it in the
+  management account or the delegated administrator account.
 
+### Security
+
+- **The Wolfi image gets the fixed builds of its base packages.** `deploy/Dockerfile.wolfi` runs `apk upgrade`, but the
+  base image pins its packages to exact versions, so nothing was upgraded. The image kept the glibc, OpenSSL and zlib of
+  the base image's date, and that glibc has known vulnerabilities. The build now removes the pins first. **If you build
+  `Dockerfile.wolfi`, build it again with `--no-cache` to get them.**
+
+## [0.12.1-beta] - 2026-12-30
 ### Security
 
 - **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
@@ -8752,7 +9004,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.12.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.12.1-beta...HEAD
+[0.12.1-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.12.0-beta...v0.12.1-beta
 [0.12.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...v0.12.0-beta
 [0.11.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...v0.11.0-beta
 [0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta

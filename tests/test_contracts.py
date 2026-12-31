@@ -271,7 +271,6 @@ TEXT_FORMAT_PENDING = (
     "aws/glue_encryption_status",
     "aws/guard_duty",
     "aws/guard_duty_findings",
-    "aws/iam_identity_center",
     "aws/iam_mfa_status",
     "aws/iam_password_policy",
     "aws/iam_policies",

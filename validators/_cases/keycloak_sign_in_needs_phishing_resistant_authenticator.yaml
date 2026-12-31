@@ -1,0 +1,17 @@
+validator: keycloak_sign_in_needs_phishing_resistant_authenticator
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"local_sign_in_requires_phishing_resistant": true}}}'
+
+  - name: opposite
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"local_sign_in_requires_phishing_resistant": false}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"local_sign_in_requires_phishing_resistant": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"local_sign_in_requires_phishing_resistant_v2": true}}}'

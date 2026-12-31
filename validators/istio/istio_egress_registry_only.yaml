@@ -1,0 +1,21 @@
+key: istio_egress_registry_only
+name: Istio Mesh Default Limits Egress To Registered Services
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The mesh-wide default lets workloads send outbound traffic only to services in Istio's registry.
+  Istio's own default, ALLOW_ANY, fails. A Sidecar resource can override this default for its
+  workloads, and the evidence does not have Sidecar resources. Does not judge which outside hosts are
+  registered. Istio does not treat this setting as a firewall, so it does not prove that a workload
+  cannot go around its proxy.
+
+regex: '"outbound_traffic_policy":\s*"REGISTRY_ONLY"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ISTIO-MESH-SECURITY

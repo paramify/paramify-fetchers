@@ -1,0 +1,20 @@
+key: argocd_no_application_out_of_sync
+name: 'Argo CD Sync: No Application Has Drifted'
+type: AUTOMATED
+role: configuration
+source: community
+statement: 'No application is OutOfSync. Does not cover Unknown applications, which Argo CD could not compare: argocd_no_application_sync_unknown
+  checks them. Does not cover changes hidden by ignoreDifferences rules or resources Argo CD does not manage. Fails
+  on one drifted application, whatever its sync policy, on one that was not compared in the last 24 hours, or when
+  a count is missing. Supports KSI-SVC-ACM and KSI-CMT-RMV.'
+regex: '"OutOfSync":\s*(?<out_of_sync>0),[^{}]*\},\s*"applications_not_compared_in_24_hours":\s*0\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-ARGOCD-APPLICATION-SYNC

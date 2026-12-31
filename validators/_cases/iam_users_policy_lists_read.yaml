@@ -1,0 +1,17 @@
+validator: iam_users_policy_lists_read
+cases:
+  - name: lists_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [["ReadOnlyAccess", "arn:aws:iam::aws:policy/ReadOnlyAccess"]], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: no_users
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: null_lists
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": null, "InlinePolicies": null, "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: lists_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "Policies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
