@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 LIST = ("dlm", "get_lifecycle_policies")
 
 

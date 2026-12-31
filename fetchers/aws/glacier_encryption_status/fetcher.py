@@ -41,6 +41,7 @@ def collect(run: aws.Run) -> None:
             run.results.append(NOT_ENABLED)
         else:
             run.fail("aws glacier list-vaults (list) failed")
+            run.results = None
         return
     for vault in listed.get("VaultList", []):
         name = vault.get("VaultName")

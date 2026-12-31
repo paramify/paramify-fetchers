@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 LIST, DESCRIBE = ("transfer", "list_servers"), ("transfer", "describe_server")
 ARN = "arn:aws-us-gov:transfer:us-gov-west-1:111122223333:server/"
 

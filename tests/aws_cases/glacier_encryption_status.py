@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a policy or lock that was not read is null, not none; a vault named None is a vault"
+SINCE_BASH = "what was not read is null, not none; a vault named None is a vault"
 
 LIST, ACCESS, LOCK = ("glacier", "list_vaults"), ("glacier", "get_vault_access_policy"), ("glacier", "get_vault_lock")
 POLICY = '{"Version": "2012-10-17", "Statement": [{"Sid": "é", "Effect": "Deny", "Principal": "*", "Action": "glacier:DeleteArchive"}]}'

@@ -1,6 +1,8 @@
 from tests.aws_cases.efs_encryption_status import fs
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 DEFAULT, KEY = ("ec2", "get_ebs_encryption_by_default"), ("ec2", "get_ebs_default_kms_key_id")
 VOLUMES, FILES = ("ec2", "describe_volumes"), ("efs", "describe_file_systems")
 ARN = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"

@@ -462,6 +462,14 @@ schemas and the `paramify` CLI — not the internal code.
   needs `config:DescribeConfigRules`. That is optional: `config_rule` is `null` when it could not be read.
 - **`aws_backup_validation` 0.5.0 lists every replication destination.** The new `ReplicationDestinations` has them all;
   `ReplicationDestination` is still the first one.
+- **The AWS storage and backup fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS
+  refused a list, these 11 fetchers wrote `[]` and totals of 0, as if the account had none. The list and its totals are
+  now `null`: `aws_backup_recovery_high_availability` 0.4.0, `aws_backup_validation` 0.6.0,
+  `aws_block_storage_encryption_status` 0.3.0, `aws_component_ssl_enforcement_status` 0.4.0,
+  `aws_dlm_lifecycle_policies` 0.3.0, `aws_efs_encryption_status` 0.3.0, `aws_efs_high_availability` 0.3.0,
+  `aws_fsx_encryption_status` 0.3.0, `aws_glacier_encryption_status` 0.4.0, `aws_s3_public_access_block` 0.2.0 and
+  `aws_transfer_tls_enforcement` 0.3.0. These runs already failed. A list from more than one call keeps what was read. A
+  Transfer Family server whose details could not be read keeps its record, with `null` for what is missing.
 
 ### Security
 

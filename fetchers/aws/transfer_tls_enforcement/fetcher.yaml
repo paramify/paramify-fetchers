@@ -1,5 +1,5 @@
 name: aws_transfer_tls_enforcement
-version: 0.2.1
+version: 0.3.0
 description: Collects AWS Transfer Family server protocols (SFTP/FTPS/FTP/AS2) and the assigned security policy name to evidence TLS enforcement on file-transfer endpoints.
 category: aws
 
@@ -38,4 +38,6 @@ evidence_set:
     servers, then `aws transfer describe-server --server-id <id>` to capture each
     server's Protocols (SFTP/FTPS/FTP/AS2) and SecurityPolicyName. Review that
     only TLS-protected protocols are enabled and that the security policy enforces
-    a modern TLS version.
+    a modern TLS version. If the servers could not be listed, results is null. A server
+    that could not be described keeps its record, with null for its Protocols and
+    SecurityPolicyName. In both cases, the run fails.
