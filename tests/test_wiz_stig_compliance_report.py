@@ -140,6 +140,8 @@ class FakeWiz:
             if self.fail_subcats and "securitySubCategories" in q:
                 return Resp(200, {"data": None, "errors": [{"message": "An internal error has occurred"}]})
             pages = self.cloud_pages
+            if "evidence {" not in q:
+                pages = [[{k: x for k, x in n.items() if k != "evidence"} for n in p] for p in pages]
             if "securitySubCategories" not in q:  # Wiz returns only what was asked for
                 pages = [[{**n, "rule": {k: x for k, x in n["rule"].items() if k != "securitySubCategories"}}
                           for n in p] for p in pages]
@@ -417,6 +419,11 @@ NEW_COLUMNS = ["Rule Description", "Evidence", "Internet Accessible", "Business 
                "Provider ID", "Resource Group", "Resource Status", "Native Type"]
 
 
+@pytest.fixture
+def evidence_on(monkeypatch):
+    monkeypatch.setenv("WIZ_STIG_INCLUDE_EVIDENCE", "true")
+
+
 def detailed_host(fake):
     fake.cloud_pages = [[cloud(1, "PASS", [("V-1", "a")])]]
     n = _host_node(1, "FAIL")
@@ -445,7 +452,7 @@ def test_new_columns_come_after_the_original_ones():
     assert fetcher.COLUMNS == ORIGINAL_COLUMNS + NEW_COLUMNS
 
 
-def test_host_descriptive_columns(fake, tmp_path):
+def test_host_descriptive_columns(fake, tmp_path, evidence_on):
     detailed_host(fake)
     assert fetcher.main() == 0
     r = host_row(tmp_path)
@@ -459,7 +466,7 @@ def test_host_descriptive_columns(fake, tmp_path):
         "Azure", "eastus", "Prod", "sub-1")
 
 
-def test_cloud_descriptive_columns(fake, tmp_path):
+def test_cloud_descriptive_columns(fake, tmp_path, evidence_on):
     f = cloud(1, "FAIL", [("V-1", "a")])
     f["rule"]["description"] = "About r1"
     f["evidence"] = {"currentValue": "off", "expectedValue": "on"}
@@ -500,7 +507,7 @@ def test_field_missing_from_the_schema_is_blank_and_never_asked_for(fake, tmp_pa
 
 
 @pytest.mark.parametrize("breakage", ["no_schema", "refused", "refused_on_pages", "refused_on_rows"])
-def test_descriptive_fields_never_cost_the_results(fake, tmp_path, breakage):
+def test_descriptive_fields_never_cost_the_results(fake, tmp_path, evidence_on, breakage):
     detailed_host(fake)
     if breakage == "no_schema":
         fake.schema = None
@@ -537,7 +544,7 @@ def test_refused_rows_in_the_plain_read_still_fail_the_run(fake, tmp_path):
     (["ovalAssessment"], {"Evidence"}),
     (["projects {", "ovalAssessment"], {"Business Impact", "Wiz Projects", "Evidence"}),
 ])
-def test_a_refused_object_costs_only_its_own_columns(fake, tmp_path, refused, blank):
+def test_a_refused_object_costs_only_its_own_columns(fake, tmp_path, evidence_on, refused, blank):
     detailed_host(fake)
     fake.refuse = refused
     assert fetcher.main() == 0
@@ -548,7 +555,7 @@ def test_a_refused_object_costs_only_its_own_columns(fake, tmp_path, refused, bl
     assert real and not any(field in c["query"] for c in real for field in refused)
 
 
-def test_null_entries_in_lists_are_skipped(fake, tmp_path, monkeypatch):
+def test_null_entries_in_lists_are_skipped(fake, tmp_path, evidence_on, monkeypatch):
     monkeypatch.setenv("WIZ_STIG_TAG_COLUMNS", "Tier")
     detailed_host(fake)
     resource = fake.host[0]["resource"]
@@ -558,3 +565,34 @@ def test_null_entries_in_lists_are_skipped(fake, tmp_path, monkeypatch):
     assert fetcher.main() == 0
     r = host_row(tmp_path)
     assert (r["Tag: Tier"], r["Business Impact"]) == ("N5", "HBI") and "Guest is off" in r["Evidence"]
+
+
+def test_evidence_is_neither_read_nor_written_unless_asked_for(fake, tmp_path):
+    detailed_host(fake)
+    fake.host[0]["evidence"]["ovalAssessment"]["current"] = "root:$6$made$up:1"
+    assert fetcher.main() == 0
+    r = host_row(tmp_path)
+    assert r["Evidence"] == "" and r["Provider ID"] == "vm-uid"
+    assert "root:$6$" not in out(tmp_path).read_text()
+    assert not any("evidence" in c["query"] for c in fake.calls)
+
+
+def test_checks_that_did_not_pass_survive_the_cut():
+    passing = [{"result": "PASS", "comment": f"check {i} " + "y" * 80} for i in range(60)]
+    text = fetcher.evidence_text({"ovalAssessment": {
+        "result": "FAIL", "subAssessments": passing + [{"result": "FAIL", "comment": "the reason"}]}})
+    assert text.startswith("[FAIL] the reason") and text.endswith("... (truncated)")
+
+
+def test_a_field_refused_on_real_pages_is_retried_once_not_on_every_page(fake, tmp_path):
+    # Retrying each page at every smaller size took a large tenant past the timeout.
+    fake.cloud_pages = [[cloud(i, "PASS", [(f"V-{i}", "a")])] for i in range(30)]
+    fake.host = [_host_node(i, result) for i, result in enumerate(fetcher.HOST_RESULTS)]
+    fake.host_rules = {f"hr{i}": [sub("V-9", "SRG", "wf-id-305")] for i in range(4)}
+    fake.refuse_after_probe = "isAccessibleFromInternet"
+    assert fetcher.main() == 0
+    assert len(rows(tmp_path)) == 34
+    for root in ("configurationFindings(", "hostConfigurationRuleAssessments("):
+        refused = [c["variables"]["first"] for c in fake.calls
+                   if root in c["query"] and fake.refuse_after_probe in c["query"]]
+        assert refused == [1, 100, 50, 25, 12, 10]

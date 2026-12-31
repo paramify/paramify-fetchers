@@ -48,7 +48,7 @@ titles is still one row, with both titles. An assessment read in two passes
 | First Seen, Last Analyzed | ISO 8601 | |
 | Finding ID | | Wiz finding / assessment id |
 | Rule Description | | What the rule checks. Can map to **Weakness Description** |
-| Evidence | `[FAIL] Ensure ... \| Found: Registry key ... doesn't exist` | What Wiz found, one line per nested check, cut at 4,000 characters. Can quote settings and file paths from the machine |
+| Evidence | `[FAIL] Ensure ... \| Found: Registry key ... doesn't exist` | Blank unless `include_evidence` is on. What Wiz found, one line per nested check, those that did not pass first, cut at 4,000 characters. **It can hold secrets**: Wiz's text is copied as is, and a check on a configuration file can quote a password or a password hash |
 | Internet Accessible | `True` / `False` | Can map to **Internet-Reachable Vulnerability**. It describes the resource, not the single check |
 | Business Impact | `HBI` / `MBI` / `LBI` | Highest business impact of the resource's Wiz projects. Can map to **Max Asset Criticality** |
 | Wiz Projects | `Boundary; Payments` | |
@@ -58,7 +58,9 @@ titles is still one row, with both titles. An assessment read in two passes
 
 The columns from Rule Description on were added in 0.3.0, after the original ones, so
 a preset made before them still maps by header name. Each is blank when the tenant or
-the service account cannot read its field, and the log says so.
+the service account cannot read its field, and the log says so. Cloud Platform, Region,
+Subscription and Subscription ID on host rows come from the same optional fields, so
+they are blank too when Wiz refuses all of them.
 
 There is no column for **Likely-Exploitable Vulnerability**: Wiz has no exploitability
 data for configuration checks.

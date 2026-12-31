@@ -60,6 +60,16 @@ config_schema:
       Also read host configuration (OS benchmark) results and keep the ones
       whose rule maps to the framework. Turn off for frameworks that are
       cloud-only (Okta IDaaS STIG) to save API calls.
+  include_evidence:
+    type: boolean
+    required: false
+    env: WIZ_STIG_INCLUDE_EVIDENCE
+    default: false
+    description: >-
+      Fill the Evidence column with the text Wiz found for each check. The text
+      is copied as Wiz reports it and can hold secrets, such as a password or a
+      password hash from a configuration file, and it is uploaded with the
+      report. Off by default: the column is there but blank.
   tag_columns:
     type: string
     required: false
