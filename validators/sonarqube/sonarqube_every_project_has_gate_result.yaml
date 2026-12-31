@@ -3,8 +3,8 @@ name: SonarQube Every Project Has A Gate Result
 type: AUTOMATED
 role: configuration
 source: community
-statement: No visible project has the status NONE, which means it has no gate result.
-regex: '"projects_visible":\s*[1-9]\d*,[\s\S]*?"projects_status_none":\s*(?<projects_status_none>\d+)'
+statement: No project has the status NONE, which means it has no gate result. Covers only projects that the token can browse, and does not pass if the evidence shows that others are hidden.
+regex: '"projects_visible":\s*[1-9]\d*,[\s\S]*?"project_list_complete":\s*(?:true|null),[\s\S]*?"projects_status_none":\s*(?<n>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:

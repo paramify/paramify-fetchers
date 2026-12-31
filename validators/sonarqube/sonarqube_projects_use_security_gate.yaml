@@ -3,8 +3,8 @@ name: SonarQube Projects Use A Gate With A Security Condition
 type: AUTOMATED
 role: configuration
 source: community
-statement: Every project that the token can browse uses a gate with a security condition. Hidden projects are not covered.
-regex: '"projects_visible":\s*[1-9]\d*,[\s\S]*?"projects_on_gate_without_security_condition":\s*(?<projects_on_gate_without_security_condition>\d+)'
+statement: Every project uses a gate with a security condition. A condition on hotspot review does not count. Covers only projects that the token can browse, and does not pass if the evidence shows that others are hidden.
+regex: '"projects_visible":\s*[1-9]\d*,[\s\S]*?"project_list_complete":\s*(?:true|null),[\s\S]*?"projects_on_gate_without_security_condition":\s*(?<n>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:

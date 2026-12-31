@@ -12,7 +12,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
-- 14 community validators for SonarQube evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 SonarQube evidence sets.
+- 15 community validators for SonarQube evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 SonarQube evidence sets.
 - **`sonarqube_quality_gates` 0.1.0: does a gate check each SonarQube project, and what was the last result?** Each
   quality gate with its conditions, the gate each project uses, and the last result with the conditions that failed
   (`EVD-SONARQUBE-QUALITY-GATES`). A project never analysed has the status `NONE`, which is counted apart from `OK`.

@@ -3,8 +3,8 @@ name: SonarQube Project List Is Complete
 type: AUTOMATED
 role: configuration
 source: community
-statement: The token can browse every project on the server. It needs a token with Administer System; with a plain token this does not pass. Repositories with no SonarQube project are not covered.
-regex: '"project_list_complete":\s*(?<project_list_complete>true|false)'
+statement: The token can browse every project on the server, and there is at least one. It needs a token with Administer System; with a plain token this does not pass. Repositories with no SonarQube project are not covered.
+regex: '"projects_visible":\s*[1-9]\d*,[\s\S]*?"project_list_complete":\s*(?<project_list_complete>true|false)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
 validation_rules:
 - regexOperation:
@@ -22,3 +22,5 @@ validation_rules:
     customText: 'true'
 evidence_sets:
 - EVD-SONARQUBE-SCAN-COVERAGE
+- EVD-SONARQUBE-QUALITY-GATES
+- EVD-SONARQUBE-SECURITY-FINDINGS

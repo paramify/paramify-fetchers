@@ -2,16 +2,19 @@ validator: sonarqube_project_list_complete
 cases:
 - name: good
   expect: PASS
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"project_list_complete\": true,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": 0,\n      \"project_list_complete\": true,\n      \"z\": 1\n    }\n  }\n}"
 - name: bad
   expect: FAIL
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"project_list_complete\": false,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": 0,\n      \"project_list_complete\": false,\n      \"z\": 1\n    }\n  }\n}"
 - name: 'null'
   expect: FAIL
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"project_list_complete\": null,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": 0,\n      \"project_list_complete\": null,\n      \"z\": 1\n    }\n  }\n}"
 - name: key_renamed
   expect: FAIL
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"x_project_list_complete\": true,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"x_project_list_complete\": true,\n      \"z\": 1\n    }\n  }\n}"
 - name: scaled
   expect: PASS
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"project_list_complete\": true,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 120,\n      \"projects_hidden_from_token\": 0,\n      \"project_list_complete\": true,\n      \"z\": 1\n    }\n  }\n}"
+- name: no_projects
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 0,\n      \"projects_hidden_from_token\": 0,\n      \"project_list_complete\": true,\n      \"z\": 1\n    }\n  }\n}"

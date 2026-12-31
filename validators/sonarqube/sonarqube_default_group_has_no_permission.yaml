@@ -3,8 +3,8 @@ name: SonarQube Default Group Has No Global Permission
 type: AUTOMATED
 role: configuration
 source: community
-statement: The group that every account belongs to has no global permission, so a new account can do nothing server-wide.
-regex: '"every_account_global_permissions":\s*(?<every_account_global_permissions>\[\s*\]|\[|null)'
+statement: The default group and the group Anyone, which every account belongs to, have no global permission, so a new account can do nothing server-wide.
+regex: '"every_account_global_permissions":\s*(?<n>\[\s*\]|\[|null),\s*"anyone_global_permissions":\s*\[\s*\]'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS []
 validation_rules:
 - regexOperation:

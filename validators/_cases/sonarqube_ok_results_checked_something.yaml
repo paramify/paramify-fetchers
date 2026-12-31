@@ -2,19 +2,28 @@ validator: sonarqube_ok_results_checked_something
 cases:
 - name: good
   expect: PASS
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_analysed\": 12,\n      \"projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": null,\n      \"project_list_complete\": null,\n      \"project_list_complete_reason\": \"text\",\n      \"projects_analysed\": 12,\n      \"projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: good_with_a_complete_list
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": 0,\n      \"project_list_complete\": true,\n      \"project_list_complete_reason\": \"text\",\n      \"projects_analysed\": 12,\n      \"projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
 - name: bad
   expect: FAIL
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_analysed\": 12,\n      \"projects_ok_with_no_condition_checked\": 1,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": null,\n      \"project_list_complete\": null,\n      \"project_list_complete_reason\": \"text\",\n      \"projects_analysed\": 12,\n      \"projects_ok_with_no_condition_checked\": 1,\n      \"z\": 1\n    }\n  }\n}"
+- name: projects_hidden_from_the_token
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": 1,\n      \"project_list_complete\": false,\n      \"project_list_complete_reason\": \"text\",\n      \"projects_analysed\": 12,\n      \"projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: list_field_missing
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": null,\n      \"project_list_complete_reason\": \"text\",\n      \"projects_analysed\": 12,\n      \"projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
 - name: 'null'
   expect: FAIL
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_analysed\": 12,\n      \"projects_ok_with_no_condition_checked\": null,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": null,\n      \"project_list_complete\": null,\n      \"project_list_complete_reason\": \"text\",\n      \"projects_analysed\": 12,\n      \"projects_ok_with_no_condition_checked\": null,\n      \"z\": 1\n    }\n  }\n}"
 - name: key_renamed
   expect: FAIL
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_analysed\": 12,\n      \"x_projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": null,\n      \"project_list_complete\": null,\n      \"project_list_complete_reason\": \"text\",\n      \"projects_analysed\": 12,\n      \"x_projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
 - name: scaled
   expect: PASS
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_analysed\": 120,\n      \"projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 120,\n      \"projects_hidden_from_token\": null,\n      \"project_list_complete\": null,\n      \"project_list_complete_reason\": \"text\",\n      \"projects_analysed\": 120,\n      \"projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
 - name: nothing_to_check
   expect: FAIL
-  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_analysed\": 0,\n      \"projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"projects_visible\": 12,\n      \"projects_hidden_from_token\": null,\n      \"project_list_complete\": null,\n      \"project_list_complete_reason\": \"text\",\n      \"projects_analysed\": 0,\n      \"projects_ok_with_no_condition_checked\": 0,\n      \"z\": 1\n    }\n  }\n}"

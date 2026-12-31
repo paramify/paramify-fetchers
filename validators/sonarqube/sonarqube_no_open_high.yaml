@@ -3,8 +3,8 @@ name: SonarQube No Open High Security Issue
 type: AUTOMATED
 role: configuration
 source: community
-statement: No open security issue has the severity High. Blocker is a separate check.
-regex: '"projects_analysed":\s*[1-9]\d*,[\s\S]*?"open_high":\s*(?<open_high>\d+)'
+statement: No open security issue has the severity High. Blocker is a separate check. Issues in the sandbox, and issues that a person accepted or marked as a false positive, are not open; sandboxed issues are a separate check. Covers only projects that the token can browse, and does not pass if the evidence shows that others are hidden.
+regex: '"project_list_complete":\s*(?:true|null),[\s\S]*?"projects_analysed":\s*[1-9]\d*,[\s\S]*?"open_high":\s*(?<n>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:
