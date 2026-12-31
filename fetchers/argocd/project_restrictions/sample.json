@@ -1,0 +1,181 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "argocd_project_restrictions",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.projects[]",
+      "records": 5,
+      "fields": {
+        "name": 5,
+        "inherits_from": 1,
+        "source_repos": 5,
+        "destinations": 4,
+        "cluster_resources_allowed": 4,
+        "cluster_resources_denied": 0,
+        "namespace_resources_allowed": 1,
+        "namespace_resources_denied": 0,
+        "allows_any_repository": 5,
+        "allows_any_destination": 5,
+        "allows_any_cluster_resource": 5,
+        "limits_namespace_resources": 5,
+        "unrestricted": 5,
+        "requires_signed_commits": 5,
+        "orphaned_resources_monitored": 5,
+        "source_namespaces": 0,
+        "sync_windows": 1,
+        "roles": 1,
+        "applications": 5
+      }
+    },
+    {
+      "path": "results.projects[].destinations[]",
+      "records": 4,
+      "fields": {
+        "server": 4,
+        "name": 0,
+        "namespace": 4
+      }
+    },
+    {
+      "path": "results.projects[].cluster_resources_allowed[]",
+      "records": 4,
+      "fields": {
+        "group": 4,
+        "kind": 4
+      }
+    },
+    {
+      "path": "results.projects[].namespace_resources_allowed[]",
+      "records": 1,
+      "fields": {
+        "group": 0,
+        "kind": 1
+      }
+    },
+    {
+      "path": "results.projects[].sync_windows[]",
+      "records": 1,
+      "fields": {
+        "kind": 1,
+        "schedule": 1,
+        "duration": 1,
+        "time_zone": 1,
+        "applications": 1
+      }
+    },
+    {
+      "path": "results.projects[].roles[]",
+      "records": 2,
+      "fields": {
+        "name": 2,
+        "policies": 2,
+        "groups": 1,
+        "tokens": 1
+      }
+    },
+    {
+      "path": "results.projects[].roles[].tokens[]",
+      "records": 1,
+      "fields": {
+        "issued_at": 1,
+        "expires_at": 1
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "argocd_version": "v3.6.7",
+      "retrieved_at": "2026-12-31T04:37:46Z",
+      "partial_failure": false,
+      "api_failures": [],
+      "applications_listed": 12,
+      "applications_counted_by_controller": 12
+    },
+    "results": {
+      "projects": [
+        {
+          "name": "strict-team-a",
+          "inherits_from": [],
+          "source_repos": [
+            "git://git.git-server.svc/apps.git"
+          ],
+          "destinations": [
+            {
+              "server": "https://kubernetes.default.svc",
+              "name": null,
+              "namespace": "team-a"
+            }
+          ],
+          "cluster_resources_allowed": [],
+          "cluster_resources_denied": [],
+          "namespace_resources_allowed": [
+            {
+              "group": "",
+              "kind": "ConfigMap"
+            }
+          ],
+          "namespace_resources_denied": [],
+          "allows_any_repository": false,
+          "allows_any_destination": false,
+          "allows_any_cluster_resource": false,
+          "limits_namespace_resources": true,
+          "unrestricted": false,
+          "requires_signed_commits": false,
+          "orphaned_resources_monitored": true,
+          "source_namespaces": [],
+          "sync_windows": [
+            {
+              "kind": "deny",
+              "schedule": "0 0 25 12 *",
+              "duration": "24h",
+              "time_zone": "UTC",
+              "applications": [
+                "*"
+              ]
+            }
+          ],
+          "roles": [
+            {
+              "name": "ci-expiring",
+              "policies": [
+                "p, proj:strict-team-a:ci-expiring, applications, sync, strict-team-a/*, allow"
+              ],
+              "groups": [],
+              "tokens": [
+                {
+                  "issued_at": "2026-12-31T04:20:36Z",
+                  "expires_at": "2027-01-30T04:20:36Z"
+                }
+              ]
+            }
+          ],
+          "applications": 0
+        }
+      ]
+    },
+    "summary": {
+      "total_projects": 5,
+      "projects_allowing_any_repository": 2,
+      "projects_allowing_any_destination": 2,
+      "projects_allowing_any_cluster_resource": 4,
+      "projects_limiting_namespace_resources": 1,
+      "unrestricted_projects": 2,
+      "projects_inheriting_from_global": 1,
+      "applications_in_default_project": 0,
+      "applications_in_unrestricted_projects": 0,
+      "applications_with_missing_project": 0,
+      "projects_with_sync_windows": 1,
+      "projects_monitoring_orphaned_resources": 1,
+      "projects_requiring_signed_commits": 0,
+      "project_roles": 2,
+      "project_role_tokens": 1,
+      "project_role_tokens_without_expiry": 0
+    }
+  }
+}

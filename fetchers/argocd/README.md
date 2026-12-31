@@ -73,6 +73,8 @@ argocd account generate-token --account paramify-evidence --expires-in 2160h
 
 This key stops after 90 days.
 
+Argo CD lets a local account create more keys for itself, even when no rule allows it. Whoever has this key can do that, so protect it. `argocd_access_control` lists all the keys of the account.
+
 ### 4. For access control: let it read two ConfigMaps
 
 Do this step only for `argocd_access_control`. Give this Role to the Kubernetes identity that runs the fetchers. It cannot read a Secret. If Argo CD is not in the namespace `argocd`, change the namespace.
@@ -123,6 +125,7 @@ A run shows a short message. The cause is also in the evidence file, in `metadat
 | `Argo CD manages more applications than this account can see` | A `deny` rule hides some applications. Remove it for this account. |
 | `SSLError` | The certificate is from a private authority. Set `ca_bundle`. |
 | `answered with a redirect` | The address is wrong. Use the address that the browser shows, with `https`. |
+| `no usable Kubernetes credentials were found` | Set `KUBECONFIG` to the kubeconfig file, and check `kubernetes_context`. |
 | `the identity needs get on both ConfigMaps` | Do step 4. |
 | `the accounts in argocd-cm are not the accounts of this Argo CD` | The kubeconfig is for a different cluster. Set `kubernetes_context`. |
 

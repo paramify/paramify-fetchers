@@ -131,8 +131,8 @@ def read_configmaps(client: ArgoClient, accounts: Optional[List[Dict[str, Any]]]
             cm, rbac = (core.read_namespaced_config_map(name, namespace, _request_timeout=TIMEOUT).data or {}
                         for name in ("argocd-cm", "argocd-rbac-cm"))
     except config.ConfigException:
-        return client.fail(operation, "ConfigException", "no Kubernetes credentials were found. Set KUBECONFIG, or set read_configmaps to "
-                           "false to leave the RBAC policy out", "bad_config")
+        return client.fail(operation, "ConfigException", "no usable Kubernetes credentials were found. Check KUBECONFIG and "
+                           "kubernetes_context, or set read_configmaps to false to leave the RBAC policy out", "bad_config")
     except ApiException as exc:
         return client.fail(operation, f"HTTP {exc.status}", f"Kubernetes answered {exc.status}; the identity needs get on both ConfigMaps in "
                            f"namespace {namespace}", CODES.get(exc.status, "partial_failure"))
