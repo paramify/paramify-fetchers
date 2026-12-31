@@ -4,6 +4,8 @@ from urllib.parse import quote
 from tests.aws_fake import IDENTITY
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 ACCOUNT = IDENTITY["Account"]
 CLUSTERS, CLUSTER, PODS, POD, ADDONS = (("eks", op) for op in (
     "list_clusters", "describe_cluster", "list_pod_identity_associations", "describe_pod_identity_association", "list_addons"))

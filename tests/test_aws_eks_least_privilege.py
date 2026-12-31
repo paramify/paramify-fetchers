@@ -261,7 +261,7 @@ def test_an_unread_cluster_leaves_its_issuer_and_roles_null(tmp_path):
     run = _run(tmp_path, _rules(errors=[_denied("eks", "describe_cluster")]))
     assert run.code == 1
     cluster = run.evidence["results"][0]
-    assert cluster["loggingConfig"] == {}
+    assert cluster["loggingConfig"] is None
     assert cluster["oidcIssuer"] is None
     assert cluster["oidcProviderExists"] is None
     assert cluster["irsaRoles"] is None

@@ -19,7 +19,10 @@ import aws_common as aws  # noqa: E402
 
 def collect(run: aws.Run) -> None:
     listed = run.call("cloudformation", "describe_stacks",
-                      label="aws cloudformation describe-stacks (list) failed") or {}
+                      label="aws cloudformation describe-stacks (list) failed")
+    if listed is None:
+        run.results = None
+        return
     for stack in listed.get("Stacks") or []:
         name = stack["StackName"]
         drift = stack.get("DriftInformation") or {}

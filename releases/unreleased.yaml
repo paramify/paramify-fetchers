@@ -44,3 +44,7 @@ highlights:
     title: IAM Identity Center instances and permission sets are reported
     detail: The evidence always said there were none. The role needs sso:ListPermissionSets and sso:DescribePermissionSet
     fetchers: [aws_iam_identity_center]
+  - tag: fix
+    title: AWS OpenSearch and CodeBuild runs fail when AWS leaves one out
+    detail: A domain or project that AWS lists but does not return was dropped, and the run passed
+    fetchers: [aws_opensearch_encryption_status, aws_codebuild_pipeline_config]

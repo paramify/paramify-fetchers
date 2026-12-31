@@ -1,5 +1,5 @@
 name: aws_eks_least_privilege
-version: 0.2.2
+version: 0.3.0
 description: For each EKS cluster, collects the logging settings, add-ons and the IAM roles that workloads get through IRSA trust policies and pod-identity associations, with an account summary.
 category: aws
 
@@ -51,14 +51,14 @@ evidence_set:
     - aws iam list-attached-role-policies (per IRSA role and per pod-identity role in this account) — the ARNs of the managed policies attached to the role
     - aws iam list-role-policies (per IRSA role and per pod-identity role in this account) — the names of the inline policies of the role
 
-    Output: aws_eks_least_privilege_<profile>_<region>.json — one record per cluster and a summary. Each record has clusterName, loggingConfig, podIdentities and addons as AWS returns them, then oidcIssuer, oidcProviderExists, irsaRoles and podIdentityRoles, which the summary fields below describe. These fields come from trust policies and associations, so they show which service accounts may assume each role, not which pods run as those service accounts. The fetcher records policy names and ARNs only, never policy documents. A field that could not be read is null; an empty list means there is none.
+    Output: aws_eks_least_privilege_<profile>_<region>.json — one record per cluster and a summary. Each record has clusterName, loggingConfig, podIdentities and addons as AWS returns them, then oidcIssuer, oidcProviderExists, irsaRoles and podIdentityRoles, which the summary fields below describe. These fields come from trust policies and associations, so they show which service accounts may assume each role, not which pods run as those service accounts. The fetcher records policy names and ARNs only, never policy documents. A field that could not be read is null; an empty list means there is none. If the clusters could not be listed, results and each value of the summary are null.
 
     Summary fields:
 
     How many clusters are there, and what do they log?
     - clusters — Counts across the clusters in the region:
       - total (Number of EKS clusters)
-      - logging_enabled (Number of clusters with at least one log type enabled)
+      - logging_enabled (Number of clusters with at least one log type enabled; null if a cluster could not be read)
       - pod_identities (Number of pod-identity associations; null if the associations of a cluster could not be read)
 
     Which IAM roles can the workloads get through IRSA?

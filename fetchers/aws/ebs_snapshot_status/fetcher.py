@@ -41,7 +41,10 @@ def collect(run: aws.Run) -> None:
             "Public": None if public_ids is None else snapshot["SnapshotId"] in public_ids,
         })
 
-    for volume in (run.call("ec2", "describe_volumes") or {}).get("Volumes") or []:
+    volumes = run.call("ec2", "describe_volumes")
+    if volumes is None:
+        run.results = None
+    for volume in (volumes or {}).get("Volumes") or []:
         snapshots = None if listed is None else by_volume.get(volume["VolumeId"], [])
         run.results.append({
             "VolumeId": volume["VolumeId"],
@@ -51,7 +54,7 @@ def collect(run: aws.Run) -> None:
         })
 
     # The volume of a snapshot can be deleted, and AWS gives a copied one an arbitrary volume ID.
-    in_results = {record["VolumeId"] for record in run.results}
+    in_results = {record["VolumeId"] for record in run.results or []}
     others = [s for volume, snapshots in by_volume.items() if volume not in in_results for s in snapshots]
     run.evidence = {"metadata": run.metadata, "results": run.results, "OtherSnapshots": None if listed is None else others}
 

@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty; a project that AWS did not return keeps its row and fails the run"
+
 LIST, GET = ("codebuild", "list_projects"), ("codebuild", "batch_get_projects")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
 
@@ -36,7 +38,7 @@ CASES = {
     "list_denied": case(on(*LIST, error="AccessDenied")),
     "second_page_fails": case(on(*LIST, {"projects": ["full"]}, error="Throttling", on_page=1)),
     "batch_denied": case(on(*LIST, {"projects": ["full", "off"]}), on(*GET, error="AccessDenied")),
-    # 100 names to a call; a failed batch leaves its projects out.
+    # 100 names to a call; the projects of a failed batch are null.
     "three_batches_one_fails": case(
         on(*LIST, {"projects": MANY[:150]}, {"projects": MANY[150:]}),
         on(*GET, when={"names": MANY[100:200]}, error="Throttling"),
