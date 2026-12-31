@@ -1,0 +1,19 @@
+key: k8s_disruption_budgets_allow_node_drains
+name: Kubernetes Disruption Budgets Allow Node Drains
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No PodDisruptionBudget refuses every eviction, so nodes can be drained for patches and upgrades.
+  Does not prove that nodes are patched. Fails when the effect of any budget could not be worked out.
+  Covers Deployments and StatefulSets outside the excluded namespaces in the evidence.
+
+regex: '"workloads_with_pdb_blocking_drains":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KUBERNETES-WORKLOAD-RESILIENCE

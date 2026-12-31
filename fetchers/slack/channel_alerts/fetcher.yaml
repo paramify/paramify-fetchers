@@ -1,0 +1,96 @@
+name: slack_channel_alerts
+version: 0.1.0
+description: Shows which alerts reached a Slack channel, when each one arrived, and which tool sent it.
+category: slack
+status: beta
+
+supports_targets: true
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: slack_channel_alerts_<channel_id>.json
+  aggregation: per_target
+
+target_schema:
+  channel_id:
+    type: string
+    required: true
+    env: SLACK_CHANNEL_ID
+    description: >-
+      Channel ID, such as C0123456789. In Slack, open the channel's details; the
+      ID is at the bottom of the About tab. Not the channel name.
+  lookback_days:
+    type: integer
+    required: false
+    env: SLACK_LOOKBACK_DAYS
+    description: >-
+      Days of messages to read, 1 or more. Defaults to 30. Use a longer window
+      for a channel that is often quiet.
+  match_words:
+    type: string
+    required: false
+    env: SLACK_MATCH_WORDS
+    description: >-
+      Words or phrases separated by commas, such as Triggered, ALARM. When set,
+      an app or email message counts as an alert only if it has at least one of
+      them, as a whole word in any case. Leave it out to count every app and
+      email message.
+
+secrets: []          # the bot token comes from the category (fetchers/_categories/slack.yaml)
+
+ksis:
+  - KSI-MLA-OSM   # alerts from monitoring tools reach the channel where people watch for them
+
+evidence_set:
+  reference_id: EVD-SLACK-CHANNEL-ALERTS
+  name: Slack Channel Alerts
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/slack/channel_alerts/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and turns a failed read into a failed run
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A bot token of an internal Slack app that is a member of the channel, with channels:read and channels:history for public channels, and groups:read and groups:history for private channels.
+
+    Commands Executed:
+    - auth.test — the workspace the token belongs to
+    - conversations.info — the channel's name, whether it is private or archived, and its number of members
+    - conversations.history — every message in the channel in the window
+
+    Output: slack_channel_alerts_<channel_id>.json — one record for each alert, newest first, with its time, sender, first line (up to 200 characters), matched words and link. A message is an alert when an app, bot or webhook posted it, or it is an email sent to the channel's address, and it has one of the match_words when those are set. Messages that people post themselves are counted and not copied. The first line of anything that an app, a workflow or an email posts is copied, also when a person wrote it: a message a person posts through an app, a workflow form, or the subject (or first line) of an email. The sender is then the name the app posts under, which can be a person's. A mention of a person is replaced with @someone. Replies in threads are not read. A message that was deleted, or that the workspace's retention setting removed, is not in the evidence. An alert in the channel does not show that a person read it.
+
+    Summary fields:
+
+    Which channel was read, and for what period?
+    - workspace — Name of the Slack workspace; null if it could not be read
+    - channel_id — ID of the channel
+    - channel_name — Name of the channel; null if the channel's details could not be read, as are the three fields below
+    - channel_is_private — True if only invited people can see the channel; false if it is public
+    - channel_is_archived — True if the channel is archived, so nothing can be posted in it; false if it is in use
+    - channel_members — Number of members of the channel, people and apps
+    - lookback_days — Number of days read
+    - window_start — Start of the period, in UTC
+    - window_end — End of the period, in UTC
+
+    Did alerts arrive, and from which tools?
+    - alerts_received — Number of alerts in the period; null if the messages could not all be read, as is every field below
+    - alerts_by_source — Number of alerts for each sender, by the name it posts under, or by the sender's domain for an email
+    - newest_alert_at — When the newest alert arrived, in UTC; null if there was none
+    - days_with_alerts — Number of calendar days (UTC) in the period with at least one alert
+
+    Which words were looked for?
+    - match_words — List of the words set on the target; empty if every app and email message counts
+    - alerts_by_word — Number of alerts that have each word. An alert with two of the words counts for both
+    - words_without_alerts — List of the words that no message had
+
+    What else is in the channel?
+    - messages_read — Number of messages in the period, alerts included
+    - app_messages_without_a_match — Number of app and email messages that had none of the match_words, so they are not alerts; 0 if match_words is not set
+    - other_messages — Number of messages that are not from an app or an email, such as what people wrote and notices that someone joined
+    - history_limited — True if Slack said that the workspace's plan hides older messages, so alerts can be missing; false if it did not

@@ -1,0 +1,22 @@
+key: gcp_lbtls_no_proxy_below_tls_floor
+name: GCP Load Balancer Proxies All Meet The TLS 1.2 Floor
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No HTTPS or SSL load balancer front end in the project negotiates a minimum TLS version below 1.2.
+  This reads each proxy's EFFECTIVE minimum — the version it actually negotiates once GCP's default
+  has been applied — so a proxy with no SSL policy attached, which silently inherits TLS 1.0, is
+  counted as a violation even though no SSL policy in the project says TLS 1.0. Does not assert the
+  cipher profile, the certificate, the back end, or that any proxy exists at all.
+
+# Counts violations; gcp_lbtls_proxy_effective_tls_version_present is its integrity partner.
+regex: '"effective_min_tls_version":\s*(?:"TLS_1_0"|"TLS_1_1"|null)'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-LB-TLS

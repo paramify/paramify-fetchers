@@ -1,0 +1,73 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "sonarqube_scan_coverage",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.projects[]",
+      "records": 128,
+      "fields": {
+        "key": 128,
+        "visibility": 128,
+        "last_analysis": 7,
+        "days_since_last_analysis": 7,
+        "older_than_max_age": 7,
+        "analyses_kept": 128,
+        "last_version": 7,
+        "last_analysis_ci": 7
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "retrieved_at": "2026-12-31T16:16:23Z",
+      "server": {
+        "version": "26.12.0.136340",
+        "edition": "community"
+      },
+      "token_global_permissions": [],
+      "unavailable": {
+        "list all projects as an administrator": "the token's account does not have Administer System, so projects can be missing here"
+      },
+      "partial_failure": false,
+      "api_failures": [],
+      "limits": "A repository with no SonarQube project does not show here. A last analysis date does not show whether the code changed since. Dates and counts are for each project's main branch."
+    },
+    "summary": {
+      "projects_visible": 128,
+      "projects_on_server": null,
+      "projects_hidden_from_token": null,
+      "project_list_complete": null,
+      "project_list_complete_reason": "the token's account does not have Administer System, so projects can be missing here",
+      "projects_analysed": 7,
+      "projects_never_analysed": 121,
+      "projects_last_analysed_by_ci": 1,
+      "projects_with_future_analysis_date": 0,
+      "newest_analysis_age_days": 0,
+      "oldest_last_analysis_age_days": 305,
+      "max_scan_age_days": 90,
+      "projects_analysed_within_max_age": 5,
+      "projects_analysed_before_max_age": 2
+    },
+    "results": {
+      "projects": [
+        {
+          "key": "clean-app-good",
+          "visibility": "public",
+          "last_analysis": "2026-12-31T16:13:41+0000",
+          "days_since_last_analysis": 0,
+          "older_than_max_age": false,
+          "analyses_kept": 3,
+          "last_version": "1.2",
+          "last_analysis_ci": "Gitlab CI"
+        }
+      ],
+      "projects_hidden_from_token": null
+    }
+  }
+}

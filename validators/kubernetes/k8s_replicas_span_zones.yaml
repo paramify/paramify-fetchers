@@ -1,0 +1,20 @@
+key: k8s_replicas_span_zones
+name: Kubernetes Replicas Span More Than One Zone
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No workload with two or more replicas has all its ready pods in one zone. This is where the pods ran
+  at collection time; it does not prove that the workload survives the loss of a zone. Correctly fails
+  for a cluster in one zone, and when the zone of any pod is unknown. Covers Deployments and
+  StatefulSets outside the excluded namespaces in the evidence.
+
+regex: '"workloads_ready_pods_in_one_zone":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KUBERNETES-WORKLOAD-RESILIENCE

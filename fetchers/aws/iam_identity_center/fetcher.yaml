@@ -1,5 +1,5 @@
 name: aws_iam_identity_center
-version: 0.2.1
+version: 0.3.0
 description: Collects federated identity providers (SAML and OIDC IAM providers) and IAM Identity Center configuration (instances and permission sets) for identity/SSO evidence.
 category: aws
 
@@ -35,4 +35,19 @@ ksis:
 evidence_set:
   reference_id: EVD-IAM-IDENTITY-CENTER
   name: IAM Identity Center
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_identity_center/fetcher.py. Commands executed: aws iam list-saml-providers, aws iam get-saml-provider, aws iam list-open-id-connect-providers, aws iam get-open-id-connect-provider, aws sso-admin list-instances, aws sso-admin list-permission-sets, aws sso-admin describe-permission-set'
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/iam_identity_center/fetcher.py
+
+    Access: iam:ListSAMLProviders, iam:GetSAMLProvider, iam:ListOpenIDConnectProviders, iam:GetOpenIDConnectProvider, sso:ListInstances, sso:ListPermissionSets and sso:DescribePermissionSet, all in the ReadOnlyAccess and SecurityAudit managed policies. sts:GetCallerIdentity needs no permission. To read the permission sets of an organization's instance, run the fetcher in the management account or in the delegated administrator account of IAM Identity Center.
+
+    Commands Executed:
+    - aws sts get-caller-identity — record the account
+    - aws iam list-saml-providers — each SAML provider in the account
+    - aws iam get-saml-provider (per provider) — its metadata document and expiry
+    - aws iam list-open-id-connect-providers — each OIDC provider in the account
+    - aws iam get-open-id-connect-provider (per provider) — its URL, client IDs and thumbprints
+    - aws sso-admin list-instances — each Identity Center instance that the account can see in the region, with the account that owns it
+    - aws sso-admin list-permission-sets (per instance) — the ARN of each permission set
+    - aws sso-admin describe-permission-set (per permission set) — its name, description and session duration
+
+    Output: aws_iam_identity_center_<profile>_<region>.json — results.iam_providers and results.identity_center. Details holds what AWS returns for the provider. Null Details could not be read, and the run fails. An Identity Center instance of one account has no permission sets; only an instance of an organization has them. When the permission sets of an instance could not be read, permission_sets is null, which is not the empty list of an account with none, and PermissionSetsError of that instance gives the reason. The run then fails, with one exception: another account owns the instance (OwnerAccountId) and AWS refused the read. A member account that does not administer the organization's instance can get this answer. A delegated administrator whose role has no sso:ListPermissionSets gets it too, so look at PermissionSetsError.

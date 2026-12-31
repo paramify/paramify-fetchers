@@ -1,0 +1,24 @@
+key: gcp_vm_no_default_sa_with_full_api_access
+name: No GCP Compute Instance Pairs The Default Service Account With Full API Access
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No Compute Engine instance attaches the Compute Engine default service account with the
+  cloud-platform (full API access) scope — the combination that lets anyone who reaches the instance
+  act as a project-wide Editor. Does not assert that instances avoid the default service account
+  altogether (a narrowly scoped default account is the GKE node-pool default and is out of scope
+  here), does not assert that a dedicated service account avoids the cloud-platform scope (that is
+  Google's own recommended shape, with access constrained by IAM roles), and says nothing about the
+  IAM roles granted to the account.
+
+# Counts violations; gcp_vm_service_account_scope_flags_present is its integrity partner.
+regex: '"default_compute_service_account":\s*true[^}]*?"full_api_access":\s*true'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-VM-CONFIG

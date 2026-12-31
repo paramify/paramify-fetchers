@@ -1,0 +1,14 @@
+validator: elastic_retention_none_counted_from_creation
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "required_days_counted_from_creation": []}}}'
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "required_days_counted_from_creation": ["example-a"]}}}'
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "required_days_counted_from_creation": null}}}'
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "renamed_required_days_counted_from_creation": []}}}'

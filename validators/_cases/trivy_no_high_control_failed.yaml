@@ -1,0 +1,52 @@
+validator: trivy_no_high_control_failed
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": 3,\n        \"high\": 0\n\
+    \      }\n    },\n    \"results\": {}\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": 0,\n        \"high\": 1\n\
+    \      }\n    },\n    \"results\": {}\n  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity_v2\": {\n        \"critical\": 3,\n        \"high\"\
+    : 0\n      }\n    },\n    \"results\": {}\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": null,\n        \"high\"\
+    : null\n      }\n    },\n    \"results\": {}\n  }\n}"
+- name: ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": 30,\n        \"high\":\
+    \ 0\n      }\n    },\n    \"results\": {}\n  }\n}"
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": 0,\n        \"high\": 1\n\
+    \      }\n    },\n    \"results\": {}\n  }\n}"
+- name: nothing_audited
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"config_audits\": 0,\n      \"controls_failed_by_severity\": null\n    },\n    \"\
+    results\": {}\n  }\n}"
+- name: high_not_evaluated
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": 0,\n        \"high\": null\n\
+    \      }\n    },\n    \"results\": {}\n  }\n}"
+- name: only_critical_not_evaluated
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": null,\n        \"high\"\
+    : 0\n      }\n    },\n    \"results\": {}\n  }\n}"
+- name: no_reports
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"reports\": 0,\n      \"config_audits\": 40,\n      \"controls_failed_by_severity\"\
+    : null\n    },\n    \"results\": {}\n  }\n}"
