@@ -131,6 +131,23 @@ schemas and the `paramify` CLI — not the internal code.
   each vulnerable package in each container that runs now or in a CronJob, with image digest, fixed version, severity and CVSS score. It
   writes no file when a read fails or a container has no current report, or no container is in scope, because Paramify would resolve the
   missing findings. It needs its own CSV intake preset: the operator's reports are not Trivy's native JSON.
+- **Argo CD is a new platform, with four fetchers (beta).** They read Argo CD's REST API with GET only. Argo CD leaves
+  applications an account may not see out of its list without an error, so each fetcher that lists applications checks its
+  permission and compares the list with the controller's own count. If any are hidden, the run fails and the figures are null.
+  - **`argocd_application_sync` 0.1.0: does each application match Git, and is drift corrected?** Sync status, health, sync
+    policy, the kind of revision each source follows, ignored differences, and the age of the last comparison
+    (`EVD-ARGOCD-APPLICATION-SYNC`). Manual sync is reported, not judged, and drift is counted separately. Maps to
+    KSI-SVC-ACM, KSI-CNA-EIS and KSI-CMT-RMV.
+  - **`argocd_project_restrictions` 0.1.0: what can each project deploy, and where?** Repositories, destinations, resource
+    kinds, sync windows, roles and their tokens, with what a project inherits from global projects, and the applications in
+    an unrestricted project (`EVD-ARGOCD-PROJECT-RESTRICTIONS`). Maps to KSI-IAM-ELP.
+  - **`argocd_deployment_history` 0.1.0: what was deployed, when, and by whom?** The deployments Argo CD keeps for each
+    application (10 by default, so a window and not a full log) and its last operation (`EVD-ARGOCD-DEPLOYMENT-HISTORY`). Maps
+    to KSI-CMT-LMC and KSI-CMT-RMV.
+  - **`argocd_access_control` 0.1.0: who can sign in, and what can they do?** Local accounts, API key expiry, single sign-on,
+    anonymous access and the RBAC policy (`EVD-ARGOCD-ACCESS-CONTROL`). The policy is not in Argo CD's API, so it also reads
+    two ConfigMaps through Kubernetes; `read_configmaps: false` leaves them out and says so. Maps to KSI-IAM-ELP and
+    KSI-IAM-SNU.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO

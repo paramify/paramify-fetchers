@@ -11,14 +11,14 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | KSI | Name | Fetchers | Platforms |
 |---|---|---|---|
 | [`KSI-CNA-DFP`](#ksi-cna-dfp--defining-functionality-and-privileges) | Defining Functionality and Privileges | 11 | Azure, Kubernetes and AWS |
-| [`KSI-CNA-EIS`](#ksi-cna-eis--enforcing-intended-state-optional-at-low) | Enforcing Intended State | 16 | Azure, Wiz, Qualys and 5 more |
+| [`KSI-CNA-EIS`](#ksi-cna-eis--enforcing-intended-state-optional-at-low) | Enforcing Intended State | 17 | Azure, Wiz, Qualys and 6 more |
 | [`KSI-CNA-IBP`](#ksi-cna-ibp--implementing-best-practices) | Implementing Best Practices | 11 | AWS, Azure, CrowdStrike and 3 more |
 | [`KSI-CNA-MAT`](#ksi-cna-mat--minimizing-attack-surface) | Minimizing Attack Surface | 43 | Azure, AWS, GCP and 6 more |
 | [`KSI-CNA-OFA`](#ksi-cna-ofa--optimizing-for-availability) | Optimizing for Availability | 29 | Azure, AWS, Better Stack and Kubernetes (any cluster) |
 | [`KSI-CNA-RNT`](#ksi-cna-rnt--restricting-network-traffic) | Restricting Network Traffic | 41 | Azure, AWS, Oracle Cloud and 3 more |
 | [`KSI-CNA-RVP`](#ksi-cna-rvp--reviewing-protections) | Reviewing Protections | 12 | AWS, Azure and Sophos Central |
 | [`KSI-CNA-ULN`](#ksi-cna-uln--using-logical-networking) | Using Logical Networking | 24 | Azure, AWS, GCP and 3 more |
-| [`KSI-SVC-ACM`](#ksi-svc-acm--automating-configuration-management) | Automating Configuration Management | 8 | AWS, Azure, Datadog and Wiz |
+| [`KSI-SVC-ACM`](#ksi-svc-acm--automating-configuration-management) | Automating Configuration Management | 9 | AWS, Azure, Argo CD and 2 more |
 | [`KSI-SVC-ASM`](#ksi-svc-asm--automating-secret-management) | Automating Secret Management | 24 | Azure, AWS, GCP and 5 more |
 | [`KSI-SVC-EIS`](#ksi-svc-eis--evaluating-and-improving-security) | Evaluating and Improving Security | 39 | AWS, Azure, Paramify and 8 more |
 | [`KSI-SVC-PRR`](#ksi-svc-prr--preventing-residual-risk-optional-at-low) | Preventing Residual Risk | 4 | Azure |
@@ -33,12 +33,12 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-MLA-RVL`](#ksi-mla-rvl--reviewing-logs) | Reviewing Logs | 21 | Azure, AWS, Datadog and 4 more |
 | [`KSI-IAM-AAM`](#ksi-iam-aam--automating-account-management) | Automating Account Management | 14 | Azure, Rippling, AWS and 5 more |
 | [`KSI-IAM-APM`](#ksi-iam-apm--adopting-passwordless-methods) | Adopting Passwordless Methods | 23 | Azure, AWS, Okta and 6 more |
-| [`KSI-IAM-ELP`](#ksi-iam-elp--ensuring-least-privilege) | Ensuring Least Privilege | 45 | Azure, AWS, GCP and 13 more |
+| [`KSI-IAM-ELP`](#ksi-iam-elp--ensuring-least-privilege) | Ensuring Least Privilege | 47 | Azure, AWS, GCP and 14 more |
 | [`KSI-IAM-JIT`](#ksi-iam-jit--authorizing-just-in-time) | Authorizing Just-in-Time | 11 | Azure, AWS, GitLab and 2 more |
-| [`KSI-IAM-SNU`](#ksi-iam-snu--securing-non-user-authentication) | Securing Non-User Authentication | 28 | Azure, AWS, GCP and 7 more |
+| [`KSI-IAM-SNU`](#ksi-iam-snu--securing-non-user-authentication) | Securing Non-User Authentication | 29 | Azure, AWS, GCP and 8 more |
 | [`KSI-IAM-SUS`](#ksi-iam-sus--responding-to-suspicious-activity) | Responding to Suspicious Activity | 12 | Azure, Keycloak, AWS and 3 more |
-| [`KSI-CMT-LMC`](#ksi-cmt-lmc--logging-changes) | Logging Changes | 24 | Azure, GitLab, AWS and 5 more |
-| [`KSI-CMT-RMV`](#ksi-cmt-rmv--redeploying-vs-modifying) | Redeploying vs Modifying | 11 | Azure, AWS, GitHub and GitLab |
+| [`KSI-CMT-LMC`](#ksi-cmt-lmc--logging-changes) | Logging Changes | 25 | Azure, GitLab, AWS and 6 more |
+| [`KSI-CMT-RMV`](#ksi-cmt-rmv--redeploying-vs-modifying) | Redeploying vs Modifying | 13 | Azure, Argo CD, AWS and 2 more |
 | [`KSI-CMT-RVP`](#ksi-cmt-rvp--reviewing-change-procedures) | Reviewing Change Procedures | 1 | Azure |
 | [`KSI-CMT-VTD`](#ksi-cmt-vtd--validating-throughout-deployment) | Validating Throughout Deployment | 15 | GitHub, GitLab, AWS and 3 more |
 | [`KSI-RPL-ABO`](#ksi-rpl-abo--aligning-backups-with-objectives) | Aligning Backups with Objectives | 21 | Azure, AWS and GCP |
@@ -81,10 +81,11 @@ NIST 800-53 controls: CM-2, SI-3
 
 Automated services are used to persistently assess the security of all machine-based information resources and automatically enforce their intended operational state.
 
-<details><summary><b>16 fetchers</b>: Azure, Wiz, Qualys and 5 more</summary>
+<details><summary><b>17 fetchers</b>: Azure, Wiz, Qualys and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Application Sync](../fetchers/argocd/application_sync) |
 | Azure | [Microsoft Defender for Cloud Security Assessments](../fetchers/azure/defender_assessments), [Microsoft Defender for Cloud Plans](../fetchers/azure/defender_plans), [Policy Assignments](../fetchers/azure/policy_assignments), [Policy Compliance State](../fetchers/azure/policy_compliance), [Resource Inventory](../fetchers/azure/resource_inventory) |
 | CrowdStrike | [Prevention Policies](../fetchers/crowdstrike/prevention_policies) |
 | GitHub | [Organization Security Settings](../fetchers/github/org_security_settings) |
@@ -214,10 +215,11 @@ NIST 800-53 controls: AC-12, AC-17.3, CA-9, SC-4, SC-7, SC-7.7, SC-8, SC-10
 
 The configuration of machine-based information resources is managed using automation and persistently reviewed for drift.
 
-<details><summary><b>8 fetchers</b>: AWS, Azure, Datadog and Wiz</summary>
+<details><summary><b>9 fetchers</b>: AWS, Azure, Argo CD and 2 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Application Sync](../fetchers/argocd/application_sync) |
 | AWS | [Centralized Config Rules](../fetchers/aws/centralized_config_rules), [CloudFormation Drift](../fetchers/aws/cloudformation_drift), [Config Monitoring](../fetchers/aws/config_monitoring) |
 | Azure | [Changes Outside a Pipeline and Their Work Items](../comparators/azure/change_work_items), [Policy Assignments](../fetchers/azure/policy_assignments), [Policy Compliance State](../fetchers/azure/policy_compliance) |
 | Datadog | [Organization Security Settings](../fetchers/datadog/org_security_settings) |
@@ -519,10 +521,11 @@ NIST 800-53 controls: AC-3, IA-5.1, IA-5.2, IA-5.6, IA-6, AC-2, IA-2, IA-2.1, IA
 
 Identity and access management measures are used and persistently reviewed to ensure each user or device can only access the resources they need.
 
-<details><summary><b>45 fetchers</b>: Azure, AWS, GCP and 13 more</summary>
+<details><summary><b>47 fetchers</b>: Azure, AWS, GCP and 14 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Access Control](../fetchers/argocd/access_control), [Project Restrictions](../fetchers/argocd/project_restrictions) |
 | AWS | [IAM Access Analyzer Findings](../fetchers/aws/access_analyzer_findings), [IAM Policies](../fetchers/aws/iam_policies), [IAM Role Detail](../fetchers/aws/iam_role_detail), [IAM Roles](../fetchers/aws/iam_roles), [IAM Users and Groups](../fetchers/aws/iam_users_groups), [Organizations Service Control Policies](../fetchers/aws/organizations_scp), [Amazon WorkSpaces Directories and WorkSpaces](../fetchers/aws/workspaces) |
 | Azure | [Kubernetes Service Cluster Configuration](../fetchers/azure/aks_cluster_configuration), [Container Registry Configuration](../fetchers/azure/container_registry_configuration), [Data Services Configuration](../fetchers/azure/data_services_configuration), [DevOps Permissions](../fetchers/azure/devops_permissions), [Microsoft Entra ID Access Reviews](../fetchers/azure/entra_access_reviews), [Microsoft Entra ID Conditional Access Policies](../fetchers/azure/entra_conditional_access_policies), [Microsoft Entra ID Dormant, Guest and Deleted Identities Holding Roles](../fetchers/azure/entra_dormant_identities), [Microsoft Entra ID PIM Role Assignments](../fetchers/azure/entra_pim_assignments), [Microsoft Entra ID Privileged Directory Roles](../fetchers/azure/entra_privileged_roles), [Microsoft Entra ID Service Principals and Non-User Account Credentials](../fetchers/azure/entra_service_principals), [Key Vault Configuration](../fetchers/azure/key_vault_configuration), [Managed Identity Configuration](../fetchers/azure/managed_identity_configuration), [RBAC Custom Role Definitions](../fetchers/azure/rbac_custom_roles), [RBAC Role Assignments](../fetchers/azure/rbac_role_assignments) |
 | Datadog | [API and Application Keys](../fetchers/datadog/api_app_keys), [Users and Roles](../fetchers/datadog/users_roles) |
@@ -566,10 +569,11 @@ NIST 800-53 controls: AC-2, AC-2.1, AC-2.2, AC-2.3, AC-2.4, AC-2.6, AC-3, AC-4, 
 
 Appropriately secure authentication methods are used and persistently reviewed for non-user accounts and services.
 
-<details><summary><b>28 fetchers</b>: Azure, AWS, GCP and 7 more</summary>
+<details><summary><b>29 fetchers</b>: Azure, AWS, GCP and 8 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Access Control](../fetchers/argocd/access_control) |
 | AWS | [EKS Least Privilege](../fetchers/aws/eks_least_privilege), [IAM Role Detail](../fetchers/aws/iam_role_detail), [IAM Roles](../fetchers/aws/iam_roles) |
 | Azure | [AI Hub and Project Configuration](../fetchers/azure/ai_hub_configuration), [AI Services Configuration](../fetchers/azure/ai_services_configuration), [Kubernetes Service Cluster Configuration](../fetchers/azure/aks_cluster_configuration), [App Service Configuration](../fetchers/azure/app_service_configuration), [Cosmos DB Account Configuration](../fetchers/azure/cosmosdb_configuration), [Data Services Configuration](../fetchers/azure/data_services_configuration), [Microsoft Entra ID App Registration Credentials](../fetchers/azure/entra_app_registrations), [Microsoft Entra ID Service Principals and Non-User Account Credentials](../fetchers/azure/entra_service_principals), [Entra Sign-in Logs](../fetchers/azure/entra_sign_in_logs), [Managed Identity Configuration](../fetchers/azure/managed_identity_configuration), [Managed Redis Configuration](../fetchers/azure/managed_redis_configuration), [Cache for Redis Configuration](../fetchers/azure/redis_cache_configuration), [Service Log Records](../fetchers/azure/service_log_records) |
 | Datadog | [API and Application Keys](../fetchers/datadog/api_app_keys) |
@@ -610,10 +614,11 @@ NIST 800-53 controls: AC-2, AC-2.1, AC-2.3, AC-2.13, AC-7, PS-4, PS-8
 
 Modifications to the cloud service offering are logged and monitored.
 
-<details><summary><b>24 fetchers</b>: Azure, GitLab, AWS and 5 more</summary>
+<details><summary><b>25 fetchers</b>: Azure, GitLab, AWS and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Deployment History](../fetchers/argocd/deployment_history) |
 | AWS | [CloudTrail Configuration](../fetchers/aws/cloudtrail_configuration), [Config Monitoring](../fetchers/aws/config_monitoring), [Detect New AWS Resource](../fetchers/aws/detect_new_aws_resource), [EKS Update Events](../fetchers/aws/eks_update_events) |
 | Azure | [Activity Log Alerts](../fetchers/azure/activity_log_alerts), [Changes Outside a Pipeline and Their Work Items](../comparators/azure/change_work_items), [DevOps Work Items](../fetchers/azure/devops_work_items), [Activity Log Diagnostic Settings](../fetchers/azure/diagnostic_settings), [PIM Role Activations](../fetchers/azure/pim_activations) |
 | CrowdStrike | [Falcon File Integrity Changes](../fetchers/crowdstrike/filevantage) |
@@ -631,10 +636,11 @@ NIST 800-53 controls: AU-2, CM-3, CM-3.2, CM-4.2, CM-6, CM-8.3, MA-2
 
 Changes to machine-based information resources are executed through the redeployment of version controlled resources rather than direct modification wherever reasonable.
 
-<details><summary><b>11 fetchers</b>: Azure, AWS, GitHub and GitLab</summary>
+<details><summary><b>13 fetchers</b>: Azure, Argo CD, AWS and 2 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Application Sync](../fetchers/argocd/application_sync), [Deployment History](../fetchers/argocd/deployment_history) |
 | AWS | [CloudFormation Drift](../fetchers/aws/cloudformation_drift), [CodePipeline Configuration](../fetchers/aws/codepipeline_config) |
 | Azure | [App Service Deployments](../fetchers/azure/app_service_deployments), [Change Provenance](../fetchers/azure/change_provenance), [Changes Outside a Pipeline and Their Work Items](../comparators/azure/change_work_items), [Container Workloads Configuration](../fetchers/azure/container_workloads_configuration), [DevOps Pipelines](../fetchers/azure/devops_pipelines) |
 | GitHub | [Deployment Controls](../fetchers/github/deployment_controls), [Workflow Runs](../fetchers/github/workflow_runs) |
@@ -960,13 +966,24 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-424 of 469 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+428 of 473 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
 | Fetcher | KSIs |
 |---|---|
 | [`alertmanager_alert_delivery`](../fetchers/alertmanager/alert_delivery) | INR-RIR, MLA-OSM |
+
+</details>
+
+<details><summary><b>Argo CD</b>: 4 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`argocd_access_control`](../fetchers/argocd/access_control) | IAM-ELP, IAM-SNU |
+| [`argocd_application_sync`](../fetchers/argocd/application_sync) | CMT-RMV, CNA-EIS, SVC-ACM |
+| [`argocd_deployment_history`](../fetchers/argocd/deployment_history) | CMT-LMC, CMT-RMV |
+| [`argocd_project_restrictions`](../fetchers/argocd/project_restrictions) | IAM-ELP |
 
 </details>
 
