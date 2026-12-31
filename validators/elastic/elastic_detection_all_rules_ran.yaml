@@ -1,0 +1,18 @@
+key: elastic_detection_all_rules_ran
+name: "Elastic: Every Enabled Rule Has Run"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  In the spaces in expected_spaces, each enabled rule of the areas in rule_areas_read has run at least once. A rule that was enabled a moment ago fails this until its first run. Passes when no rule is enabled. Fails while expected_spaces is not set, because Kibana hides a space without a sign; list every space there. Does not show when a rule last ran. Supports KSI-MLA-RVL.
+  Does not check whether the collection run succeeded.
+
+regex: '"summary":\s*\{(?=[\s\S]*?"expected_spaces_read":\s*true)(?=[\s\S]*?"enabled_rules_not_run":\s*\[\])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-DETECTION-RULES

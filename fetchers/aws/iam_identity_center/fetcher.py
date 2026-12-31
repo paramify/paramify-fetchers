@@ -6,21 +6,19 @@ permission sets.
 
 Output: $EVIDENCE_DIR/aws_iam_identity_center_<target>.json
 Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_REGION
-
-KNOWN GAPS, kept so that the evidence stays the same until they are fixed on purpose.
-The fetcher reads three fields that AWS does not return:
-- SAMLProviderDocument and OpenIDConnectProviderDocument: Details is always null.
-- InstanceId of an instance: every instance is skipped, so instances and
-  permission_sets are always empty.
 """
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
+
+# How AWS answers list-permission-sets for an instance of one account, which can have none.
+ACCOUNT_INSTANCE = "not supported for account instances"
 
 
 def collect_providers(run: aws.Run) -> None:
@@ -28,32 +26,55 @@ def collect_providers(run: aws.Run) -> None:
     for provider in (run.call("iam", "list_saml_providers") or {}).get("SAMLProviderList") or []:
         arn = provider["Arn"]
         details = run.call("iam", "get_saml_provider", SAMLProviderArn=arn,
-                           label=f"aws iam get-saml-provider ({arn}) failed") or {}
-        providers["saml"].append({"Arn": arn, "Details": details.get("SAMLProviderDocument")})
+                           label=f"aws iam get-saml-provider ({arn}) failed")
+        providers["saml"].append({"Arn": arn, "Details": details})
 
     for provider in (run.call("iam", "list_open_id_connect_providers") or {}).get("OpenIDConnectProviderList") or []:
         arn = provider["Arn"]
         details = run.call("iam", "get_open_id_connect_provider", OpenIDConnectProviderArn=arn,
-                           label=f"aws iam get-open-id-connect-provider ({arn}) failed") or {}
-        providers["oidc"].append({"Arn": arn, "Details": details.get("OpenIDConnectProviderDocument")})
+                           label=f"aws iam get-open-id-connect-provider ({arn}) failed")
+        providers["oidc"].append({"Arn": arn, "Details": details})
+
+
+def read_permission_sets(run: aws.Run, instance: Dict[str, Any]) -> Tuple[Optional[List[str]], Optional[str]]:
+    """The ARNs of the instance's permission sets, or None and the reason they were not read."""
+    before = len(run.errors)
+    arn, owner = instance["InstanceArn"], instance.get("OwnerAccountId")
+    listed = run.call("sso-admin", "list_permission_sets", InstanceArn=arn, label=False)
+    if listed is not None:
+        return listed.get("PermissionSets") or [], None
+    error = run.error
+    if ACCOUNT_INSTANCE in error:
+        # Its error must not name the cause of another call's failure.
+        del run.errors[before:]
+        return [], None
+    # A member account can see the organization's instance. A delegated administrator can
+    # read its permission sets, so only a refusal shows that this account cannot.
+    if owner and owner != run.account_id and aws.classify([error]) == "not_authorized":
+        del run.errors[before:]
+        reason = f"Not readable from account {run.account_id}: account {owner} owns the instance. AWS answered: {error}"
+        run.logger.warning("Permission sets of %s: %s", arn, reason)
+        return None, reason
+    run.fail(f"aws sso-admin list-permission-sets ({arn}) failed")
+    return None, error
 
 
 def collect_identity_center(run: aws.Run) -> None:
     center = run.results["identity_center"]
+    unread = False
     # No instance is valid evidence: Identity Center is not configured.
     for instance in (run.call("sso-admin", "list_instances") or {}).get("Instances") or []:
-        instance_id = instance.get("InstanceId")
-        if not instance_id:
-            continue
-        center["instances"].append(instance)
-        arn = instance["InstanceArn"]
-        listed = run.call("sso-admin", "list_permission_sets", InstanceArn=arn,
-                          label=f"aws sso-admin list-permission-sets ({instance_id}) failed") or {}
-        for permission_set in listed.get("PermissionSets") or []:
-            answer = run.call("sso-admin", "describe_permission_set", InstanceArn=arn, PermissionSetArn=permission_set,
+        arns, reason = read_permission_sets(run, instance)
+        center["instances"].append({**instance, "PermissionSetsError": reason})
+        unread = unread or arns is None
+        for permission_set in arns or []:
+            answer = run.call("sso-admin", "describe_permission_set", InstanceArn=instance["InstanceArn"],
+                              PermissionSetArn=permission_set,
                               label=f"aws sso-admin describe-permission-set ({permission_set}) failed")
             if answer is not None:
                 center["permission_sets"].append(answer.get("PermissionSet"))
+    if unread:
+        center["permission_sets"] = None  # not known, which is not "none"
 
 
 def collect(run: aws.Run) -> None:

@@ -1,0 +1,18 @@
+key: elastic_retention_none_counted_from_creation
+name: "Elastic: No Required Days Counted From Index Creation"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No lifecycle rule that waits at least required_days counts them from the creation of the index. With such a rule, an event that is written late in the life of the index is deleted before it is required_days old. Fails while required_days is not set. Rules that wait less than required_days are in deleted_before_required_days, not here. Supports KSI-MLA-OSM.
+  Does not check whether the collection run succeeded.
+
+regex: '"required_days_counted_from_creation":\s*\[\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-INDEX-RETENTION

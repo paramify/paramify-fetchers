@@ -26,11 +26,11 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-SVC-SIN`](#ksi-svc-sin--securing-information) | Securing Information | 90 | AWS, Azure, GCP and 5 more |
 | [`KSI-SVC-VCM`](#ksi-svc-vcm--validating-communications-optional-at-low) | Validating Communications | 6 | Azure, AWS, Istio and Oracle Cloud |
 | [`KSI-SVC-VRI`](#ksi-svc-vri--validating-resource-integrity) | Validating Resource Integrity | 14 | Azure, GitHub, GCP and 5 more |
-| [`KSI-MLA-ALA`](#ksi-mla-ala--authorizing-log-access-optional-at-low) | Authorizing Log Access | 4 | Azure and Splunk |
+| [`KSI-MLA-ALA`](#ksi-mla-ala--authorizing-log-access-optional-at-low) | Authorizing Log Access | 5 | Azure, Elastic and Splunk |
 | [`KSI-MLA-EVC`](#ksi-mla-evc--evaluating-configurations) | Evaluating Configurations | 16 | AWS, Azure, Checkov and 4 more |
-| [`KSI-MLA-LET`](#ksi-mla-let--logging-event-types) | Logging Event Types | 39 | Azure, Datadog, Oracle Cloud and 5 more |
-| [`KSI-MLA-OSM`](#ksi-mla-osm--operating-siem-capability) | Operating SIEM Capability | 30 | Azure, Datadog, Splunk and 7 more |
-| [`KSI-MLA-RVL`](#ksi-mla-rvl--reviewing-logs) | Reviewing Logs | 20 | Azure, AWS, Datadog and 3 more |
+| [`KSI-MLA-LET`](#ksi-mla-let--logging-event-types) | Logging Event Types | 40 | Azure, Datadog, Oracle Cloud and 6 more |
+| [`KSI-MLA-OSM`](#ksi-mla-osm--operating-siem-capability) | Operating SIEM Capability | 33 | Azure, Datadog, Splunk and 8 more |
+| [`KSI-MLA-RVL`](#ksi-mla-rvl--reviewing-logs) | Reviewing Logs | 21 | Azure, AWS, Datadog and 4 more |
 | [`KSI-IAM-AAM`](#ksi-iam-aam--automating-account-management) | Automating Account Management | 14 | Azure, Rippling, AWS and 5 more |
 | [`KSI-IAM-APM`](#ksi-iam-apm--adopting-passwordless-methods) | Adopting Passwordless Methods | 23 | Azure, AWS, Okta and 6 more |
 | [`KSI-IAM-ELP`](#ksi-iam-elp--ensuring-least-privilege) | Ensuring Least Privilege | 42 | Azure, AWS, GCP and 10 more |
@@ -365,11 +365,12 @@ NIST 800-53 controls: CM-2.2, CM-8.3, SC-13, SC-23, SI-7, SI-7.1, SR-10
 
 A least-privileged, role and attribute-based, and just-in-time access authorization model is used and persistently reviewed for access to log data based on organizationally defined data sensitivity.
 
-<details><summary><b>4 fetchers</b>: Azure and Splunk</summary>
+<details><summary><b>5 fetchers</b>: Azure, Elastic and Splunk</summary>
 
 | Platform | Fetchers |
 |---|---|
 | Azure | [Log Analytics Workspaces](../fetchers/azure/log_analytics_workspaces), [RBAC Role Assignments](../fetchers/azure/rbac_role_assignments), [Resource Locks](../fetchers/azure/resource_locks) |
+| Elastic | [Role and Index Access](../fetchers/elastic/role_index_access) |
 | Splunk | [Role and Index Access](../fetchers/splunk/role_index_access) |
 
 NIST 800-53 controls: SI-11
@@ -400,13 +401,14 @@ NIST 800-53 controls: CA-7, CM-2, CM-6, SI-7.7
 
 A list of information resources and event types that will be logged, monitored, and audited is maintained and persistently reviewed to ensure these activities occur.
 
-<details><summary><b>39 fetchers</b>: Azure, Datadog, Oracle Cloud and 5 more</summary>
+<details><summary><b>40 fetchers</b>: Azure, Datadog, Oracle Cloud and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
 | AWS | [Route 53 Resolver DNS Security](../fetchers/aws/route53_resolver_dns_security), [VPC Flow Logs](../fetchers/aws/vpc_flow_logs) |
 | Azure | [AI Hub and Project Configuration](../fetchers/azure/ai_hub_configuration), [AI Services Configuration](../fetchers/azure/ai_services_configuration), [App Service Configuration](../fetchers/azure/app_service_configuration), [Bastion Configuration](../fetchers/azure/bastion_configuration), [Container Workloads Configuration](../fetchers/azure/container_workloads_configuration), [Data Services Configuration](../fetchers/azure/data_services_configuration), [DevOps Audit Streams](../fetchers/azure/devops_audit_streams), [Activity Log Diagnostic Settings](../fetchers/azure/diagnostic_settings), [DNS Security Policy](../fetchers/azure/dns_resolver_policy), [Entra ID Diagnostic Settings](../fetchers/azure/entra_diagnostic_settings), [Entra Sign-in Logs](../fetchers/azure/entra_sign_in_logs), [Firewall Configuration](../fetchers/azure/firewall_configuration), [Front Door WAF Coverage](../fetchers/azure/front_door_waf_coverage), [Key Vault Configuration](../fetchers/azure/key_vault_configuration), [MySQL Flexible Server Configuration](../fetchers/azure/mysql_configuration), [Network Watcher and Flow Logs](../fetchers/azure/network_flow_logs), [PostgreSQL Flexible Server Configuration](../fetchers/azure/postgresql_configuration), [Cache for Redis Configuration](../fetchers/azure/redis_cache_configuration), [Resource Diagnostic Settings](../fetchers/azure/resource_diagnostic_settings), [Sentinel Data Sources](../fetchers/azure/sentinel_data_sources), [Service Log Records](../fetchers/azure/service_log_records), [SQL Managed Instance Configuration](../fetchers/azure/sql_managed_instance_configuration), [SQL Server Configuration](../fetchers/azure/sql_server_configuration) |
 | Datadog | [Audit Trail](../fetchers/datadog/audit_trail), [Log Indexes](../fetchers/datadog/log_indexes), [Log Pipelines](../fetchers/datadog/log_pipelines), [Log Sources](../fetchers/datadog/log_sources), [Organization Security Settings](../fetchers/datadog/org_security_settings) |
+| Elastic | [Log Source Freshness](../fetchers/elastic/log_source_freshness) |
 | GitHub | [Organization Audit Log](../fetchers/github/audit_log) |
 | Keycloak | [Sign-In and Admin Events](../fetchers/keycloak/admin_events), [Realm Security](../fetchers/keycloak/realm_security) |
 | Oracle Cloud | [Audit Retention, Logging Coverage and Change Monitoring](../fetchers/oci/audit_logging_events), [Network Traffic Rules and Internet Reachability](../fetchers/oci/network_exposure), [Bucket Access, Encryption and Data Logging](../fetchers/oci/object_storage_buckets) |
@@ -421,7 +423,7 @@ NIST 800-53 controls: AC-2.4, AC-6.9, AC-17.1, AC-20.1, AU-2, AU-7.1, AU-12, SI-
 
 A Security Information and Event Management (SIEM) or similar system(s) is used and persistently reviewed for centralized, tamper-resistant logging of events, activities, and changes.
 
-<details><summary><b>30 fetchers</b>: Azure, Datadog, Splunk and 7 more</summary>
+<details><summary><b>33 fetchers</b>: Azure, Datadog, Splunk and 8 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -429,6 +431,7 @@ A Security Information and Event Management (SIEM) or similar system(s) is used 
 | AWS | [CloudTrail Configuration](../fetchers/aws/cloudtrail_configuration), [Security Hub FSBP Findings Summary](../fetchers/aws/securityhub_fsbp_findings), [Security Hub Status](../fetchers/aws/securityhub_status) |
 | Azure | [Activity Log Diagnostic Settings](../fetchers/azure/diagnostic_settings), [Entra ID Diagnostic Settings](../fetchers/azure/entra_diagnostic_settings), [Log Analytics Deletion Rights](../fetchers/azure/log_analytics_deletion_rights), [Log Analytics Workspaces](../fetchers/azure/log_analytics_workspaces), [Log Storage Immutability](../fetchers/azure/log_storage_immutability), [Network Watcher and Flow Logs](../fetchers/azure/network_flow_logs), [Resource Diagnostic Settings](../fetchers/azure/resource_diagnostic_settings), [Sentinel Analytics Rules](../fetchers/azure/sentinel_analytics_rules), [Sentinel Data Sources](../fetchers/azure/sentinel_data_sources), [Service Log Records](../fetchers/azure/service_log_records) |
 | Datadog | [Audit Trail](../fetchers/datadog/audit_trail), [Log Archives](../fetchers/datadog/log_archives), [Log Indexes](../fetchers/datadog/log_indexes), [Log Sources](../fetchers/datadog/log_sources), [SIEM Configuration](../fetchers/datadog/siem_configuration), [SIEM Detection Rules](../fetchers/datadog/siem_detection_rules) |
+| Elastic | [Detection Rules](../fetchers/elastic/detection_rules), [Index Retention](../fetchers/elastic/index_retention), [Log Source Freshness](../fetchers/elastic/log_source_freshness) |
 | GCP | [Cloud Logging Configuration](../fetchers/gcp/cloud_logging_configuration) |
 | GitHub | [Organization Audit Log](../fetchers/github/audit_log) |
 | Oracle Cloud | [Audit Retention, Logging Coverage and Change Monitoring](../fetchers/oci/audit_logging_events) |
@@ -444,7 +447,7 @@ NIST 800-53 controls: AC-17.1, AC-20.1, AU-2, AU-3, AU-3.1, AU-4, AU-5, AU-6.1, 
 
 Logs are persistently reviewed and audited.
 
-<details><summary><b>20 fetchers</b>: Azure, AWS, Datadog and 3 more</summary>
+<details><summary><b>21 fetchers</b>: Azure, AWS, Datadog and 4 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -452,6 +455,7 @@ Logs are persistently reviewed and audited.
 | Azure | [Activity Log Alerts](../fetchers/azure/activity_log_alerts), [Monitor Alert Rules](../fetchers/azure/alert_rules), [Microsoft Defender for Cloud Plans](../fetchers/azure/defender_plans), [Log Analytics Query Audit](../fetchers/azure/log_analytics_query_audit), [Monitor Fired Alerts](../fetchers/azure/monitor_fired_alerts), [Sentinel Analytics Rules](../fetchers/azure/sentinel_analytics_rules), [Sentinel Automation Rules](../fetchers/azure/sentinel_automation_rules), [Sentinel Incidents](../fetchers/azure/sentinel_incidents), [Sentinel Playbooks](../fetchers/azure/sentinel_playbooks) |
 | CrowdStrike | [Falcon Detections](../fetchers/crowdstrike/detections) |
 | Datadog | [Monitors List](../fetchers/datadog/monitors_list), [SIEM Detection Rules](../fetchers/datadog/siem_detection_rules), [SIEM Signals](../fetchers/datadog/siem_signals) |
+| Elastic | [Detection Rules](../fetchers/elastic/detection_rules) |
 | SentinelOne | [Activities](../fetchers/sentinelone/activities), [Cloud Detection Rules](../fetchers/sentinelone/cloud_detection_rules) |
 | Splunk | [Alert Delivery](../fetchers/splunk/alert_delivery), [Alert Rules](../fetchers/splunk/alert_rules) |
 
@@ -943,7 +947,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-406 of 450 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+410 of 454 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
@@ -1259,6 +1263,17 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 | [`datadog_siem_detection_rules`](../fetchers/datadog/siem_detection_rules) | MLA-OSM, MLA-RVL |
 | [`datadog_siem_signals`](../fetchers/datadog/siem_signals) | MLA-RVL |
 | [`datadog_users_roles`](../fetchers/datadog/users_roles) | IAM-ELP |
+
+</details>
+
+<details><summary><b>Elastic</b>: 4 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`elastic_detection_rules`](../fetchers/elastic/detection_rules) | MLA-OSM, MLA-RVL |
+| [`elastic_index_retention`](../fetchers/elastic/index_retention) | MLA-OSM |
+| [`elastic_log_source_freshness`](../fetchers/elastic/log_source_freshness) | MLA-LET, MLA-OSM |
+| [`elastic_role_index_access`](../fetchers/elastic/role_index_access) | MLA-ALA |
 
 </details>
 

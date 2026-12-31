@@ -17,6 +17,25 @@ schemas and the `paramify` CLI — not the internal code.
   Status and Native Type. The new `tag_columns` setting adds a `Tag: <name>` column for each resource tag it names.
   Cloud Platform, Region, Subscription and Subscription ID are now filled on host rows. The existing headers and
   their order are unchanged, so a preset that maps them keeps working.
+- **`wazuh_agent_coverage` 0.1.0: which hosts report to Wazuh?** Each enrolled agent with its status, last sign of life
+  and version (`EVD-WAZUH-AGENT-COVERAGE`). Wazuh knows only hosts that were enrolled; `expected_hosts` finds the others.
+  `max_silent_hours` sets your limit; without it, nothing is judged. Maps to KSI-MLA-OSM.
+- **`wazuh_endpoint_checks` 0.1.0: do file integrity monitoring and configuration assessment run on each host?** The
+  running settings of each active agent, its last scans, and the score and failed checks of each assessment policy
+  (`EVD-WAZUH-ENDPOINT-CHECKS`). Results from before a check was switched off are not counted. Maps to KSI-SVC-VRI and
+  KSI-MLA-EVC.
+- **`wazuh_detection_settings` 0.1.0: does Wazuh write alerts, and where do they go?** The processes, alert files,
+  outputs and event counts of each server node, and which rules are off, custom or replaced
+  (`EVD-WAZUH-DETECTION-SETTINGS`). `built_in_rules_silenced` counts built-in rules that a custom rule stops from making
+  an alert. Integrations that only look things up do not count as sending alerts. Keys and webhook addresses are not copied. Maps to KSI-MLA-OSM.
+- **`wazuh_api_access` 0.1.0: who can use the Wazuh server API?** Each API user with its roles and what they can change,
+  the built-in accounts, and the sign-in rules that give rights to manage access (`EVD-WAZUH-API-ACCESS`). A user that may sign in for
+  others also counts with the rights of the custom sign-in rules. Dashboard users
+  are in the Wazuh indexer and are not listed. Maps to KSI-IAM-ELP.
+- **New platform: Wazuh.** Its [page](fetchers/wazuh/README.md) has the steps for the administrator. The four fetchers are
+  beta. They were tested on Wazuh 4.14.12 and 5.0.0. On Wazuh 5, `wazuh_endpoint_checks` and `wazuh_detection_settings`
+  stop and say so, because their data is not in its server API. A user that can read only some agents, users, rules or
+  nodes fails the run, because Wazuh leaves out the rest without an error.
 - **19 community validators for GCP storage and databases, the first on five sets.** BigQuery datasets are not public.
   Cloud Storage buckets have versioning, public access prevention and uniform access on. Every primary Cloud SQL
   instance has automated backups and point-in-time recovery. Cloud SQL instances are set to keep seven or more backups,
@@ -33,6 +52,24 @@ schemas and the `paramify` CLI — not the internal code.
   page of messages can't be read, the counts are null and the run fails. Maps to KSI-MLA-OSM. `collection_succeeded`
   covers the set, and the community validator `slack_channel_alert_received` checks that at least one alert arrived. It
   has not run against a live workspace yet.
+- 21 community validators for Elastic evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Elastic evidence sets.
+- **Elastic, a new platform with four fetchers, one Elasticsearch or Kibana deployment per target.** They send only GET
+  requests, with an API key that cannot read log content. A list that Elasticsearch shortens because of a missing
+  privilege fails the run. Kibana hides a space without a sign, so there the run fails only if `expected_spaces` names
+  the space. Tested on 9.6.0 with the free Basic license; paid features, Elastic Cloud and
+  Serverless are not tested. See the [Elastic page](fetchers/elastic/README.md).
+  - `elastic_index_retention` 0.1.0 (`EVD-ELASTIC-INDEX-RETENTION`): when each data stream and index is deleted, by index
+    lifecycle management or a data stream lifecycle, which ones nothing manages or
+    `index.lifecycle.skip` leaves out, which ones count the days from the creation of the index, failure stores, lifecycle errors, and snapshot policies
+    with their last success and failure. `required_days` is optional; without it nothing is judged. KSI-MLA-OSM.
+  - `elastic_log_source_freshness` 0.1.0 (`EVD-ELASTIC-LOG-SOURCE-FRESHNESS`): the newest event time of each data stream
+    against an optional `max_silence_minutes`. A stream with an event dated in the future counts neither as fresh nor as
+    silent. KSI-MLA-OSM and KSI-MLA-LET.
+  - `elastic_detection_rules` 0.1.0 (`EVD-ELASTIC-DETECTION-RULES`): detection rules and other alerting rules in every
+    Kibana space the key can open, with severity, last run, mutes and connector types. `expected_spaces` fails the run
+    when a space that it names is hidden. The list of connectors is optional, because its privilege also lets a key run a connector. KSI-MLA-OSM and KSI-MLA-RVL.
+  - `elastic_role_index_access` 0.1.0 (`EVD-ELASTIC-ROLE-INDEX-ACCESS`): which users, roles, role mappings and API keys can
+    read or delete logs, API keys without an expiry (keys that call themselves managed are listed apart), and whether audit logging is on and the license includes it. KSI-MLA-ALA.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
@@ -188,6 +225,13 @@ schemas and the `paramify` CLI — not the internal code.
   While remember me is on, the remembered timeout must now be within the maximum too. **A validator on
   `sso_session_idle_within_max` can now fail.** The new `remember_me_idle_timeout_minutes` shows that timeout. The new
   `forgot_password_enabled` shows if anyone can start the reset-credentials flow. It needs no new permission.
+- **`aws_component_ssl_enforcement_status` 0.3.0 says that a bucket enforces TLS only when every plain HTTP request is
+  denied.** A rule for some users, some actions or only the objects counted before. It now counts only if it covers
+  everyone, all actions, the bucket and its objects. It can leave out AWS services with `aws:PrincipalIsAWSService`
+  `false`, as AWS advises. Valid rules that were missed now count: `BoolIfExists`, a value in a list, or a policy with a
+  single statement. **A bucket that passed before can now fail.** A policy or parameter group that could not be read is
+  `null`, not "not enforced", and a denied bucket policy now fails the run. When the list of buckets or databases could
+  not be read, its totals are `null`, not 0.
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
   that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
   `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
@@ -216,6 +260,20 @@ schemas and the `paramify` CLI — not the internal code.
 - **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
   space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
   **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
+- **Close cycle on the Pipelines tab lists only the assessments the manifest's scan reports go to.** It could offer a
+  platform default that every entry overrides, or one that belongs to another kind of fetcher, and it left out
+  assessments set per target. It passed a `${env:}` reference as if it were the assessment ID. The list now follows
+  the same rules as a run, and reads `.env` again each time. The list and the question before the close show the
+  assessment ID beside the name. After a close that fails, the banner says so; it stayed on "Closing…".
+- **The TUI no longer shows the name of another assessment.** When an entry sets its own `assessment_id` and the
+  platform sets `assessment_name`, the Fetchers and Pipelines tabs showed the platform's name. They now show the ID.
+- **`aws_iam_identity_center` 0.3.0 reports Identity Center.** It looked for fields that AWS does not return, so it always
+  said that there were no instances and no permission sets, and the `Details` of each SAML and OIDC provider were `null`.
+  All three are now read. The role needs `sso:ListPermissionSets` and `sso:DescribePermissionSet` (in ReadOnlyAccess and
+  SecurityAudit); without them the run fails. One case does not fail: another account owns the instance, and AWS refuses
+  to list its permission sets. The instance stays in the evidence, `permission_sets` is `null`, and the new
+  `PermissionSetsError` of the instance gives the reason. For the permission sets of an organization, run it in the
+  management account or the delegated administrator account.
 
 ### Security
 

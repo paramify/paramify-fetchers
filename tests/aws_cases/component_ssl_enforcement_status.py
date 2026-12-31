@@ -2,6 +2,8 @@ import json
 
 from tests.aws_parity import case, on
 
+SINCE_BASH = "TLS is enforced only by a rule that covers every request, and what was not read is null"
+
 LIST, POLICY = ("s3", "list_buckets"), ("s3", "get_bucket_policy")
 INSTANCES, PARAMETERS = ("rds", "describe_db_instances"), ("rds", "describe_db_parameters")
 
@@ -19,7 +21,10 @@ ALLOW = {"Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::111122223333:root
 
 
 def policy(bucket: str, statement) -> dict:
-    return on(*POLICY, {"Policy": json.dumps({"Version": "2012-10-17", "Statement": statement})}, when={"Bucket": bucket})
+    """The bucket's policy, "*" standing for the bucket and its objects: AWS refuses that text in a bucket policy."""
+    text = json.dumps({"Version": "2012-10-17", "Statement": statement})
+    both = json.dumps([f"arn:aws:s3:::{bucket}", f"arn:aws:s3:::{bucket}/*"])
+    return on(*POLICY, {"Policy": text.replace('"Resource": "*"', f'"Resource": {both}')}, when={"Bucket": bucket})
 
 
 def instance(ident: str, *groups: str) -> dict:
@@ -64,7 +69,6 @@ CASES = {
                              *(group(g, [parameter(*p)]) for g, p in VALUES.items())),
     "parameters_empty": case(NO_BUCKETS, on(*INSTANCES, {"DBInstances": [instance("db", "none")]}),
                              on(*PARAMETERS, {}, when={"DBParameterGroupName": "none"})),
-    # A bucket whose policy is denied reads as not enforced and does not fail the run.
     "policy_denied": case(on(*LIST, buckets("a", "b")), on(*POLICY, error="AccessDenied", when={"Bucket": "a"}),
                           policy("b", [deny_http()]), NO_INSTANCES),
     # A group that could not be read is asked once, and the next group still decides.
