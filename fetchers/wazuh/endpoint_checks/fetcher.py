@@ -17,7 +17,7 @@ from wazuh_client import (  # noqa: E402
     connect,
     count,
     evidence,
-    hours_since,
+    in_time,
     int_setting,
     list_agents,
 )
@@ -46,7 +46,6 @@ def read_fim(client: WazuhClient, agent: Dict[str, Any], max_age: Optional[int])
     scan = client.get_one(f"read the last file integrity scan of {name}", f"/syscheck/{aid}/last_scan")
     if scan is None:
         return None
-    age = hours_since(scan.get("end") or scan.get("start"))  # there is no end while a scan runs
     options = [set(f.get("opts") or []) for f in folders]
     return {
         "enabled": not disabled, "scan_every_seconds": settings.get("frequency"),
@@ -54,7 +53,7 @@ def read_fim(client: WazuhClient, agent: Dict[str, Any], max_age: Optional[int])
         "paths_without_sha256": sum("check_sha256sum" not in o for o in options),
         "paths_watched_in_real_time": sum(bool(o & {"realtime", "check_whodata"}) for o in options),
         "last_scan_started": scan.get("start"), "last_scan_ended": scan.get("end"),
-        "last_scan_too_old": age > max_age if max_age and age is not None else None,
+        "last_scan_in_time": in_time(scan.get("end") or scan.get("start"), max_age),  # there is no end while a scan runs
     }
 
 
@@ -77,13 +76,12 @@ def read_sca(client: WazuhClient, agent: Dict[str, Any], max_age: Optional[int],
         if any(not isinstance(r.get(k), int) for k in ("score", "pass", "fail", "invalid")):
             return client.fail(f"list the configuration assessment results of {name}", "ValueError", "a result has no score or "
                                "number of checks", "partial_failure")
-        age = hours_since(r.get("end_scan"))
         judged = r["pass"] + r["fail"] > 0  # with no check that applied, Wazuh gives the score 0
         results.append({
             "policy_id": r["policy_id"], "policy": r.get("name"), "score": r["score"] if judged else None, "passed": r["pass"],
             "failed": r["fail"], "not_applicable": r["invalid"], "last_scan_ended": r.get("end_scan"),
-            "last_scan_too_old": age > max_age if max_age and age is not None else None,
-            "below_min_score": r["score"] < min_score if min_score and judged else None,
+            "last_scan_in_time": in_time(r.get("end_scan"), max_age),
+            "meets_min_score": judged and r["score"] >= min_score if min_score else None,
         })
     # Wazuh keeps the last results after somebody switches the assessment off.
     return {"enabled": enabled, "scan_every_seconds": settings.get("interval"), "results": results}
@@ -124,12 +122,13 @@ def summarize(agents: Optional[List[Dict[str, Any]]], max_age: Optional[int], mi
         "checks_passed": None if results is None else sum(r["passed"] for r in results),
         "checks_failed": None if results is None else sum(r["failed"] for r in results),
         "checks_not_applicable": None if results is None else sum(r["not_applicable"] for r in results),
+        "results_without_score": count(results, lambda r: r["score"] is None),
         "lowest_score": min(scores, default=None),
         "min_score": min_score,
-        "results_below_min_score": count(results, lambda r: bool(r["below_min_score"])) if min_score else None,
+        "results_not_meeting_min_score": count(results, lambda r: not r["meets_min_score"]) if min_score else None,
         "max_scan_age_hours": max_age,
-        "file_integrity_scans_too_old": of(fim, lambda f: f["enabled"] and bool(f["last_scan_too_old"])) if max_age else None,
-        "assessment_results_too_old": count(results, lambda r: bool(r["last_scan_too_old"])) if max_age else None,
+        "file_integrity_scans_not_in_time": of(fim, lambda f: f["enabled"] and not f["last_scan_in_time"]) if max_age else None,
+        "assessment_results_not_in_time": count(results, lambda r: not r["last_scan_in_time"]) if max_age else None,
     }
 
 

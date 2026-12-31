@@ -79,7 +79,8 @@ evidence_set:
     - agents_silent_too_long — Number of agents whose last sign of life is more than max_silent_hours ago, not counting those that never reported in; null if the setting is not set
 
     Are the agents up to date?
-    - agents_older_than_server — Number of agents with a version lower than the server's
+    - agents_version_known — Number of agents that sent their version
+    - agents_older_than_server — Number of agents with a known version that is lower than the server's
     - agents_version_unknown — Number of agents with no version, because they never sent one or stopped before they did
     - active_agents_group_settings_not_synced — Number of active agents that do not have the latest settings of their group; null in Wazuh 5, which does not say it
 

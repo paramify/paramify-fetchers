@@ -19,8 +19,9 @@ The evidence contains host names, monitored paths, and the names of API users. I
 
 | Your version | What works |
 |---|---|
-| Wazuh 4.x | All four fetchers. |
-| Wazuh 5.0 | `wazuh_agent_coverage` and `wazuh_api_access`. The other two stop with a message that gives the version, because Wazuh 5 does not have this data in its server API. |
+| Wazuh 4.14.12 | All four fetchers. |
+| Other 4.x versions | All four fetchers start, but they were not tested. |
+| Wazuh 5.0.0 | `wazuh_agent_coverage` and `wazuh_api_access`. The other two stop with a message that gives the version, because Wazuh 5 does not have this data in its server API. |
 
 ## Before you start
 
@@ -150,12 +151,16 @@ These settings are optional. In the TUI, select the fetcher in the manifest list
 | `wazuh_agent_coverage` | `expected_hosts` | Names of the hosts that must have an agent. Without it, a host that was never enrolled does not show, because Wazuh does not know it. |
 | `wazuh_agent_coverage` | `max_silent_hours` | Your maximum hours without a sign of life. Without it, the evidence shows the time but does not judge it. |
 | `wazuh_endpoint_checks` | `min_sca_score` | Your lowest score for configuration assessment, from 1 to 100. Without it, the evidence shows the score but does not judge it. |
-| `wazuh_endpoint_checks` | `max_scan_age_hours` | Your maximum age of a scan. Without it, the evidence shows the date but does not judge it. |
+| `wazuh_endpoint_checks` | `max_scan_age_hours` | Your maximum age of a scan. Without it, the evidence shows the date but does not judge it. A host with no scan, or with a date in the future, is not in time. |
 
 - **Only active agents have settings.** Wazuh asks the agent itself. For an agent that stopped, `wazuh_endpoint_checks` shows only the status, and `agents_not_active` counts it.
 - **Old results.** Wazuh keeps the last results after somebody switches a check off. The fetcher reads if the check is on now, and does not count old results.
 - **Time.** `wazuh_endpoint_checks` makes four requests for each active agent and stays below Wazuh's limit. It needs about 20 minutes for 1,000 agents, and stops after two hours.
 - **The Wazuh indexer is not read.** The retention of alerts, vulnerabilities, dashboard users and dashboard notifications are there.
+- **Dashboard sign-in user.** A user with **run as** says itself for whom it signs in. It can get the role of every custom sign-in rule, so `wazuh_api_access` counts those rights as its own.
+- **Cluster.** Wazuh lists only the nodes that are connected. A node that is down does not show in the evidence.
+- **Alert level and rules.** The evidence shows the level from which Wazuh makes alerts, but does not judge it. A custom rule with level 0 that depends on a built-in rule can also stop alerts, and is not counted.
+- **Custom integrations.** Wazuh does not say what a custom integration does. The evidence gives its name, and does not count it as sending alerts.
 - **Passwords.** Wazuh does not show if a built-in account still has its first password. The evidence gives only the names of the built-in accounts.
 - **Tested versions.** The fetchers were tested on Wazuh 4.14.12 and 5.0.0, with one server node. A cluster with more nodes was tested only with made-up answers.
 

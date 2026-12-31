@@ -20,6 +20,7 @@ from wazuh_client import (  # noqa: E402
     count,
     evidence,
     hours_since,
+    in_time,
     int_setting,
     list_agents,
     list_nodes,
@@ -51,15 +52,15 @@ def seconds(value: Any) -> Optional[int]:
 
 def record(agent: Dict[str, Any], server: Any, max_silent: Optional[int]) -> Dict[str, Any]:
     version = version_tuple(agent.get("version"))
-    silent = hours_since(agent.get("lastKeepAlive"))
+    last = agent.get("lastKeepAlive")
     return {
         "id": agent["id"], "name": agent["name"], "status": agent["status"], "groups": agent.get("group") or [],
         "os": " ".join(v for v in ((agent.get("os") or {}).get(k) for k in ("name", "version")) if v) or None,
         "version": ".".join(map(str, version)) if version else None,
         "older_than_server": version < server if version else None,
         "group_settings_synced": {"synced": True, "not synced": False}.get(agent.get("group_config_status")),
-        "enrolled": agent.get("dateAdd"), "last_keepalive": agent.get("lastKeepAlive"), "hours_since_keepalive": silent,
-        "silent_too_long": silent > max_silent if max_silent and silent is not None else None,
+        "enrolled": agent.get("dateAdd"), "last_keepalive": last, "hours_since_keepalive": hours_since(last),
+        "silent_too_long": not in_time(last, max_silent) if max_silent and last else None,
     }
 
 
@@ -78,6 +79,7 @@ def summarize(agents: Optional[List[Dict[str, Any]]], monitor: Dict[str, Any], v
         "disconnected_agents_deleted_after_minutes": monitor.get("delete_old_agents"),
         "max_silent_hours": max_silent,
         "agents_silent_too_long": count(agents, lambda a: bool(a["silent_too_long"])) if max_silent else None,
+        "agents_version_known": count(agents, lambda a: a["version"] is not None),
         "agents_older_than_server": count(agents, lambda a: bool(a["older_than_server"])),
         "agents_version_unknown": count(agents, lambda a: a["version"] is None),
         "active_agents_group_settings_not_synced": None if active is None or None in synced else synced.count(False),

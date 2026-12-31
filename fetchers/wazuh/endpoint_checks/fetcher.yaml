@@ -86,11 +86,12 @@ evidence_set:
     - checks_passed — Number of checks that passed in these results
     - checks_failed — Number of checks that failed in these results
     - checks_not_applicable — Number of checks in these results that Wazuh could not apply to the host
+    - results_without_score — Number of results where no check passed or failed, so there is no score
     - lowest_score — Lowest score in these results, from 0 to 100, where the score is the passed part of the checks that passed or failed; null if there is none
 
     Do they meet your policy?
     - min_score — Lowest score that your policy accepts, from the setting min_sca_score; null if not set
-    - results_below_min_score — Number of results with a score below min_score; null if the setting is not set
+    - results_not_meeting_min_score — Number of results with a score below min_score or with no score; null if the setting is not set
     - max_scan_age_hours — Hours after which a scan is too old, from the setting; null if not set
-    - file_integrity_scans_too_old — Number of active agents with monitoring on whose last scan ended more than max_scan_age_hours ago, or started that long ago and has not ended; null if the setting is not set
-    - assessment_results_too_old — Number of results older than max_scan_age_hours; null if the setting is not set
+    - file_integrity_scans_not_in_time — Number of active agents with monitoring on whose last scan is older than max_scan_age_hours, never happened, or has a date in the future. While a scan runs, its start counts. A clock that is 5 minutes ahead is accepted. Null if the setting is not set
+    - assessment_results_not_in_time — Number of results older than max_scan_age_hours, with no end date, or with a date in the future; null if the setting is not set
