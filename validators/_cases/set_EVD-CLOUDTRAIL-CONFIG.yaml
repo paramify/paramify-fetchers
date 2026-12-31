@@ -1,0 +1,23 @@
+evidence_set: EVD-CLOUDTRAIL-CONFIG
+cases:
+  - name: complete_trail
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"trails": [["trail0", "arn"]], "summary": {"trail_count": 1, "enabled_trails": 1, "multi_region_trails": 1, "health_status": "HEALTHY", "issues": [], "trails": {"trail0": {"trail_name": "trail0", "is_logging": true, "is_multi_region": true, "log_file_validation_enabled": true, "read_write_type": "All"}}}, "trail_event_selectors": [{"trail_name": "trail0", "event_selectors": [], "advanced_event_selectors": [], "management_read_write_type": "All", "excluded_management_event_sources": [], "data_event_resource_types": []}]}}}'
+
+  - name: stopped
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"trails": [["trail0", "arn"]], "summary": {"trail_count": 1, "enabled_trails": 0, "multi_region_trails": 1, "health_status": "HEALTHY", "issues": [], "trails": {"trail0": {"trail_name": "trail0", "is_logging": true, "is_multi_region": true, "log_file_validation_enabled": true, "read_write_type": "All"}}}, "trail_event_selectors": [{"trail_name": "trail0", "event_selectors": [], "advanced_event_selectors": [], "management_read_write_type": "All", "excluded_management_event_sources": [], "data_event_resource_types": []}]}}}'
+
+  - name: partial_events
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"trails": [["trail0", "arn"]], "summary": {"trail_count": 1, "enabled_trails": 1, "multi_region_trails": 1, "health_status": "HEALTHY", "issues": [], "trails": {"trail0": {"trail_name": "trail0", "is_logging": true, "is_multi_region": true, "log_file_validation_enabled": true, "read_write_type": "ReadOnly"}}}, "trail_event_selectors": [{"trail_name": "trail0", "event_selectors": [], "advanced_event_selectors": [], "management_read_write_type": "ReadOnly", "excluded_management_event_sources": [], "data_event_resource_types": []}]}}}'
+
+  - name: validation_flag_renamed
+    expect: FAIL
+    note: >-
+      Only the integrity check fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"summary": {"trail_count": 1, "enabled_trails": 1, "multi_region_trails": 1, "trails": {"a": {"validation": false}}}, "trail_event_selectors": [{"management_read_write_type": "All", "excluded_management_event_sources": []}]}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {"trails": [], "summary": {}}}}'

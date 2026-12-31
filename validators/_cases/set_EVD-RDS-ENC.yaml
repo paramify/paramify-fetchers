@@ -1,0 +1,15 @@
+evidence_set: EVD-RDS-ENC
+cases:
+  - name: all_encrypted
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"storage_inventory": {"instances": [], "clusters": []}, "summary": {"total_storage": 2, "encrypted_storage": 2, "encryption_percentage": 0}}}}'
+
+  - name: one_not_encrypted
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"storage_inventory": {"instances": [], "clusters": []}, "summary": {"total_storage": 2, "encrypted_storage": 1, "encryption_percentage": 0}}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      One of the two lists was not read, so the counts are too low to trust.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {"summary": {"total_storage": 2, "encrypted_storage": 2}}}}'

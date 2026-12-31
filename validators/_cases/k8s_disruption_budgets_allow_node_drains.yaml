@@ -1,0 +1,17 @@
+validator: k8s_disruption_budgets_allow_node_drains
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_with_pdb_blocking_drains": []}}}'
+
+  - name: one_listed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_with_pdb_blocking_drains": ["app/StatefulSet/db"]}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_with_pdb_blocking_drains": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_with_pdb_blocking_drains_v2": []}}}'

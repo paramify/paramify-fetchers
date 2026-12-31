@@ -1,0 +1,67 @@
+evidence_set: EVD-GCP-DNS
+cases:
+  - name: public_zone_signed_private_zone_correctly_exempt
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha", "visibility": "private", "public": false, "dnssec_applicable": false, "dnssec_enabled": false, "dnssec_non_existence": null, "uses_weak_signing_algorithm": false, "logging_enabled": false}, {"name": "zone-beta", "visibility": "public", "public": true, "dnssec_applicable": true, "dnssec_enabled": true, "dnssec_non_existence": "nsec3", "uses_weak_signing_algorithm": false, "logging_enabled": false}], "dns_policies": [{"name": "policy-one", "logging_enabled": true, "inbound_forwarding_enabled": false}]}, "summary": {"dns_api_readable": true, "total_managed_zones": 2, "public_zones": 1, "private_zones": 1, "dnssec_public_zone_percentage": 100, "unsigned_public_zones": 0, "zones_using_weak_signing_algorithm": 0, "logging_enabled_zones": 0, "logging_enabled_zone_percentage": 0, "logging_enabled_policies": 1}}}'
+
+  - name: a_public_zone_is_left_unsigned
+    expect: FAIL
+    note: >-
+      Only gcp_dns_public_zones_dnssec_signed fails — algorithms and NSEC3 stay clean, so the case
+      cannot pass for the wrong reason.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha", "visibility": "private", "public": false, "dnssec_applicable": false, "dnssec_enabled": false, "dnssec_non_existence": null, "uses_weak_signing_algorithm": false}, {"name": "zone-beta", "visibility": "public", "public": true, "dnssec_applicable": true, "dnssec_enabled": true, "dnssec_non_existence": "nsec3", "uses_weak_signing_algorithm": false}, {"name": "zone-gamma", "visibility": "public", "public": true, "dnssec_applicable": true, "dnssec_enabled": false, "dnssec_non_existence": null, "uses_weak_signing_algorithm": false}]}, "summary": {"dns_api_readable": true, "total_managed_zones": 3, "public_zones": 2, "private_zones": 1, "dnssec_public_zone_percentage": 50, "unsigned_public_zones": 1, "zones_using_weak_signing_algorithm": 0}}}'
+
+  - name: a_zone_signs_with_rsasha1
+    expect: FAIL
+    note: >-
+      Every public zone is signed and NSEC3 is in use, so only
+      gcp_dns_no_weak_signing_algorithm_zones fails. Signed with a weak key is not the same fact as
+      unsigned, which is why the two assertions are separate validators.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha", "visibility": "private", "public": false, "dnssec_applicable": false, "dnssec_enabled": false, "dnssec_non_existence": null, "uses_weak_signing_algorithm": false}, {"name": "zone-beta", "visibility": "public", "public": true, "dnssec_applicable": true, "dnssec_enabled": true, "dnssec_non_existence": "nsec3", "uses_weak_signing_algorithm": true, "rsasha1_key_signing": true, "rsasha1_zone_signing": false}]}, "summary": {"dns_api_readable": true, "total_managed_zones": 2, "public_zones": 1, "private_zones": 1, "dnssec_public_zone_percentage": 100, "unsigned_public_zones": 0, "zones_using_weak_signing_algorithm": 1}}}'
+
+  - name: a_zone_proves_non_existence_with_nsec
+    expect: FAIL
+    note: >-
+      Signed, strong algorithms, and still a finding: plain NSEC lets the whole zone be walked. Only
+      gcp_dns_no_nsec_zone_enumeration fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha", "visibility": "private", "public": false, "dnssec_applicable": false, "dnssec_enabled": false, "dnssec_non_existence": null, "uses_weak_signing_algorithm": false}, {"name": "zone-beta", "visibility": "public", "public": true, "dnssec_applicable": true, "dnssec_enabled": true, "dnssec_non_existence": "nsec", "uses_weak_signing_algorithm": false}]}, "summary": {"dns_api_readable": true, "total_managed_zones": 2, "public_zones": 1, "private_zones": 1, "dnssec_public_zone_percentage": 100, "unsigned_public_zones": 0, "zones_using_weak_signing_algorithm": 0}}}'
+
+  - name: signing_strength_flags_renamed_upstream
+    expect: FAIL
+    note: >-
+      uses_weak_signing_algorithm renamed while an RSASHA1 zone is still present, and every rollup
+      left reading compliant. Alone, gcp_dns_no_weak_signing_algorithm_zones counts zero weak zones
+      and reports PASS on an artifact that hides one. gcp_dns_zone_signing_strength_flags_present
+      fails because the key it proves is gone, so the set fails. Delete that validator and this case
+      goes green while the evidence proves nothing — the silent false pass the integrity role exists
+      to prevent.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha", "visibility": "private", "public": false, "dnssec_applicable": false, "dnssec_enabled": false, "dnssec_non_existence": null, "weak_signing": false}, {"name": "zone-beta", "visibility": "public", "public": true, "dnssec_applicable": true, "dnssec_enabled": true, "dnssec_non_existence": "nsec3", "weak_signing": true, "rsasha1_key_signing": true}]}, "summary": {"dns_api_readable": true, "total_managed_zones": 2, "public_zones": 1, "private_zones": 1, "dnssec_public_zone_percentage": 100, "unsigned_public_zones": 0}}}'
+
+  - name: non_existence_fields_renamed_upstream
+    expect: FAIL
+    note: >-
+      dnssec_non_existence renamed while a plain-NSEC zone is still present, and everything else
+      reading compliant. gcp_dns_no_nsec_zone_enumeration counts zero NSEC zones and would PASS
+      alone; gcp_dns_non_existence_proof_fields_present is what fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha", "visibility": "private", "public": false, "dnssec_applicable": false, "dnssec_enabled": false, "nsec_mode": null, "uses_weak_signing_algorithm": false}, {"name": "zone-beta", "visibility": "public", "public": true, "dnssec_applicable": true, "dnssec_enabled": true, "nsec_mode": "nsec", "uses_weak_signing_algorithm": false}]}, "summary": {"dns_api_readable": true, "total_managed_zones": 2, "public_zones": 1, "private_zones": 1, "dnssec_public_zone_percentage": 100, "unsigned_public_zones": 0, "zones_using_weak_signing_algorithm": 0}}}'
+
+  - name: dns_api_disabled_but_the_run_exited_zero
+    expect: FAIL
+    note: >-
+      Every count is zero because nothing was read. Only gcp_dns_api_readable fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [], "dns_policies": []}, "summary": {"dns_api_readable": false, "total_managed_zones": 0, "public_zones": 0, "private_zones": 0, "dnssec_public_zone_percentage": 0, "unsigned_public_zones": 0, "zones_using_weak_signing_algorithm": 0}}}'
+
+  - name: project_has_no_zones
+    expect: PASS
+    note: >-
+      The API answered and the project has no managed zone, so there is nothing to sign.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [], "dns_policies": []}, "summary": {"dns_api_readable": true, "total_managed_zones": 0, "public_zones": 0, "private_zones": 0, "dnssec_public_zone_percentage": 0, "unsigned_public_zones": 0, "zones_using_weak_signing_algorithm": 0}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      ERROR is the semantically right verdict — compliance is unknown, not bad — but the API
+      discards disposition, so FAIL is the best reachable answer today. What matters is that it does
+      not PASS. collection_succeeded is what catches this; none of the validators above anchor on
+      exit_code.
+    artifact: '{"metadata": {"exit_code": 1, "status": "failed", "error": "PermissionDenied"}, "payload": {}}'

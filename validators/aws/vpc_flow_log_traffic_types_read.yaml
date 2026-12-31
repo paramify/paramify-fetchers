@@ -1,0 +1,19 @@
+key: vpc_flow_log_traffic_types_read
+name: VPC Flow Log Traffic Types Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one flow log with its traffic type is in the evidence, so a zero count of partial flow logs
+  reflects the flow logs and not an unreadable payload. Does not prove that every flow log was read.
+  Fails when no VPC has a flow log.
+
+regex: '"TrafficType":\s*"[A-Z]+"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-VPC-FLOW-LOGS

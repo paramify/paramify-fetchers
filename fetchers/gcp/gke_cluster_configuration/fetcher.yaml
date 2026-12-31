@@ -1,5 +1,5 @@
 name: gcp_gke_cluster_configuration
-version: 0.1.1
+version: 0.1.2
 description: >
   For each GKE cluster in the project, reports the security posture that
   separates a hardened cluster from a default one: private nodes and private

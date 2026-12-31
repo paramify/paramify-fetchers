@@ -1,0 +1,71 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "sonarqube_security_findings",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.projects[]",
+      "records": 128,
+      "fields": {
+        "key": 128,
+        "visibility": 128,
+        "last_analysis": 7,
+        "open_security_issues": 7
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "retrieved_at": "2026-12-31T16:16:23Z",
+      "server": {
+        "version": "26.12.0.136340",
+        "edition": "community"
+      },
+      "token_global_permissions": [],
+      "unavailable": {
+        "list all projects as an administrator": "the token's account does not have Administer System, so projects can be missing here"
+      },
+      "partial_failure": false,
+      "api_failures": [],
+      "limits": "Issues that SonarQube marks as affecting security, on main branches. Projects never analysed have no issues to count. The date of an issue is the date SonarQube gives it, which can be the date of the code change or, by mistake, a later one. Issues in the sandbox are not open and are counted apart. Projects that the token cannot browse are missing here; project_list_complete says whether there are any. No issues does not show that security rules ran, because quality profiles are not read, or that the analysis is recent; sonarqube_scan_coverage has the dates."
+    },
+    "summary": {
+      "projects_visible": 128,
+      "projects_hidden_from_token": null,
+      "project_list_complete": null,
+      "project_list_complete_reason": "the token's account does not have Administer System, so projects can be missing here",
+      "projects_analysed": 7,
+      "projects_with_open_security_issues": 4,
+      "security_hotspot_rules": 0,
+      "open_security_issues": 14,
+      "open_blocker": 0,
+      "open_high": 14,
+      "open_medium": 0,
+      "open_low": 0,
+      "open_info": 0,
+      "open_more_than_30_days": 4,
+      "open_more_than_90_days": 4,
+      "open_more_than_180_days": 4,
+      "max_open_days": 120,
+      "open_more_than_max_days": 4,
+      "sandboxed_security_issues": 0,
+      "accepted_security_issues": 1,
+      "false_positive_security_issues": 1
+    },
+    "results": {
+      "projects": [
+        {
+          "key": "clean-app-good",
+          "visibility": "public",
+          "last_analysis": "2026-12-31T16:13:41+0000",
+          "open_security_issues": 0
+        }
+      ]
+    }
+  }
+}

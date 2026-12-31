@@ -1,0 +1,18 @@
+key: elastic_access_marked_keys_all_expire
+name: "Elastic: Every API Key Marked As Managed Expires"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No active API key marked as managed lacks an expiry date. The mark is self-declared. Fails when Kibana has enabled rules, whose keys do not expire; use it where Kibana runs none, or review the listed keys. Supports KSI-MLA-ALA.
+  Does not check whether the collection run succeeded.
+
+regex: '"marked_api_keys_without_expiry":\s*\[\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-ROLE-INDEX-ACCESS

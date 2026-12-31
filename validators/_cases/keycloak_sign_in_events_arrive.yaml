@@ -1,0 +1,13 @@
+validator: keycloak_sign_in_events_arrive
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"newest_login_event": "2026-01-15T10:00:00Z"}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"newest_login_event": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"newest_login_event_v2": "2026-01-15T10:00:00Z"}}}'

@@ -1,0 +1,17 @@
+validator: istio_egress_registry_only
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"outbound_traffic_policy": "REGISTRY_ONLY"}}}'
+
+  - name: istio_default
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"outbound_traffic_policy": "ALLOW_ANY"}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"outbound_traffic_policy": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"outbound_traffic_policy_v2": "REGISTRY_ONLY"}}}'
