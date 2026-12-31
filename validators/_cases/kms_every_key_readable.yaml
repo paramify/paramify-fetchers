@@ -1,0 +1,17 @@
+validator: kms_every_key_readable
+cases:
+  - name: all_readable
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"kms_keys": {"object": [{"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "Enabled", "key_usage": "ENCRYPT_DECRYPT", "rotation_enabled": true, "rotation_status": "enabled", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion_status": "not_scheduled"}, {"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "Enabled", "key_usage": "ENCRYPT_DECRYPT", "rotation_enabled": false, "rotation_status": "disabled", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion_status": "not_scheduled"}]}, "summary": {"total_keys": 2, "readable_keys": 2, "unreadable_keys": 0, "rotated_keys": 1, "rotation_percentage": 0}}}}'
+
+  - name: one_denied
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"kms_keys": {"object": [{"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "Enabled", "key_usage": "ENCRYPT_DECRYPT", "rotation_enabled": true, "rotation_status": "enabled", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion_status": "not_scheduled"}, {"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "Enabled", "key_usage": "ENCRYPT_DECRYPT", "rotation_enabled": null, "rotation_status": "unreadable", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion_status": "not_scheduled"}]}, "summary": {"total_keys": 2, "readable_keys": 1, "unreadable_keys": 1, "rotated_keys": 1, "rotation_percentage": 0}}}}'
+
+  - name: no_keys
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"kms_keys": {"object": []}, "summary": {"total_keys": 0, "readable_keys": 0, "unreadable_keys": 0, "rotated_keys": 0, "rotation_percentage": 0}}}}'
+
+  - name: counts_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"summary": {"total": 2, "unreadable": 0}}}}'

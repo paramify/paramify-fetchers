@@ -1,0 +1,25 @@
+validator: rds_every_database_encrypted
+cases:
+  - name: all_encrypted
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"storage_inventory": {"instances": [], "clusters": []}, "summary": {"total_storage": 3, "encrypted_storage": 3, "encryption_percentage": 0}}}}'
+
+  - name: scaled
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"storage_inventory": {"instances": [], "clusters": []}, "summary": {"total_storage": 30, "encrypted_storage": 30, "encryption_percentage": 0}}}}'
+
+  - name: one_not_encrypted
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"storage_inventory": {"instances": [], "clusters": []}, "summary": {"total_storage": 30, "encrypted_storage": 29, "encryption_percentage": 0}}}}'
+
+  - name: no_databases
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"storage_inventory": {"instances": [], "clusters": []}, "summary": {"total_storage": 0, "encrypted_storage": 0, "encryption_percentage": 0}}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"storage_inventory": {"instances": [], "clusters": []}, "summary": {"total_storage": 3, "encrypted_storage": null, "encryption_percentage": 0}}}}'
+
+  - name: counts_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"summary": {"total": 3, "encrypted": 3}}}}'

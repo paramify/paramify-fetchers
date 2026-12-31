@@ -1,0 +1,35 @@
+validator: sg_no_ssh_from_internet
+cases:
+  - name: restricted_source
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 22, "ToPort": 22, "CIDRs": "192.0.2.0/24", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}, {"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 443, "ToPort": 443, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "::/0", "SecurityGroupIds": "", "PrefixListIds": ""}, {"Direction": "OUTBOUND RULES", "Protocol": "-1", "FromPort": null, "ToPort": null, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "::/0", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: open_ipv4
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 443, "ToPort": 443, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "::/0", "SecurityGroupIds": "", "PrefixListIds": ""}, {"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 22, "ToPort": 22, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: open_ipv6
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 22, "ToPort": 22, "CIDRs": "", "IPv6CIDRs": "::/0", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: inside_a_range
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 0, "ToPort": 65535, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: range_that_ends_at_the_port
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 20, "ToPort": 22, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: range_below
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 1, "ToPort": 21, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: range_above
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 23, "ToPort": 65535, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: direction_renamed
+    expect: PASS
+    note: >-
+      Counts violations. sg_inbound_rule_fields_present fails here.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Way": "in", "Protocol": "-1", "FromPort": null, "ToPort": null, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'

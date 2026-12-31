@@ -1,0 +1,22 @@
+key: gcp_sa_no_user_managed_keys
+name: GCP Service Accounts Hold No User-Managed Keys
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every service account in the project authenticates without a downloadable user-managed key — the
+  no-user-managed-key rate is 100%. Does not assert anything about the roles those accounts hold,
+  about system-managed key rotation (Google rotates those), or about accounts in other projects.
+
+regex: '"no_user_managed_key_percentage":\s*(?<no_user_managed_key_percentage>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 100
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "100" }
+
+evidence_sets:
+  - EVD-GCP-IAM-SA

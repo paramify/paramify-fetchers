@@ -1,0 +1,17 @@
+validator: waf_managed_rule_group_in_use
+cases:
+  - name: managed_group
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "AWSManagedRulesCommonRuleSet", "Priority": 1, "Statement": {"ManagedRuleGroupStatement": {"VendorName": "AWS", "Name": "AWSManagedRulesCommonRuleSet"}}, "OverrideAction": {"None": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}, {"Name": "rate", "Priority": 2, "Statement": {"RateBasedStatement": {"Limit": 2000, "AggregateKeyType": "IP"}}, "Action": {"Block": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}]}}'
+
+  - name: own_rules_only
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "rate", "Priority": 2, "Statement": {"RateBasedStatement": {"Limit": 2000, "AggregateKeyType": "IP"}}, "Action": {"Block": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}]}}'
+
+  - name: no_web_acl
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": []}}'
+
+  - name: statement_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "x", "Statement": {"ManagedGroup": {}}}], "Capacity": 700}]}}'

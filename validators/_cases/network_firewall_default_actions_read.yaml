@@ -1,0 +1,21 @@
+validator: network_firewall_default_actions_read
+cases:
+  - name: actions_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:forward_to_sfe"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "StatefulDefaultActions": [], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'
+
+  - name: not_enabled
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Status": "not-enabled", "Detail": "AWS Network Firewall is not subscribed/enabled for this account"}]}}'
+
+  - name: no_firewall
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": []}}'
+
+  - name: stateful_key_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:forward_to_sfe"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "Defaults": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'
+
+  - name: policy_not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "x", "FirewallPolicy": {}}]}}'

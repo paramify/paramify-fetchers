@@ -1,0 +1,23 @@
+validator: vault_audit_log_raw_off
+cases:
+  - name: good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_total": 2, "audit_devices_log_raw": 0}}}'
+  - name: bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_total": 2, "audit_devices_log_raw": 1}}}'
+  - name: renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_total": 2, "audit_devices_log_raw_x": 0}}}'
+  - name: null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_total": 2, "audit_devices_log_raw": null}}}'
+  - name: scaled_good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_total": 2, "audit_devices_log_raw": 0}}}'
+  - name: scaled_bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_total": 2, "audit_devices_log_raw": 1}}}'
+  - name: no_devices
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_total": 0, "audit_devices_log_raw": 0}}}'

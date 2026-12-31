@@ -1,0 +1,51 @@
+name: image-check
+
+# Build both container images when a change can break the build, and run the smoke
+# test on them. Apart from ci.yml, and not in ci-ok: a build takes minutes and
+# downloads from mirrors outside our control, and most pull requests touch none of
+# these files. The weekly release PR changes pyproject.toml, so this runs before
+# each release too. Nothing is pushed.
+
+on:
+  pull_request:
+    paths:
+      - deploy/**
+      - "!deploy/**.md"
+      - .dockerignore
+      - pyproject.toml
+      - tools/image_smoke.sh
+      - .github/workflows/image-check.yml
+      - .github/workflows/release-image.yml
+
+concurrency:
+  group: image-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: image (${{ matrix.dockerfile }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {dockerfile: Dockerfile}
+          # The image that release-image.yml publishes.
+          - {dockerfile: Dockerfile.wolfi, check: --published}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # the code stamp needs main's history
+          persist-credentials: false
+      # Every extra, as release-image.yml builds it.
+      - name: build
+        run: |
+          docker build . --file "deploy/${{ matrix.dockerfile }}" --tag image-check \
+            --build-arg INSTALL_EXTRAS=tui,checkov,aws,kubernetes,azure,gcp,oci,qualys,tenable,servicenow \
+            --build-arg PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)"
+      - name: smoke test
+        run: tools/image_smoke.sh image-check ${{ matrix.check }}

@@ -1,0 +1,21 @@
+key: elastic_freshness_none_silent
+name: "Elastic: No Log Source Is Silent"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  There is at least one data stream, and every one that is not hidden has an event that is at most max_silence_minutes old. Fails while that setting is not set, and when a stream has no event or its newest event is dated in the future, because it is then not shown to be sending. One quiet host in a stream does not show, and an event that Elasticsearch rejected counts as an event. Supports KSI-MLA-OSM and KSI-MLA-LET.
+  Does not check whether the collection run succeeded.
+
+regex: '"data_streams_total":\s*(?<data_streams_total>[1-9]\d*)[\s\S]*?"fresh":\s*(?<fresh>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # data_streams_total
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }            # fresh
+
+evidence_sets:
+  - EVD-ELASTIC-LOG-SOURCE-FRESHNESS

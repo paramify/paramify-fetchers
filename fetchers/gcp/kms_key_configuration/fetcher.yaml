@@ -1,5 +1,5 @@
 name: gcp_kms_key_configuration
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows the protection level, rotation schedule and IAM policy of each Cloud KMS key, and
   flags keys and key rings that are open to the public.

@@ -1,10 +1,13 @@
-"""GCP fetcher verdict logic (Cloud SQL PITR, OS Login 2FA, GKE Binary Authorization): pure functions, no SDK or network."""
+"""GCP fetcher verdict logic (Cloud SQL PITR, OS Login 2FA, GKE, Cloud KMS): pure functions, no SDK or network."""
 
 from __future__ import annotations
 
 import importlib.util
+import logging
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -24,6 +27,7 @@ cloud_sql = _load("cloud_sql_encryption_status")
 cloud_sql_backup = _load("cloud_sql_backup_configuration")
 compute = _load("compute_instance_configuration")
 gke = _load("gke_cluster_configuration")
+kms = _load("kms_key_configuration")
 
 
 # --- Cloud SQL point-in-time recovery (REST JSON, camelCase) ---
@@ -171,3 +175,53 @@ def test_gke_summary_counts_evaluation_mode_clusters():
             "evaluation_mode": "DISABLED", "enabled": False}}),
     ]
     assert gke.summarize(clusters)["binary_authorization_clusters"] == 1
+
+
+# --- GKE cluster list with zones that did not answer ---
+
+@pytest.mark.parametrize("missing_zones", [[], ["us-east1-b", "us-central1-a"]])
+def test_gke_missing_zones_fail_the_run(monkeypatch, missing_zones):
+    response = SimpleNamespace(clusters=[{"name": "c1"}], missing_zones=missing_zones)
+    container = ModuleType("google.cloud.container_v1")
+    container.ClusterManagerClient = lambda credentials: SimpleNamespace(
+        list_clusters=lambda parent: response)
+    container.Cluster = SimpleNamespace(to_dict=lambda c, use_integers_for_enums: c)
+    cloud = ModuleType("google.cloud")
+    cloud.container_v1 = container
+    monkeypatch.setitem(sys.modules, "google.cloud", cloud)
+    monkeypatch.setitem(sys.modules, "google.cloud.container_v1", container)
+
+    collector = gke.Collector(logging.getLogger("test"))
+    records = gke.collect_clusters("example-project", None, collector)
+
+    assert [r["name"] for r in records] == ["c1"]
+    assert collector.ok is not bool(missing_zones)
+    if missing_zones:
+        reason, code = collector.failure_report()
+        assert "us-central1-a, us-east1-b" in reason
+        assert code == "target_unreachable"
+
+
+# --- Cloud KMS separation of duties ---
+
+ADMIN = {"role": "roles/cloudkms.admin", "members": ["user:a@example.com"]}
+USE = {"role": "roles/cloudkms.cryptoKeyEncrypterDecrypter", "members": ["user:a@example.com"]}
+OTHER_USE = {**USE, "members": ["user:b@example.com"]}
+
+
+@pytest.mark.parametrize("key_bindings, ring_bindings, violated", [
+    ([ADMIN, USE], [], True),
+    # A key inherits the roles granted on its ring.
+    ([USE], [ADMIN], True),
+    ([ADMIN], [USE], True),
+    ([], [ADMIN, USE], True),
+    ([OTHER_USE], [ADMIN], False),
+    ([USE], [], False),
+])
+def test_kms_key_is_judged_with_its_ring_roles(key_bindings, ring_bindings, violated):
+    record = kms.crypto_key_record(
+        {"name": "projects/p/locations/global/keyRings/r/cryptoKeys/k"},
+        key_bindings, datetime(2026, 1, 1, tzinfo=timezone.utc), ring_bindings)
+    assert record["separation_of_duties_violated"] is violated
+    # The key's own policy stays as it was read.
+    assert len(record["iam_bindings"]) == len(key_bindings)

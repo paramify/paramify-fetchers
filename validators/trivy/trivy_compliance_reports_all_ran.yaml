@@ -1,0 +1,20 @@
+key: trivy_compliance_reports_all_ran
+name: 'Trivy: Every Compliance Report Has Run'
+type: AUTOMATED
+role: configuration
+source: community
+statement: The cluster has at least one Trivy compliance report and Trivy has filled in all of them, with at least
+  one configuration audit in the cluster to count from. Supports KSI-MLA-EVC. It does not check their results or
+  age, the age of the audits, or that every workload has one. If auditing was switched off later, Trivy still counts
+  from the old audits, and this can pass on them.
+regex: '"reports":\s*[1-9]\d*,[\s\S]*?"reports_never_run":\s*\[\s*\],\s*"config_audits":\s*[1-9]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-TRIVY-CLUSTER-COMPLIANCE
