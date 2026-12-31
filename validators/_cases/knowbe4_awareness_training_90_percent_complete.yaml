@@ -2,28 +2,34 @@ validator: knowbe4_awareness_training_90_percent_complete
 cases:
   - name: all
     expect: PASS
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true}}, "summary": {"total_users": 100, "completed_training": 100, "completion_rate": 100}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true, "campaigns": {"requested": ["Security 2026"], "matched": ["Security 2026"], "unmatched": []}, "retraining_interval_days": 365}, "summary": {"total_users": 100, "total_campaigns": 1, "completed_training": 100, "completion_rate": 100}}}}'
 
   - name: exactly_90
     expect: PASS
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true}}, "summary": {"total_users": 100, "completed_training": 90, "completion_rate": 90}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true, "campaigns": {"requested": ["Security 2026"], "matched": ["Security 2026"], "unmatched": []}, "retraining_interval_days": 365}, "summary": {"total_users": 100, "total_campaigns": 1, "completed_training": 90, "completion_rate": 90}}}}'
 
   - name: 89
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true}}, "summary": {"total_users": 100, "completed_training": 89, "completion_rate": 89}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true, "campaigns": {"requested": ["Security 2026"], "matched": ["Security 2026"], "unmatched": []}, "retraining_interval_days": 365}, "summary": {"total_users": 100, "total_campaigns": 1, "completed_training": 89, "completion_rate": 89}}}}'
 
   - name: nine
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true}}, "summary": {"total_users": 100, "completed_training": 9, "completion_rate": 9}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true, "campaigns": {"requested": ["Security 2026"], "matched": ["Security 2026"], "unmatched": []}, "retraining_interval_days": 365}, "summary": {"total_users": 100, "total_campaigns": 1, "completed_training": 9, "completion_rate": 9}}}}'
 
   - name: zero
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true}}, "summary": {"total_users": 100, "completed_training": 0, "completion_rate": 0}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true, "campaigns": {"requested": ["Security 2026"], "matched": ["Security 2026"], "unmatched": []}, "retraining_interval_days": 365}, "summary": {"total_users": 100, "total_campaigns": 1, "completed_training": 0, "completion_rate": 0}}}}'
+
+  - name: one_of_two_campaigns_not_found
+    expect: FAIL
+    note: >-
+      The rate is for the one campaign that was found.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "partial", "measurable": true, "campaigns": {"requested": ["Security 2026", "Security 2027"], "matched": ["Security 2026"], "unmatched": ["Security 2027"]}, "retraining_interval_days": 365}, "summary": {"total_users": 100, "total_campaigns": 1, "completed_training": 100, "completion_rate": 100}}}}'
 
   - name: campaign_not_found
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": false}}, "summary": {"total_users": 100, "completed_training": null, "completion_rate": null}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "unresolved", "measurable": false, "campaigns": {"requested": ["Security 2026"], "matched": [], "unmatched": ["Security 2026"]}, "retraining_interval_days": 365}, "summary": {"total_users": 100, "total_campaigns": 0, "completed_training": null, "completion_rate": null}}}}'
 
   - name: rate_renamed
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"completionRate": 95}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"config_resolution": {"status": "resolved", "measurable": true, "campaigns": {"requested": ["Security 2026"], "matched": ["Security 2026"], "unmatched": []}, "retraining_interval_days": 365}, "summary": {"total_users": 100, "total_campaigns": 1, "completed_training": 95, "completionRate": 95}}}}'

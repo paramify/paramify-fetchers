@@ -5,11 +5,13 @@ role: configuration
 source: community
 statement: >-
   90% or more of the active KnowBe4 users passed the awareness training campaigns that the fetcher
-  setting names. The threshold is in the regex; change it there if your policy differs. Does not prove
-  that every employee is a KnowBe4 user, or that the right campaign is named. Fails when no campaign
-  has the configured name, because the rate is null then.
+  setting security_awareness_campaigns names. The threshold is in the regex; change it there if your
+  policy differs. A user who is enrolled in only some of the named campaigns counts as complete after
+  passing those. A pass counts however old it is; needs_retraining in the evidence counts the old
+  ones. Does not prove that every employee is a KnowBe4 user, or that the right campaigns are named.
+  Correctly fails when any named campaign is not found.
 
-regex: '"completion_rate":\s*(?:100|9\d)(?![\d.])'
+regex: '"config_resolution":\s*\{\s*"status":\s*"resolved"[\s\S]*?"completion_rate":\s*(?:100|9\d)(?![\d.])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
