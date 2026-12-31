@@ -1,0 +1,73 @@
+name: argocd_project_restrictions
+version: 0.1.0
+description: >-
+  Shows which repositories, clusters, namespaces and resource kinds each Argo CD project allows, who its roles let in, and which applications sit in an unrestricted project.
+category: argocd
+source: community
+status: beta
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: argocd_project_restrictions.json
+
+secrets: []          # token comes from the category (fetchers/_categories/argocd.yaml)
+
+ksis:
+  - KSI-IAM-ELP   # what each project's applications and roles can reach
+
+evidence_set:
+  reference_id: EVD-ARGOCD-PROJECT-RESTRICTIONS
+  name: Argo CD Project Restrictions
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/argocd/project_restrictions/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/argocd/_shared/argocd_client.py — signs in with the token, reads with GET only, and checks that no application or project is hidden
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: An Argo CD account with only the apiKey capability and get on every object of applications, projects and clusters. Argo CD leaves applications out of its list without an error when the account may not see them, so the fetcher checks its own permission first, then compares the list with the number of applications the controller counts for each cluster. If any are missing, the run fails and the application figures are null. A project that applications use but the account may not see also fails the run. A deny rule that hides a project no application uses is not noticed.
+
+    Commands Executed:
+    - GET /api/v1/account/can-i/applications/get/*/* — confirms the account may see every application; the same for clusters and projects
+    - GET /api/v1/projects — each project's restrictions, sync windows and roles
+    - GET /api/v1/projects/{name}/globalprojects (per project) — restrictions that the project inherits from global projects
+    - GET /api/v1/projects/{name} (per project that applications name and the list lacks) — whether it is missing or hidden
+    - GET /api/v1/applications — which project each application uses
+    - GET /api/v1/clusters — the controller's count of applications for each cluster
+    - GET /api/version — the Argo CD version
+
+    Output: argocd_project_restrictions.json — each project with what it allows and denies, including what it inherits from global projects, its sync windows, its roles with their groups and token dates, and its number of applications. Tokens and credentials in repository addresses are not copied.
+
+    Summary fields:
+
+    What do the projects allow?
+    - total_projects — Number of projects, each judged below together with what it inherits from global projects; null, as is every field below, if the projects could not be read in full
+    - projects_allowing_any_repository — Number of projects that accept any source repository (*)
+    - projects_allowing_any_destination — Number of projects with a destination of any cluster and any namespace
+    - projects_allowing_any_cluster_resource — Number of projects that accept every cluster-scoped kind, such as ClusterRole
+    - projects_limiting_namespace_resources — Number of projects with an allow or deny list for namespaced kinds; without one, every kind is allowed
+    - unrestricted_projects — Number of projects that allow any repository and any destination; Argo CD creates its default project this way
+    - projects_inheriting_from_global — Number of projects that a global project adds to
+
+    Which applications are not held back by a project?
+    - applications_in_default_project — Number of applications in the project named default, however it is restricted
+    - applications_in_unrestricted_projects — Number of applications in a project that allows any repository and any destination
+    - applications_with_missing_project — Number of applications that name a project which does not exist; Argo CD does not sync them
+
+    Which other limits are set?
+    - projects_with_sync_windows — Number of projects with at least one sync window, which allows or denies syncs at set times
+    - projects_monitoring_orphaned_resources — Number of projects where Argo CD reports resources that belong to no application
+    - projects_requiring_signed_commits — Number of projects that list the GnuPG keys a commit must be signed with
+
+    Who can act through a project role?
+    - project_roles — Number of roles defined in projects
+    - project_role_tokens — Number of tokens issued for those roles, expired ones included
+    - project_role_tokens_without_expiry — Number of project role tokens that never expire
