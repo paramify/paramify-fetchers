@@ -143,14 +143,14 @@ class SonarQubeClient:
         return self.fail(operation, f"HTTP {status}", detail, CODES.get(status, "partial_failure"))
 
     def get_all(self, operation: str, path: str, key: str, item_id: str, params: Optional[Dict[str, Any]] = None,
-                needs: str = "", optional: bool = False, cap: Optional[int] = None) -> Optional[List[Dict[str, Any]]]:
+                needs: str = "", cap: Optional[int] = None) -> Optional[List[Dict[str, Any]]]:
         """Every item of a paged list, or None. SonarQube's own total must match the distinct items read."""
         v2 = path.startswith("/api/v2/")
         number, size, paging = ("pageIndex", "pageSize", "page") if v2 else ("p", "ps", "paging")
         items: Dict[Any, Dict[str, Any]] = {}
         page = 1
         while True:
-            body = self.get(operation, path, {**(params or {}), number: page, size: PAGE}, needs=needs, optional=optional)
+            body = self.get(operation, path, {**(params or {}), number: page, size: PAGE}, needs=needs)
             if body is None:
                 return None
             batch, total = body.get(key), (body.get(paging) or {}).get("total")
@@ -257,7 +257,7 @@ def evidence(client: SonarQubeClient, summary: Dict[str, Any], results: Dict[str
 
 
 def collect_with(read: Any, empty_summary: Dict[str, Any]) -> Dict[str, Any]:
-    """read(client)'s evidence; when nothing can be read, every summary field null and the reason."""
+    """read()'s evidence; when nothing can be read, every summary field null and the reason."""
     try:
         return read()
     except SonarQubeError as exc:

@@ -52,6 +52,10 @@ def read_groups(client: SonarQubeClient) -> Optional[List[Dict[str, Any]]]:
     if granted is None or groups is None:
         return None
     permissions = {g["name"]: sorted(g.get("permissions") or []) for g in granted}
+    unmatched = {name for name, held in permissions.items() if held} - {g["name"] for g in groups} - {ANYONE}
+    if unmatched:
+        return client.fail("list groups", "Mismatch", f"no group list entry for {', '.join(sorted(unmatched))}, which holds a global "
+                           "permission", "partial_failure")
     records = []
     for group in groups:
         held = permissions.get(group["name"], [])
@@ -144,6 +148,11 @@ def read() -> Dict[str, Any]:
             client.fail("list users", "ValueError", f"the answer has no {LAST_SEEN} or local field", "partial_failure")
             listed = None
         users = client.each("users", listed, lambda u: read_user(client, u, groups, direct, inactive_days))
+        if users is not None and all(u["administrator"] is False for u in users):
+            # The token's own account is one, so an empty answer means the permissions were not read right.
+            client.fail("find the administrators", "Mismatch", "no administrator was found, but the token's account is one",
+                        "partial_failure")
+            users = [{**u, "administrator": None, "gate_administrator": None, "global_permissions": None} for u in users]
     else:
         # A plain token still gets a user list, but without connection dates or permissions.
         client.fail("read users, groups and permissions", "MissingPermission", f"the token's account needs {ADMIN}", "not_authorized")

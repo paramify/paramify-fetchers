@@ -122,3 +122,14 @@ def test_a_user_list_without_connection_dates_is_not_read_as_never_connected(har
 def test_a_missing_sign_in_setting_is_unknown(harness):
     code, ev = harness.run(fake.FakeSonarQube(routes(**{"/api/settings/values": {"settings": []}}), permissions=["admin"]))
     assert code == 1 and ev["summary"]["force_authentication"] is None
+
+
+@pytest.mark.parametrize("group, words", [
+    ({"id": "g1", "name": "renamed", "permissions": ["admin"]}, "renamed"),
+    ({"id": "g1", "name": "sonar-administrators", "rights": ["admin"]}, "no administrator was found"),
+])
+def test_permissions_that_do_not_fit_together_are_not_read_as_no_administrators(harness, group, words):
+    code, ev = harness.run(fake.FakeSonarQube(routes(**{
+        "/api/permissions/groups": fake.Paged("groups", [group]), "/api/permissions/users": fake.Paged("users", [])}), permissions=["admin"]))
+    assert code == 1 and ev["summary"]["administrators"] is None and ev["summary"]["gate_administrators"] is None
+    assert words in harness.status()["error"]
