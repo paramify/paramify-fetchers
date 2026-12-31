@@ -53,7 +53,7 @@ evidence_set:
       - deleting (Velero is deleting it)
       - unfinished (waiting or running, in any other phase)
     - backups_copied_from_storage — Number of backups whose record Velero copied from storage, so another cluster, or this one before it was rebuilt, can have taken them
-    - backups_with_current_failure — List of partially failed, failed or refused backups with no later completed backup of the same schedule; a backup taken here and one copied from storage never settle each other; a backup without a schedule stays here until its record is gone
+    - backups_with_current_failure — List of partially failed, failed or refused backups with no later completed backup of the same schedule; a backup taken here and one copied from storage never settle each other; one with filters settles only a failure with the same filters; a backup without a schedule stays here until its record is gone
     - backups_completed_with_warnings — Number of completed backups with at least one warning
     - backups_with_missing_snapshots — List of finished backups that completed fewer volume snapshots than they attempted
     - longest_completed_backup_minutes — Minutes the slowest completed backup took; null if there is none

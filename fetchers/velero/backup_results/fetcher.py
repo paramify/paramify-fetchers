@@ -40,13 +40,16 @@ def location_record(location: Record, now: datetime) -> Record:
 
 def failure_is_current(backup: Record, backups: List[Record]) -> bool:
     """Failed, with no later completed backup of its schedule. One taken here does not settle one copied
-    from storage, nor the reverse: another cluster's schedule can have the same name."""
+    from storage, nor the reverse: another cluster's schedule can have the same name.
+    One with filters settles only a failure with the same ones."""
     if velero.status(backup, "phase") not in velero.FAILURES:
         return False
     schedule, made = velero.label(backup, velero.SCHEDULE_LABEL), velero.when(velero.meta(backup, "creationTimestamp"))
     ran = velero.when(velero.status(backup, "startTimestamp")) or made
+    left_out = velero.filters(backup.get("spec") or {})
     return not any(schedule and velero.label(b, velero.SCHEDULE_LABEL) == schedule
                    and velero.status(b, "phase") == "Completed" and velero.synced(b) == velero.synced(backup)
+                   and velero.filters(b.get("spec") or {}) in ([], left_out)
                    and ran and (later := velero.when(velero.status(b, "startTimestamp"))) and later > ran
                    for b in backups)
 
