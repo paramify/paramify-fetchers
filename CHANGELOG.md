@@ -24,6 +24,11 @@ schemas and the `paramify` CLI — not the internal code.
   the IP allowlist, the organization has none: the run passes, and `ip_allowlist_read` says so. Maps to KSI-CNA-IBP,
   KSI-MLA-LET, KSI-SVC-ACM and KSI-SVC-SIN. In this fetcher and the three below, a refused read fails the run, and the
   message starts with the permission it needs and says to check the application key's scopes.
+- **8 community validators for AWS load balancers and WAF.** Load balancers (`EVD-LB-ENC-STATUS`): every TLS policy
+  starts at TLS 1.2, every TLS policy is a FIPS policy, and HTTP listeners redirect to HTTPS. WAF (`EVD-WAF-ALL-RULES`,
+  its first): a managed rule group is in use, and no rule only counts. Each check that counts violations has a partner
+  that fails when the field was not read. A manifest tracks one only when an entry lists it. `collection_succeeded` now
+  covers the WAF set.
 - **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for each
   API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active, disabled or
   gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back without its owner
@@ -32,6 +37,13 @@ schemas and the `paramify` CLI — not the internal code.
   `max_key_age_days` (90) and `key_unused_days` (30). A last use older than Datadog shows is counted as unknown, not
   unused. `approved_keys` lists the names or ids your policy allows, and the evidence then names every key that is not
   on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP, KSI-IAM-SNU and KSI-SVC-ASM.
+- **14 community validators on 4 AWS network evidence sets, the first on each.** Security groups: no all-traffic, SSH or
+  RDP rule open to the internet over IPv4 or IPv6, also as part of a port range, and a strict check that only HTTPS is
+  open (`EVD-SECURITY-GROUPS`). VPC flow logs: on for every VPC, for accepted and rejected traffic
+  (`EVD-VPC-FLOW-LOGS`). Transit Gateway: every attachment has a route table (`EVD-AWS-TGW-ROUTES`). Network Firewall:
+  unmatched traffic is dropped, and none passes uninspected by default (`EVD-NETWORK-FIREWALL`). Each check that counts
+  violations has a partner that fails when the field was not read. A manifest tracks one only when an entry lists it.
+  `collection_succeeded` now covers the four sets.
 - **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
   role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
   is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
@@ -61,9 +73,12 @@ schemas and the `paramify` CLI — not the internal code.
   KSI-SCR-MON.
 - **6 more community validators for Azure.** Every virtual network has a DNS policy that blocks domains, and one that
   blocks Azure's list of malicious domains: the first checks on `EVD-AZURE-DNS-RESOLVER-POLICY`, which
-  `collection_succeeded` now covers too. AKS nodes have no public IP and only approved custom CA certificates. Entra
-  emergency accounts have a phishing-resistant method. No Azure role is assigned at the tenant root. A manifest tracks
-  one only when an entry lists it.
+  `collection_succeeded` now covers too. AKS nodes have no public IP and only approved custom CA certificates. Every
+  Entra emergency account that the setting `emergency_accounts` names has a phishing-resistant method. No Azure role is
+  assigned at the tenant root. A manifest tracks one only when an entry lists it.
+- **A community validator for change records on GitHub merges.** `github_merges_have_change_record` passes when every
+  merged pull request links a work item or fills in the template sections you name. It needs `include_change_records` on
+  in `github_pull_request_checks`. A manifest tracks it only when an entry lists it.
 
 ### Changed
 
@@ -120,6 +135,7 @@ schemas and the `paramify` CLI — not the internal code.
   space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
   **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
 
+## [0.12.1-beta] - 2026-12-30
 ### Security
 
 - **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
@@ -8737,7 +8753,8 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.12.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.12.1-beta...HEAD
+[0.12.1-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.12.0-beta...v0.12.1-beta
 [0.12.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...v0.12.0-beta
 [0.11.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...v0.11.0-beta
 [0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta

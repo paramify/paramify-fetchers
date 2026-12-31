@@ -1,0 +1,24 @@
+key: sg_no_ssh_from_internet
+name: No Security Group Opens SSH To The Internet
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No inbound TCP rule of a security group opens port 22 (SSH) to 0.0.0.0/0 or ::/0, also as part of a
+  wider port range. Does not cover rules that allow every protocol (sg_no_all_traffic_from_internet
+  does), SSH on another port, sources given as a prefix list, or whether the group is attached to
+  anything. Correctly fails when any group in the region has such a rule.
+
+# The two port patterns read as: FromPort is at most, and ToPort at least, the port. Reads the
+# rule's keys in the order the fetcher writes them. [^}] keeps the match inside one rule. AWS
+# stores every /0 range as 0.0.0.0/0 or ::/0, so no other range can match. Counts violations;
+# sg_inbound_rule_fields_present is its integrity partner.
+regex: '"INBOUND RULES",\s*"Protocol":\s*"tcp",\s*"FromPort":\s*(?:1?\d|2[0-2]),\s*"ToPort":\s*(?:2[2-9]|[3-9]\d|\d{3,}),[^}]*?(?:0\.0\.0\.0|::)/0'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-SECURITY-GROUPS
