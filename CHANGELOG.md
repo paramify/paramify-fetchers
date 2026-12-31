@@ -59,6 +59,13 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **A container image for each release, on the GitHub Container Registry.** You can pull
+  `ghcr.io/paramify/paramify-fetchers:<version>` and do not have to build an image. A workflow builds it from the
+  release's tag, for amd64 and arm64, with the packages for every fetcher. It runs as a user that is not root, and it has
+  no manifest, settings or secrets. Each image has a signed record of where it was built and a signed list of its
+  packages (SBOM). The tag is the version without the `v`, and there is no `latest` tag while every release is a beta.
+  Paramify builds an image one time, for its release, and does not promise to patch it. See
+  [the container guide](deploy/README.md#use-the-published-image).
 
 ### Changed
 
@@ -114,6 +121,10 @@ schemas and the `paramify` CLI — not the internal code.
 - **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
   space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
   **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
+- **The Wolfi image gets the fixed builds of its base packages.** `deploy/Dockerfile.wolfi` runs `apk upgrade`, but the
+  base image pins its packages to exact versions, so nothing was upgraded. The image kept the glibc, OpenSSL and zlib of
+  the base image's date, and that glibc has known vulnerabilities. The build now removes the pins first. **If you build
+  `Dockerfile.wolfi`, build it again with `--no-cache` to get them.**
 
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking
