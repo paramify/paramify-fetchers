@@ -1,0 +1,36 @@
+# Elastic evidence from one deployment.
+#
+# Set before running:
+#   export ELASTIC_API_KEY=<encoded API key; see fetchers/elastic/README.md for the privileges it needs>
+#
+# Three fetchers read Elasticsearch and one reads Kibana. Add a second item under `targets` to collect from another
+# deployment, each with its own key.
+
+run:
+  output_dir: ./evidence
+
+  fetchers:
+    - use: elastic_index_retention
+      # config: {required_days: 365}          # the number in your retention policy
+      targets:
+        - &elasticsearch
+          name: prod
+          base_url: https://elasticsearch.example.com:9200
+          # ca_bundle: /etc/ssl/certs/elastic-ca.pem   # when the certificate is from a private CA
+          secrets:
+            api_key: ${env:ELASTIC_API_KEY}
+
+    - use: elastic_log_source_freshness
+      # config: {max_silence_minutes: 1440}
+      targets: [*elasticsearch]
+
+    - use: elastic_role_index_access
+      targets: [*elasticsearch]
+
+    - use: elastic_detection_rules
+      config: {expected_spaces: default}
+      targets:
+        - name: prod
+          kibana_url: https://kibana.example.com:5601
+          secrets:
+            api_key: ${env:ELASTIC_API_KEY}
