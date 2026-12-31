@@ -211,6 +211,13 @@ schemas and the `paramify` CLI — not the internal code.
 - **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
   space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
   **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
+- **Close cycle on the Pipelines tab lists only the assessments the manifest's scan reports go to.** It could offer a
+  platform default that every entry overrides, or one that belongs to another kind of fetcher, and it left out
+  assessments set per target. It passed a `${env:}` reference as if it were the assessment ID. The list now follows
+  the same rules as a run, and reads `.env` again each time. The list and the question before the close show the
+  assessment ID beside the name. After a close that fails, the banner says so; it stayed on "Closing…".
+- **The TUI no longer shows the name of another assessment.** When an entry sets its own `assessment_id` and the
+  platform sets `assessment_name`, the Fetchers and Pipelines tabs showed the platform's name. They now show the ID.
 
 ### Security
 
