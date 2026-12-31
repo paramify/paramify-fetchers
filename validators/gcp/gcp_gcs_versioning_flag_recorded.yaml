@@ -6,7 +6,7 @@ source: community
 statement: >-
   Per-bucket object versioning flags are present in the evidence with a boolean value, so a zero count
   of unversioned buckets reflects posture rather than an unreadable payload. Does not assert what
-  those flags say.
+  those flags say. A project with no buckets has no values to read and fails.
 
 regex: '"versioning_enabled":\s*(?:true|false)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0

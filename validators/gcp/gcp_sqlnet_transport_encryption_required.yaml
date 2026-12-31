@@ -8,18 +8,15 @@ statement: >-
   query traffic cannot cross the network in the clear. The fetcher derives this from sslMode
   (ENCRYPTED_ONLY or TRUSTED_CLIENT_CERTIFICATE_REQUIRED), falling back to the legacy requireSsl
   toggle when sslMode is unset. Does not assert a minimum TLS version, a client-certificate mode, or
-  anything about which networks can reach the instance. A project reporting zero Cloud SQL instances
-  FAILS this rather than passing vacuously: the percentage is 0 when there is nothing to measure.
+  anything about which networks can reach the instance. A project with no Cloud SQL instances passes;
+  gcp_cloudsql_api_readable tells it from a project that could not be read.
 
-regex: '"ssl_required_percentage":\s*(?<ssl_required_percentage>\d+)'
-rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 100
+regex: '"ssl_required_percentage":\s*100(?![0-9])|"total_instances":\s*0(?![0-9])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
     criteria: NOT_EQUALS
     value: { type: CUSTOM_TEXT, customText: "0" }
-  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
-    criteria: EQUALS
-    value: { type: CUSTOM_TEXT, customText: "100" }
 
 evidence_sets:
   - EVD-GCP-CLOUDSQL-NET

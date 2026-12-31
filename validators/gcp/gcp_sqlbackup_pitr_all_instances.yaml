@@ -1,24 +1,24 @@
 key: gcp_sqlbackup_pitr_all_instances
-name: Cloud SQL Point-In-Time Recovery Covers Every Instance
+name: Cloud SQL Point-In-Time Recovery Covers Every Primary Instance
 type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  Every Cloud SQL instance in the project has point-in-time recovery on — binary logging on MySQL, the
-  PITR toggle on PostgreSQL and SQL Server — so recovery is not limited to the last scheduled backup
-  (KSI-RPL-ABO). Does not assert how far back the PITR window reaches; the transaction log retention
-  period is a customer RPO decision this set deliberately leaves unasserted. A project with no Cloud
-  SQL instances reports 0% and fails.
+  No primary Cloud SQL instance in the project has point-in-time recovery off — binary logging on
+  MySQL, the PITR toggle on PostgreSQL and SQL Server — so recovery of a primary is not limited to the
+  last scheduled backup (KSI-RPL-ABO). Read replicas are not judged. An instance with PITR off and no
+  recorded type counts as a violation. Does not assert how far back the PITR window reaches; the
+  transaction log retention period is a customer RPO decision this set deliberately leaves unasserted.
+  A project with no Cloud SQL instances passes; gcp_cloudsql_api_readable tells it from a project that
+  could not be read.
 
-regex: '"point_in_time_recovery_percentage":\s*(?<point_in_time_recovery_percentage>\d+)'
-rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 100
+# Counts violations; gcp_sqlbackup_pitr_flags_present is its integrity partner.
+regex: '(?:"instance_type":\s*null|"is_primary":\s*true)[^{}]*?"point_in_time_recovery_enabled":\s*false'
+rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
-    criteria: NOT_EQUALS
-    value: { type: CUSTOM_TEXT, customText: "0" }
-  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
     criteria: EQUALS
-    value: { type: CUSTOM_TEXT, customText: "100" }
+    value: { type: CUSTOM_TEXT, customText: "0" }
 
 evidence_sets:
   - EVD-GCP-CLOUDSQL-BACKUP

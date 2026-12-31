@@ -6,7 +6,8 @@ source: community
 statement: >-
   No individual BigQuery dataset is flagged publicly accessible — that flag is set when the dataset
   ACL names allUsers or allAuthenticatedUsers, matched exactly rather than by substring. Does not
-  assert that the remaining ACL entries are least-privilege, only that none of them is public.
+  assert that the remaining ACL entries are least-privilege, only that none of them is public. A
+  project with no datasets passes; gcp_bigquery_api_readable tells it from one that could not be read.
 
 # Counts violations; gcp_bigquery_public_access_flags_present is its integrity partner.
 regex: '"publicly_accessible":\s*true'

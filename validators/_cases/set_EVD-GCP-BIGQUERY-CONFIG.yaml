@@ -24,6 +24,14 @@ cases:
       thing failing.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"datasets": [{"cmek": true, "domain_access": [], "has_default_table_expiration": false, "location": "us-central1", "name": "analytics_curated", "is_public": false}, {"cmek": false, "domain_access": [], "has_default_table_expiration": true, "location": "us-central1", "name": "analytics_raw", "is_public": true}]}, "summary": {"bigquery_api_readable": true, "cmek_datasets": 1, "cmek_percentage": 50, "datasets_with_all_authenticated_users": 0, "datasets_with_all_users": 0, "datasets_with_default_table_expiration": 1, "datasets_with_domain_access": 0, "non_public_dataset_percentage": 100, "publicly_accessible_datasets": 0, "total_datasets": 2}}}'
 
+  - name: project_with_no_datasets
+    expect: PASS
+    note: >-
+      The API answered and the project has no datasets.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"datasets": []}, "summary": {"bigquery_api_readable": true, "cmek_datasets": 0, "cmek_percentage": 0, "datasets_with_all_authenticated_users": 0, "datasets_with_all_users": 0, "datasets_with_default_table_expiration": 0, "datasets_with_domain_access": 0, "non_public_dataset_percentage": 0, "publicly_accessible_datasets": 0, "total_datasets": 0}}}'
+
   - name: bigquery_api_disabled_on_the_project
     expect: FAIL
+    note: >-
+      Same empty list, but nothing was read. Only gcp_bigquery_api_readable fails.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"datasets": []}, "summary": {"bigquery_api_readable": false, "cmek_datasets": 0, "cmek_percentage": 0, "datasets_with_all_authenticated_users": 0, "datasets_with_all_users": 0, "datasets_with_default_table_expiration": 0, "datasets_with_domain_access": 0, "non_public_dataset_percentage": 0, "publicly_accessible_datasets": 0, "total_datasets": 0}}}'

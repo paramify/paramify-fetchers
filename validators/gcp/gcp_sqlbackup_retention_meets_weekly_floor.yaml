@@ -4,13 +4,16 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  The Cloud SQL instance retaining the fewest automated backups still keeps at least seven of them, so
-  every instance in the project holds roughly a week of restore points (KSI-RPL-ABO). Seven is Cloud
-  SQL's own default for `retainedBackups`; a lower number is a deliberate reduction, and customers
-  with a longer retention requirement should raise the threshold in their own copy. Does not assert
-  the backup schedule, that the backups are restorable, or that any copy exists outside the project.
+  The lowest number of retained automated backups that any Cloud SQL instance is set to keep is seven or
+  more, about a week of daily backups (KSI-RPL-ABO). This reads the setting, and only on instances
+  that have one: it does not assert that the backups exist, and an instance with automated backups off
+  can still carry a setting of seven. gcp_sqlbackup_automated_backups_all_instances covers that. If
+  there are instances and none has a setting, this fails. Seven is the Cloud SQL default for Enterprise
+  edition; raise the threshold in your own copy if your requirement is longer. Does not assert that the
+  backups are restorable, or that any copy exists outside the project. A project with no Cloud SQL
+  instances passes; gcp_cloudsql_api_readable tells it from a project that could not be read.
 
-regex: '"minimum_retained_backup_count":\s*(?<minimum_retained_backup_count>[1-9][0-9]+|[7-9])'
+regex: '"minimum_retained_backup_count":\s*(?<minimum_retained_backup_count>[1-9][0-9]+|[7-9])(?![0-9])|"total_instances":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

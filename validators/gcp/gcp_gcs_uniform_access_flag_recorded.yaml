@@ -6,7 +6,7 @@ source: community
 statement: >-
   Per-bucket uniform bucket-level access flags are present in the evidence with a boolean value, so a
   zero count of non-uniform buckets reflects posture rather than an unreadable payload. Does not
-  assert what those flags say.
+  assert what those flags say. A project with no buckets has no values to read and fails.
 
 regex: '"uniform_bucket_level_access":\s*(?:true|false)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0

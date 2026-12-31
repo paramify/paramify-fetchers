@@ -6,7 +6,7 @@ source: community
 statement: >-
   Per-bucket public access prevention values are present in the evidence, so a zero count of
   unprotected buckets reflects posture rather than an unreadable payload. Does not assert what those
-  values say.
+  values say. A project with no buckets has no values to read and fails.
 
 regex: '"public_access_prevention":\s*(?:"[^"]*"|null)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0

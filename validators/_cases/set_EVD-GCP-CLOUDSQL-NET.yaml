@@ -34,5 +34,13 @@ cases:
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "engine": "MYSQL", "public_ip": true, "authorized_networks": [], "authorized_network_count": 0, "internet_reachable": false, "ssl_required": true}]}, "summary": {"cloud_sql_api_readable": true, "total_instances": 1, "public_ip_instances": 1, "instances_open_to_internet": 0, "ssl_required_instances": 1, "ssl_required_percentage": 100}}}'
 
   - name: project_with_no_cloud_sql_instances
+    expect: PASS
+    note: >-
+      The API answered and the project has no instances.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"cloud_sql_api_readable": true, "instances_open_to_internet": 0, "ssl_required_instances": 0, "ssl_required_percentage": 0, "total_instances": 0}}}'
+
+  - name: cloud_sql_api_disabled_in_the_project
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"cloud_sql_api_readable": false, "total_instances": 0, "instances_by_engine": {}, "public_ip_instances": 0, "private_ip_only_percentage": 0, "instances_with_authorized_networks": 0, "instances_open_to_internet": 0, "ssl_required_instances": 0, "ssl_required_percentage": 0}}}'
+    note: >-
+      Same empty list, but nothing was read. Only gcp_cloudsql_api_readable fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"cloud_sql_api_readable": false, "instances_open_to_internet": 0, "ssl_required_instances": 0, "ssl_required_percentage": 0, "total_instances": 0}}}'

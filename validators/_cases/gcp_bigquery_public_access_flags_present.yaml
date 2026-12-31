@@ -25,8 +25,7 @@ cases:
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"datasets": [{"name": "analytics_curated", "publicly_accessible": {"all_authenticated_users": false, "all_users": false}}, {"name": "analytics_raw", "publicly_accessible": {"all_authenticated_users": false, "all_users": true}}]}, "summary": {"total_datasets": 2}}}'
 
   - name: project_holds_no_datasets
-    expect: FAIL
+    expect: PASS
     note: >-
-      no datasets, no flags, no posture to read — the zero violation count would otherwise be
-      vacuous.
+      Nothing to judge. gcp_bigquery_api_readable fails if the list is empty because the API is off.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"datasets": []}, "summary": {"total_datasets": 0}}}'

@@ -1,15 +1,50 @@
 validator: gcp_sqlbackup_pitr_all_instances
 cases:
-  - name: pitr_on_every_instance
+  - name: on_for_every_primary
     expect: PASS
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"instances": [{"name": "db-one", "binary_log_enabled": true, "pitr_toggle_enabled": false, "point_in_time_recovery_enabled": true}]}, "summary": {"total_instances": 1, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 100}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}, {"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-two", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 2, "backup_enabled_percentage": 100, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 2, "point_in_time_recovery_percentage": 100, "primary_instances": 2, "read_replica_instances": 0, "total_instances": 2}}}'
 
-  - name: pitr_off_on_one_instance
+  - name: off_on_one_primary
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"instances": [{"name": "db-one", "point_in_time_recovery_enabled": true}, {"name": "db-two", "point_in_time_recovery_enabled": false}]}, "summary": {"total_instances": 2, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 50}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}, {"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-two", "point_in_time_recovery_enabled": false, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 2, "backup_enabled_percentage": 100, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 50, "primary_instances": 2, "read_replica_instances": 0, "total_instances": 2}}}'
 
-  - name: pitr_rollup_renamed_upstream
+  - name: replica_beside_a_protected_primary
+    expect: PASS
+    note: >-
+      The project percentage counts the replica and reads 50, but a replica cannot have its own
+      backups. Only primaries are judged.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}, {"backup_enabled": false, "instance_type": "READ_REPLICA_INSTANCE", "is_primary": false, "name": "db-replica", "point_in_time_recovery_enabled": false, "retained_backup_count": null}]}, "summary": {"backup_enabled_instances": 1, "backup_enabled_percentage": 50, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 50, "primary_instances": 1, "read_replica_instances": 1, "total_instances": 2}}}'
+
+  - name: replica_beside_an_unprotected_primary
     expect: FAIL
     note: >-
-      Direction 3 — the derived rollup key is gone, so the presence rule fails.
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"instances": [{"name": "db-one", "point_in_time_recovery_enabled": true}]}, "summary": {"total_instances": 1, "pitr_percentage": 100}}}'
+      The match cannot run from one instance record into the next, so the primary is judged on its
+      own flags.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": false, "instance_type": "READ_REPLICA_INSTANCE", "is_primary": false, "name": "db-replica", "point_in_time_recovery_enabled": false, "retained_backup_count": null}, {"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": false, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 1, "backup_enabled_percentage": 50, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 0, "point_in_time_recovery_percentage": 0, "primary_instances": 1, "read_replica_instances": 1, "total_instances": 2}}}'
+
+  - name: protected_primary_after_a_replica
+    expect: PASS
+    note: >-
+      The replica's false must not join with the primary flag of the next record.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": false, "instance_type": "READ_REPLICA_INSTANCE", "is_primary": false, "name": "db-replica", "point_in_time_recovery_enabled": false, "retained_backup_count": null}, {"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 1, "backup_enabled_percentage": 50, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 50, "primary_instances": 1, "read_replica_instances": 1, "total_instances": 2}}}'
+
+  - name: off_on_an_instance_with_no_type
+    expect: FAIL
+    note: >-
+      The fetcher marks an instance with no type as not primary. Its role is unknown, so it is not
+      excused as a replica.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}, {"backup_enabled": true, "instance_type": null, "is_primary": false, "name": "db-two", "point_in_time_recovery_enabled": false, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 2, "backup_enabled_percentage": 100, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 50, "primary_instances": 1, "read_replica_instances": 1, "total_instances": 2}}}'
+
+  - name: no_cloud_sql_instances_in_project
+    expect: PASS
+    note: >-
+      Nothing to protect. gcp_cloudsql_api_readable is what fails if the list is empty because the
+      API is off.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"backup_enabled_instances": 0, "backup_enabled_percentage": 0, "cloud_sql_api_readable": true, "maximum_retained_backup_count": null, "minimum_retained_backup_count": null, "point_in_time_recovery_instances": 0, "point_in_time_recovery_percentage": 0, "primary_instances": 0, "read_replica_instances": 0, "total_instances": 0}}}'
+
+  - name: flag_renamed_upstream
+    expect: PASS
+    note: >-
+      Cannot be covered here: zero matches is the pass condition. gcp_sqlbackup_pitr_flags_present
+      is what fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": true, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "renamed_flag": false, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 1, "backup_enabled_percentage": 100, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 0, "point_in_time_recovery_percentage": 0, "primary_instances": 1, "read_replica_instances": 0, "total_instances": 1}}}'

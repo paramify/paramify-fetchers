@@ -17,13 +17,10 @@ cases:
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "engine": "MYSQL", "public_ip": true, "authorized_networks": [], "open_to_internet": false, "ssl_required": true}]}, "summary": {"total_instances": 1, "public_ip_instances": 1, "instances_open_to_internet": 0, "tls_required_percentage": 100}}}'
 
   - name: project_with_no_cloud_sql_instances
-    expect: FAIL
+    expect: PASS
     note: >-
-      Deliberate, not a defect. coverage_percentage returns 0 for an empty population, so a project
-      with no Cloud SQL instances — or one where the Cloud SQL Admin API is disabled and nothing
-      could be listed — reads as non-compliant rather than vacuously compliant. Tenants that
-      genuinely run no Cloud SQL should drop this evidence set, not soften the validator.
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"cloud_sql_api_readable": false, "total_instances": 0, "public_ip_instances": 0, "instances_open_to_internet": 0, "ssl_required_instances": 0, "ssl_required_percentage": 0}}}'
+      Nothing to judge. gcp_cloudsql_api_readable fails if the list is empty because the API is off.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"cloud_sql_api_readable": true, "instances_open_to_internet": 0, "ssl_required_instances": 0, "ssl_required_percentage": 0, "total_instances": 0}}}'
 
   - name: per_instance_ssl_key_does_not_satisfy_the_rollup
     expect: FAIL

@@ -23,7 +23,11 @@ cases:
     note: >-
       The fetcher writes null when nothing reports retentionSettings. A null must not read as
       compliant, so the threshold branch has to reject it.
-    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"instances": []}, "summary": {"minimum_retained_backup_count": null, "maximum_retained_backup_count": null}}}'
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"instances": [{"name": "db-one", "retained_backup_count": null}]}, "summary": {"maximum_retained_backup_count": null, "minimum_retained_backup_count": null, "total_instances": 1}}}'
+
+  - name: project_with_no_cloud_sql_instances
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"instances": []}, "summary": {"maximum_retained_backup_count": null, "minimum_retained_backup_count": null, "total_instances": 0}}}'
 
   - name: retention_rollup_renamed_upstream
     expect: FAIL

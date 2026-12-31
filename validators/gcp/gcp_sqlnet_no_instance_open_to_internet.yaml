@@ -4,11 +4,11 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No Cloud SQL instance authorizes 0.0.0.0/0 or ::/0, so no instance is reachable from anywhere on the
-  internet. Does not assert that instances have no public IP: a public IP with zero authorized
-  networks is not reachable, and those are different facts (Cloud SQL admits a connection only from an
-  authorized network, so the address existing is not the exposure). Does not judge the narrower CIDRs
-  that are authorized, nor whether they are time-limited.
+  No authorized network on any Cloud SQL instance is 0.0.0.0/0 or ::/0. Does not assert that instances
+  have no public IP, or that a public IP cannot be reached: the Cloud SQL Auth Proxy connects without
+  an authorized network, and IAM decides who can use it. Does not judge the narrower CIDRs that are
+  authorized, nor whether they are time-limited. A project with no Cloud SQL instances passes;
+  gcp_cloudsql_api_readable tells it from a project that could not be read.
 
 # Counts violations; gcp_sqlnet_internet_exposure_flags_present is its integrity partner.
 regex: '(?:"open_to_internet":\s*true|"value":\s*"(?:0\.0\.0\.0/0|::/0)")'

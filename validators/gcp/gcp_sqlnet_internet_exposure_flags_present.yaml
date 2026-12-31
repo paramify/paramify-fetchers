@@ -5,10 +5,10 @@ role: integrity
 source: community
 statement: >-
   Per-instance internet exposure flags are present in the evidence, so a zero count of instances
-  whitelisting 0.0.0.0/0 reflects posture rather than an unreadable payload. Does not assert what
-  those flags say.
+  whitelisting 0.0.0.0/0 reflects posture rather than an unreadable payload. A project
+  that reports zero instances also passes. Does not assert what those flags say.
 
-regex: '"open_to_internet":\s*(?:true|false)'
+regex: '"open_to_internet":\s*(?:true|false)|"total_instances":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
