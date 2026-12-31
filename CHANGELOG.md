@@ -12,6 +12,15 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **11 community validators for Azure function apps, phishing simulations and the vulnerability detail report.** Function
+  apps (`EVD-AZURE-FUNCAPP-CONFIG`): every app requires HTTPS and TLS 1.2 or later, refuses unencrypted FTP, has public
+  network access off, and has a managed identity. Attack simulation training (`EVD-AZURE-ATTACK-SIMULATION-TRAINING`):
+  the simulations were read, one completed in the lookback, at least 90% of users were simulated, and no assigned
+  training is overdue. The 90% and the 92-day lookback are defaults: set your own. Vulnerability detail report
+  (`EVD-PARAMIFY-VER-RPT-VDT`): no open vulnerability is overdue, and every one has a completed evaluation. Each check
+  fails when there is nothing to judge, so a subscription with no function apps or a report with no vulnerabilities
+  does not pass. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the attack
+  simulation and vulnerability detail report sets.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO

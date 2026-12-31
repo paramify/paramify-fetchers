@@ -1,0 +1,45 @@
+validator: azure_function_apps_tls_1_2_or_later
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 3, "https_only_percentage": 100, "managed_identity_percentage": 100, "minimum_tls_1_2_apps": 3, "publicly_accessible_apps": 0, "total_function_apps": 3}}}'
+
+  - name: one_accepts_tls_1_0
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 4, "https_only_percentage": 100, "managed_identity_percentage": 100, "minimum_tls_1_2_apps": 3, "publicly_accessible_apps": 0, "total_function_apps": 4}}}'
+
+  - name: one_with_no_minimum_set
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 4, "https_only_percentage": 100, "managed_identity_percentage": 100, "minimum_tls_1_2_apps": 3, "publicly_accessible_apps": 0, "total_function_apps": 4}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 3, "https_only_percentage": 100, "managed_identity_percentage": 100, "minimum_tls_1_2_apps": null, "publicly_accessible_apps": 0, "total_function_apps": 3}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 3, "https_only_percentage": 100, "managed_identity_percentage": 100, "publicly_accessible_apps": 0, "total_function_apps": 3, "minimum_tls_1_2_apps_v2": 3}}}'
+
+  - name: total_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 3, "https_only_percentage": 100, "managed_identity_percentage": 100, "minimum_tls_1_2_apps": 3, "publicly_accessible_apps": 0, "total_function_apps_v2": 3}}}'
+
+  - name: ten_times_the_apps
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 30, "https_only_percentage": 100, "managed_identity_percentage": 100, "minimum_tls_1_2_apps": 30, "publicly_accessible_apps": 0, "total_function_apps": 30}}}'
+
+  - name: ten_times_the_apps_last_one_bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 31, "https_only_percentage": 100, "managed_identity_percentage": 100, "minimum_tls_1_2_apps": 30, "publicly_accessible_apps": 0, "total_function_apps": 31}}}'
+
+  - name: no_function_apps
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 0, "https_only_percentage": 0, "managed_identity_percentage": 0, "minimum_tls_1_2_apps": 0, "publicly_accessible_apps": 0, "total_function_apps": 0}}}'
+
+  - name: app_list_not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 0, "https_only_percentage": 0, "managed_identity_percentage": 0, "minimum_tls_1_2_apps": 0, "publicly_accessible_apps": 0, "total_function_apps": 0}}}'
+
+  - name: one_app_configuration_not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"summary": {"ftp_encrypted_or_disabled_apps": 2, "https_only_percentage": 100, "managed_identity_percentage": 100, "minimum_tls_1_2_apps": 2, "publicly_accessible_apps": 0, "total_function_apps": 3}}}'
