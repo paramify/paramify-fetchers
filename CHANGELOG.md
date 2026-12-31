@@ -64,10 +64,12 @@ schemas and the `paramify` CLI — not the internal code.
   there are none to check.
   Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
   [Datadog details page](fetchers/datadog/DETAILS.md#validators) lists them by fetcher.
-- **19 community validators for GCP networks, the first on four sets.** Public DNS zones are signed, without NSEC or
-  RSASHA1. No firewall rule opens every port, a sensitive port, or every instance to the internet. Load balancers and
-  SSL policies start at TLS 1.2 without the COMPATIBLE profile. Every subnet has flow logs, and the default network is
-  gone. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
+- **22 community validators for GCP networks, the first on four sets.** Public DNS zones are signed, without NSEC or
+  RSASHA1. No VPC firewall rule opens every port, a sensitive port, or every instance to the internet. Load balancers and
+  SSL policies start at TLS 1.2 without the COMPATIBLE profile. Every subnet has flow logs, except proxy-only subnets,
+  which cannot have them. The default network is gone. The DNS, load balancer and VPC sets each have a check that fails
+  when the API is off, so a project with no zones or no load balancers passes only when the API was read. A manifest
+  tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
 - **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
   and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
   regex, statement and rules are unchanged.
@@ -112,6 +114,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`gcp_firewall_rules` 0.2.0 finds every rule that opens all ports to the internet, and only those.**
+  `exposes_all_ports` was `true` only for a rule without a port list. So a rule for UDP `0-65535` was missed, and a rule
+  for ICMP or ESP, which have no ports, was counted. It is now `true` for protocol `all`, and for TCP, UDP or SCTP with no
+  port list or with ranges that together cover 1-65535. The fetcher also reads a protocol given by number, so TCP as `6`
+  now counts in `internet_exposed_sensitive_services`. **`rules_exposing_all_ports_to_internet` can go up or down.**
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
   that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
   `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,

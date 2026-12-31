@@ -14,3 +14,23 @@ cases:
   - name: flow_log_flag_renamed_upstream
     expect: PASS
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"subnets": [{"name": "subnet-one", "network": "net-alpha", "logging_enabled": true}, {"name": "default", "network": "default", "logging_enabled": false}, {"name": "default", "network": "default", "logging_enabled": false}]}, "summary": {"total_subnets": 3, "subnets_with_flow_logs": 1, "flow_log_percentage": 33}}}'
+
+  - name: proxy_only_subnets_are_left_out
+    expect: PASS
+    note: >-
+      Google Cloud generates no flow logs for a proxy-only subnet, so an unlogged one is not a
+      finding.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"subnets": [{"flow_logs_enabled": true, "id": "1", "ip_cidr_range": "192.0.2.0/26", "name": "subnet-one", "network": "net-alpha", "private_google_access": false, "purpose": "PRIVATE"}, {"flow_logs_enabled": false, "id": "1", "ip_cidr_range": "192.0.2.0/26", "name": "proxy-a", "network": "net-alpha", "private_google_access": false, "purpose": "REGIONAL_MANAGED_PROXY"}, {"flow_logs_enabled": false, "id": "1", "ip_cidr_range": "192.0.2.0/26", "name": "proxy-b", "network": "net-alpha", "private_google_access": false, "purpose": "GLOBAL_MANAGED_PROXY"}, {"flow_logs_enabled": false, "id": "1", "ip_cidr_range": "192.0.2.0/26", "name": "proxy-c", "network": "net-alpha", "private_google_access": false, "purpose": "INTERNAL_HTTPS_LOAD_BALANCER"}]}, "summary": {"total_subnets": 4}}}'
+
+  - name: unlogged_subnet_before_a_proxy_only_subnet
+    expect: FAIL
+    note: >-
+      The purpose must come from the same subnet. The proxy-only subnet after it does not excuse the
+      unlogged one.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"subnets": [{"flow_logs_enabled": false, "id": "1", "ip_cidr_range": "192.0.2.0/26", "name": "subnet-one", "network": "net-alpha", "private_google_access": false, "purpose": "PRIVATE"}, {"flow_logs_enabled": false, "id": "1", "ip_cidr_range": "192.0.2.0/26", "name": "proxy-a", "network": "net-alpha", "private_google_access": false, "purpose": "REGIONAL_MANAGED_PROXY"}]}, "summary": {"total_subnets": 2}}}'
+
+  - name: unlogged_subnet_with_unknown_purpose
+    expect: FAIL
+    note: >-
+      A subnet without a known proxy-only purpose still counts.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"subnets": [{"flow_logs_enabled": false, "id": "1", "ip_cidr_range": "192.0.2.0/26", "name": "subnet-one", "network": "net-alpha", "private_google_access": false, "purpose": null}]}, "summary": {"total_subnets": 1}}}'

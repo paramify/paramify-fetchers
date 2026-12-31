@@ -6,9 +6,10 @@ source: community
 statement: >-
   Per-zone proof-of-non-existence fields are present in the evidence, so a zero count of NSEC zones
   reflects posture rather than an unreadable payload. Does not assert what any field's value is.
-  Correctly fails on a project with no managed zones at all: there is then no population to read.
+  Also passes when the summary counts zero managed zones; `gcp_dns_api_readable` proves that such a
+  zero was read.
 
-regex: '"dnssec_non_existence":\s*'
+regex: '"dnssec_non_existence":\s*|"total_managed_zones":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

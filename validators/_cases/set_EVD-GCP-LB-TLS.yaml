@@ -32,6 +32,18 @@ cases:
       by the proxy-side field.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"proxies": [{"name": "front-a", "ssl_policy": "policy-legacy", "uses_default_ssl_policy": false, "effective_min_tls_version": "TLS_1_2", "effective_profile": "MODERN"}], "ssl_policies": [{"name": "policy-legacy", "minimum_tls_version": "TLS_1_0", "profile": "MODERN", "permissive_profile": false}]}, "summary": {"compute_api_readable": true, "tls_floor": "TLS_1_2", "default_min_tls_version_when_no_policy": "TLS_1_0", "total_proxies": 1, "proxies_on_default_ssl_policy": 0, "total_ssl_policies": 1, "permissive_profile_ssl_policies": 0}}}'
 
+  - name: project_has_no_load_balancers
+    expect: PASS
+    note: >-
+      The API answered and the project has no proxy and no SSL policy, so there is nothing to check.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"proxies": [], "ssl_policies": []}, "summary": {"compute_api_readable": true, "tls_floor": "TLS_1_2", "default_min_tls_version_when_no_policy": "TLS_1_0", "total_proxies": 0, "total_ssl_policies": 0, "weak_ssl_policies": 0, "permissive_profile_ssl_policies": 0}}}'
+
+  - name: compute_api_off_but_the_run_exited_zero
+    expect: FAIL
+    note: >-
+      Every count is zero because nothing was read. Only gcp_lbtls_compute_api_readable fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"proxies": [], "ssl_policies": []}, "summary": {"compute_api_readable": false, "tls_floor": "TLS_1_2", "default_min_tls_version_when_no_policy": "TLS_1_0", "total_proxies": 0, "total_ssl_policies": 0, "weak_ssl_policies": 0, "permissive_profile_ssl_policies": 0}}}'
+
   - name: collection_failed
     expect: FAIL
     note: >-

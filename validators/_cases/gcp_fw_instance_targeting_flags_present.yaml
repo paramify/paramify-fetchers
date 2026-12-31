@@ -20,9 +20,8 @@ cases:
   - name: empty_rule_population
     expect: FAIL
     note: >-
-      Both anchors are per-rule only, so this is the validator that refuses to read an empty
-      firewall_rules array as a clean posture - the case `gcp_fw_sensitive_exposure_lists_present`
-      cannot cover because its key is mirrored into the summary.
+      Both anchors are per-rule only, so an empty firewall_rules array does not read as a clean
+      posture.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"firewall_rules": []}, "summary": {"internet_exposed_sensitive_services": [], "internet_open_rules_applying_to_all_instances": 0, "total_rules": 0}}}'
 
   - name: keys_emitted_out_of_order
@@ -33,3 +32,10 @@ cases:
       rather than the two keys independently: two separate presence checks would both pass here
       while the violation counter silently counts zero.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"firewall_rules": [{"open_to_internet": true, "name": "rule-default-allow", "exposes_all_ports": false, "internet_exposed_sensitive_services": [], "applies_to_all_instances": true}]}, "summary": {"internet_exposed_sensitive_services": [], "internet_open_rules_applying_to_all_instances": 1, "total_rules": 1}}}'
+
+  - name: rule_named_priority
+    expect: PASS
+    note: >-
+      The name and description are the word priority. The fence must stop at the key, not at a
+      value.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"firewall_rules": [{"applies_to_all_instances": true, "description": "priority", "exposes_all_ports": false, "internet_exposed_sensitive_services": [], "log_metadata": null, "name": "priority", "open_to_internet": true, "priority": 1000}]}, "summary": {"internet_exposed_sensitive_services": [], "internet_open_rules_applying_to_all_instances": 1, "total_rules": 1}}}'

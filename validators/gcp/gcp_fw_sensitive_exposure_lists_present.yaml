@@ -4,11 +4,13 @@ type: AUTOMATED
 role: integrity
 source: community
 statement: >-
-  The per-rule sensitive-service exposure list is present in the evidence, so a zero count of
-  internet-exposed sensitive ports reflects posture rather than an unreadable payload. Does not assert
+  At least one firewall rule in the evidence carries the sensitive-service exposure list, so a zero
+  count of internet-exposed sensitive ports reflects posture rather than an unreadable payload or an
+  empty rule population. The list of the same name in the summary does not count. Does not assert
   the lists are empty — that is `gcp_fw_no_sensitive_port_open_to_internet`.
 
-regex: '"internet_exposed_sensitive_services":\s*\['
+# "name" follows the list in a rule; the summary has no "name".
+regex: '"internet_exposed_sensitive_services":\s*\[[^\]]*\][^{}]*"name":'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

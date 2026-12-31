@@ -9,7 +9,7 @@ statement: >-
   posture rather than an unreadable payload or an empty rule population. Does not assert the flags are
   false — that is `gcp_fw_no_internet_open_rule_targets_all_instances`.
 
-regex: '"applies_to_all_instances":\s*(?:true|false)(?:(?!"applies_to_all_instances"|"priority")[\s\S])*?"open_to_internet":\s*(?:true|false)'
+regex: '"applies_to_all_instances":\s*(?:true|false)(?:(?!"applies_to_all_instances":|"priority":)[\s\S])*?"open_to_internet":\s*(?:true|false)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

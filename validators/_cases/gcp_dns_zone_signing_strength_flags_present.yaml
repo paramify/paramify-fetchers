@@ -14,10 +14,13 @@ cases:
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha", "public": false, "weak_signing": false}, {"name": "zone-beta", "public": true, "weak_signing": true}]}, "summary": {"dns_api_readable": true, "total_managed_zones": 2}}}'
 
   - name: no_managed_zones_at_all
+    expect: PASS
+    note: >-
+      No zones is a readable answer. gcp_dns_api_readable tells it from an API that is off.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [], "dns_policies": []}, "summary": {"dns_api_readable": true, "total_managed_zones": 0}}}'
+
+  - name: ten_zones_is_not_zero_zones
     expect: FAIL
     note: >-
-      A known and accepted boundary, pinned so it stays visible. A project with no Cloud DNS zones
-      has no population to read, so this evidence cannot prove the control in either direction and
-      the set declines to pass rather than reporting a vacuous green. The same is true of the landed
-      AWS SQS set for an account with no queues.
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [], "dns_policies": []}, "summary": {"dns_api_readable": true, "total_managed_zones": 0}}}'
+      The field is gone and the count only starts with a digit of zero zones.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha"}]}, "summary": {"total_managed_zones": 10}}}'

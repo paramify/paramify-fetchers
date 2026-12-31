@@ -6,9 +6,10 @@ source: community
 statement: >-
   At least one SSL policy record in the evidence carries a minimum TLS version field, so a zero count
   of weak policies reflects posture rather than an unreadable payload. Does not assert what any
-  version is.
+  version is. Also passes when the summary counts zero SSL policies; `gcp_lbtls_compute_api_readable`
+  proves that such a zero was read.
 
-regex: '"min_tls_version":\s*'
+regex: '"min_tls_version":\s*|"total_ssl_policies":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

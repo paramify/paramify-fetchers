@@ -47,7 +47,15 @@ cases:
 
   - name: dns_api_disabled_but_the_run_exited_zero
     expect: FAIL
+    note: >-
+      Every count is zero because nothing was read. Only gcp_dns_api_readable fails.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [], "dns_policies": []}, "summary": {"dns_api_readable": false, "total_managed_zones": 0, "public_zones": 0, "private_zones": 0, "dnssec_public_zone_percentage": 0, "unsigned_public_zones": 0, "zones_using_weak_signing_algorithm": 0}}}'
+
+  - name: project_has_no_zones
+    expect: PASS
+    note: >-
+      The API answered and the project has no managed zone, so there is nothing to sign.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [], "dns_policies": []}, "summary": {"dns_api_readable": true, "total_managed_zones": 0, "public_zones": 0, "private_zones": 0, "dnssec_public_zone_percentage": 0, "unsigned_public_zones": 0, "zones_using_weak_signing_algorithm": 0}}}'
 
   - name: collection_failed
     expect: FAIL

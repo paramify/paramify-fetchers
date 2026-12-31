@@ -5,10 +5,12 @@ role: configuration
 source: community
 statement: >-
   No enforced ingress allow rule opens the whole port range to the public internet — no rule whose
-  protocol is `all`, or whose tcp/udp entry carries no port list, is reachable from 0.0.0.0/0 or ::/0.
+  protocol is `all`, or whose tcp, udp or sctp entries carry no port list or together cover ports
+  1-65535, is reachable from 0.0.0.0/0 or ::/0.
   This is the widest single exposure a VPC firewall can express and it is never in scope for a narrow
   allowance. Does not assert anything about rules that open all ports to a PRIVATE range, which is
-  ordinary internal traffic.
+  ordinary internal traffic. Reads VPC firewall rules only, not hierarchical or network firewall
+  policies.
 
 # Counts violations; gcp_fw_all_port_exposure_flags_present is its integrity partner.
 regex: '"exposes_all_ports":\s*true'

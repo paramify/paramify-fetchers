@@ -52,7 +52,7 @@ cases:
       applies_to_all_instances, so the ordered violation pattern counts zero on a rule that is open
       to the world on every instance. Two independent presence checks would both pass here; the
       ordered integrity pair is the ONLY validator that fails.
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"firewall_rules": [{"open_to_internet": true, "name": "rule-default-allow", "internet_exposed_sensitive_services": [], "exposes_all_ports": false, "applies_to_all_instances": true}]}, "summary": {"internet_exposed_sensitive_services": [], "internet_open_rules_applying_to_all_instances": 1, "rules_exposing_all_ports_to_internet": 0, "rules_open_to_internet": 1, "total_rules": 1}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"firewall_rules": [{"open_to_internet": true, "internet_exposed_sensitive_services": [], "name": "rule-default-allow", "exposes_all_ports": false, "applies_to_all_instances": true}]}, "summary": {"internet_exposed_sensitive_services": [], "internet_open_rules_applying_to_all_instances": 1, "rules_exposing_all_ports_to_internet": 0, "rules_open_to_internet": 1, "total_rules": 1}}}'
 
   - name: all_port_flag_renamed_upstream
     expect: FAIL
@@ -65,11 +65,9 @@ cases:
   - name: empty_rule_population
     expect: FAIL
     note: >-
-      Collection succeeded but no rule was returned - a project whose Compute API was unreadable, or
-      a genuinely empty result read as one. Every violation counter reports zero, and
-      `gcp_fw_sensitive_exposure_lists_present` is satisfied by the summary mirror of its key. The
-      two integrity validators anchored on per-rule-only keys are what refuse to call this a clean
-      posture.
+      Collection succeeded but no rule was returned: the Compute API is off, or the project has no
+      rule. Every violation counter reports zero. The three integrity validators need a rule record,
+      so each one fails.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"firewall_rules": []}, "summary": {"internet_exposed_sensitive_services": [], "internet_open_rules_applying_to_all_instances": 0, "rules_exposing_all_ports_to_internet": 0, "rules_open_to_internet": 0, "total_rules": 0}}}'
 
   - name: collection_failed
@@ -77,8 +75,5 @@ cases:
     note: >-
       ERROR is the semantically right verdict, but the API discards disposition, so FAIL is the best
       reachable answer today. What matters is that a failed collection does not read as a compliance
-      verdict. Today it is the three integrity validators that deliver that, because the envelope
-      carries no rules to read. Collection health proper belongs to
-      validators/common/collection_succeeded.yaml, which does NOT yet list EVD-GCP-FW-RULES; adding
-      it there is what makes this case fail for the right reason rather than as a side effect.
+      verdict.
     artifact: '{"metadata": {"exit_code": 1, "status": "failed", "error": "PermissionDenied"}, "payload": {}}'

@@ -13,6 +13,9 @@ cases:
       is gone.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"firewall_rules": [{"applies_to_all_instances": false, "exposed_services": ["ssh"], "exposes_all_ports": false, "name": "rule-admin", "open_to_internet": true, "priority": 1000}]}, "summary": {"exposed_services": ["ssh"], "rules_open_to_internet": 1, "total_rules": 1}}}'
 
-  - name: empty_rule_population_still_passes
-    expect: PASS
+  - name: empty_rule_population
+    expect: FAIL
+    note: >-
+      No rule was read, as when the Compute API is off. The summary still has its own empty list,
+      which must not count.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"firewall_rules": []}, "summary": {"internet_exposed_sensitive_services": [], "rules_open_to_internet": 0, "total_rules": 0}}}'

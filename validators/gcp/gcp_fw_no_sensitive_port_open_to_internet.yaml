@@ -9,7 +9,8 @@ statement: >-
   etcd, or a database port. Both the per-rule exposure list and the project rollup must be empty. Does
   not assert that no rule is internet-facing at all: a rule allowing 443 from anywhere is out of scope
   here. Does not assert who the rule targets — see
-  `gcp_fw_no_internet_open_rule_targets_all_instances`.
+  `gcp_fw_no_internet_open_rule_targets_all_instances`. Reads VPC firewall rules only, not
+  hierarchical or network firewall policies.
 
 # Counts violations; gcp_fw_sensitive_exposure_lists_present is its integrity partner.
 regex: '"internet_exposed_sensitive_services":\s*\[\s*"'
