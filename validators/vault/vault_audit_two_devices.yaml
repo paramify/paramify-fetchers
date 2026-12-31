@@ -4,8 +4,8 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  At least two audit devices write their entries somewhere, as HashiCorp advises. It does not show that entries reach a log platform. Supports KSI-MLA-LET.
-regex: '"audit_devices_recording":\s*(?<audit_devices_recording>[2-9]|[1-9]\d+)'
+  Audit devices write every entry to at least two different destinations, as HashiCorp advises. Devices that discard entries, have a filter or are a fallback do not count. It does not show that entries reach a log platform. Supports KSI-MLA-LET.
+regex: '"audit_destinations_with_every_entry":\s*(?<audit_destinations_with_every_entry>[2-9]|[1-9]\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

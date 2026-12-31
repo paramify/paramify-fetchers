@@ -18,3 +18,6 @@ cases:
   - name: scaled_bad
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_total": 120, "keys_with_auto_rotation": 119}}}'
+  - name: imported_key_not_rotated
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_total": 1, "keys_with_auto_rotation": 0, "keys_without_auto_rotation": 1}}}'

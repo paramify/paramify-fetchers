@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No transit key can be exported in clear. Supports KSI-SVC-ASM.
+  No transit key can be exported in clear. Passes when there are no transit keys. On Vault Enterprise this covers one namespace. Supports KSI-SVC-ASM.
 regex: '"keys_exportable":\s*(?<keys_exportable>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:

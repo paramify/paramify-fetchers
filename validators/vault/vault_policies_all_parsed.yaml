@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  Every ACL policy other than root was read and parsed, so the counts cover all of them. Supports KSI-IAM-ELP.
+  Every ACL policy other than root was read and parsed, so the counts cover all of them. On Vault Enterprise this covers one namespace. Supports KSI-IAM-ELP.
 regex: '"policies_unparsed":\s*(?<policies_unparsed>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:

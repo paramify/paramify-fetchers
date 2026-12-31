@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No transit key with a rotation period has a version in use older than that period. Supports KSI-SVC-ASM.
+  No transit key with a rotation period has a version in use older than that period. Passes when there are no transit keys, or none has a period. Fails when the age of such a key is not known, as for hmac keys. On Vault Enterprise this covers one namespace. Supports KSI-SVC-ASM.
 regex: '"keys_rotation_overdue":\s*(?<keys_rotation_overdue>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:

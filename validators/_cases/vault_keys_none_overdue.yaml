@@ -18,3 +18,6 @@ cases:
   - name: scaled_bad
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_rotation_overdue": 1}}}'
+  - name: age_unknown
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_total": 2, "keys_rotation_overdue": null, "keys_age_unknown": 1}}}'

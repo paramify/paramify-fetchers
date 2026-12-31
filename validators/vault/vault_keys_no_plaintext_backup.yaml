@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No transit key can be backed up in clear. Supports KSI-SVC-ASM.
+  No transit key can be backed up in clear. Passes when there are no transit keys. On Vault Enterprise this covers one namespace. Supports KSI-SVC-ASM.
 regex: '"keys_allow_plaintext_backup":\s*(?<keys_allow_plaintext_backup>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:

@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No ACL policy gives sudo on a path with a wildcard. Supports KSI-IAM-ELP.
+  No ACL policy gives sudo on a path with a wildcard. On Vault Enterprise this covers one namespace. Supports KSI-IAM-ELP.
 regex: '"policies_with_sudo_on_wildcard":\s*(?<policies_with_sudo_on_wildcard>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:

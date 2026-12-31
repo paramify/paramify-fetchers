@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  Every transit key has an automatic rotation period, and there is at least one key. A key that a job rotates from outside fails this. Supports KSI-SVC-ASM.
+  Vault rotates every transit key by itself on a set period, and there is at least one key. A key that a job rotates from outside fails this, and so does an imported key that does not allow rotation. On Vault Enterprise this covers one namespace. Supports KSI-SVC-ASM.
 regex: '"keys_total":\s*(?<keys_total>[1-9]\d*)[\s\S]*?"keys_with_auto_rotation":\s*(?<keys_with_auto_rotation>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
 validation_rules:

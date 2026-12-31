@@ -18,3 +18,6 @@ cases:
   - name: scaled_bad
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_granting_every_mount": 1}}}'
+  - name: first_segment_wildcard
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_total": 3, "policies_granting_every_mount": 1}}}'
