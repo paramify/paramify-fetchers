@@ -28,6 +28,7 @@ PROJECTS = {
     "good": ("strict", "OK", [condition("security_rating", "GT", "1", "1", "OK")]),
     "failing": ("strict", "ERROR", [condition("security_rating", "GT", "1", "4", "ERROR"), condition("bugs", "GT", "0", "0", "OK")]),
     "nothing-checked": ("Sonar way", "OK", []),
+    "nothing-measured": ("Sonar way", "OK", [{"metricKey": "new_violations", "comparator": "GT", "errorThreshold": "0", "status": "OK"}]),
     "old-threshold": ("coverage only", "OK", [condition("coverage", "LT", "50", "60", "OK")]),
     **{f"never-{i:03d}": ("Sonar way", "NONE", []) for i in range(130)},
 }
@@ -63,10 +64,10 @@ def test_counts_gates_and_results_over_every_page(harness, assert_summary_docume
     assert (s["gates_total"], s["gates_without_conditions"], s["gates_without_security_condition"]) == (4, 1, 2)
     assert s["gates_in_use_without_security_condition"] == 1  # `empty` has no project
     assert (s["default_gate"], s["default_gate_has_security_condition"]) == ("Sonar way", True)
-    assert (s["projects_visible"], s["projects_analysed"], s["projects_on_default_gate"]) == (134, 4, 131)
-    assert (s["projects_status_ok"], s["projects_status_error"], s["projects_status_none"], s["projects_status_other"]) == (3, 1, 130, 0)
+    assert (s["projects_visible"], s["projects_analysed"], s["projects_on_default_gate"]) == (135, 5, 132)
+    assert (s["projects_status_ok"], s["projects_status_error"], s["projects_status_none"], s["projects_status_other"]) == (4, 1, 130, 0)
     assert s["projects_on_gate_without_security_condition"] == 1
-    assert (s["projects_ok_with_no_condition_checked"], s["projects_checked_against_an_older_gate"]) == (1, 1)
+    assert (s["projects_ok_with_no_condition_checked"], s["projects_checked_against_an_older_gate"]) == (2, 1)
     assert_summary_documented("sonarqube/quality_gates", s)
 
 
@@ -84,7 +85,7 @@ def test_one_unreadable_result_leaves_its_counts_unknown(harness):
     s = ev["summary"]
     assert code == 1 and ev["metadata"]["partial_failure"] is True
     assert s["projects_status_error"] is None and s["projects_status_ok"] is None and s["projects_status_other"] is None
-    assert (s["projects_visible"], s["projects_on_default_gate"]) == (134, 131)
+    assert (s["projects_visible"], s["projects_on_default_gate"]) == (135, 132)
     assert harness.status()["code"] == "not_authorized" and "Browse on the project" in harness.status()["error"]
 
 
@@ -140,7 +141,7 @@ def test_a_short_wait_is_retried(harness):
     assert code == 0
 
 
-@pytest.mark.parametrize("total, words", [(10001, "only the first 10000"), (135, "read 134 of the 135")])
+@pytest.mark.parametrize("total, words", [(10001, "only the first 10000"), (136, "read 135 of the 136")])
 def test_a_list_that_is_cut_short_fails(harness, total, words):
     listed = routes()["/api/components/search_projects"]
     listed.total = total

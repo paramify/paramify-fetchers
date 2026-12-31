@@ -59,7 +59,8 @@ def read_result(client: SonarQubeClient, project: Dict[str, Any], gates: Optiona
     answer = client.get(f"read the gate result of {key}", "/api/qualitygates/project_status", {"projectKey": key},
                         needs="Browse on the project", field="projectStatus")
     status = answer or {}
-    checked = [(c["metricKey"], c.get("comparator"), c.get("errorThreshold")) for c in status.get("conditions") or []]
+    conditions = status.get("conditions") or []
+    listed = {(c["metricKey"], c.get("comparator"), c.get("errorThreshold")) for c in conditions}
     current = next((g for g in gates or [] if g["name"] == gate.get("name")), None)
     now = {(c["metric"], c["fails_when"], c["threshold"]) for c in current["conditions"]} if current else None
     return {
@@ -67,12 +68,13 @@ def read_result(client: SonarQubeClient, project: Dict[str, Any], gates: Optiona
         "gate": gate.get("name"), "uses_default_gate": gate.get("default"),
         "gate_has_security_condition": bool(current["security_conditions"]) if current else None,
         "status": status.get("status"),
-        "conditions_checked": len(checked) if answer else None,
+        # SonarQube can list a condition as OK with no value, such as one on new code when there is none.
+        "conditions_checked": sum(1 for c in conditions if c.get("actualValue") is not None) if answer else None,
         "failing_conditions": [{"metric": c["metricKey"], "fails_when": c.get("comparator"), "threshold": c.get("errorThreshold"),
                                 "actual": c.get("actualValue")}
-                               for c in status.get("conditions") or [] if c.get("status") != "OK"] if answer else None,
+                               for c in conditions if c.get("status") != "OK"] if answer else None,
         "conditions_ignored_small_change": status.get("ignoredConditions"),
-        "checked_against_current_gate": set(checked) <= now if checked and now is not None else None,
+        "checked_against_current_gate": listed <= now if listed and now is not None else None,
     }
 
 

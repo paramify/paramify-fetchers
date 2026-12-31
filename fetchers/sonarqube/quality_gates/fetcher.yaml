@@ -72,5 +72,5 @@ evidence_set:
     - projects_status_other — Number of visible projects with any other status
 
     How much does an OK mean?
-    - projects_ok_with_no_condition_checked — Number of visible projects with the result OK for which SonarQube checked no condition. This occurs when the gate has conditions only for new code and the project has one analysis, or when the gate has no conditions
+    - projects_ok_with_no_condition_checked — Number of visible projects with the result OK for which SonarQube had no value to compare with any condition. This occurs when the gate has conditions only for new code and the project has one analysis, or when the gate has no conditions
     - projects_checked_against_an_older_gate — Number of visible projects whose last result used a condition that the gate no longer has, because the gate changed after the analysis; a condition added since then is not detected
