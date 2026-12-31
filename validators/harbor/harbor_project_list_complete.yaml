@@ -1,0 +1,24 @@
+key: harbor_project_list_complete
+name: "Harbor: Project List Is Complete"
+type: AUTOMATED
+role: completeness
+source: community
+statement: >
+  The account sees every project that has a storage quota, so none of these is missing from the evidence. A hidden project made while quotas were off is not found. Without the permission Quota: List this does not pass.
+  Does not check whether the collection run succeeded.
+
+regex: '"project_list_complete":\s*(?<project_list_complete>true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "true" }
+
+evidence_sets:
+  - EVD-HARBOR-PROJECT-POLICY
+  - EVD-HARBOR-SCAN-COVERAGE
+  - EVD-HARBOR-ROBOT-ACCOUNTS
+  - EVD-HARBOR-ACCESS-CONTROL

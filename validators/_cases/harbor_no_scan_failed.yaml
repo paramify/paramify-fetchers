@@ -1,0 +1,29 @@
+validator: harbor_no_scan_failed
+cases:
+- name: compliant
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "between": null, "images_scan_failed": 0, "after": 7}}}'
+- name: non_compliant
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "between": null, "images_scan_failed": 3, "after": 7}}}'
+- name: field_null
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "between": null, "images_scan_failed": null, "after": 7}}}'
+- name: field_renamed
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 12, "between": null, "renamed_images_scan_failed": 0, "after": 7}}}'
+- name: ten_times_larger
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 120, "between": null, "images_scan_failed": 0, "after": 7}}}'
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 120, "between": null, "images_scan_failed": 1, "after": 7}}}'
+- name: nothing_to_check
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "images": 0, "between": null, "images_scan_failed": 0, "after": 7}}}'
+- name: projects_hidden
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": false, "projects_hidden": 9, "images": 12, "between": null, "images_scan_failed": 0, "after": 7}}}'
+- name: project_list_unknown
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": null, "projects_hidden": null, "images": 12, "between": null, "images_scan_failed": 0, "after": 7}}}'

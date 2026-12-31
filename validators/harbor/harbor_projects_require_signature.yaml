@@ -1,0 +1,21 @@
+key: harbor_projects_require_signature
+name: "Harbor: Every Project Requires A Signature"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every project refuses the pull of an image with no Cosign or Notation signature attached. Harbor does not check who signed. Supports KSI-SCR-MIT.
+  Does not pass if a project is hidden from the account. Does not check whether the collection run succeeded.
+
+regex: '"projects_visible":\s*[1-9]\d*,\s*"project_list_complete":\s*true,[\s\S]*?"projects_not_requiring_signature":\s*(?<n>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-HARBOR-PROJECT-POLICY

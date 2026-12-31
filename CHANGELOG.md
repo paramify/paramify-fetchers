@@ -169,6 +169,7 @@ schemas and the `paramify` CLI — not the internal code.
   fails when there is nothing to judge, so a subscription with no function apps or a report with no vulnerabilities
   does not pass. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the attack
   simulation and vulnerability detail report sets.
+- 18 community validators for Harbor evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Harbor evidence sets.
 - **`harbor_project_policy` 0.1.0: can someone pull a vulnerable, unsigned or replaced image from Harbor?** One record for
   each project (`EVD-HARBOR-PROJECT-POLICY`): scan on push, blocking by severity, the signature rule, immutable tags, tag
   retention, public access and allowed vulnerabilities. Harbor's signature rule checks that a signature is attached, not

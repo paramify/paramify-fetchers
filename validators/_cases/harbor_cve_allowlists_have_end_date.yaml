@@ -1,0 +1,29 @@
+validator: harbor_cve_allowlists_have_end_date
+cases:
+- name: compliant
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "between": null, "cve_allowlists_without_expiry": 0, "after": 7}}}'
+- name: non_compliant
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "between": null, "cve_allowlists_without_expiry": 3, "after": 7}}}'
+- name: field_null
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "between": null, "cve_allowlists_without_expiry": null, "after": 7}}}'
+- name: field_renamed
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": true, "projects_hidden": 0, "between": null, "renamed_cve_allowlists_without_expiry": 0, "after": 7}}}'
+- name: ten_times_larger
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 120, "project_list_complete": true, "projects_hidden": 0, "between": null, "cve_allowlists_without_expiry": 0, "after": 7}}}'
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 120, "project_list_complete": true, "projects_hidden": 0, "between": null, "cve_allowlists_without_expiry": 1, "after": 7}}}'
+- name: nothing_to_check
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 0, "project_list_complete": true, "projects_hidden": 0, "between": null, "cve_allowlists_without_expiry": 0, "after": 7}}}'
+- name: projects_hidden
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": false, "projects_hidden": 9, "between": null, "cve_allowlists_without_expiry": 0, "after": 7}}}'
+- name: project_list_unknown
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"projects_visible": 12, "project_list_complete": null, "projects_hidden": null, "between": null, "cve_allowlists_without_expiry": 0, "after": 7}}}'
