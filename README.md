@@ -102,6 +102,9 @@ To update later, run `paramify update`. See the [versioning guide](docs/versioni
     <td align="center" width="128"><a href="fetchers/sonarqube/"><img src="fetchers/logos/sonarqube.svg" alt="SonarQube" width="48" height="48"></a><br><sub>SonarQube</sub></td>
     <td align="center" width="128"><a href="fetchers/trivy/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/trivy-dark.svg"><img src="fetchers/logos/trivy.svg" alt="Trivy" width="48" height="48"></picture></a><br><sub>Trivy</sub></td>
     <td align="center" width="128"><a href="fetchers/vault/"><img src="fetchers/logos/vault.svg" alt="HashiCorp Vault" width="48" height="48"></a><br><sub>HashiCorp Vault</sub></td>
+    <td align="center" width="128"><a href="fetchers/harbor/"><img src="fetchers/logos/harbor.svg" alt="Harbor" width="48" height="48"></a><br><sub>Harbor</sub></td>
+    <td align="center" width="128"><a href="fetchers/velero/"><img src="fetchers/logos/velero.svg" alt="Velero" width="48" height="48"></a><br><sub>Velero</sub></td>
+    <td align="center" width="128"><a href="fetchers/wazuh/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/wazuh-dark.svg"><img src="fetchers/logos/wazuh.svg" alt="Wazuh" width="48" height="48"></picture></a><br><sub>Wazuh</sub></td>
   </tr>
 </table>
 
