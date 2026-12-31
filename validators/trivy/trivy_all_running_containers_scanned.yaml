@@ -3,10 +3,10 @@ name: 'Trivy: Every Running Container Has A Report For Its Image'
 type: AUTOMATED
 role: configuration
 source: community
-statement: At least one container runs in scope, and every one has a Trivy vulnerability report for the image it
-  runs, matched by digest, or by tag when there is no digest; a tag that moved, such as latest, can then hide a
-  different image. Supports KSI-SCR-MON. It does not check the report's age, what the scan found, or the excluded
-  namespaces.
+statement: At least one container is in scope, running now or defined by a CronJob, and every one has a Trivy vulnerability
+  report for the image it runs, matched by digest, or by tag when there is no digest; a tag that moved, such as
+  latest, can then hide a different image. Supports KSI-SCR-MON. It does not check the report's age, what the scan
+  found, or the excluded namespaces.
 regex: '"containers":\s*(?<containers>[1-9]\d*)[\s\S]*?"containers_scanned":\s*(?<containers_scanned>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
 validation_rules:

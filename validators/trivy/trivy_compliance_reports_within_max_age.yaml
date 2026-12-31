@@ -5,7 +5,8 @@ role: configuration
 source: community
 statement: The cluster has a compliance report and a configuration audit, and no compliance report is older than
   the max_report_age_hours setting; it cannot pass while that is unset or a report never ran. Supports KSI-MLA-EVC.
-  It does not check the results, or the age of the audits that a report counts from.
+  It does not check the results, or the age of the audits that a report counts from. If auditing was switched off
+  later, Trivy still counts from the old audits, and this can pass on them.
 regex: '"config_audits":\s*[1-9][\s\S]*?"reports_older_than_max":\s*(?<reports_older_than_max>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
