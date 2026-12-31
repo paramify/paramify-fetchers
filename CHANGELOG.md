@@ -59,6 +59,9 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **A community validator for KnowBe4 awareness training.** `knowbe4_awareness_training_90_percent_complete` passes when
+  90% or more of the active users passed the training campaigns that the fetcher reads. A manifest tracks it only when
+  an entry lists it. `collection_succeeded` now covers `EVD-SECURITY-AWARENESS-TRAINING`.
 
 ### Changed
 
