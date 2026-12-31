@@ -46,7 +46,7 @@ def read_fim(client: WazuhClient, agent: Dict[str, Any], max_age: Optional[int])
     scan = client.get_one(f"read the last file integrity scan of {name}", f"/syscheck/{aid}/last_scan")
     if scan is None:
         return None
-    age = hours_since(scan.get("end"))
+    age = hours_since(scan.get("end") or scan.get("start"))  # there is no end while a scan runs
     options = [set(f.get("opts") or []) for f in folders]
     return {
         "enabled": not disabled, "scan_every_seconds": settings.get("frequency"),

@@ -42,7 +42,7 @@ def expected_hosts() -> Optional[List[str]]:
 
 
 def seconds(value: Any) -> Optional[int]:
-    """Seconds from 900, which Wazuh 4 gives, or from 15m, which Wazuh 5 gives."""
+    """The number that Wazuh 4 gives, or the seconds in the 15m that Wazuh 5 gives."""
     if isinstance(value, int):
         return value
     match = re.fullmatch(r"(\d+)([smhdw]?)", str(value))
@@ -99,12 +99,12 @@ def read_monitor(client: WazuhClient) -> Dict[str, Any]:
     for key, part, section in V5_SETTINGS if client.version >= (5,) else V4_SETTINGS:
         operation = f"read the {part} settings"
         value = client.get_one(operation, f"{main['path']}/configuration/{part}", section)
-        if value is not None and key not in value:
-            client.fail(operation, "ValueError", f"the answer has no {key}", "partial_failure")
-        settings[key] = (value or {}).get(key)
+        settings[key] = seconds((value or {}).get(key))
+        if value is not None and settings[key] is None:
+            client.fail(operation, "ValueError", f"the answer has no {key} that this fetcher can read", "partial_failure")
     if client.version >= (5,):
         client.unavailable["disconnected_agents_deleted_after_minutes"] = "Wazuh 5 does not show this setting in its API"
-    return {**settings, "agents_disconnection_time": seconds(settings["agents_disconnection_time"])}
+    return settings
 
 
 def read() -> Dict[str, Any]:

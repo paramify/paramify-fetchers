@@ -4,7 +4,7 @@
 import logging
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parents[1] / "_lib"))
@@ -19,7 +19,7 @@ SENDERS = {"integrations": ("integrator/integration", "wazuh-integratord", "inte
            "syslog_outputs": ("csyslog/csyslog", "wazuh-csyslogd", "syslog_output")}
 KEEP = {"integrations": ("name", "level", "group", "rule_id", "alert_format"),  # never hook_url, api_key or options
         "syslog_outputs": ("server", "port", "level", "group", "rule_id", "format")}
-SOCKET_CLOSED = 1121
+GENERAL = ("jsonout_output", "alerts_log", "logall", "logall_json", "email_notification")
 ON = {"yes": True, "no": False}
 WHY_4 = ". Wazuh 5 has a different detection engine, and its rules and alert outputs are not in the server API"
 LIMITS = ("These are the settings of the Wazuh server. The path from its alert file to the Wazuh indexer, who gets a notification in "
@@ -28,9 +28,14 @@ LIMITS = ("These are the settings of the Wazuh server. The path from its alert f
           "start again when the analysis process restarts.")
 
 
-def read_setting(client: WazuhClient, node: Dict[str, Any], what: str, key: str) -> Any:
+def read_setting(client: WazuhClient, node: Dict[str, Any], what: str, key: str, needed: Tuple[str, ...] = ()) -> Any:
     label = f" of {node['name']}" if node["name"] else ""
-    return client.get_one(f"read the running {what} settings{label}", f"{node['path']}/configuration/{what}", key)
+    operation = f"read the running {what} settings{label}"
+    value = client.get_one(operation, f"{node['path']}/configuration/{what}", key)
+    if value is None:
+        return None
+    missing = [n for n in needed if n not in value]
+    return client.fail(operation, "ValueError", f"the answer has no {', '.join(missing)}", "partial_failure") if missing else value
 
 
 def read_senders(client: WazuhClient, node: Dict[str, Any], processes: Dict[str, str]) -> Dict[str, Optional[List[Dict[str, Any]]]]:
@@ -48,10 +53,10 @@ def read_senders(client: WazuhClient, node: Dict[str, Any], processes: Dict[str,
 def read_node(client: WazuhClient, node: Dict[str, Any]) -> Dict[str, Any]:
     label = f" of {node['name']}" if node["name"] else ""
     processes = client.get_one(f"read the processes{label}", f"{node['path']}/status")
-    general = read_setting(client, node, "analysis/global", "global") or {}
-    levels = read_setting(client, node, "analysis/alerts", "alerts") or {}
+    general = read_setting(client, node, "analysis/global", "global", GENERAL) or {}
+    levels = read_setting(client, node, "analysis/alerts", "alerts", ("log_alert_level",)) or {}
     responses = read_setting(client, node, "analysis/active_response", "active-response")
-    monitor = read_setting(client, node, "monitor/internal", "monitord") or {}
+    monitor = read_setting(client, node, "monitor/internal", "monitord", ("sign",)) or {}
     modules = read_setting(client, node, "wmodules/wmodules", "wmodules")
     scanner = None if modules is None else next((m["vulnerability-detection"] for m in modules if "vulnerability-detection" in m), {})
     stats = client.get_one(f"read the event counts{label}", f"{node['path']}/stats/analysisd")

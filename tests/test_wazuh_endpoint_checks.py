@@ -63,6 +63,12 @@ def test_nothing_is_judged_without_settings(harness):
     assert [summary[k] for k in ("results_below_min_score", "file_integrity_scans_too_old", "assessment_results_too_old")] == [None] * 3
 
 
+def test_a_scan_that_never_ends_becomes_too_old(harness, monkeypatch):
+    monkeypatch.setenv("WAZUH_MAX_SCAN_AGE_HOURS", "24")
+    server = FakeWazuh({"/agents": agents("active"), **routes("001", fim("no", ("/etc", HASH)), (OLD, None), sca(), [result("cis", 90, 9, 1)])})
+    assert harness.run(server)[1]["summary"]["file_integrity_scans_too_old"] == 1
+
+
 def test_on_but_empty(harness):
     code, evidence = harness.run(FakeWazuh({"/agents": agents("active"), **routes("001", fim("no"), (None, None), sca(), [])}))
     summary = evidence["summary"]

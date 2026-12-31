@@ -92,5 +92,5 @@ evidence_set:
     - min_score — Lowest score that your policy accepts, from the setting min_sca_score; null if not set
     - results_below_min_score — Number of results with a score below min_score; null if the setting is not set
     - max_scan_age_hours — Hours after which a scan is too old, from the setting; null if not set
-    - file_integrity_scans_too_old — Number of active agents with monitoring on whose last finished scan is older than max_scan_age_hours; null if the setting is not set
+    - file_integrity_scans_too_old — Number of active agents with monitoring on whose last scan ended more than max_scan_age_hours ago, or started that long ago and has not ended; null if the setting is not set
     - assessment_results_too_old — Number of results older than max_scan_age_hours; null if the setting is not set
