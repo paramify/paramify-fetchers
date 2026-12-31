@@ -19,3 +19,7 @@ cases:
   - name: payload_emptied
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 1}, "payload": {}}'
+
+  - name: no_clusters
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"clusters": []}, "summary": {"total_clusters": 0}}}'

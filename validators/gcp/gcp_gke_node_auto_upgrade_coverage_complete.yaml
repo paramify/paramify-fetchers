@@ -5,19 +5,17 @@ role: configuration
 source: community
 statement: >-
   Every GKE node pool in the project has node auto-upgrade enabled, so nodes take Kubernetes and
-  container-runtime patches on Google's schedule instead of waiting on a manual upgrade. Does not
-  assert which release channel a cluster follows, how quickly upgrades land, that the control plane is
-  current, or that node auto-repair is on.
+  container-runtime patches on Google's schedule instead of waiting on a manual upgrade, or the project
+  has no node pools. Does not assert which release channel a cluster follows, how quickly upgrades land,
+  that the control plane is current, or that node auto-repair is on. gcp_gke_api_readable tells an empty
+  project from one that could not be read.
 
-regex: '"auto_upgrade_percentage":\s*(?<auto_upgrade_percentage>\d+)'
-rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 100
+regex: '"auto_upgrade_percentage":\s*100(?![0-9])|"total_node_pools":\s*0(?![0-9])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
     criteria: NOT_EQUALS
     value: { type: CUSTOM_TEXT, customText: "0" }
-  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
-    criteria: EQUALS
-    value: { type: CUSTOM_TEXT, customText: "100" }
 
 evidence_sets:
   - EVD-GCP-GKE-CONFIG

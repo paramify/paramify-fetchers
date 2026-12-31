@@ -23,3 +23,7 @@ cases:
       presence rule finds nothing and fails, so no integrity partner is needed. Without that rule
       the MATCH_GROUP comparison would compare nothing to nothing and pass vacuously.
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"total_clusters": 2, "workload_identity_clusters": 2, "wi_percentage": 100}}}'
+
+  - name: no_clusters
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"total_clusters": 0, "workload_identity_clusters": 0, "workload_identity_percentage": 0}}}'

@@ -4,10 +4,12 @@ type: AUTOMATED
 role: integrity
 source: community
 statement: >-
-  Per-key and per-key-ring IAM binding lists are present in the evidence, so a zero count of public
-  grants reflects the collected policy rather than a policy that was never read.
+  At least one key or key ring in the evidence has an IAM binding list, or the project has no key rings,
+  so a zero count of public grants does not come from a renamed or missing field. The list can be empty.
+  It is also empty when the policy could not be read: that run fails, and collection_succeeded shows it.
+  gcp_kms_api_readable tells an empty project from one that could not be read.
 
-regex: '"iam_bindings":\s*\['
+regex: '"iam_bindings":\s*\[|"total_key_rings":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

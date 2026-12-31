@@ -4,11 +4,12 @@ type: AUTOMATED
 role: integrity
 source: community
 statement: >-
-  At least one cluster in the evidence carries a shielded-nodes flag, so a zero count of clusters with
-  shielded nodes off reflects the collected posture rather than a payload the regex could no longer
-  read. Says nothing about the flag's value.
+  At least one cluster in the evidence carries a shielded-nodes flag, or the project has no clusters, so
+  a zero count of clusters with shielded nodes off reflects the collected posture rather than a payload
+  the regex could no longer read. Says nothing about the flag's value. gcp_gke_api_readable tells an
+  empty project from one that could not be read.
 
-regex: '"shielded_nodes_enabled":\s*'
+regex: '"shielded_nodes_enabled":\s*|"total_clusters":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

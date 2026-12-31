@@ -4,10 +4,11 @@ type: AUTOMATED
 role: integrity
 source: community
 statement: >-
-  Per-key and per-key-ring separation-of-duties flags are present in the evidence, so a zero count of
-  violating keys reflects posture rather than an unreadable payload.
+  At least one key or key ring in the evidence has a separation-of-duties flag, or the project has no
+  key rings, so a zero count of violating keys reflects posture rather than an unreadable payload.
+  gcp_kms_api_readable tells an empty project from one that could not be read.
 
-regex: '"separation_of_duties_violated":\s*(?:true|false)'
+regex: '"separation_of_duties_violated":\s*(?:true|false)|"total_key_rings":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

@@ -4,9 +4,10 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No GKE cluster in the project reports shielded nodes turned off, so node VMs boot with secure boot
-  and integrity monitoring and can attest their identity to the control plane. Does not assert
-  confidential computing, node auto-upgrade, or anything about the workloads running on those nodes.
+  No GKE cluster in the project reports shielded nodes turned off, so the control plane can verify the
+  identity of each node that joins. Does not assert secure boot or integrity monitoring, which are
+  separate settings on each node pool, and secure boot is off by default. Does not assert confidential
+  computing, node auto-upgrade, or anything about the workloads running on those nodes.
 
 # Counts violations; gcp_gke_shielded_nodes_flag_recorded is its integrity partner.
 regex: '"shielded_nodes_enabled":\s*false'

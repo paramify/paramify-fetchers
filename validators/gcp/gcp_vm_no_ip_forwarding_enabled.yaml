@@ -4,14 +4,16 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No Compute Engine instance is permitted to forward packets it did not originate, so no VM can act as
-  an unmanaged router around the VPC's firewall and subnet boundaries. Does not assert anything about
-  the firewall rules themselves (that is EVD-GCP-FW-RULES), does not assert that instances lack an
-  external IP address — an external IP is a legitimate configuration for a bastion or a public service
-  — and says nothing about routes defined at the VPC level.
+  No Compute Engine instance outside GKE is permitted to forward packets it did not originate, so no
+  such VM can act as an unmanaged router around the VPC's firewall and subnet boundaries. GKE nodes are
+  left out, because GKE sets forwarding on them and the owner cannot change it. The evidence knows a
+  GKE node only by a name that starts with gke-, so any other VM with such a name is left out too.
+  Does not assert anything about the firewall rules themselves (that is EVD-GCP-FW-RULES), does not
+  assert that instances lack an external IP address — an external IP is a legitimate configuration for a
+  bastion or a public service — and says nothing about routes defined at the VPC level.
 
 # Counts violations; gcp_vm_ip_forwarding_flags_present is its integrity partner.
-regex: '"can_ip_forward":\s*true'
+regex: '"can_ip_forward":\s*true[^{}]*?"gke_managed":\s*false'
 rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

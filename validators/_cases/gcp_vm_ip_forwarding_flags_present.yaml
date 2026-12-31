@@ -23,3 +23,9 @@ cases:
       A project with no Compute instances has no per-instance flags to read. The total_instances
       branch keeps that vacuous case from reading as drift.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"default_service_account_full_api_access_instances": 0, "ip_forwarding_instances": 0, "os_login_percentage": 0, "shielded_vm_percentage": 0, "total_instances": 0}}}'
+
+  - name: gke_flag_renamed_upstream
+    expect: FAIL
+    note: >-
+      gcp_vm_no_ip_forwarding_enabled reads both flags, so it counts zero here.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"instances": [{"can_ip_forward": true, "is_gke": false, "name": "vm-app-b"}]}, "summary": {"total_instances": 1}}}'

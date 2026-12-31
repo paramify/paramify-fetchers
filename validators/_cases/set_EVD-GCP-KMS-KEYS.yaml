@@ -38,6 +38,8 @@ cases:
 
   - name: kms_api_disabled_on_the_project
     expect: FAIL
+    note: >-
+      The fetcher exits 0 here. Only gcp_kms_api_readable fails.
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"key_rings": [], "crypto_keys": [], "locations": []}, "summary": {"kms_api_readable": false, "locations_scanned": 0, "total_key_rings": 0, "total_crypto_keys": 0, "rotation_eligible_keys": 0, "keys_meeting_rotation_interval": 0, "rotation_compliance_percentage": 0, "keys_with_disabled_primary_version": 0, "publicly_accessible": false, "keys_violating_separation_of_duties": 0}}}'
 
   - name: collection_failed
@@ -46,3 +48,7 @@ cases:
       ERROR is the semantically right verdict, but the API discards disposition, so FAIL is the best
       reachable answer today. What matters is that it does not PASS. See docs/validators_design.md.
     artifact: '{"metadata": {"exit_code": 1, "status": "failed", "error": "PermissionDenied"}, "payload": {}}'
+
+  - name: project_holds_no_keys
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"key_rings": [], "crypto_keys": []}, "summary": {"kms_api_readable": true, "total_key_rings": 0, "total_crypto_keys": 0, "rotation_eligible_keys": 0, "rotation_compliance_percentage": 0, "keys_with_disabled_primary_version": 0}}}'

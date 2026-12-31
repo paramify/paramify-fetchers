@@ -4,9 +4,11 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No Cloud KMS key or key ring grants the same principal both an administrative role
-  (roles/cloudkms.admin) and a cryptographic-use role, so whoever manages a key cannot also use it. It
-  asserts nothing about whether the admin and use roles are each scoped to the right people.
+  On no Cloud KMS key or key ring does the same principal hold both roles/cloudkms.admin and one of the
+  predefined encrypt, decrypt or sign roles. A key is judged with the roles granted on its key ring,
+  because a key inherits them. Does not see roles granted on the project, folder or organization, basic
+  or custom roles, or a principal that holds one of the roles through a group. It asserts nothing about
+  whether the admin and use roles are each scoped to the right people.
 
 # Counts violations; gcp_kms_separation_of_duties_flags_present is its integrity partner.
 regex: '"separation_of_duties_violated":\s*true'

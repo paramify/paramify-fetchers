@@ -4,11 +4,12 @@ type: AUTOMATED
 role: integrity
 source: community
 statement: >-
-  At least one cluster in the evidence carries a legacy ABAC flag, so a zero count of ABAC-enabled
-  clusters reflects the collected posture rather than a payload the regex could no longer read. Says
-  nothing about the flag's value.
+  At least one cluster in the evidence carries a legacy ABAC flag, or the project has no clusters, so a
+  zero count of ABAC-enabled clusters reflects the collected posture rather than a payload the regex
+  could no longer read. Says nothing about the flag's value. gcp_gke_api_readable tells an empty project
+  from one that could not be read.
 
-regex: '"legacy_abac_enabled":\s*'
+regex: '"legacy_abac_enabled":\s*|"total_clusters":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

@@ -71,17 +71,25 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
-- **22 community validators for GCP compute, keys and secrets, the first on four sets.** GKE: no legacy ABAC, shielded
+- **25 community validators for GCP compute, keys and secrets, the first on four sets.** GKE: no legacy ABAC, shielded
   nodes, node auto-upgrade and Workload Identity. Compute Engine: OS Login and Shielded VM on every instance, no IP
-  forwarding, no default service account with full API access. Cloud KMS: no public grant, administration apart from
-  use, rotation within 90 days, primary versions enabled. Secret Manager: no public secret and no overdue rotation. A
-  manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
+  forwarding outside GKE nodes, no default service account with full API access. Cloud KMS: no public grant,
+  administration apart from use, rotation within 90 days, primary versions enabled. Secret Manager: no public secret
+  and no overdue rotation. A project with nothing to check passes, and one check on each set fails when the API is
+  turned off. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
 - **A community validator for change records on GitHub merges.** `github_merges_have_change_record` passes when every
   merged pull request links a work item or fills in the template sections you name. It needs `include_change_records` on
   in `github_pull_request_checks`. A manifest tracks it only when an entry lists it.
 
 ### Changed
 
+- **`gcp_kms_key_configuration` 0.1.1 judges a key with the roles granted on its key ring.** A key inherits them, but
+  administration on the ring and use on the key did not count as a violation. **`separation_of_duties_violated` on a key
+  can now be true where it was false.** `kms_admin_members` and `kms_use_members` of a key now include the ring's
+  members. `iam_bindings` is still the key's own policy.
+- **`gcp_gke_cluster_configuration` 0.1.2 fails when Google Cloud leaves a zone out of the cluster list.** Google Cloud
+  names the zones that did not answer, and the fetcher ignored them. **A run that passed before can now fail** with
+  `target_unreachable`. The clusters that were read stay in the evidence.
 - **The four AWS IAM fetchers with policies mask external IDs:** `aws_iam_roles` 0.5.0, `aws_iam_role_detail` 0.2.0,
   `aws_iam_policies` 0.4.0 and `aws_iam_users_groups` 0.5.0. The evidence had the whole value of each `sts:ExternalId`
   condition. It now has a `#` for each character and then the last 4 characters, or only `#` when the value is shorter

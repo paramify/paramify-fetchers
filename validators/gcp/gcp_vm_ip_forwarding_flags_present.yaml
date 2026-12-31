@@ -4,11 +4,12 @@ type: AUTOMATED
 role: integrity
 source: community
 statement: >-
-  The per-instance IP-forwarding flag is present in the evidence, so a zero count of
-  forwarding-enabled instances reflects posture rather than an unreadable payload. Does not assert the
-  flag's value — that is `gcp_vm_no_ip_forwarding_enabled`.
+  At least one instance in the evidence has the IP-forwarding flag followed by the GKE flag, or the
+  project has no instances, so a zero count of forwarding-enabled instances reflects posture rather than
+  an unreadable payload. Does not assert the value of either flag — that is
+  `gcp_vm_no_ip_forwarding_enabled`.
 
-regex: '"can_ip_forward":\s*(?:true|false)|"total_instances":\s*0(?![0-9])'
+regex: '"can_ip_forward":\s*(?:true|false)[^{}]*?"gke_managed":\s*(?:true|false)|"total_instances":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

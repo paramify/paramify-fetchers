@@ -7,3 +7,7 @@ cases:
   - name: flag_renamed_upstream
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"crypto_keys": [{"key_id": "key-one", "sod_violated": true}]}}}'
+
+  - name: no_key_rings
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"key_rings": []}, "summary": {"total_key_rings": 0}}}'

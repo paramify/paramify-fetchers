@@ -19,3 +19,7 @@ cases:
       Note the near-miss key auto_upgrade_node_pools is still present and does not satisfy the
       anchor.
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"total_node_pools": 2, "auto_upgrade_node_pools": 2, "node_auto_upgrade_percentage": 100}}}'
+
+  - name: no_node_pools
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"total_node_pools": 0, "auto_upgrade_node_pools": 0, "auto_upgrade_percentage": 0}}}'
