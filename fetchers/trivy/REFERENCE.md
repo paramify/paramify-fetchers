@@ -9,7 +9,7 @@ This is the full list for Trivy, made from the fetchers themselves. To set up Tr
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
 | [`trivy_cluster_compliance`](cluster_compliance) | Shows which NSA, CIS and Pod Security controls a Kubernetes cluster fails in Trivy's compliance reports, and which controls Trivy cannot decide. | `EVD-TRIVY-CLUSTER-COMPLIANCE` | MLA-EVC |
-| [`trivy_scan_coverage`](scan_coverage) | Shows whether every Kubernetes container that runs, now or in a CronJob, has a Trivy vulnerability report for the image it runs, whether each workload has a configuration audit, and how old the reports are. | `EVD-TRIVY-SCAN-COVERAGE` | SCR-MON, MLA-EVC |
+| [`trivy_scan_coverage`](scan_coverage) | Shows whether every container that runs, now or in a CronJob, has a current Trivy vulnerability report, whether each workload has a configuration audit, and how old they are. | `EVD-TRIVY-SCAN-COVERAGE` | SCR-MON, MLA-EVC |
 | [`trivy_vulnerability_report`](vulnerability_report) | Converts Trivy Operator's vulnerability reports for the images that run in a Kubernetes cluster, CronJobs included, to one complete CSV for a Paramify vulnerability assessment. | None | None |
 
 ## Access
