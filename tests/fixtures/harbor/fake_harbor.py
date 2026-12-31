@@ -52,6 +52,10 @@ def project(number, name, public=False, repo_count=1, **fields):
             "cve_allowlist": {"items": [], "project_id": number}, **fields}
 
 
+def quotas(*project_ids):
+    return Paged([{"id": 1000 + n, "ref": {"id": n, "name": f"project-{n}"}} for n in project_ids])
+
+
 class FakeHarbor:
     """`routes` maps a path to a body, a Paged list, a Response, an exception, or a function of the parameters."""
 
@@ -60,7 +64,8 @@ class FakeHarbor:
             "/statistics": {"total_project_count": 0},
             "/systeminfo": {"harbor_version": "v2.16.0-e69b1bfa", "auth_mode": "db_auth", "self_registration": False,
                             "project_creation_restriction": "adminonly"},
-            "/projects": Paged(projects), "/quotas": Paged([{"id": i} for i in range(len(projects))]),
+            "/projects": Paged(projects), "/quotas": quotas(*(p["project_id"] for p in projects)),
+            "/schedules/all/paused": {"paused": False},
             **(routes or {}),
         }
         self.calls = []

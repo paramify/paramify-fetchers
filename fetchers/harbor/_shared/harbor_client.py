@@ -8,7 +8,7 @@ import logging
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.cookiejar import DefaultCookiePolicy
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
@@ -44,12 +44,21 @@ def int_setting(name: str) -> Optional[int]:
     return int(raw)
 
 
-def days_since(value: Optional[str]) -> Optional[int]:
-    if not value:
+def moment(value: Optional[str]) -> Optional[datetime]:
+    """The time that a date text says; None when it is missing or cannot be read."""
+    # Python before 3.11 cannot read the nanoseconds that some scanners write, a Z, or an offset with no colon.
+    text = re.sub(r"\.\d+", "", value if isinstance(value, str) else "").replace("Z", "+00:00")
+    try:
+        found = datetime.fromisoformat(re.sub(r"([+-]\d\d)(\d\d)$", r"\1:\2", text))
+    except ValueError:
         return None
-    # Python before 3.11 cannot read the nanoseconds that some scanners write.
-    whole = re.sub(r"\.\d+", "", value).replace("Z", "+00:00")
-    return (datetime.now(timezone.utc) - datetime.fromisoformat(whole)).days
+    # Harbor writes the year 1 for a time that never was.
+    return found if found.tzinfo and found.year > 1 else None
+
+
+def age_of(value: Optional[str]) -> Optional[timedelta]:
+    when = moment(value)
+    return datetime.now(timezone.utc) - when if when else None
 
 
 def iso(epoch: Optional[int]) -> Optional[str]:
@@ -144,11 +153,6 @@ class HarborClient:
                              "partial_failure")
         return body
 
-    def total(self, operation: str, path: str, params: Dict[str, Any], needs: str) -> Optional[int]:
-        """Harbor's own count of a list, without reading the list."""
-        answer = self._read(operation, path, {**params, "page": 1, "page_size": 1}, needs, True)
-        return None if answer is None else _total(answer[1])
-
     def get_all(self, operation: str, path: str, item_id: str, params: Optional[Dict[str, Any]] = None, needs: str = "",
                 optional: bool = False) -> Optional[List[Dict[str, Any]]]:
         """Every item of a paged list, or None. Harbor's own total must match the distinct items read."""
@@ -229,25 +233,39 @@ NO_PROJECTS: Dict[str, Any] = {"projects_visible": None, "project_list_complete"
 def list_projects(client: HarborClient) -> Tuple[Optional[List[Dict[str, Any]]], Dict[str, Any]]:
     """Every project the account sees, and whether that is every project in Harbor.
 
-    Harbor leaves projects out of the list without saying so. Each project has a storage quota, and the quota list is
-    not cut to what the account may see, so its total is the check."""
+    Harbor leaves projects out of the list without saying so. The quota list is not cut to what the account may see, and
+    each quota names its project. A project made while quotas were off has none, so the two lists are compared by project."""
     projects = client.get_all("list projects", "/projects", "project_id", needs="Project: List")
     if projects is None:
         return None, dict(NO_PROJECTS)
     if any("public" not in (p.get("metadata") or {}) for p in projects):
         return client.fail("list projects", "ValueError", "a project has no public setting", "partial_failure"), dict(NO_PROJECTS)
-    what = "count every project"
-    quotas = client.total(what, "/quotas", {"reference": "project"}, "Quota: List")
-    if quotas is None:
-        client.unavailable.setdefault(what, "the answer has no total")
-    elif quotas < len(projects):
-        client.unavailable[what] = "Harbor has fewer quotas than projects, so the quota list cannot check the project list"
-        quotas = None
-    return projects, {
-        "projects_visible": len(projects),
-        "project_list_complete": None if quotas is None else quotas == len(projects),
-        "projects_hidden": None if quotas is None else quotas - len(projects),
-    }
+    what = "check that no project is missing"
+    quotas = client.get_all(what, "/quotas", "id", {"reference": "project"}, "Quota: List", optional=True)
+    complete: Optional[bool] = None
+    hidden: Optional[int] = None
+    if quotas is not None:
+        seen, with_quota = {p["project_id"] for p in projects}, {(q.get("ref") or {}).get("id") for q in quotas}
+        if None not in with_quota and seen <= with_quota:
+            hidden = len(with_quota - seen)
+            complete = hidden == 0
+        else:
+            client.unavailable[what] = "a project has no quota, or a quota has no project, so other projects can be hidden"
+            complete = False if with_quota - seen - {None} else None
+    return projects, {"projects_visible": len(projects), "project_list_complete": complete, "projects_hidden": hidden}
+
+
+def scheduler_paused(client: HarborClient) -> Optional[bool]:
+    """True when an administrator paused the scheduler. Schedules then stay in place, but nothing starts."""
+    answer = client.get("read whether the scheduler is paused", "/schedules/all/paused", optional=True, field="paused")
+    return None if answer is None else answer["paused"] is True
+
+
+def runs_on_schedule(schedule: Optional[Dict[str, Any]], paused: Optional[bool]) -> Optional[bool]:
+    """Whether something with this schedule starts by itself; None when the scheduler's state is not known."""
+    if not (schedule or {}).get("cron"):
+        return False
+    return None if paused is None else not paused
 
 
 def evidence(client: HarborClient, summary: Dict[str, Any], results: Dict[str, Any], limits: str) -> Dict[str, Any]:
