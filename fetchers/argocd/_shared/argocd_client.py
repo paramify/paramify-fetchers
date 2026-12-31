@@ -22,6 +22,7 @@ TIMEOUT = (10, 60)
 CODES = {401: "auth_failed", 403: "not_authorized", 429: "rate_limited"}
 # The controller refreshes its application count every 10 seconds.
 RECOUNT_WAIT = 15
+LOCAL_CLUSTER = "https://kubernetes.default.svc"
 REFS_OPERATION = "list repository branches and tags"
 
 logger = logging.getLogger("argocd_client")
@@ -263,11 +264,14 @@ class ArgoClient:
 
     @staticmethod
     def _counted(cluster: Dict[str, Any]) -> bool:
-        """Whether the cluster's info comes from the controller. The API server writes one without a count or a sync time
-        when someone changes the cluster."""
+        """Whether the cluster's info comes from the controller. The API server makes up its own, without a count or a sync
+        time, when someone changes the cluster, and for the local cluster when the controller's report is gone. That last one can
+        also say Failed, with 0 applications."""
         info = cluster.get("info") or {}
         state = info.get("connectionState") or {}
         synced = (info.get("cacheInfo") or {}).get("lastCacheSyncTime")
+        if state.get("status") == "Failed" and cluster.get("server") == LOCAL_CLUSTER:
+            return bool(info.get("applicationsCount"))
         return bool(state.get("attemptedAt")) and (state.get("status") != "Successful" or bool(synced))
 
     def _short_clusters(self, apps, clusters) -> List[Dict[str, Any]]:

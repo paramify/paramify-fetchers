@@ -166,8 +166,9 @@ def test_applications_hidden_by_a_deny_rule_are_noticed(run):
 
 @pytest.mark.parametrize("info", [
     {"connectionState": {"status": "", "attemptedAt": None}, "cacheInfo": {}, "applicationsCount": 0},
-    # The API server writes this one when someone changes the cluster.
+    # The API server makes these up: after a change to the cluster, and for the local cluster without a report.
     {"connectionState": {"status": "Successful", "attemptedAt": "2026-01-01T00:00:00Z"}, "cacheInfo": {}, "applicationsCount": 0},
+    {"connectionState": {"status": "Failed", "attemptedAt": "2026-01-01T00:00:00Z"}, "cacheInfo": {}, "applicationsCount": 0},
 ])
 def test_a_missing_controller_count_fails_the_run(run, info):
     bodies = answers()
