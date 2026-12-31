@@ -3,9 +3,10 @@ name: 'Trivy: Compliance Reports Within The Age Limit'
 type: AUTOMATED
 role: configuration
 source: community
-statement: No compliance report is older than the max_report_age_hours setting; it cannot pass while that is unset
-  or a report never ran. Supports KSI-MLA-EVC. It does not check the results.
-regex: '"reports_older_than_max":\s*(?<reports_older_than_max>\d+)'
+statement: The cluster has a compliance report and a configuration audit, and no compliance report is older than
+  the max_report_age_hours setting; it cannot pass while that is unset or a report never ran. Supports KSI-MLA-EVC.
+  It does not check the results, or the age of the audits that a report counts from.
+regex: '"config_audits":\s*[1-9][\s\S]*?"reports_older_than_max":\s*(?<reports_older_than_max>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:

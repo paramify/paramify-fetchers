@@ -3,30 +3,40 @@ cases:
 - name: good
   expect: PASS
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run\": []\n    },\n    \"results\": {}\n \
-    \ }\n}"
+    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run\": [],\n      \"config_audits\": 40\n\
+    \    },\n    \"results\": {}\n  }\n}"
 - name: bad
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run\": [\n        \"k8s-nsa-1.0\"\n      ]\n\
-    \    },\n    \"results\": {}\n  }\n}"
+    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run\": [\n        \"k8s-nsa-1.0\"\n      ],\n\
+    \      \"config_audits\": 40\n    },\n    \"results\": {}\n  }\n}"
 - name: renamed
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run_v2\": []\n    },\n    \"results\": {}\n\
-    \  }\n}"
+    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run_v2\": [],\n      \"config_audits\": 40\n\
+    \    },\n    \"results\": {}\n  }\n}"
 - name: 'null'
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run\": null\n    },\n    \"results\": {}\n\
-    \  }\n}"
+    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run\": null,\n      \"config_audits\": 40\n\
+    \    },\n    \"results\": {}\n  }\n}"
 - name: ten_times_larger
   expect: PASS
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"reports\": 40,\n      \"reports_never_run\": []\n    },\n    \"results\": {}\n\
-    \  }\n}"
+    \    \"summary\": {\n      \"reports\": 40,\n      \"reports_never_run\": [],\n      \"config_audits\": 40\n\
+    \    },\n    \"results\": {}\n  }\n}"
 - name: ten_times_larger_one_bad
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
     \    \"summary\": {\n      \"reports\": 40,\n      \"reports_never_run\": [\n        \"k8s-nsa-1.0\"\n     \
-    \ ]\n    },\n    \"results\": {}\n  }\n}"
+    \ ],\n      \"config_audits\": 40\n    },\n    \"results\": {}\n  }\n}"
+- name: nothing_audited
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run\": [],\n      \"config_audits\": 0\n \
+    \   },\n    \"results\": {}\n  }\n}"
+- name: audits_not_read
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"reports\": 4,\n      \"reports_never_run\": [],\n      \"config_audits\": null\n\
+    \    },\n    \"results\": {}\n  }\n}"

@@ -3,9 +3,9 @@ name: 'Trivy: No High Compliance Control Failed'
 type: AUTOMATED
 role: configuration
 source: community
-statement: No control that its benchmark rates high has a failed resource. Supports KSI-MLA-EVC. The limits are
-  those of the critical check.
-regex: '"controls_failed_by_severity":\s*\{\s*"critical":\s*\d+,\s*"high":\s*(?<high>\d+)'
+statement: No control that its benchmark rates high has a failed check, and Trivy gave a result for each one that
+  it checks. Supports KSI-MLA-EVC. The limits are those of the critical check.
+regex: '"controls_failed_by_severity":\s*\{\s*"critical":\s*(?:\d+|null),\s*"high":\s*(?<high>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:

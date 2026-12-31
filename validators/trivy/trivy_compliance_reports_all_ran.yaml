@@ -3,9 +3,10 @@ name: 'Trivy: Every Compliance Report Has Run'
 type: AUTOMATED
 role: configuration
 source: community
-statement: The cluster has at least one Trivy compliance report and Trivy has filled in all of them. Supports KSI-MLA-EVC.
-  It does not check their results or age.
-regex: '"reports":\s*[1-9]\d*,[\s\S]*?"reports_never_run":\s*\[\s*\]'
+statement: The cluster has at least one Trivy compliance report and Trivy has filled in all of them, with at least
+  one configuration audit in the cluster to count from. Supports KSI-MLA-EVC. It does not check their results or
+  age, the age of the audits, or that every workload has one.
+regex: '"reports":\s*[1-9]\d*,[\s\S]*?"reports_never_run":\s*\[\s*\],\s*"config_audits":\s*[1-9]'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
 - regexOperation:

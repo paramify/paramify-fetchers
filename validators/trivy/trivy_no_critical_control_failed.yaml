@@ -3,9 +3,10 @@ name: 'Trivy: No Critical Compliance Control Failed'
 type: AUTOMATED
 role: configuration
 source: community
-statement: 'No control that its benchmark rates critical has a failed resource. Supports KSI-MLA-EVC. It does not
-  show that such controls passed: a manual control, or one with nothing to check such as a control plane setting
-  on a managed cluster, has no failure either.'
+statement: 'No control that its benchmark rates critical has a failed check, and Trivy gave a result for each one
+  that it checks. Supports KSI-MLA-EVC. It does not show that such controls passed: a manual control, or one with
+  nothing to check such as a control plane setting on a managed cluster, has no failure either. Severities that
+  the operator''s trivy.severity setting leaves out are not counted.'
 regex: '"controls_failed_by_severity":\s*\{\s*"critical":\s*(?<critical>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
