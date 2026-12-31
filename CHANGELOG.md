@@ -125,6 +125,11 @@ schemas and the `paramify` CLI — not the internal code.
   mTLS, denies by default, limits egress in its mesh-wide setting and has a root certificate that does not expire soon.
   Loki gets logs from every expected source, and Alertmanager delivers. A manifest tracks one only when an entry lists
   it. `collection_succeeded` now covers the five sets.
+- **16 community validators for Keycloak, the first on its four sets.** The realm locks accounts after failed sign-ins,
+  asks for a phishing-resistant authenticator at sign-in and recovery, saves sign-in and admin events, and ends idle
+  sessions in time. Users have a second factor and are active. Service accounts have an owner, are for machines only and
+  are not realm admins. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four
+  sets.
 
 ### Changed
 
@@ -164,6 +169,11 @@ schemas and the `paramify` CLI — not the internal code.
   for ICMP or ESP, which have no ports, was counted. It is now `true` for protocol `all`, and for TCP, UDP or SCTP with no
   port list or with ranges that together cover 1-65535. The fetcher also reads a protocol given by number, so TCP as `6`
   now counts in `internet_exposed_sensitive_services`. **`rules_exposing_all_ports_to_internet` can go up or down.**
+- **`keycloak_realm_security` 0.2.0 counts remembered sessions and reads Forgot password.** `sso_session_idle_within_max`
+  looked only at the ordinary idle timeout, so it was `true` when a remembered session could sit idle for much longer.
+  While remember me is on, the remembered timeout must now be within the maximum too. **A validator on
+  `sso_session_idle_within_max` can now fail.** The new `remember_me_idle_timeout_minutes` shows that timeout. The new
+  `forgot_password_enabled` shows if anyone can start the reset-credentials flow. It needs no new permission.
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
   that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
   `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
