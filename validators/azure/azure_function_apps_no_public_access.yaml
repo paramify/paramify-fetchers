@@ -1,0 +1,27 @@
+key: azure_function_apps_no_public_access
+name: 'Function Apps: No App Has Public Network Access'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every function app in scope has public network access set to Disabled, and there is at least one app
+  (publicly_accessible_apps is 0 and total_function_apps is 1 or more). A stopped app counts like a running
+  one. An app that is public on purpose fails and needs a recorded decision. So does an app that only lets
+  some addresses in, because the evidence does not have access restrictions. An app with no value set also
+  fails, though with a private endpoint that can mean public access is off. Does not prove that a private
+  endpoint exists. Does not cover deployment slots (the evidence does not have them), web apps, or apps that
+  the resource_exclusions and resource_inclusions settings leave out. Correctly fails when no function app is
+  in scope. Does not check whether the collection run succeeded.
+
+regex: '"publicly_accessible_apps":\s*(?<publicly_accessible_apps>\d+)[\s\S]*?"total_function_apps":\s*[1-9]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # publicly_accessible_apps
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-FUNCAPP-CONFIG

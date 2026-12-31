@@ -28,6 +28,7 @@ from framework.tui import kinds, palette, render
 from framework.tui.components.keys import BUTTON_ROW_BINDINGS, ButtonRowNav
 from framework.tui.components.table import DataTable
 from framework.tui.modals import ConfirmModal, PickerModal
+from framework.tui.scan_assessments import scan_assessments
 from framework.tui.screens.paramify_events import (
     BUSY_NOTICE,
     COUNT_LABELS,
@@ -153,26 +154,37 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
         """
         table = self.query_one("#pipelines-fetchers", DataTable)
         table.clear()
+        scans, _ = self._read_scans()
+        for entry, descriptor, _, view in scans:
+            table.add_row(entry.get("use"), render.destination_cell(descriptor, view, entry.get("targets")))
+        self.query_one("#pipelines-fetchers-panel", Vertical).border_title = f"scan-report fetchers ({len(scans)})"
+        self._no_scan_fetchers = not scans
+
+    def _scan_entries(self) -> list:
+        """(entry key, entry, descriptor) for each scan-report entry of the manifest."""
         manifest = getattr(self.app, "manifest", None) or {}
         catalog = getattr(self.app, "catalog_data", None) or {}
         descriptors = {f["name"]: f for c in catalog.get("categories") or [] for f in c["fetchers"]}
         entries = (manifest.get("run") or {}).get("fetchers") or []
         keys = entry_keys([ManifestEntry(use=str(e.get("use", "?"))) for e in entries])
-        scans = [
-            (key, entry.get("use"), descriptors[entry.get("use")])
-            for key, entry in zip(keys, entries)
-            if kinds.kind_of(descriptors.get(entry.get("use"))) == kinds.SCAN_REPORT
-        ]
-        views: dict = {}
-        if scans:
-            try:
-                views = api.effective_config(manifest, [key for key, _, _ in scans], self.app.root)
-            except Exception:  # never let a config-merge failure kill the UI
-                views = {}
-        for key, use, descriptor in scans:
-            table.add_row(use, render.destination_cell(descriptor, views.get(key)))
-        self.query_one("#pipelines-fetchers-panel", Vertical).border_title = f"scan-report fetchers ({len(scans)})"
-        self._no_scan_fetchers = not scans
+        return [(key, e, descriptors[e.get("use")]) for key, e in zip(keys, entries)
+                if kinds.kind_of(descriptors.get(e.get("use"))) == kinds.SCAN_REPORT]
+
+    def _read_scans(self) -> tuple[list, Exception | None]:
+        """(entry, descriptor, fetcher, merged config) for each scan-report entry, and what stopped
+        the config being read: the last two are then None. The fetcher is None when it isn't installed."""
+        scans = self._scan_entries()
+        if not scans:
+            return [], None
+        try:
+            api.refresh_env(self.app.root)  # a ${env:} reference reads .env, as the run does
+            discovered = api.discover(self.app.root)
+            views = api.effective_config(self.app.manifest or {}, [key for key, _, _ in scans], self.app.root,
+                                         **discovered)
+        except Exception as exc:  # never let a config-merge failure kill the UI
+            return [(entry, descriptor, None, None) for _, entry, descriptor in scans], exc
+        return [(entry, descriptor, discovered["fetchers"].get(entry["use"]), views.get(key))
+                for key, entry, descriptor in scans], None
 
     def _rebuild_issues(self) -> None:
         """Send readiness for the newest run that collected scan reports.
@@ -394,7 +406,8 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
         by_id = {j["job_id"]: j for j in jobs}
         # The API names an assessment only by id; the manifest knows the names
         # of the ones it feeds, which are the ones worth recognising here.
-        names = dict(self._manifest_assessments())
+        # When the manifest can't be read there are none, and the jobs list by id.
+        names = dict(self._manifest_assessments()[0])
         options = []
         for j in jobs:
             counts = j.get("counts") or {}
@@ -466,28 +479,27 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
             return
         self.post_message(PipelineEvent({"event": "job_done", "action": action, "job": job}))
 
-    def _manifest_assessments(self) -> list:
-        """(id, label) for every assessment the active manifest's issue-report
-        entries point at, entry config first, then platform config."""
-        run = (getattr(self.app, "manifest", None) or {}).get("run") or {}
-        seen: dict = {}
-        for cfg in [e.get("config") or {} for e in run.get("fetchers") or []] + [
-            (p or {}).get("config") or {} for p in (run.get("platforms") or {}).values()
-        ]:
-            aid = cfg.get("assessment_id")
-            if aid and aid not in seen:
-                seen[aid] = cfg.get("assessment_name") or aid
-        return list(seen.items())
+    def _manifest_assessments(self) -> tuple[list, Exception | None]:
+        """(id, name) for every assessment the manifest's scan reports go to (see
+        scan_assessments), and what stopped its config being read: the list is then empty."""
+        scans, problem = self._read_scans()
+        return ([] if problem else scan_assessments(scans)), problem
 
     def action_close_cycle(self) -> None:
         """Close the current cycle of one of the manifest's assessments."""
         if self._busy:
             self.notify(BUSY_NOTICE)
             return
-        choices = self._manifest_assessments()
-        if not choices:
+        assessments, problem = self._manifest_assessments()
+        if problem:
+            self.notify(f"Couldn't read this manifest's assessments: {problem}", severity="error", timeout=12)
+            return
+        if not assessments:
             self.notify("No scan report in this manifest points at an assessment.")
             return
+        # The id is always shown: two assessments can have one name. The list, the confirm
+        # and the close all use this one reading, whatever changes in the meantime.
+        choices = [(aid, aid if name == aid else f"{name} ({aid})") for aid, name in assessments]
 
         def chosen(aid):
             if aid is None:
@@ -550,6 +562,7 @@ class PipelinesPage(ParamifyWriter, ButtonRowNav, Vertical):
             if ev.get("busy"):
                 self._uploading = False
                 self._restore_actions()
+                self._set_banner(Text(f"{ev['what']} failed: {ev['error']}", style=palette.FAIL))
             log.write(Text(f"{ev['what']} failed: {ev['error']}", style=f"bold {palette.FAIL}"))
             self.notify(f"{ev['what']} failed: {ev['error']}", severity="error", timeout=12)
 

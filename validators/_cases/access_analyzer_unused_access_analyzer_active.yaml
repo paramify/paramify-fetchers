@@ -1,0 +1,25 @@
+validator: access_analyzer_unused_access_analyzer_active
+cases:
+  - name: one_active
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}], "unused_access": {"analyzer_status": "configured", "analyzers": 1, "active_analyzers": 1}}}'
+
+  - name: many_active
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}, {"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}], "unused_access": {"analyzer_status": "configured", "analyzers": 12, "active_analyzers": 12}}}'
+
+  - name: none_configured
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [], "unused_access": {"analyzer_status": "not_configured", "analyzers": 0, "active_analyzers": 0}}}'
+
+  - name: configured_not_active
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"arn": "arn:aws:access-analyzer:us-east-1:111111111111:analyzer/unused", "name": "unused", "status": "ACTIVE", "type": "ACCOUNT_UNUSED_ACCESS", "findings": [], "access_type": "unused_access", "findings_status": "read"}], "unused_access": {"analyzer_status": "configured", "analyzers": 1, "active_analyzers": 0}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [], "unused_access": {"analyzer_status": "unknown", "analyzers": null, "active_analyzers": null}}}'
+
+  - name: count_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [], "unused_access": {"analyzer_status": "configured", "activeAnalyzers": 1}}}'

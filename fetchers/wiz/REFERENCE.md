@@ -87,6 +87,8 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 | `resolved_window_days` | Fetcher | `wiz_posture_issues` | `90` | Look-back window for resolved issues and time-to-resolve. |
 | `stale_scan_days` | Fetcher | `wiz_scan_coverage` | `7` | Days since last scan before an account is listed as stale. |
 | `include_host_configuration` | Fetcher | `wiz_stig_compliance_report` | `true` | Also read host configuration (OS benchmark) results and keep the ones whose rule maps to the framework. Turn off for frameworks that are cloud-only (Okta IDaaS STIG) to save API calls. |
+| `include_evidence` | Fetcher | `wiz_stig_compliance_report` | `false` | Fill the Evidence column with the text Wiz found for each check. The text is copied as Wiz reports it and can hold secrets, such as a password or a password hash from a configuration file, and it is uploaded with the report. Off by default: the column is there but blank. |
+| `tag_columns` | Fetcher | `wiz_stig_compliance_report` | None | Resource tags to add as columns, by name, separated by commas (for example "Environment,Criticality"). Each becomes a "Tag: &lt;name>" column, blank for a resource without the tag. Only the tags named here are written. |
 | `window_days` | Fetcher | `wiz_threat_detections` | `30` | Look-back window in days. |
 | `severities` | Fetcher | `wiz_threat_detections` | None | Optional comma-separated severities to keep (default all). |
 | `include_threat_issues` | Fetcher | `wiz_threat_detections` | `true` | Also read THREAT_DETECTION issues (needs read:threat_issues). |

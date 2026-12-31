@@ -1,0 +1,23 @@
+key: lb_tls_policies_fips
+name: Load Balancer TLS Policies Are FIPS Policies
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every HTTPS and TLS listener on an application or network load balancer uses an AWS security policy
+  with FIPS in its name. AWS uses its FIPS 140-3 validated cryptographic module for those policies.
+  This is for systems that must use validated cryptography, such as FedRAMP. Does not prove that the
+  module's certificate is active, does not check the lowest TLS version (some FIPS policies accept TLS
+  1.0), and does not cover listeners without TLS. Correctly fails when any listener has another
+  policy.
+
+# Counts policies without FIPS in the name; lb_tls_policies_read is its integrity partner.
+regex: '"ssl_policy":\s*"ELBSecurityPolicy-(?![^"]*FIPS)'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-LB-ENC-STATUS

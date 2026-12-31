@@ -1,0 +1,24 @@
+key: sonarqube_admin_tokens_expire
+name: SonarQube Administrator Tokens Expire
+type: AUTOMATED
+role: configuration
+source: community
+statement: Every user token of an administrator has an expiry date. Analysis tokens are not covered.
+regex: '"administrators":\s*[1-9]\d*,[\s\S]*?"administrator_tokens_without_expiry":\s*(?<administrator_tokens_without_expiry>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-SONARQUBE-ACCESS-CONTROL

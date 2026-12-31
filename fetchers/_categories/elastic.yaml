@@ -1,0 +1,33 @@
+display_name: Elastic
+description: >-
+  Elasticsearch and Kibana logging evidence: how long logs are kept, whether log sources are still sending, which
+  detection rules run, and who can read the logs. One deployment per target.
+
+requires:
+  python_packages:
+    - requests
+    - python-dotenv
+
+secrets:
+  - name: api_key
+    env: ELASTIC_API_KEY
+    required: false
+    per_target: true
+    description: >-
+      Elasticsearch API key in its encoded form, with the read-only role in fetchers/elastic/README.md. Kibana accepts
+      the same key. Set this, or a user name and password.
+  - name: username
+    env: ELASTIC_USERNAME
+    required: false
+    per_target: true
+    description: User name, only when no API key is set.
+  - name: password
+    env: ELASTIC_PASSWORD
+    required: false
+    per_target: true
+    description: Password of that user, only when no API key is set.
+
+auth:
+  description: >-
+    An Elasticsearch API key, sent as "Authorization: ApiKey", or a user name and password. The role is defined in
+    fetchers/elastic/README.md. The fetchers send only GET requests.

@@ -1,0 +1,15 @@
+validator: gcp_bigquery_api_readable
+cases:
+  - name: api_answered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"datasets": []}, "summary": {"bigquery_api_readable": true, "total_datasets": 0}}}'
+
+  - name: api_turned_off
+    expect: FAIL
+    note: >-
+      The run succeeds and the list is empty. Only this flag says that nothing was read.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"datasets": []}, "summary": {"bigquery_api_readable": false, "total_datasets": 0}}}'
+
+  - name: flag_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"datasets": []}, "summary": {"api_readable": false, "total_datasets": 0}}}'

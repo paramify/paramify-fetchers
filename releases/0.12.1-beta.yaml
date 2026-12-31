@@ -1,0 +1,9 @@
+# What `paramify update` shows for v0.12.1-beta. The full list is the
+# CHANGELOG's [0.12.1-beta] section; this is the part a user acts on.
+# Format and rules: releases/README.md.
+version: 0.12.1-beta
+date: 2026-12-30
+highlights:
+- tag: security
+  title: The container image is built on a newer Python image
+  detail: It fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd and shadow. Rebuild your image
