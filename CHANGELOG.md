@@ -59,6 +59,11 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **22 community validators for GCP compute, keys and secrets, the first on four sets.** GKE: no legacy ABAC, shielded
+  nodes, node auto-upgrade and Workload Identity. Compute Engine: OS Login and Shielded VM on every instance, no IP
+  forwarding, no default service account with full API access. Cloud KMS: no public grant, administration apart from
+  use, rotation within 90 days, primary versions enabled. Secret Manager: no public secret and no overdue rotation. A
+  manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
 
 ### Changed
 

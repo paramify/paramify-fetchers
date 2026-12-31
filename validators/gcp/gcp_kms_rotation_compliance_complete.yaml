@@ -1,0 +1,23 @@
+key: gcp_kms_rotation_compliance_complete
+name: Cloud KMS Key Rotation Compliance Is Total
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every rotation-eligible Cloud KMS key (symmetric ENCRYPT_DECRYPT) carries a rotation period no
+  longer than the fetcher's 90-day interval AND has its next rotation scheduled within that interval.
+  It asserts nothing about asymmetric or MAC keys, which cannot carry a rotation period and are
+  correctly excluded from the denominator.
+
+regex: '"rotation_compliance_percentage":\s*(?<rotation_compliance_percentage>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 100
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "100" }
+
+evidence_sets:
+  - EVD-GCP-KMS-KEYS

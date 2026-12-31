@@ -1,0 +1,23 @@
+key: gcp_gke_node_auto_upgrade_coverage_complete
+name: GKE Node Pool Auto-Upgrade Coverage Is Total
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every GKE node pool in the project has node auto-upgrade enabled, so nodes take Kubernetes and
+  container-runtime patches on Google's schedule instead of waiting on a manual upgrade. Does not
+  assert which release channel a cluster follows, how quickly upgrades land, that the control plane is
+  current, or that node auto-repair is on.
+
+regex: '"auto_upgrade_percentage":\s*(?<auto_upgrade_percentage>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 100
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "100" }
+
+evidence_sets:
+  - EVD-GCP-GKE-CONFIG
