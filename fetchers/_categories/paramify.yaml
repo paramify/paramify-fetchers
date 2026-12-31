@@ -3,7 +3,8 @@
 # Unlike most categories (which pull evidence FROM a third-party system INTO
 # Paramify), these fetchers read FROM Paramify's own REST API: the FedRAMP
 # Consolidated Rules 2026 vulnerability-reporting artifacts (VER-RPT-AVI,
-# VER-RPT-VDT, VER-TFR-MRH) and the latest results of tagged validators.
+# VER-RPT-VDT, VER-TFR-MRH), the latest results of tagged validators, sign-ins and
+# authentication changes, and published Trust Center deliverables.
 #
 # Access: Paramify REST API v0 with a Bearer token that has read scope on what
 # each fetcher reads (see its secret's description).
@@ -13,8 +14,9 @@ display_name: Paramify
 description: >-
   FedRAMP 20x vulnerability-reporting artifacts generated from Paramify issue
   data (accepted vulnerabilities, vulnerability detail report, and the
-  historical VER-activity snapshot), and the latest results of the validators
-  carrying a chosen custom tag.
+  historical VER-activity snapshot), the latest results of the validators
+  carrying a chosen custom tag, workspace sign-ins and authentication changes,
+  and the deliverables published to the Trust Center.
 
 # Config shared by every paramify fetcher. The runner injects these env vars for
 # any fetcher with category: paramify. Set values once per run under manifest
@@ -28,7 +30,10 @@ config_schema:
       Public Certification Package Overview URI, written into every VER report as
       certificationPackageOverviewUri. One workspace publishes one such URI, so it
       lives here rather than per fetcher or per program — set it once and all
-      three reports, across every program, carry it.
+      three reports, across every program, carry it. Use a link that opens
+      without signing in, such as the public download link from your Trust
+      Center. The fetchers warn when it is a cloud storage address (S3, for
+      example), because those often refuse readers.
   api_base_url:
     type: string
     default: https://app.paramify.com/api/v0
@@ -39,7 +44,7 @@ config_schema:
     default: 300
     env: PARAMIFY_HTTP_TIMEOUT
     description: >-
-      Per-request timeout in seconds. The unfiltered /issues call is large
+      Per-request timeout in seconds. A full /issues page is large
       (~1.9 MB / ~75-120 s on a ~2k-issue project), hence the high default.
 
 auth:
@@ -49,5 +54,7 @@ auth:
   description: >-
     Paramify REST API Bearer token with read scope on what each fetcher reads:
     the project's issues and deviations for the VER reports; evidence,
-    artifacts, validators and custom tags for paramify_validator_results. See
+    artifacts, validators and custom tags for paramify_validator_results; the
+    audit log for paramify_authentication_activity; projects and the Trust
+    Center for paramify_trust_center_deliverables. See
     fetchers/paramify/README.md.

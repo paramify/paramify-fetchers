@@ -1,0 +1,17 @@
+validator: waf_rule_actions_read
+cases:
+  - name: action_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "rate", "Priority": 2, "Statement": {"RateBasedStatement": {"Limit": 2000, "AggregateKeyType": "IP"}}, "Action": {"Count": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}]}}'
+
+  - name: no_rules
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [], "Capacity": 700}]}}'
+
+  - name: no_web_acl
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": []}}'
+
+  - name: action_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "rate", "Priority": 2, "Statement": {"RateBasedStatement": {"Limit": 2000, "AggregateKeyType": "IP"}}, "RuleAction": {"Block": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}]}}'

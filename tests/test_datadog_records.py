@@ -11,7 +11,15 @@ import pytest
 SHARED = Path(__file__).resolve().parent.parent / "fetchers" / "datadog" / "_shared"
 sys.path.insert(0, str(SHARED))
 
-from datadog_records import OddRecord, in_shape, read_each, switch, text, texts  # noqa: E402
+from datadog_records import (  # noqa: E402
+    OddRecord,
+    first_present,
+    in_shape,
+    read_each,
+    switch,
+    text,
+    texts,
+)
 
 
 def read(item: Dict[str, Any]) -> int:
@@ -62,3 +70,11 @@ def test_a_field_of_another_type_is_odd_and_an_absent_one_is_none():
 
 def test_a_switch_is_on_off_or_unknown():
     assert [switch(v) for v in (True, False, None, "false", 0, 1)] == [True, False, None, None, None, None]
+
+
+@pytest.mark.parametrize("record, value", [
+    ({"is_enabled": False, "isEnabled": True}, False), ({"is_enabled": 0}, 0), ({"is_enabled": None, "isEnabled": True}, None),
+    ({"isEnabled": True}, True), ({}, None),
+])
+def test_the_first_key_that_is_present_wins_even_when_it_is_false_or_null(record, value):
+    assert first_present(record, "is_enabled", "isEnabled") is value

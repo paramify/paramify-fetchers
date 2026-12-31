@@ -1,0 +1,22 @@
+key: datadog_log_pipelines_attribute_removal_runs
+name: "Datadog: A Log Pipeline Removes an Attribute"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  At least one log pipeline step that takes an attribute out of the logs is running
+  (active_attribute_removals is above 0). Does not show that the attribute held sensitive data, or
+  that every sensitive attribute is removed. Does not apply where values are masked in the Datadog
+  Agent or by the Sensitive Data Scanner instead. Fails when no such step is running, or when the
+  processors were not read. Supports KSI-SVC-SIN. Does not check whether the collection run
+  succeeded.
+
+regex: '"active_attribute_removals":\s*(?<active_attribute_removals>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-LOG-PIPELINES

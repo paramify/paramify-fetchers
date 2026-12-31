@@ -1,0 +1,19 @@
+key: lb_listener_redirect_flags_read
+name: Load Balancer Listener Redirect Flags Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one listener's protocol and redirect flag are in the evidence, so a zero count of plain
+  HTTP listeners reflects the load balancers and not an unreadable payload. Does not prove that every
+  listener was read. Fails when no load balancer has a listener.
+
+regex: '"protocol":\s*"[A-Z_]+",[^{}]*?"redirects_to_https":\s*(?:true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-LB-ENC-STATUS

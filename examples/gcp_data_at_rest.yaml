@@ -42,12 +42,5 @@ run:
         - project: paramify-gcp-test-7107
           environment: preprod
 
-    # gcp_kms_key_rotation is intentionally omitted here until it has one green
-    # live-tenant re-run (its first run hit a list_locations bug, now fixed). Add
-    # this back once verified:
-    # - use: gcp_kms_key_rotation
-    #   config:
-    #     kms_locations: us-central1        # optional; skips cloudkms.locations.list
-    #   targets:
-    #     - project: paramify-gcp-test-7107
+    # For key rotation, see gcp_kms_key_configuration in gcp_identity_and_keys.yaml.
     #       environment: preprod

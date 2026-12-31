@@ -20,8 +20,9 @@ import re
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
-from rich.console import Group
+from rich.console import Group, RenderableType
 from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
@@ -30,14 +31,17 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.content import Content
+from textual.coordinate import Coordinate
 from textual.message import Message
 from textual.screen import ModalScreen
+from textual.timer import Timer
 from textual.widgets import Label, Static
 
 from framework import api, ask_claude
 from framework.config_loader import discover_fetchers
 from framework.targets import entry_evidence_sets, set_label
 from framework.tui import palette
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.table import DataTable
 from framework.tui.modals import ConfirmModal, ReportModal
 from framework.tui.screens.paramify_events import output_dir
@@ -51,7 +55,7 @@ from framework.validators import (
 
 # Each source gets its own hue, used everywhere it appears: the section pill,
 # the edge bar on each row, the fetcher counts and the detail pane.
-SOURCE = {
+SOURCE: dict[str, dict[str, Any]] = {
     "paramify": {"label": "PARAMIFY", "fg": palette.BLUE, "pill": palette.PARAMIFY_PILL,
                  "blurb": "Made and maintained by Paramify. Tracked by default."},
     "community": {"label": "COMMUNITY", "fg": palette.ORANGE, "pill": palette.COMMUNITY_PILL,
@@ -161,7 +165,7 @@ def run_local_test(v, files: list, regex: str | None = None) -> dict:
     the verdict."""
     if not node_available():
         return {"state": "no_node"}
-    worst = None
+    worst: tuple[Any, dict[str, Any]] | None = None
     failing = vacuous = 0
     for path in files:
         result = evaluate(_payload(v, regex), Path(path).read_text(), mode="api-today")
@@ -170,6 +174,8 @@ def run_local_test(v, files: list, regex: str | None = None) -> dict:
         failing += result["verdict"] != "PASS" or empty
         if worst is None or _rank(result) > _rank(worst[1]):
             worst = (path, result)
+    if worst is None:
+        return {"state": "no_file"}
     return {"state": "ok", "verdict": worst[1]["verdict"], "shown": worst,
             "failing": failing, "files": len(files), "vacuous": vacuous}
 
@@ -182,7 +188,7 @@ def _read(value) -> str:
     return plain if plain.lstrip("-").isdigit() or plain in ("true", "false") else f'"{plain}"'
 
 
-class ValidatorModal(ModalScreen[bool]):
+class ValidatorModal(UsesFetcherApp, ModalScreen[bool]):
     """One validator, and whether it works: its latest result in Paramify, a
     test on your latest run (validator_eval, the same ECMAScript engine), and,
     when that fails, Ask Claude for a fix that is tested before it is shown.
@@ -193,7 +199,7 @@ class ValidatorModal(ModalScreen[bool]):
 
     BINDINGS = [
         Binding("escape,q,enter", "close", "Close"),
-        Binding("space", "toggle", "Track"),
+        Binding("space", "toggle_tracked", "Track"),
         Binding("t", "test", "Test"),
         Binding("a", "ask", "Ask Claude"),
         Binding("c", "copy_report", "Copy report"),
@@ -228,7 +234,7 @@ class ValidatorModal(ModalScreen[bool]):
         self._cancel = threading.Event()
         self._started = 0.0
         self._step = ""
-        self._ticker = None
+        self._ticker: Timer | None = None
 
     # -- layout ------------------------------------------------------------ #
 
@@ -345,7 +351,7 @@ class ValidatorModal(ModalScreen[bool]):
 
     def _top(self) -> Group:
         v = self.v
-        parts = [self._section("claims"), Text(v.statement), self._section("result"), self._results_table()]
+        parts: list[RenderableType] = [self._section("claims"), Text(v.statement), self._section("result"), self._results_table()]
         if v.regex:
             parts += [self._section("regex"), Text(v.regex, style=palette.YELLOW)]
             groups = self._groups()
@@ -362,7 +368,7 @@ class ValidatorModal(ModalScreen[bool]):
 
     def _rest(self) -> Group:
         v = self.v
-        parts = [self._section(f"evidence sets ({len(v.evidence_sets)})")]
+        parts: list[RenderableType] = [self._section(f"evidence sets ({len(v.evidence_sets)})")]
         for ref in v.evidence_sets:
             line = Text(f"  {ref}")
             if ref == self.ref:
@@ -463,14 +469,14 @@ class ValidatorModal(ModalScreen[bool]):
     def action_copy_report(self) -> None:
         """Copy what Ask Claude would send (the validator, the evidence it read,
         the verdict), for when Claude Code isn't there or isn't allowed."""
-        if not self._failing() or self.asking:
+        if self.local is None or not self._failing() or self.asking:
             return
-        self.app.copy_to_clipboard(self._prompt())
+        self.app.copy_to_clipboard(self._prompt(self.local))
         self.notify("Copied the report: the validator, the evidence it read and the verdict. "
                     "Paste it into any AI tool or send it to someone.")
 
-    def _prompt(self) -> str:
-        path, result = self.local["shown"]
+    def _prompt(self, local: dict) -> str:
+        path, result = local["shown"]
         groups = self._groups()
         rules = [describe_rule(r, groups) for r in self.v.validation_rules or []]
         v = self.v
@@ -479,7 +485,7 @@ class ValidatorModal(ModalScreen[bool]):
             rules, result, Path(path).name, Path(path).read_text())
 
     def action_ask(self) -> None:
-        if not self._can_ask():
+        if self.local is None or not self._can_ask():
             return
         if self.asking:
             self.notify("Claude is already on it. esc stops it.")
@@ -490,8 +496,8 @@ class ValidatorModal(ModalScreen[bool]):
                               Text(ask_claude.INSTALL_HINT + " Meanwhile, c copies the same report to "
                                    "paste into any AI tool or send to someone.", style=palette.WARN))
             return
-        prompt = self._prompt()
-        if getattr(self.app, "ask_claude_confirmed", False):
+        prompt = self._prompt(self.local)
+        if self.app.ask_claude_confirmed:
             self._start_ask(exe, prompt)
             return
 
@@ -630,7 +636,7 @@ class ValidatorModal(ModalScreen[bool]):
     # -- writing the fix --------------------------------------------------- #
 
     def action_write(self) -> None:
-        if not self._can_write():
+        if self.proposal is None or not self._can_write():
             return
         regex = self.proposal["regex"]
 
@@ -661,17 +667,17 @@ class ValidatorModal(ModalScreen[bool]):
             return
         self.dismiss(False)
 
-    def action_toggle(self) -> None:
+    def action_toggle_tracked(self) -> None:
         if not self.asking:
             self.dismiss(True)
 
 
-class ValidatorsPage(Vertical):
+class ValidatorsPage(UsesFetcherApp, Vertical):
     HINTS = [("space", "track / untrack"), ("enter", "test & details"), ("a", "back to defaults"),
              ("←→", "fetchers / validators")]
 
     BINDINGS = [
-        Binding("space", "toggle", "Track", show=False),
+        Binding("space", "toggle_tracked", "Track", show=False),
         Binding("a", "defaults", "Defaults", show=False),
         # Priority: the tables bind left / right to their own cell cursor.
         Binding("right", "to_validators", show=False, priority=True),
@@ -736,7 +742,7 @@ class ValidatorsPage(Vertical):
         for entry in (manifest.get("run") or {}).get("fetchers") or []:
             name = entry.get("use") if isinstance(entry, dict) else None
             fetcher = fetchers.get(name) if name else None
-            if not fetcher or fetcher.is_pipeline:
+            if not name or not fetcher or fetcher.is_pipeline:
                 continue
             for es in entry_evidence_sets(entry, fetcher):
                 ref = es.reference_id
@@ -756,7 +762,7 @@ class ValidatorsPage(Vertical):
     @work(thread=True, group="vs-results")
     def _results_worker(self, ref: str, available: list) -> None:
         try:
-            results = api.validator_results(self.app.root_path, ref, available)
+            results = api.validator_results(self.app.root, ref, available)
         except Exception as exc:  # noqa: BLE001 — shown in the validator window
             results = {"state": "error", "error": str(exc), "results": {}}
         self.post_message(ResultsReady(ref, results))
@@ -907,8 +913,9 @@ class ValidatorsPage(Vertical):
             detail.update(Text("No validators for this evidence set yet.", style=palette.MUTED))
             return
         v = self._row_validator()
-        if v is None or isinstance(v, str):
-            source = v or "paramify"
+        item = self._current()
+        if v is None or item is None or isinstance(v, str):
+            source = v if isinstance(v, str) else "paramify"
             text = source_pill(source)
             text.append("\n" + SOURCE[source]["blurb"], style=palette.MUTED)
             detail.update(text)
@@ -917,11 +924,11 @@ class ValidatorsPage(Vertical):
         text.append(f"  {v.name}", style="bold")
         text.append("\n" + v.statement)
         meta = f"\n{v.type.lower()} · {v.role or 'no role'}"
-        others = [r for r in v.evidence_sets if r != self._current()["ref"]]
+        others = [r for r in v.evidence_sets if r != item["ref"]]
         if others:
             meta += f" · also used by {len(others)} other evidence set{'s' if len(others) != 1 else ''}"
         text.append(meta, style=palette.MUTED)
-        result = self._result(self._current(), v)
+        result = self._result(item, v)
         if result:
             text.append("\nin Paramify  ", style=palette.MUTED)
             text.append_text(verdict_pill(result["result"]))
@@ -952,7 +959,7 @@ class ValidatorsPage(Vertical):
             if modal.saved:
                 self.rebuild()  # the registry changed on disk
             if toggle:
-                self.action_toggle()
+                self.action_toggle_tracked()
 
         self._want_results(item)
         modal = ValidatorModal(v, v.key in self._tracked(item), item["ref"], self.app.root_path,
@@ -967,7 +974,7 @@ class ValidatorsPage(Vertical):
     def action_to_fetchers(self) -> None:
         self.query_one("#vs-fetchers", DataTable).focus()
 
-    def action_toggle(self) -> None:
+    def action_toggle_tracked(self) -> None:
         item = self._current()
         vtable = self.query_one("#vs-validators", DataTable)
         if item is None or not self._shown:
@@ -995,8 +1002,10 @@ class ValidatorsPage(Vertical):
         self._save(f"{item['name']} is back to the defaults.")
 
     def _save(self, what: str) -> None:
+        if self.app.manifest is None:
+            return
         try:
-            api.dump_manifest(self.app.manifest, self.app.manifest_path, self.app.root_path)
+            api.dump_manifest(self.app.manifest, self.app.open_path, self.app.root)
         except Exception as exc:  # noqa: BLE001
             self.notify(f"Couldn't save the manifest: {exc}", severity="error")
             return
@@ -1010,7 +1019,7 @@ class ValidatorsPage(Vertical):
         ftable = self.query_one("#vs-fetchers", DataTable)
         row = ftable.cursor_row
         for col, cell in enumerate(self._fetcher_cells(self._fetchers[row])):
-            ftable.update_cell_at((row, col), cell, update_width=True)
+            ftable.update_cell_at(Coordinate(row, col), cell, update_width=True)
         vtable = self.query_one("#vs-validators", DataTable)
         vrow, scroll = vtable.cursor_row, vtable.scroll_y
         self._draw_validators()

@@ -1,0 +1,13 @@
+validator: tgw_route_tables_present
+cases:
+  - name: tables_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": 3, "unassociated_attachments": 0, "total_route_tables": 2, "total_associations": 3, "total_routes": 5}}}}'
+
+  - name: another_account
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": 3, "unassociated_attachments": 0, "total_route_tables": 0, "total_associations": 3, "total_routes": 5}}}}'
+
+  - name: count_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"summary": {"route_tables": 2}}}}'

@@ -1,0 +1,262 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_api_app_keys",
+  "fetcher_version": "0.1.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data.api_keys[]",
+      "records": 4,
+      "fields": {
+        "id": 4,
+        "name": 4,
+        "created_at": 4,
+        "age_days": 4,
+        "older_than_max_age": 4,
+        "last_used_at": 2,
+        "days_since_last_use": 2,
+        "unused": 4,
+        "owner": 4,
+        "orphaned": 4,
+        "on_approved_list": 4,
+        "category": 0,
+        "modified_at": 4,
+        "remote_config_read_enabled": 4
+      }
+    },
+    {
+      "path": "data.application_keys[]",
+      "records": 3,
+      "fields": {
+        "id": 3,
+        "name": 3,
+        "created_at": 3,
+        "age_days": 3,
+        "older_than_max_age": 3,
+        "last_used_at": 2,
+        "days_since_last_use": 2,
+        "unused": 3,
+        "owner": 3,
+        "orphaned": 3,
+        "on_approved_list": 3,
+        "scopes": 1,
+        "has_all_owner_rights": 3
+      }
+    },
+    {
+      "path": "data.access_tokens[]",
+      "records": 2,
+      "fields": {
+        "id": 2,
+        "name": 2,
+        "created_at": 2,
+        "age_days": 2,
+        "older_than_max_age": 2,
+        "last_used_at": 2,
+        "days_since_last_use": 2,
+        "unused": 2,
+        "owner": 2,
+        "orphaned": 2,
+        "on_approved_list": 2,
+        "type": 2,
+        "scopes": 2,
+        "expires_at": 1,
+        "never_expires": 2,
+        "leaked": 2
+      }
+    },
+    {
+      "path": "data.keys_not_approved[]",
+      "records": 7,
+      "fields": {
+        "kind": 7,
+        "name": 7,
+        "id": 7
+      }
+    },
+    {
+      "path": "data.keys_each_approved_entry_covers[]",
+      "records": 3,
+      "fields": {
+        "entry": 3,
+        "api_keys": 3,
+        "application_keys": 3,
+        "access_tokens": 3
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "api_endpoint": "https://api.example.invalid/api/v2/api_keys",
+    "api_endpoints_additional": [
+      "https://api.example.invalid/api/v2/application_keys",
+      "https://api.example.invalid/api/v2/personal_access_tokens",
+      "https://api.example.invalid/api/v2/users"
+    ],
+    "data": {
+      "api_keys": [
+        {
+          "id": "k1",
+          "name": "key k1",
+          "created_at": "2025-11-23T18:59:11.000Z",
+          "age_days": 400,
+          "older_than_max_age": true,
+          "last_used_at": "2026-12-26T18:59:11.000Z",
+          "days_since_last_use": 2,
+          "unused": false,
+          "owner": {
+            "id": "alice",
+            "name": "Person1",
+            "email": "user1@example.com",
+            "service_account": false,
+            "state": "active"
+          },
+          "orphaned": false,
+          "on_approved_list": true,
+          "category": "",
+          "modified_at": "2025-11-23T18:59:11.000Z",
+          "remote_config_read_enabled": true
+        }
+      ],
+      "application_keys": [
+        {
+          "id": "a1",
+          "name": "app a1",
+          "created_at": "2026-12-08T18:59:11.000Z",
+          "age_days": 20,
+          "older_than_max_age": false,
+          "last_used_at": "2026-12-27T18:59:11.000Z",
+          "days_since_last_use": 1,
+          "unused": false,
+          "owner": {
+            "id": "svc",
+            "name": "Person2",
+            "email": "user2@example.com",
+            "service_account": true,
+            "state": "active"
+          },
+          "orphaned": false,
+          "on_approved_list": true,
+          "scopes": [
+            "monitors_read"
+          ],
+          "has_all_owner_rights": false
+        }
+      ],
+      "access_tokens": [
+        {
+          "id": "t1",
+          "name": "token t1",
+          "created_at": "2026-12-18T18:59:11.000Z",
+          "age_days": 10,
+          "older_than_max_age": false,
+          "last_used_at": "2026-12-27T18:59:11.000Z",
+          "days_since_last_use": 1,
+          "unused": false,
+          "owner": {
+            "id": "alice",
+            "name": "Person1",
+            "email": "user1@example.com",
+            "service_account": false,
+            "state": "active"
+          },
+          "orphaned": false,
+          "on_approved_list": false,
+          "type": "personal",
+          "scopes": [
+            "dashboards_read"
+          ],
+          "expires_at": "2027-03-28T18:59:11.000Z",
+          "never_expires": false,
+          "leaked": false
+        }
+      ],
+      "keys_not_approved": [
+        {
+          "kind": "api_keys",
+          "name": "key k2",
+          "id": "k2"
+        }
+      ],
+      "keys_each_approved_entry_covers": [
+        {
+          "entry": "key k1",
+          "api_keys": 1,
+          "application_keys": 0,
+          "access_tokens": 0
+        }
+      ]
+    },
+    "summary": {
+      "max_key_age_days": 90,
+      "key_unused_days": 30,
+      "api_keys_total": 4,
+      "api_keys_by_owner_state": {
+        "active": 1,
+        "pending": 0,
+        "disabled": 1,
+        "not_found": 1,
+        "none": 1
+      },
+      "api_keys_orphaned": 2,
+      "api_keys_owner_not_given": 0,
+      "api_keys_older_than_max_age": 2,
+      "api_keys_unused": 2,
+      "api_keys_use_unknown": 0,
+      "api_keys_not_approved": 3,
+      "application_keys_total": 3,
+      "application_keys_by_owner_state": {
+        "active": 3,
+        "pending": 0,
+        "disabled": 0,
+        "not_found": 0,
+        "none": 0
+      },
+      "application_keys_orphaned": 0,
+      "application_keys_owner_not_given": 0,
+      "application_keys_older_than_max_age": 1,
+      "application_keys_unused": 1,
+      "application_keys_use_unknown": 0,
+      "application_keys_not_approved": 2,
+      "application_keys_with_all_owner_rights": 2,
+      "application_keys_owned_by_service_accounts": 1,
+      "access_tokens_total": 2,
+      "access_tokens_by_owner_state": {
+        "active": 2,
+        "pending": 0,
+        "disabled": 0,
+        "not_found": 0,
+        "none": 0
+      },
+      "access_tokens_orphaned": 0,
+      "access_tokens_owner_not_given": 0,
+      "access_tokens_older_than_max_age": 0,
+      "access_tokens_unused": 0,
+      "access_tokens_use_unknown": 0,
+      "access_tokens_not_approved": 2,
+      "access_tokens_by_type": {
+        "personal": 1,
+        "service": 1,
+        "other": 0
+      },
+      "access_tokens_that_never_expire": 1,
+      "access_tokens_leaked": 1,
+      "approved_keys": [
+        "key k1",
+        "a1",
+        "old-name"
+      ],
+      "approved_keys_covering_several": [],
+      "approved_keys_not_found": [
+        "old-name"
+      ]
+    },
+    "retrieved_at": "2026-12-28T18:59:11Z",
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    }
+  }
+}

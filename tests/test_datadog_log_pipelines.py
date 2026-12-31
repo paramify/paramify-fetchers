@@ -100,10 +100,10 @@ def test_a_builder_with_no_template_is_not_a_fixed_text_writer(run_datadog):
     assert evidence["summary"]["fixed_text_processors"] == []
 
 
-def test_null_processors_fail_the_run_as_they_did_before(run_datadog):
-    code, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: [pipeline("app", True, []), pipeline("null", True, None)]})
-    assert (code, evidence["status"]) == (1, "error")
-    assert "summary" not in evidence
+def test_a_null_filter_keeps_every_pipeline(run_datadog):
+    code, evidence, status, _ = run_datadog("log_pipelines", {PIPELINES: [*BODY, {**pipeline("null", True, []), "filter": None}]})
+    assert (code, status, evidence["summary"]["total_pipelines"]) == (0, None, 4)
+    assert evidence["data"][-1]["filter_query"] is None
 
 
 def without_processors(record: Dict[str, Any]) -> Dict[str, Any]:
@@ -112,16 +112,26 @@ def without_processors(record: Dict[str, Any]) -> Dict[str, Any]:
 
 @pytest.mark.parametrize("bare", [
     without_processors(pipeline("bare", True, [])),
+    pipeline("null", True, None),
     pipeline("outer", True, [without_processors(proc("pipeline", "inner"))]),
     pipeline("outer", True, [proc("pipeline", "inner", processors=None)]),
     pipeline("outer", True, [without_processors(proc("array-map-processor", "each"))]),
-], ids=["pipeline", "nested", "nested-null", "array-map"])
+], ids=["pipeline", "pipeline-null", "nested", "nested-null", "array-map"])
 def test_a_pipeline_without_its_processors_makes_the_figures_unknown(bare, run_datadog):
     code, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: [*BODY, bare]})
     assert (code, evidence["data"][-1]["processors"]) == (0, None)
     assert [evidence["summary"][f] for f in NEW_FIELDS] == [None] * 8
     assert evidence["summary"]["total_pipelines"] == 4
-    assert evidence["data"][-1]["processor_count"] == len(bare.get("processors", []))
+    assert evidence["data"][-1]["processor_count"] == (1 if bare.get("processors") else None)
+
+
+@pytest.mark.parametrize("null", [False, True], ids=["left-out", "null"])
+@pytest.mark.parametrize("on, empty", [(False, None), (True, 1), (None, 1)])
+def test_a_pipeline_without_its_processors_is_not_called_empty(on, empty, null, run_datadog):
+    bare = pipeline("bare", on, None) if null else without_processors(pipeline("bare", on, []))
+    _, evidence, _, _ = run_datadog("log_pipelines", {PIPELINES: [pipeline("off", False, []), BODY[1], bare]})
+    assert evidence["summary"]["disabled_pipelines_with_zero_processors"] == empty
+    assert [p["processor_count"] for p in evidence["summary"]["pipelines_summary"]] == [0, 2, None]
 
 
 @pytest.mark.parametrize("odd", [None, "SAMPLE-LOG-TEXT", {"type": ["SAMPLE-LOG-TEXT"]}], ids=["null", "text", "odd-type"])

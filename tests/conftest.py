@@ -115,6 +115,54 @@ def _no_real_dotenv(monkeypatch, tmp_path_factory):
 
 
 # --------------------------------------------------------------------------- #
+# A docs-only pull request runs only DOCS_TESTS (tools/ci_plan.py). A module that
+# reads a page and is not on that list would first fail on main, so its read fails.
+# --------------------------------------------------------------------------- #
+
+_running = ""  # the test module that is collected or run now
+
+
+@functools.cache
+def _docs_tests() -> tuple:
+    """DOCS_TESTS, read on first use: some tests copy this file to a folder with no tools/ beside it."""
+    spec = importlib.util.spec_from_file_location("ci_plan", REPO_ROOT / "tools" / "ci_plan.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.DOCS_TESTS
+
+
+def pytest_collectstart(collector):
+    global _running
+    if isinstance(collector, pytest.Module):
+        _running = collector.nodeid
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_protocol(item):
+    global _running
+    _running = item.nodeid.split("::", 1)[0]
+    try:
+        return (yield)
+    finally:
+        _running = ""
+
+
+def _only_docs_tests_read_pages(event, args):
+    if event != "open" or not _running or not str(args[0]).endswith(".md"):
+        return
+    page = os.path.abspath(os.fsdecode(args[0]))
+    # The code fingerprint reads every file in framework/, a README too. No test depends on that text.
+    if not page.startswith(f"{REPO_ROOT}{os.sep}") or page.startswith(f"{REPO_ROOT / 'framework'}{os.sep}"):
+        return
+    if _running not in _docs_tests():
+        raise RuntimeError(f"{_running} reads {os.path.relpath(page, REPO_ROOT)}. Add it to DOCS_TESTS in "
+                           "tools/ci_plan.py, so that a docs-only pull request runs it.")
+
+
+sys.addaudithook(_only_docs_tests_read_pages)
+
+
+# --------------------------------------------------------------------------- #
 # --fail-on-skip: the tui job's guard against a missing textual passing as skips.
 # --------------------------------------------------------------------------- #
 

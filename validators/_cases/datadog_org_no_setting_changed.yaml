@@ -1,0 +1,92 @@
+validator: datadog_org_no_setting_changed
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: |-
+      {
+        "metadata": {
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "data": {
+            "recommendations": [
+              {
+                "id": "limit_admin_role",
+                "value": 3,
+                "result": "meets"
+              },
+              {
+                "id": "enable_audit_trail",
+                "value": {
+                  "audit_trail_enabled": true
+                },
+                "result": "meets"
+              }
+            ],
+            "security_settings": [
+              {
+                "name": "audit_trail_enabled",
+                "value": true
+              },
+              {
+                "name": "is_open_shared_dashboards_enabled",
+                "value": false
+              }
+            ],
+            "org_configs": [
+              {
+                "name": "example_setting_0",
+                "value": false,
+                "modified_at": null
+              },
+              {
+                "name": "example_setting_1",
+                "value": false,
+                "modified_at": null
+              }
+            ]
+          },
+          "summary": {
+            "recommendations_that_differ": [],
+            "admin_role_users": 3,
+            "max_admin_users": 5,
+            "security_settings": {
+              "is_open_shared_dashboards_enabled": false,
+              "audit_trail_enabled": true,
+              "otr_app_keys_enabled": true
+            },
+            "org_configs_total": 2,
+            "changes_days": 30,
+            "org_configs_changed_recently": []
+          }
+        }
+      }
+
+  - name: compliant_compact_json
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"data":{"recommendations":[{"id":"limit_admin_role","value":3,"result":"meets"},{"id":"enable_audit_trail","value":{"audit_trail_enabled":true},"result":"meets"}],"security_settings":[{"name":"audit_trail_enabled","value":true},{"name":"is_open_shared_dashboards_enabled","value":false}],"org_configs":[{"name":"example_setting_0","value":false,"modified_at":null},{"name":"example_setting_1","value":false,"modified_at":null}]},"summary":{"recommendations_that_differ":[],"admin_role_users":3,"max_admin_users":5,"security_settings":{"is_open_shared_dashboards_enabled":false,"audit_trail_enabled":true,"otr_app_keys_enabled":true},"org_configs_total":2,"changes_days":30,"org_configs_changed_recently":[]}}}'
+
+  - name: compliant_ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"recommendations": [{"id": "limit_admin_role", "value": 3, "result": "meets"}, {"id": "enable_audit_trail", "value": {"audit_trail_enabled": true}, "result": "meets"}], "security_settings": [{"name": "audit_trail_enabled", "value": true}, {"name": "is_open_shared_dashboards_enabled", "value": false}], "org_configs": [{"name": "example_setting_0", "value": false, "modified_at": null}, {"name": "example_setting_1", "value": false, "modified_at": null}, {"name": "example_setting_2", "value": false, "modified_at": null}, {"name": "example_setting_3", "value": false, "modified_at": null}, {"name": "example_setting_4", "value": false, "modified_at": null}, {"name": "example_setting_5", "value": false, "modified_at": null}, {"name": "example_setting_6", "value": false, "modified_at": null}, {"name": "example_setting_7", "value": false, "modified_at": null}, {"name": "example_setting_8", "value": false, "modified_at": null}, {"name": "example_setting_9", "value": false, "modified_at": null}, {"name": "example_setting_10", "value": false, "modified_at": null}, {"name": "example_setting_11", "value": false, "modified_at": null}, {"name": "example_setting_12", "value": false, "modified_at": null}, {"name": "example_setting_13", "value": false, "modified_at": null}, {"name": "example_setting_14", "value": false, "modified_at": null}, {"name": "example_setting_15", "value": false, "modified_at": null}, {"name": "example_setting_16", "value": false, "modified_at": null}, {"name": "example_setting_17", "value": false, "modified_at": null}, {"name": "example_setting_18", "value": false, "modified_at": null}, {"name": "example_setting_19", "value": false, "modified_at": null}]}, "summary": {"recommendations_that_differ": [], "admin_role_users": 3, "max_admin_users": 5, "security_settings": {"is_open_shared_dashboards_enabled": false, "audit_trail_enabled": true, "otr_app_keys_enabled": true}, "org_configs_total": 20, "changes_days": 30, "org_configs_changed_recently": []}}}'
+
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"recommendations": [{"id": "limit_admin_role", "value": 3, "result": "meets"}, {"id": "enable_audit_trail", "value": {"audit_trail_enabled": true}, "result": "meets"}], "security_settings": [{"name": "audit_trail_enabled", "value": true}, {"name": "is_open_shared_dashboards_enabled", "value": false}], "org_configs": [{"name": "example_setting_0", "value": false, "modified_at": null}, {"name": "example_setting_1", "value": false, "modified_at": null}]}, "summary": {"recommendations_that_differ": [], "admin_role_users": 3, "max_admin_users": 5, "security_settings": {"is_open_shared_dashboards_enabled": false, "audit_trail_enabled": true, "otr_app_keys_enabled": true}, "org_configs_total": 2, "changes_days": 30, "org_configs_changed_recently": ["example_setting_1"]}}}'
+
+  - name: one_non_compliant_at_ten_times
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"recommendations": [{"id": "limit_admin_role", "value": 3, "result": "meets"}, {"id": "enable_audit_trail", "value": {"audit_trail_enabled": true}, "result": "meets"}], "security_settings": [{"name": "audit_trail_enabled", "value": true}, {"name": "is_open_shared_dashboards_enabled", "value": false}], "org_configs": [{"name": "example_setting_0", "value": false, "modified_at": null}, {"name": "example_setting_1", "value": false, "modified_at": null}, {"name": "example_setting_2", "value": false, "modified_at": null}, {"name": "example_setting_3", "value": false, "modified_at": null}, {"name": "example_setting_4", "value": false, "modified_at": null}, {"name": "example_setting_5", "value": false, "modified_at": null}, {"name": "example_setting_6", "value": false, "modified_at": null}, {"name": "example_setting_7", "value": false, "modified_at": null}, {"name": "example_setting_8", "value": false, "modified_at": null}, {"name": "example_setting_9", "value": false, "modified_at": null}, {"name": "example_setting_10", "value": false, "modified_at": null}, {"name": "example_setting_11", "value": false, "modified_at": null}, {"name": "example_setting_12", "value": false, "modified_at": null}, {"name": "example_setting_13", "value": false, "modified_at": null}, {"name": "example_setting_14", "value": false, "modified_at": null}, {"name": "example_setting_15", "value": false, "modified_at": null}, {"name": "example_setting_16", "value": false, "modified_at": null}, {"name": "example_setting_17", "value": false, "modified_at": null}, {"name": "example_setting_18", "value": false, "modified_at": null}, {"name": "example_setting_19", "value": false, "modified_at": null}]}, "summary": {"recommendations_that_differ": [], "admin_role_users": 3, "max_admin_users": 5, "security_settings": {"is_open_shared_dashboards_enabled": false, "audit_trail_enabled": true, "otr_app_keys_enabled": true}, "org_configs_total": 20, "changes_days": 30, "org_configs_changed_recently": ["example_setting_1"]}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"recommendations": [{"id": "limit_admin_role", "value": 3, "result": "meets"}, {"id": "enable_audit_trail", "value": {"audit_trail_enabled": true}, "result": "meets"}], "security_settings": [{"name": "audit_trail_enabled", "value": true}, {"name": "is_open_shared_dashboards_enabled", "value": false}], "org_configs": [{"name": "example_setting_0", "value": false, "modified_at": null}, {"name": "example_setting_1", "value": false, "modified_at": null}]}, "summary": {"recommendations_that_differ": [], "admin_role_users": 3, "max_admin_users": 5, "security_settings": {"is_open_shared_dashboards_enabled": false, "audit_trail_enabled": true, "otr_app_keys_enabled": true}, "org_configs_total": 2, "changes_days": 30, "org_configs_changed_recently": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"recommendations": [{"id": "limit_admin_role", "value": 3, "result": "meets"}, {"id": "enable_audit_trail", "value": {"audit_trail_enabled": true}, "result": "meets"}], "security_settings": [{"name": "audit_trail_enabled", "value": true}, {"name": "is_open_shared_dashboards_enabled", "value": false}], "org_configs": [{"name": "example_setting_0", "value": false, "modified_at": null}, {"name": "example_setting_1", "value": false, "modified_at": null}]}, "summary": {"recommendations_that_differ": [], "admin_role_users": 3, "max_admin_users": 5, "security_settings": {"is_open_shared_dashboards_enabled": false, "audit_trail_enabled": true, "otr_app_keys_enabled": true}, "org_configs_total": 2, "changes_days": 30, "renamed_org_configs_changed_recently": []}}}'
+
+  - name: no_settings_listed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"recommendations": [{"id": "limit_admin_role", "value": 3, "result": "meets"}, {"id": "enable_audit_trail", "value": {"audit_trail_enabled": true}, "result": "meets"}], "security_settings": [{"name": "audit_trail_enabled", "value": true}, {"name": "is_open_shared_dashboards_enabled", "value": false}], "org_configs": []}, "summary": {"recommendations_that_differ": [], "admin_role_users": 3, "max_admin_users": 5, "security_settings": {"is_open_shared_dashboards_enabled": false, "audit_trail_enabled": true, "otr_app_keys_enabled": true}, "org_configs_total": 0, "changes_days": 30, "org_configs_changed_recently": []}}}'

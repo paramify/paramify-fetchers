@@ -31,9 +31,24 @@ Run the same checks that CI runs:
 
 ```bash
 ruff check framework/
-mypy framework/
+mypy framework/ tools/quality.py
+python tools/quality.py check
 pytest -q
 ```
+
+Install the `tui` extra before you run mypy. Without textual, mypy cannot check
+most of the terminal UI.
+
+`tools/quality.py` keeps the framework from getting harder to change. New code
+has limits for function complexity, class size and file size, and must not catch
+`Exception`. Older code that is over a limit has its number in
+`tools/quality_baseline.json` and must not go past it. When you improve that
+code, run `python tools/quality.py update`. To show the effect of a refactor in
+a pull request, paste the output of `python tools/quality.py compare origin/main`.
+
+Keep a pull request under about 400 changed lines, without snapshots. A refactor
+that moves code can be larger: say in the description how you know that nothing
+changed. Do not put a refactor and a feature in the same pull request.
 
 The `pytest` run includes the contract tests. These tests compare every
 `fetcher.yaml` and category file with the schema. CI also runs
@@ -111,6 +126,15 @@ gh run download <run-id> -p 'test-durations-*' -D /tmp/durations
 python tools/merge_shard_durations.py /tmp/durations/*/*.json > tests/shard_durations.json
 ```
 
+A pull request that changes only Markdown files does not run these jobs. It runs
+the tests that read the pages and the secrets scan (`.github/workflows/ci-docs.yml`).
+The list of tests is `DOCS_TESTS` in `tools/ci_plan.py`. If your test reads a
+Markdown file in the repository, add its file to that list. To run the list locally:
+
+```bash
+python tools/ci_plan.py --docs-tests | xargs pytest -q -n auto
+```
+
 To run one shard locally, for example the second of two, use the same
 options as the `test` job in `.github/workflows/ci.yml`:
 
@@ -128,6 +152,8 @@ pytest -n auto --ignore-glob='tests/test_tui_*.py' \
   fetcher against the contract that every fetcher must meet.
 - For a platform that has no fetchers yet, start from
   [`docs/platform_onboarding_guide.md`](docs/platform_onboarding_guide.md).
+  Each platform also needs a page that shows a customer how to set it up:
+  [`docs/platform_page_guide.md`](docs/platform_page_guide.md).
 - Some tools already produce findings, for example a vulnerability scan or a
   CSPM export. For these tools, write an issue-report fetcher:
   [`docs/issue_report_fetchers_guide.md`](docs/issue_report_fetchers_guide.md).

@@ -1,0 +1,17 @@
+validator: vpc_flow_log_flags_read
+cases:
+  - name: flag_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Id": "vpc-1", "Name": "", "Default": false, "CidrBlock": "10.0.0.0/16", "FlowLogsEnabled": false, "FlowLogs": []}]}}'
+
+  - name: no_vpc
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": []}}'
+
+  - name: flag_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Id": "vpc-1", "Name": "", "Default": false, "CidrBlock": "10.0.0.0/16", "Enabled": true, "FlowLogs": [{"Destination": "s3", "LogDestination": "arn:aws:s3:::example-logs", "TrafficType": "ALL", "Status": "ACTIVE"}]}]}}'
+
+  - name: null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Id": "vpc-1", "Name": "", "Default": false, "CidrBlock": "10.0.0.0/16", "FlowLogsEnabled": null, "FlowLogs": []}]}}'

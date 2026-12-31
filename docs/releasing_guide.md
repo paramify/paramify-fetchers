@@ -19,7 +19,7 @@ things:
 - It posts a message with a link to the PR in the Slack channel
   `#paramify-fetchers-repo`.
 
-The PR holds four changes:
+The PR holds five changes:
 
 - `CHANGELOG.md`: the `[Unreleased]` section becomes the new version.
 - `pyproject.toml`: the new version number.
@@ -28,6 +28,8 @@ The PR holds four changes:
   CHANGELOG and the git history.
 - `releases/unreleased.yaml`: reset to an empty list, because its rows moved
   to the release file.
+- `fetchers/<platform>/REFERENCE.md`: the lists of fetchers and settings, made
+  again from the `fetcher.yaml` files. A file with no change is not in the PR.
 
 If nothing changed since the last release, no PR opens. If the PR is still
 open on the next Thursday, the channel gets a reminder.
@@ -72,7 +74,9 @@ while the release PR is open, and the rebuild replaces the CHANGELOG and
 `pyproject.toml` changes.
 
 When you merge, the `release-publish` workflow creates the tag `vX.Y.Z` and
-the GitHub Release. The channel gets a message when it is out.
+the GitHub Release. The channel gets a message when it is out. The release then
+starts the `release-image` workflow, which publishes the
+[container image](#the-container-image).
 
 ### What a rebuild keeps
 
@@ -143,13 +147,14 @@ Set `RELEASE_REMINDER=1` to remind when a PR is still open. Set
 `SLACK_RELEASE_WEBHOOK` to post the message. Without it, the command prints
 the message.
 
-## 5. The three workflows
+## 5. The workflows
 
 | Workflow | When it runs | What it does |
 |---|---|---|
 | `release-draft` | Thursday 15:00 UTC, or by hand | Runs `draft`. The by-hand run has an optional `version` input: the version that the changes call for, or later. |
 | `release-redraft` | Each push to `main` | Runs `draft` only if a release PR is open. |
 | `release-publish` | A merged PR from `release/next` | Runs `publish`. |
+| `release-image` | A published release, or by hand with the `tag` of one | Builds, tests and publishes the container image. |
 
 `release-draft` and `release-redraft` use the `release` concurrency group, so
 two drafts never overlap. `release-publish` has its own group,
@@ -157,13 +162,43 @@ two drafts never overlap. `release-publish` has its own group,
 A draft that runs after the merge and before the tag stops, and tells you to
 run `publish`.
 
-All three use the GitHub App token, not `GITHUB_TOKEN`. A PR that
+The first three use the GitHub App token, not `GITHUB_TOKEN`. A PR that
 `GITHUB_TOKEN` opens does not start CI, and `ci-ok` would never report.
 Each workflow posts a failure message with a link to its run.
 
 The jobs install only `tools/release-requirements.txt`, by hash and with no
 cache, and create the App token after that. When `tools/release.py` needs a new
 package, add it to that file; the header says how.
+
+### The container image
+
+`release-image` builds `deploy/Dockerfile.wolfi` from the release's tag, for amd64
+and arm64. It runs `tools/image_smoke.sh` on each image, makes an SBOM and scans for
+known vulnerabilities. Then it pushes the image to
+`ghcr.io/paramify/paramify-fetchers` and signs where it came from. The job summary
+has the scan results and the digest to pin.
+
+- **It never changes the release.** It starts after the release is out, and it only
+  reads it. If the image fails, the release stays as it is and the channel gets a
+  message.
+- **The tag is the version without the `v`.** `latest` goes only to the release that
+  GitHub shows as the latest, which is never a prerelease.
+- **The scan does not stop the image.** Most findings are in packages that this
+  repository does not control, and new ones come out each day. A limit would stop
+  releases that did not make anything worse. Read the summary instead.
+- **A version tag does not move.** The workflow stops if the version has an image. To
+  build it again, first delete that version of the package on GitHub.
+
+If a build fails, use "Re-run failed jobs" on its run. To build an image for a
+published release that has none, run this command:
+
+```bash
+gh workflow run release-image.yml -f tag=vX.Y.Z-beta
+```
+
+On a PR that changes `deploy/`, `.dockerignore` or `pyproject.toml`, the `image-check`
+workflow builds both Dockerfiles and runs the smoke test. The release PR changes
+`pyproject.toml`, so a broken image shows there first. `ci-ok` does not wait for it.
 
 ## 6. One-time setup
 
@@ -184,6 +219,11 @@ package, add it to that file; the header says how.
    `SLACK_RELEASE_WEBHOOK`.
 4. **Ruleset.** The `protect-main` ruleset already requires `ci-ok`. You do
    not need to change it.
+5. **Container package.** After the first `release-image` run, open the package
+   `paramify-fetchers` in the organization's Packages tab. If its visibility is not
+   Public, change it in the package settings. An organization owner must first allow
+   public packages (Organization settings, Packages). You cannot make a public
+   package private again.
 
 ## 7. Troubleshooting
 

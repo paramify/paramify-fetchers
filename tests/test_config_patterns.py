@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from jsonschema import Draft202012Validator
 from typer.testing import CliRunner
 
-from framework import api, patterns
+from framework import api, manifest_check, patterns
 from framework.cli import app
 from framework.config_loader import discover_fetchers, discover_platforms
 from framework.contract import (
@@ -109,6 +109,13 @@ def test_prefixes_compare_without_case_and_duplicates_are_refused():
     assert patterns.check([patterns.Item("Location:eastus2")], RESOURCE, False) == []
     assert patterns.check([patterns.Item("rg:a"), patterns.Item("RG:A")], RESOURCE, False) == [
         "pattern 'RG:A' is listed twice"]
+
+
+def test_a_case_sensitive_field_refuses_only_an_exact_repeat():
+    items = [patterns.Item("tag:Env=PRD"), patterns.Item("tag:env=prd"), patterns.Item("tag:Env=PRD")]
+    assert patterns.check(items, ("tag",), False, case_sensitive=True) == ["pattern 'tag:Env=PRD' is listed twice"]
+    assert len(patterns.check(items, ("tag",), False)) == 2
+    assert patterns.problems(["www", "WWW"], case_sensitive=True) == []
 
 
 def test_a_field_with_no_prefixes_refuses_any_prefix():
@@ -744,7 +751,7 @@ def test_unknown_config_keys_fail_validate_with_a_suggestion():
 
 
 def test_unknown_config_keys_can_be_notes_instead(monkeypatch):
-    monkeypatch.setattr(api, "UNKNOWN_CONFIG_KEYS_ARE_ERRORS", False)
+    monkeypatch.setattr(manifest_check, "UNKNOWN_CONFIG_KEYS_ARE_ERRORS", False)
     m = manifest("azure_key_vault_configuration", platform={"resource_exclusion": ["rg:a"]})
     assert api.validate(m, REPO_ROOT) == []
     assert any("no azure fetcher takes 'resource_exclusion'" in n for n in api.validate_notes(m, REPO_ROOT))
@@ -1006,8 +1013,9 @@ def test_every_command_that_validates_reads_a_target_variable_kept_in_dotenv(mon
     (root / "framework" / "schemas").symlink_to(REPO_ROOT / "framework" / "schemas")
     (root / "manifests").mkdir()
     monkeypatch.setattr(api, "find_repo_root", lambda *a, **k: root)
-    monkeypatch.setattr(api, "discover_fetchers", lambda _root: discover_fetchers(REPO_ROOT))
-    monkeypatch.setattr(api, "discover_platforms", lambda _root: discover_platforms(REPO_ROOT))
+    for module in (api, manifest_check):
+        monkeypatch.setattr(module, "discover_fetchers", lambda _root: discover_fetchers(REPO_ROOT))
+        monkeypatch.setattr(module, "discover_platforms", lambda _root: discover_platforms(REPO_ROOT))
     m = manifest("azure_key_vault_configuration")
     api.set_output_dir(m, str(tmp_path / "evidence"))
     api.add_target(m, "azure_key_vault_configuration", {"subscription_id": "${env:AZ_SUB}"})

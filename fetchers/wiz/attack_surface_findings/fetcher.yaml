@@ -1,11 +1,8 @@
 name: wiz_attack_surface_findings
 version: 0.1.1
 description: >-
-  Summarizes Wiz Attack Surface Management findings on internet-facing
-  endpoints and web applications by severity, rule, technology and age. NOT
-  YET RUN against a tenant with this Wiz module's data; fields are checked
-  against the tenant schema at run time and any missing field is listed in
-  scope.fields_not_available.
+  Summarizes Wiz Attack Surface Management findings on internet-facing endpoints and web
+  applications by severity, rule, technology and age.
 category: wiz
 
 supports_targets: false

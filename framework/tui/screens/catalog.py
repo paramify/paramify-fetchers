@@ -21,6 +21,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Input, Static, Tree
 
 from framework.tui import kinds, palette, render
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.components.detail import AddRequested, ShowDetail
 from framework.tui.components.keys import FILTER_NAV_BINDINGS, FilterListNav
 
@@ -43,7 +44,7 @@ class CatalogTree(Tree):
             self.action_select_cursor()
 
 
-class CatalogPanel(FilterListNav, Horizontal):
+class CatalogPanel(UsesFetcherApp, FilterListNav, Horizontal):
     """Fetcher catalog: a tree, and (with detail=True) the contract beside it."""
 
     HINTS = [("↑↓/jk", "navigate"), ("a/enter", "add"), ("/", "filter")]

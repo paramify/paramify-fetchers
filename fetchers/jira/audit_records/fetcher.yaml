@@ -1,11 +1,8 @@
 name: jira_audit_records
 version: 0.1.0
 description: >-
-  Collects the Jira site audit log over a lookback window (permission, user,
-  group, workflow, scheme, project and system changes) with who made each change,
-  when, from where and what changed, plus rollups by category, object type and
-  author. Requires an account with the Administer Jira global permission; use
-  a read-only scoped token (see fetchers/jira/README.md).
+  Lists the changes in the Jira audit log over a recent window, such as permission, user,
+  workflow and project changes, with who made each change, when and from where.
 category: jira
 
 supports_targets: false

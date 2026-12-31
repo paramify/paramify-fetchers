@@ -15,6 +15,7 @@ from textual.message import Message
 from framework import api
 from framework.sync.providers.evidence_sets import FREQUENCY
 from framework.tui import palette
+from framework.tui.components.app_access import UsesFetcherApp
 from framework.tui.words import plural
 
 
@@ -38,7 +39,7 @@ class PipelineEvent(Message):
 BUSY_NOTICE = "A Paramify operation is already in progress."
 
 
-class ParamifyWriter:
+class ParamifyWriter(UsesFetcherApp):
     """A page that writes to Paramify. Only one write runs at a time, across pages.
 
     The evidence upload and scripts sync (Paramify page) and the scan-report send
@@ -128,8 +129,8 @@ def upload_event_lines(ev: dict, noun: str) -> list[Text]:
             ref = ""
         if ev.get("channel"):
             ref += f" (channel {ev.get('channel')})"
-        reason = ev.get("reason") or ev.get("error")
-        suffix = f"  {reason}" if reason else ""
+        why = ev.get("reason") or ev.get("error")
+        suffix = f"  {why}" if why else ""
         return [Text(f"  [{icon}] {ev.get('file', '?')}  {outcome}{ref}{suffix}", style=style)]
     if etype == "action_end" and str(ev.get("action_id", "")).startswith(f"{FREQUENCY}/") and ev.get("message"):
         # A frequency change that didn't happen: the CLI lists it after the upload too.

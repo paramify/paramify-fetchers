@@ -6,7 +6,7 @@
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fparamify%2Fparamify-fetchers%2Fmain%2Fpyproject.toml&style=flat-square&color=2270ff)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-GPL--3.0-2270ff?style=flat-square)](LICENSE)
 
-Paramify Fetchers collect evidence for your compliance program. They read the configuration and activity of the tools that you already run, such as AWS, Azure, GCP, Okta and Wiz. They turn that data into evidence for [FedRAMP 20x Key Security Indicators](docs/ksi_mapping.md) and NIST 800-53 controls. You can then upload the evidence to Paramify.
+Paramify Fetchers is an open-source tool that automates compliance evidence collection for FedRAMP 20x and NIST 800-53. The fetchers read the configuration and activity of the tools that you already run, such as AWS, Azure, GCP, Okta and Wiz. They turn that data into evidence for [FedRAMP 20x Key Security Indicators](docs/ksi_mapping.md) and NIST 800-53 controls. You can then upload the evidence to Paramify.
 
 Each fetcher is a small script that reads data with read-only access and writes JSON to disk. A separate uploader sends the evidence to Paramify. No data leaves your environment until you upload it. This repo contains the fetchers, the runner that executes them, and the uploader.
 
@@ -154,9 +154,9 @@ To ask for a new platform or fetcher, post in [Fetcher requests](https://github.
 
 - **Start from zero:** [`docs/getting_started.md`](docs/getting_started.md) goes
   from install to evidence in Paramify.
-- **Set up a platform:** most platforms have a guide for their credentials and
-  permissions. Select a logo under [Supported services](#supported-services) to
-  open its folder.
+- **Set up a platform:** each platform has a page with the access that it needs.
+  Select a logo under [Supported services](#supported-services), or use the
+  [list by type](docs/README.md#set-up-a-platform).
 - **Run fetchers:** [`docs/cli_guide.md`](docs/cli_guide.md) is the full CLI
   reference. [`docs/run_manifest_guide.md`](docs/run_manifest_guide.md) builds a
   manifest step by step.
@@ -168,8 +168,8 @@ To ask for a new platform or fetcher, post in [Fetcher requests](https://github.
 - **How it works:** [`docs/architecture.md`](docs/architecture.md) explains the four parts, the evidence envelope and the repo layout.
 - **FedRAMP KSI coverage:** read [`docs/ksi_mapping.md`](docs/ksi_mapping.md).
 
-The [documentation index](docs/README.md) lists every other guide and
-reference page.
+The [documentation index](docs/README.md) lists every guide, sorted by what you
+want to do.
 
 ## License
 
