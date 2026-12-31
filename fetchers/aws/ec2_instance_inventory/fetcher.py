@@ -81,14 +81,16 @@ def collect(run: aws.Run) -> None:
                         ImageOwnerId=image["OwnerId"], ImageOwnerAlias=image["ImageOwnerAlias"])
     run.results = {
         "instances": instances,
-        # null, not empty, when the instances could not be listed.
-        "images": None if listed is None else [images.record(ident) for ident in ids],
+        "images": [images.record(ident) for ident in ids],
         "summary": {
             "total_instances": len(instances),
             "running_instances": sum(i["State"] == "running" for i in instances),
             "stopped_instances": sum(i["State"] == "stopped" for i in instances),
         },
     }
+    if listed is None:
+        # null, not empty: the instances could not be listed.
+        run.results = {"instances": None, "images": None, "summary": dict.fromkeys(run.results["summary"])}
 
 
 if __name__ == "__main__":

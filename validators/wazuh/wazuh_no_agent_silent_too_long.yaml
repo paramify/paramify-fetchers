@@ -1,0 +1,24 @@
+key: wazuh_no_agent_silent_too_long
+name: Wazuh No Agent Is Silent Too Long
+type: AUTOMATED
+role: configuration
+source: community
+statement: Every enrolled agent that ever reported in gave a sign of life in the last max_silent_hours. It needs that setting; without it this does not pass. Agents that never reported in, hosts without an agent, and agents that Wazuh deleted after they stopped are not covered.
+regex: '"agents_enrolled":\s*[1-9]\d*,[\s\S]*?"agents_silent_too_long":\s*(?<agents_silent_too_long>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-WAZUH-AGENT-COVERAGE

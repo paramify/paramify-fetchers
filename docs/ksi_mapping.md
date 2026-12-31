@@ -41,10 +41,10 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-CMT-RMV`](#ksi-cmt-rmv--redeploying-vs-modifying) | Redeploying vs Modifying | 13 | Azure, Argo CD, AWS and 2 more |
 | [`KSI-CMT-RVP`](#ksi-cmt-rvp--reviewing-change-procedures) | Reviewing Change Procedures | 1 | Azure |
 | [`KSI-CMT-VTD`](#ksi-cmt-vtd--validating-throughout-deployment) | Validating Throughout Deployment | 15 | GitHub, GitLab, AWS and 3 more |
-| [`KSI-RPL-ABO`](#ksi-rpl-abo--aligning-backups-with-objectives) | Aligning Backups with Objectives | 21 | Azure, AWS and GCP |
+| [`KSI-RPL-ABO`](#ksi-rpl-abo--aligning-backups-with-objectives) | Aligning Backups with Objectives | 23 | Azure, AWS, GCP and Velero |
 | [`KSI-RPL-ARP`](#ksi-rpl-arp--aligning-recovery-plan) | Aligning Recovery Plan | 2 | Azure |
 | [`KSI-RPL-RRO`](#ksi-rpl-rro--reviewing-recovery-objectives) | Reviewing Recovery Objectives | 4 | Azure and ServiceNow |
-| [`KSI-RPL-TRC`](#ksi-rpl-trc--testing-recovery-capabilities) | Testing Recovery Capabilities | 9 | Azure, Jira and ServiceNow |
+| [`KSI-RPL-TRC`](#ksi-rpl-trc--testing-recovery-capabilities) | Testing Recovery Capabilities | 10 | Azure, Jira, ServiceNow and Velero |
 | [`KSI-PIY-GIV`](#ksi-piy-giv--generating-inventories) | Generating Inventories | 26 | Azure, AWS, Datadog and 11 more |
 | [`KSI-PIY-RES`](#ksi-piy-res--reviewing-executive-support) | Reviewing Executive Support | 1 | Azure |
 | [`KSI-PIY-RIS`](#ksi-piy-ris--reviewing-investments-in-security) | Reviewing Investments in Security | 2 | Azure and Paramify |
@@ -693,13 +693,14 @@ NIST 800-53 controls: CM-3, CM-3.2, CM-4.2, SI-2
 
 The alignment of machine-based information resource backups with defined recovery objectives is persistently reviewed.
 
-<details><summary><b>21 fetchers</b>: Azure, AWS and GCP</summary>
+<details><summary><b>23 fetchers</b>: Azure, AWS, GCP and Velero</summary>
 
 | Platform | Fetchers |
 |---|---|
 | AWS | [Backup Recovery High Availability](../fetchers/aws/backup_recovery_high_availability), [Backup Validation](../fetchers/aws/backup_validation), [Backup Vault Encryption](../fetchers/aws/backup_vault_encryption), [Data Lifecycle Manager Policies](../fetchers/aws/dlm_lifecycle_policies), [DynamoDB Point-in-Time Recovery Status](../fetchers/aws/dynamodb_pitr_status), [EBS Snapshot Status](../fetchers/aws/ebs_snapshot_status) |
 | Azure | [App Service Backups](../fetchers/azure/app_service_backups), [Backup and Recovery Status](../fetchers/azure/backup_recovery_status), [Backup Vault Protection](../fetchers/azure/backup_vault_protection), [Cosmos DB Account Configuration](../fetchers/azure/cosmosdb_configuration), [DNS Zone Configuration and DNSSEC](../fetchers/azure/dns_configuration), [PostgreSQL and MySQL Backups](../fetchers/azure/flexible_server_backups), [MySQL Flexible Server Configuration](../fetchers/azure/mysql_configuration), [PostgreSQL Flexible Server Configuration](../fetchers/azure/postgresql_configuration), [Resource Locks](../fetchers/azure/resource_locks), [SQL Managed Instance Backups](../fetchers/azure/sql_managed_instance_backups), [Storage Encryption](../fetchers/azure/storage_encryption_status), [Velero Backups and Restores](../fetchers/azure/velero_backups) |
 | GCP | [Cloud SQL Backup Configuration](../fetchers/gcp/cloud_sql_backup_configuration), [Cloud SQL Encryption](../fetchers/gcp/cloud_sql_encryption_status), [Cloud Storage Encryption](../fetchers/gcp/cloud_storage_encryption_status) |
+| Velero | [Backup Schedules and Coverage](../fetchers/velero/backup_coverage), [Backup Results and Storage](../fetchers/velero/backup_results) |
 
 NIST 800-53 controls: CM-2.3, CP-6, CP-9, CP-10, CP-10.2, SI-12
 
@@ -742,13 +743,14 @@ NIST 800-53 controls: CP-2.3, CP-10
 
 The capability to recover from incidents and contingencies aligned with defined recovery objectives is persistently tested.
 
-<details><summary><b>9 fetchers</b>: Azure, Jira and ServiceNow</summary>
+<details><summary><b>10 fetchers</b>: Azure, Jira, ServiceNow and Velero</summary>
 
 | Platform | Fetchers |
 |---|---|
 | Azure | [Backup and Recovery Status](../fetchers/azure/backup_recovery_status), [DNS Zone Configuration and DNSSEC](../fetchers/azure/dns_configuration), [PostgreSQL and MySQL Backups](../fetchers/azure/flexible_server_backups), [Front Door Origins](../fetchers/azure/front_door_origins), [Service Availability](../fetchers/azure/service_availability), [SQL Managed Instance Backups](../fetchers/azure/sql_managed_instance_backups), [Velero Backups and Restores](../fetchers/azure/velero_backups) |
 | Jira | [Remediation Items Tracked to Resolution](../fetchers/jira/remediation_items) |
 | ServiceNow | [RRO Recovery Targets and Reviews](../fetchers/servicenow/rro) |
+| Velero | [Restore Tests](../fetchers/velero/restore_tests) |
 
 NIST 800-53 controls: CP-2.1, CP-2.3, CP-4, CP-4.1, CP-6, CP-6.1, CP-9.1, CP-10, IR-3, IR-3.2
 
@@ -970,7 +972,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-432 of 477 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+435 of 480 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
@@ -1628,6 +1630,16 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 |---|---|
 | [`trivy_cluster_compliance`](../fetchers/trivy/cluster_compliance) | MLA-EVC |
 | [`trivy_scan_coverage`](../fetchers/trivy/scan_coverage) | MLA-EVC, SCR-MON |
+
+</details>
+
+<details><summary><b>Velero</b>: 3 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`velero_backup_coverage`](../fetchers/velero/backup_coverage) | RPL-ABO |
+| [`velero_backup_results`](../fetchers/velero/backup_results) | RPL-ABO |
+| [`velero_restore_tests`](../fetchers/velero/restore_tests) | RPL-TRC |
 
 </details>
 

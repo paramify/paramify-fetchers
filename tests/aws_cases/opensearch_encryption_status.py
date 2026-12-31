@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty; a domain that AWS did not return keeps its row and fails the run"
+
 LIST, DESCRIBE = ("opensearch", "list_domain_names"), ("opensearch", "describe_domains")
 
 

@@ -57,8 +57,8 @@ def secret_record(run: aws.Run, secret: Dict[str, Any]) -> Dict[str, Any]:
 def collect(run: aws.Run) -> None:
     # list-secrets returns every field read here, so only the policy costs a call per
     # secret. It leaves out secrets that are scheduled for deletion.
-    listed = run.call("secretsmanager", "list_secrets") or {}
-    run.results = [secret_record(run, secret) for secret in listed.get("SecretList") or []]
+    listed = run.call("secretsmanager", "list_secrets")
+    run.results = None if listed is None else [secret_record(run, secret) for secret in listed.get("SecretList") or []]
     run.evidence = {"metadata": {**run.metadata, **run.failed_calls()}, "results": run.results}
 
 

@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a table named None is a table"
+
 LIST, DESCRIBE = ("dynamodb", "list_tables"), ("dynamodb", "describe_continuous_backups")
 
 
@@ -19,8 +21,7 @@ CASES = {
     "status_absent": case(on(*LIST, {"TableNames": ["a"]}), on(*DESCRIBE, {"ContinuousBackupsDescription": {}})),
     # A successful call that answers nothing is recorded as a failed one.
     "empty_details": case(on(*LIST, {"TableNames": ["a", "b"]}), on(*DESCRIBE, {}, when={"TableName": "a"}), backups("b", **ON)),
-    # Kept from the bash: a lone table of this name reads as an empty list.
-    "lone_table_named_none": case(on(*LIST, {"TableNames": ["None"]})),
+    "lone_table_named_none": case(on(*LIST, {"TableNames": ["None"]}), backups("None", **ON)),
     "table_named_none": case(on(*LIST, {"TableNames": ["None", "b"]}), backups("None", **ON), backups("b")),
     "list_denied": case(on(*LIST, error="AccessDeniedException")),
     "list_second_page_fails": case(on(*LIST, {"TableNames": ["a"]}, error="ThrottlingException", on_page=1)),

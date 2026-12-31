@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 KEYS, KEY, ROTATION, POLICY = (("kms", op) for op in ("list_keys", "describe_key", "get_key_rotation_status", "get_key_policy"))
 STORES, RULE = ("kms", "describe_custom_key_stores"), ("config", "describe_compliance_by_config_rule")
 NO_STORES = on(*STORES, {"CustomKeyStores": []})

@@ -28,10 +28,11 @@ def web_acls(run: aws.Run) -> Iterator[Dict[str, Any]]:
         if not name or not ident:
             run.logger.info("Skipping a web ACL without a name or an ID: %s", summary)
             continue
-        answer = run.call("wafv2", "get_web_acl", Scope="REGIONAL", Name=name, Id=ident,
-                          label=f"aws wafv2 get-web-acl failed for {name} ({ident})")
+        answer = run.call("wafv2", "get_web_acl", Scope="REGIONAL", Name=name, Id=ident, label=False)
         if answer:
             yield answer["WebACL"]
+        else:
+            run.fail(f"aws wafv2 get-web-acl failed for {name} ({ident})")  # An empty answer says nothing about it either.
 
 
 def collect(run: aws.Run) -> None:

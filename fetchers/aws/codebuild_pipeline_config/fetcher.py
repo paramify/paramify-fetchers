@@ -2,7 +2,8 @@
 """AWS CodeBuild project configuration.
 
 Each CodeBuild project's source, build environment, artifact encryption and
-logging configuration, for change-management evidence (KSI-CMT-VTD).
+logging configuration, for change-management evidence (KSI-CMT-VTD). What could not
+be read is null.
 
 Output: $EVIDENCE_DIR/aws_codebuild_pipeline_config_<target>.json
 Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_REGION
@@ -53,17 +54,24 @@ def project_record(project: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("codebuild", "list_projects") or {}
+    listed = run.call("codebuild", "list_projects")
+    if listed is None:
+        run.results = None
+        return
     names = listed.get("projects") or []
     found: Dict[str, Dict[str, Any]] = {}
     for start in range(0, len(names), BATCH):
         batch = names[start:start + BATCH]
         answer = run.call("codebuild", "batch_get_projects", names=batch,
-                          label=f"aws codebuild batch-get-projects ({' '.join(batch)}) failed") or {}
+                          label=f"aws codebuild batch-get-projects ({' '.join(batch)}) failed")
+        if answer is None:
+            continue
         found.update((project["name"], project) for project in answer.get("projects") or [])
-    # In list order, whatever order a batch came back in. A project that was not
-    # returned, or whose batch failed, has no row.
-    run.results += [project_record(found[name]) for name in names if name in found]
+        if missing := [name for name in batch if name not in found]:
+            run.fail(f"aws codebuild batch-get-projects did not return {' '.join(missing)}")
+    # In list order, whatever order a batch came back in.
+    run.results += [project_record(found[name]) if name in found
+                    else {**dict.fromkeys(project_record({"name": name})), "name": name} for name in names]
 
 
 if __name__ == "__main__":

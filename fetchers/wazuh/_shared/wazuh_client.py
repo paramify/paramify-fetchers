@@ -220,9 +220,12 @@ class WazuhClient:
         return items[0][key] if key else items[0]
 
     def get_all(self, operation: str, path: str, item_id: Tuple[str, ...] = ("id",), params: Optional[Dict[str, Any]] = None,
-                gone: FrozenSet[int] = frozenset()) -> Any:
-        """Every item of a list, GONE, or None. Wazuh's own total must match the distinct items read."""
+                gone: FrozenSet[int] = frozenset(), repeats: bool = False) -> Any:
+        """Every item of a list, GONE, or None. Wazuh's own total must match the distinct items read. With `repeats` two items can
+        have the same id, so the total must then stay the same on every page."""
         items: Dict[Any, Dict[str, Any]] = {}
+        everything: List[Dict[str, Any]] = []
+        totals = set()
         offset = 0
         while True:
             data = self.get(operation, path, {**(params or {}), "limit": PAGE, "offset": offset}, gone)
@@ -233,13 +236,16 @@ class WazuhClient:
                 return self.fail(operation, "ValueError", f"the answer has no list, no total or an item with no "
                                  f"{' or '.join(item_id)}", "partial_failure")
             items.update({tuple(i[k] for k in item_id): i for i in batch})
+            everything += batch
+            totals.add(total)
             offset += len(batch)
             if not batch or offset >= total:
                 break
-        if len(items) != total:
-            return self.fail(operation, "Incomplete", f"read {len(items)} of the {total} that Wazuh reports; the list may have "
+        found = everything if repeats else list(items.values())
+        if len(found) != total or repeats and len(totals) > 1:
+            return self.fail(operation, "Incomplete", f"read {len(found)} of the {total} that Wazuh reports; the list may have "
                              "changed during the run", "partial_failure")
-        return list(items.values())
+        return found
 
     def sees_every(self, action: str, resource: str) -> bool:
         """Whether the user may read every `resource`. If not, Wazuh would leave some out of a list and say nothing."""
@@ -261,18 +267,29 @@ class WazuhClient:
         return records
 
 
+def accepted_address() -> Optional[str]:
+    """WAZUH_API_URL, or None if it is refused: then it can hold a password, so the evidence must not show it. Any @ is refused,
+    because urlsplit does not find a password with a / or # in it."""
+    address = (os.environ.get("WAZUH_API_URL") or "").strip()
+    try:
+        url = urlsplit(address)
+    except ValueError:
+        return None
+    return address.rstrip("/") if url.scheme == "https" and url.hostname and not set(address) & set("@?#") else None
+
+
 def connect(majors: Tuple[int, ...] = (4,), why: str = "") -> WazuhClient:
     """A signed-in client for a Wazuh version in `majors`; raises WazuhError otherwise. `why` explains a refused version."""
     missing = [n for n in ("WAZUH_API_URL", "WAZUH_API_USER", "WAZUH_API_PASSWORD") if not (os.environ.get(n) or "").strip()]
     if missing:
         raise WazuhError("read the settings", f"missing setting: {', '.join(missing)}", "bad_config")
-    url = urlsplit(os.environ["WAZUH_API_URL"].strip())
-    if url.scheme != "https" or not url.hostname or url.username or url.password or url.query or url.fragment:
+    address = accepted_address()
+    if address is None:
         raise WazuhError("read the settings", "WAZUH_API_URL must be an https address with no sign-in or query in it", "bad_config")
     ca_bundle = (os.environ.get("WAZUH_CA_BUNDLE") or "").strip() or None
     if ca_bundle and not os.path.isfile(ca_bundle):
         raise WazuhError("read the settings", "WAZUH_CA_BUNDLE is not a file", "bad_config")
-    client = WazuhClient(url.geturl(), os.environ["WAZUH_API_USER"].strip(), os.environ["WAZUH_API_PASSWORD"], ca_bundle,
+    client = WazuhClient(address, os.environ["WAZUH_API_USER"].strip(), os.environ["WAZUH_API_PASSWORD"], ca_bundle,
                          (os.environ.get("WAZUH_TLS_SERVER_NAME") or "").strip() or None)
     if not client.sign_in():
         raise _first_failure(client)
@@ -354,6 +371,5 @@ def collect_with(read: Callable[[], Dict[str, Any]], empty_summary: Dict[str, An
 
 
 def _metadata() -> Dict[str, Any]:
-    url = urlsplit(os.environ.get("WAZUH_API_URL", ""))
-    return {"api_url": f"{url.scheme}://{url.netloc.rpartition('@')[2]}{url.path}".rstrip("/"),
+    return {"api_url": accepted_address(),
             "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}

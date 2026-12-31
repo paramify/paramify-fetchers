@@ -1,6 +1,8 @@
 from tests.aws_fake import IDENTITY
 from tests.aws_parity import case, on
 
+SINCE_BASH = "no space at the end of a message"
+
 ACCOUNT, OTHER = IDENTITY["Account"], "444455556666"
 WEST, EAST = "us-gov-west-1", "us-gov-east-1"
 LIST, TRAIL, FILTERS, ALARMS, DETECTORS = (

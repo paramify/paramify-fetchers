@@ -1,0 +1,23 @@
+validator: wazuh_scores_meet_minimum
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"assessment_results\": 12,\n      \"results_not_meeting_min_score\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"assessment_results\": 12,\n      \"results_not_meeting_min_score\": 3,\n      \"z\": 1\n    }\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"assessment_results\": 12,\n      \"results_not_meeting_min_score\": null,\n      \"z\": 1\n    }\n  }\n}"
+- name: key_renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"assessment_results\": 12,\n      \"x_results_not_meeting_min_score\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: scaled
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"assessment_results\": 120,\n      \"results_not_meeting_min_score\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: nothing_to_check
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"assessment_results\": 0,\n      \"results_not_meeting_min_score\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: no_check_applied
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"assessment_results\": 12,\n      \"results_below_min_score\": 0,\n      \"results_not_meeting_min_score\": 12,\n      \"z\": 1\n    }\n  }\n}"

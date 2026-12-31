@@ -1,0 +1,20 @@
+validator: wazuh_expected_hosts_report_in
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"expected_hosts\": 12,\n      \"expected_hosts_not_active\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"expected_hosts\": 12,\n      \"expected_hosts_not_active\": 3,\n      \"z\": 1\n    }\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"expected_hosts\": 12,\n      \"expected_hosts_not_active\": null,\n      \"z\": 1\n    }\n  }\n}"
+- name: key_renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"expected_hosts\": 12,\n      \"x_expected_hosts_not_active\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: scaled
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"expected_hosts\": 120,\n      \"expected_hosts_not_active\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: nothing_to_check
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"expected_hosts\": 0,\n      \"expected_hosts_not_active\": 0,\n      \"z\": 1\n    }\n  }\n}"

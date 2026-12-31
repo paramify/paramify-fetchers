@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "an unreadable repository names the cause of the failed run; no space at the end of its message"
+
 LIST, GET = ("codecommit", "list_repositories"), ("codecommit", "batch_get_repositories")
 
 

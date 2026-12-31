@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "every page of the list is read, not only the first"
+SINCE_BASH = "every page of the list is read, not only the first; an empty answer is a failure"
 
 LIST, GET = ("wafv2", "list_web_acls"), ("wafv2", "get_web_acl")
 ARN = "arn:aws-us-gov:wafv2:us-gov-west-1:111122223333:regional/webacl"

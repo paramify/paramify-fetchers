@@ -11,7 +11,7 @@ from tests.aws_cases.waf_all_rules import (
 )
 from tests.aws_parity import case, on
 
-SINCE_BASH = "every page of the list is read, not only the first"
+SINCE_BASH = "every page of the list is read, not only the first; an empty answer is a failure"
 
 
 def managed(name: str) -> dict:

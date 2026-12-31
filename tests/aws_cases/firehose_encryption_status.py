@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a later page cannot say that the service is not in use; an empty answer is a failure"
+
 LIST, DESCRIBE = ("firehose", "list_delivery_streams"), ("firehose", "describe_delivery_stream")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
 
@@ -27,10 +29,10 @@ CASES = {
                         ENABLED, stream("a"), stream("b"), stream("raw")),
     "more_without_names": case(names(more=True)),
     "more_without_names_later": case(names(more=True, after="app"), names("app", more=True), ENABLED),
-    "missing_fields": case(names("bare", "blank", "nothing"),
+    "missing_fields": case(names("bare", "blank"),
                            on(*DESCRIBE, {"DeliveryStreamDescription": {}}, when={"DeliveryStreamName": "bare"}),
-                           stream("blank", DeliveryStreamEncryptionConfiguration={"Status": "", "KeyARN": ""}),
-                           on(*DESCRIBE, when={"DeliveryStreamName": "nothing"})),
+                           stream("blank", DeliveryStreamEncryptionConfiguration={"Status": "", "KeyARN": ""})),
+    "empty_details": case(names("nothing", "app"), on(*DESCRIBE, when={"DeliveryStreamName": "nothing"}), ENABLED),
     "stream_denied": case(names("locked", "app"), on(*DESCRIBE, when={"DeliveryStreamName": "locked"}, error="AccessDenied"), ENABLED),
     "stream_deleted": case(names("gone"), on(*DESCRIBE, error="ResourceNotFoundException")),
     "list_denied": case(on(*LIST, error="AccessDenied")),

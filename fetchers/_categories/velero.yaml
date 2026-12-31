@@ -1,0 +1,40 @@
+display_name: Velero
+description: >-
+  Velero's own backup, schedule, restore and storage location records in a Kubernetes cluster on any cloud, read with a
+  standard kubeconfig or the in-cluster service account. LIST only; never the backup contents.
+
+requires:
+  python_packages:
+    - kubernetes
+    - python-dotenv
+
+config_schema:
+  context:
+    type: string
+    required: false
+    env: VELERO_KUBE_CONTEXT
+    description: >-
+      The kubeconfig context to use. Leave unset to use the kubeconfig's current context, or the in-cluster service
+      account when the fetcher runs in a pod.
+  velero_namespace:
+    type: string
+    required: false
+    default: velero
+    env: VELERO_NAMESPACE
+    description: >-
+      The namespace that Velero runs in, where it keeps its records. A namespace with no backup storage location fails
+      the run, because its zero backups would say nothing.
+
+# No secrets: credentials come from the kubeconfig or the in-cluster service account. The AZURE_ variables are for an
+# AKS kubeconfig that signs in through kubelogin.
+auth:
+  passthrough_env:
+    - KUBECONFIG
+    - KUBERNETES_SERVICE_HOST
+    - KUBERNETES_SERVICE_PORT
+    - AZURE_CLIENT_ID
+    - AZURE_TENANT_ID
+    - AZURE_CLIENT_SECRET
+    - AZURE_FEDERATED_TOKEN_FILE
+    - AZURE_AUTHORITY_HOST
+    - AAD_LOGIN_METHOD

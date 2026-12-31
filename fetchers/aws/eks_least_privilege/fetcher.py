@@ -209,7 +209,7 @@ def collect(run: aws.Run) -> None:
         described = run.call("eks", "describe_cluster", name=name, label=f"aws eks describe-cluster ({name}) failed")
         read[name] = described is not None
         cluster = (described or {}).get("cluster") or {}
-        logging = {} if described is None else cluster.get("logging")
+        logging = None if described is None else cluster.get("logging") or {}
 
         identities = run.call("eks", "list_pod_identity_associations", clusterName=name,
                               label=f"aws eks list-pod-identity-associations ({name}) failed")
@@ -217,11 +217,13 @@ def collect(run: aws.Run) -> None:
         pod_roles = None if identities is None else read_pod_roles(run, name, associations)
         addons = run.call("eks", "list_addons", clusterName=name, label=f"aws eks list-addons ({name}) failed")
 
-        # EKS returns one entry for the enabled log types and one for the disabled types, in no fixed order.
-        if any(entry.get("enabled") is True for entry in (logging or {}).get("clusterLogging") or []):
-            counts["logging_enabled"] += 1
         counts["total"] += 1
-        # null when the association list of any cluster could not be read.
+        # null when any cluster, or the association list of any cluster, could not be read.
+        if logging is None or counts["logging_enabled"] is None:
+            counts["logging_enabled"] = None
+        # EKS returns one entry for the enabled log types and one for the disabled types, in no fixed order.
+        elif any(entry.get("enabled") is True for entry in logging.get("clusterLogging") or []):
+            counts["logging_enabled"] += 1
         if identities is None or counts["pod_identities"] is None:
             counts["pod_identities"] = None
         else:
@@ -229,8 +231,8 @@ def collect(run: aws.Run) -> None:
         clusters.append({
             "clusterName": name,
             "loggingConfig": logging,
-            "podIdentities": {"associations": []} if identities is None else identities,
-            "addons": {"addons": []} if addons is None else addons,
+            "podIdentities": identities,
+            "addons": addons,
             "oidcIssuer": ((cluster.get("identity") or {}).get("oidc") or {}).get("issuer"),
             "oidcProviderExists": None,
             "irsaRoles": None,
@@ -243,9 +245,10 @@ def collect(run: aws.Run) -> None:
     summary = workload_summary(clusters)
     run.evidence = {
         "metadata": run.metadata,
-        "results": clusters,
         # When the cluster list could not be read, nothing below it is known.
-        "summary": {"clusters": counts, **(summary if listed is not None else dict.fromkeys(summary))},
+        "results": None if listed is None else clusters,
+        "summary": {"clusters": counts, **summary} if listed is not None else {
+            "clusters": dict.fromkeys(counts), **dict.fromkeys(summary)},
     }
 
 

@@ -1,0 +1,82 @@
+name: velero_restore_tests
+version: 0.1.0
+description: >-
+  Lists every Velero restore on record with its backup, time and result, and shows how long ago a restore last completed and last wrote volume data back.
+category: velero
+source: community
+status: beta
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: velero_restore_tests.json
+
+secrets: []          # credentials come from the kubeconfig or the in-cluster service account (fetchers/_categories/velero.yaml)
+
+config_schema:
+  restore_test_interval_days:
+    type: integer
+    required: false
+    env: VELERO_RESTORE_TEST_INTERVAL_DAYS
+    description: >-
+      How many days your policy allows between restore tests. Unset, the evidence gives the age of the last restore and
+      the fields that compare it with the interval are null.
+
+ksis:
+  - KSI-RPL-TRC
+
+evidence_set:
+  reference_id: EVD-VELERO-RESTORE-TESTS
+  name: Velero Restore Tests
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/velero/restore_tests/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/velero/_shared/velero_records.py — reads Velero's records page by page
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A Kubernetes identity with a Role in Velero's namespace allowing list on the restores, backups, backupstoragelocations, podvolumerestores and datadownloads of velero.io. It reads no secrets and no backup contents, and writes nothing.
+
+    Commands Executed:
+    - GET backupstoragelocations — confirms that Velero keeps its records in this namespace
+    - GET restores — each restore's backup, scope, times, result, errors and warnings
+    - GET backups — how old the backup was when it was restored
+    - GET podvolumerestores — the volumes whose files a restore wrote back
+    - GET datadownloads — the volumes a restore filled from a moved snapshot; Velero has these from version 1.12
+
+    Output: velero_restore_tests.json — one record per restore. No restore on record does not prove that none was done: a person can delete a restore, Velero deletes a backup's restores together with the backup, so a restore is on record no longer than its backup, and a restore in another cluster is recorded there. The records do not say if a restore was a test or a real recovery, or if anybody checked the application afterwards. Velero does not replace an object that is already in the cluster and still calls the restore Completed, so a restore that wrote volume data back is stronger evidence than a completed one. A restore with a filter (a label selector, a list of resource types, a resource policy, or restorePVs set to false) can bring back only a small part, so it does not count as a restore test. A restore of chosen namespaces does count, because a planned test is often of one namespace: the evidence lists the namespaces, and does not judge whether they are enough.
+
+    Summary fields:
+
+    Was a restore done?
+    - restore_on_record — True if the cluster has at least one restore record; false if not; null if restores could not be read, as are the fields below
+    - restores — Number of restores on record
+    - restores_by_result — Number of restores for each result:
+      - completed (Velero's Completed, with at least one item)
+      - restored_nothing (Velero's Completed, but the restore selected no item)
+      - partially_failed (Velero's PartiallyFailed, or a phase that can only end there: WaitingForPluginOperationsPartiallyFailed or FinalizingPartiallyFailed; it has at least one error)
+      - failed (Velero's Failed: it stopped on an error)
+      - refused (Velero's FailedValidation: it never ran, for example because the backup does not exist)
+      - unfinished (waiting or running, in any other phase)
+    - restores_completed_with_filters — List of completed restores with a filter, which the fields below do not count unless noted
+    - last_restore_result — Whether the newest restore worked: one of the results above; null if there is none
+
+    Did it work, and how long ago?
+    - last_completed_restore — Whether there is a completed restore without a filter: the name of the newest one; null if there is none
+    - days_since_completed_restore — Days since the newest completed restore without a filter ended; null if there is none
+    - restores_failed_since_last_completed — List of partially failed, failed or refused restores with no completed restore requested later. A later restore with a filter settles only a failure with the same filter. The namespaces of the two are not compared
+    - restores_completed_with_volume_data — Number of completed restores without a filter that wrote back the data of at least one volume, and of every volume they started; null if podvolumerestores or datadownloads could not be read. A volume made from a snapshot at the storage provider has no such record
+    - days_since_restore_with_volume_data — Days since the newest of those ended; null if there is none
+    - longest_completed_restore_minutes — Minutes the slowest completed restore took, filtered or not, to compare with a recovery time objective; null if there is none
+
+    Is that within your interval?
+    - restore_test_interval_days — Days allowed between restore tests, from the restore_test_interval_days setting; null if unset
+    - completed_restore_within_interval — True if the newest completed restore without a filter is no older than restore_test_interval_days; false if it is older or there is none; null if that is unset
+    - restore_with_volume_data_within_interval — True if the newest restore without a filter that wrote volume data back is no older than restore_test_interval_days; false if it is older or there is none; null if that is unset

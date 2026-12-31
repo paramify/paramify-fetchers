@@ -121,12 +121,13 @@ def summary(keys: List[Dict[str, Any]]) -> Dict[str, int]:
 
 
 def collect(run: aws.Run) -> None:
-    # A soft signal: the rule may not exist outside Paramify's account.
-    compliance = run.call("config", "describe_compliance_by_config_rule", ConfigRuleNames=[CONFIG_RULE], label=False)
+    # A soft signal: the rule may not exist outside Paramify's account, and a failed read does not fail the run.
+    compliance = run.call("config", "describe_compliance_by_config_rule", ConfigRuleNames=[CONFIG_RULE],
+                          absent="NoSuchConfigRuleException", label=False)
     stores = custom_key_stores(run)
-    listed = run.call("kms", "list_keys") or {}
+    listed = run.call("kms", "list_keys")
     # There is no batch form of these reads, so each key costs three calls.
-    keys = [key_record(run, key["KeyId"]) for key in listed.get("Keys") or []]
+    keys = [key_record(run, key["KeyId"]) for key in (listed or {}).get("Keys") or []]
     counts = summary(keys)
     if keys and not counts["readable_keys"]:
         # The rotation evidence is empty, which is a problem with the collecting
@@ -134,10 +135,10 @@ def collect(run: aws.Run) -> None:
         label = f"aws kms get-key-rotation-status failed for all {len(keys)} key(s)"
         run.fail(label, operation="kms:GetKeyRotationStatus", kind="partial_failure", message=label)
     run.results = {
-        "kms_keys": {"object": keys},
+        "kms_keys": {"object": None if listed is None else keys},
         "custom_key_stores": stores,
-        "config_rule": {"ComplianceByConfigRules": []} if compliance is None else compliance or None,
-        "summary": counts,
+        "config_rule": None if compliance is None else compliance or {"ComplianceByConfigRules": []},
+        "summary": dict.fromkeys(counts) if listed is None else counts,
     }
     run.evidence = {"metadata": {**run.metadata, **run.failed_calls()}, "results": run.results}
 
