@@ -1,0 +1,24 @@
+key: wazuh_no_agent_older_than_server
+name: Wazuh No Agent Is Older Than The Server
+type: AUTOMATED
+role: configuration
+source: community
+statement: No agent with a known version is older than the server, and at least one version is known. An agent that never sent its version is not counted.
+regex: '"agents_version_known":\s*[1-9]\d*,[\s\S]*?"agents_older_than_server":\s*(?<agents_older_than_server>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-WAZUH-AGENT-COVERAGE

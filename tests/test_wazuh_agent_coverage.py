@@ -106,7 +106,8 @@ def test_no_sign_in(harness, answer, code):
 
 
 @pytest.mark.parametrize("name, value", [
-    ("WAZUH_API_URL", "http://wazuh.example.com:55000"), ("WAZUH_API_URL", "https://user:secret@wazuh.example.com"), ("WAZUH_API_PASSWORD", ""),
+    ("WAZUH_API_URL", "http://wazuh.example.com:55000"), ("WAZUH_API_URL", "https://user:secret@wazuh.example.com"),
+    ("WAZUH_API_URL", "https://user:secret/1@wazuh.example.com"), ("WAZUH_API_URL", "https://user:secret#1@wazuh.example.com"), ("WAZUH_API_PASSWORD", ""),
     ("WAZUH_CA_BUNDLE", "/no/such/file"), ("WAZUH_MAX_SILENT_HOURS", "0"), ("WAZUH_MAX_SILENT_HOURS", "1.5")])
 def test_bad_settings(harness, monkeypatch, name, value):
     monkeypatch.setenv(name, value)

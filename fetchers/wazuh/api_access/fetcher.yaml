@@ -1,5 +1,5 @@
 name: wazuh_api_access
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: >-
   Shows who can use the Wazuh server API, which users and roles can change something, and which built-in accounts are still there.
