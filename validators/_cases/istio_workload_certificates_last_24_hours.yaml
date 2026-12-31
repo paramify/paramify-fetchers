@@ -1,0 +1,33 @@
+validator: istio_workload_certificates_last_24_hours
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workload_cert_ttl_hours": 24.0}}}'
+
+  - name: one_hour
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workload_cert_ttl_hours": 1.0}}}'
+
+  - name: whole_number
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workload_cert_ttl_hours": 12}}}'
+
+  - name: one_day_and_a_half
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workload_cert_ttl_hours": 36.0}}}'
+
+  - name: just_over
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workload_cert_ttl_hours": 24.5}}}'
+
+  - name: ninety_days
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workload_cert_ttl_hours": 2160.0}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workload_cert_ttl_hours": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workload_cert_ttl_hours_v2": 24.0}}}'

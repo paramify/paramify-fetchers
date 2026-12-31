@@ -59,6 +59,11 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **23 community validators for Kubernetes, Istio, Loki and Alertmanager, the first on five sets.** Kubernetes workloads
+  have probes, replicas in more than one zone and disruption budgets, and run approved images. The Istio mesh requires
+  mTLS, denies by default, limits egress and has current certificates. Loki gets logs from every expected source, and
+  Alertmanager delivers. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the five
+  sets.
 
 ### Changed
 
