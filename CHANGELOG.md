@@ -71,6 +71,9 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **A community validator for change records on GitHub merges.** `github_merges_have_change_record` passes when every
+  merged pull request links a work item or fills in the template sections you name. It needs `include_change_records` on
+  in `github_pull_request_checks`. A manifest tracks it only when an entry lists it.
 
 ### Changed
 
