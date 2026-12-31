@@ -188,6 +188,8 @@ RISKY = (
     # Running fetchers: which ones, with which values, and what is kept.
     "framework/config_loader.py", "framework/contract.py", "framework/envelope.py", "framework/manifest_check.py",
     "framework/patterns.py", "framework/runner/", "framework/targets.py",
+    # Moves the user's checkout to other code and reinstalls it.
+    "framework/update.py",
     # The pages that start any of these.
     "framework/tui/app.py", "framework/tui/manifest_forms.py", "framework/tui/paramify_plans.py",
     "framework/tui/screens/manifest.py", "framework/tui/screens/paramify.py",
