@@ -242,6 +242,21 @@ class GitHub:
         pr = prs[0]
         return {"number": pr["number"], "url": pr["html_url"], "title": pr["title"], "body": pr["body"] or ""}
 
+    def merged_prs(self, since: str) -> List[dict]:
+        """Merged pull requests into any branch, updated at or after `since` (UTC, ISO 8601 with Z)."""
+        out: List[dict] = []
+        page = 1
+        while True:
+            prs = json.loads(self._gh("api", "repos/{owner}/{repo}/pulls?state=closed&sort=updated&direction=desc"
+                                             f"&per_page=100&page={page}") or "[]")
+            out += [{"number": pr["number"], "title": pr["title"], "body": pr["body"] or "",
+                     "sha": pr["merge_commit_sha"], "head": pr["head"]["ref"],
+                     "author": (pr["user"] or {}).get("login", "")}
+                    for pr in prs if pr["merged_at"] and pr["updated_at"] >= since]
+            if len(prs) < 100 or prs[-1]["updated_at"] < since:
+                return out
+            page += 1
+
     def create_pr(self, title: str, body: str, reviewer: str) -> str:
         out = self._gh("pr", "create", "--base", "main", "--head", BRANCH, "--title", title, "--body", body,
                        "--assignee", reviewer, "--reviewer", reviewer)
@@ -294,6 +309,32 @@ def _run_url() -> str:
 # draft
 # --------------------------------------------------------------------------- #
 
+def _changes(root: Path, tag: str, base_sha: str, gh: GitHub) -> Tuple[List[Tuple[int, str, str]], List[dict]]:
+    """([(PR number, kind, sentence)], [PRs with no changelog line]) merged in tag..base, by PR number.
+
+    A PR that edited CHANGELOG.md itself is in neither: its entry is already there.
+    """
+    shas = set(git(root, "rev-list", f"{tag}..{base_sha}").split())
+    times = git(root, "log", "--first-parent", "--format=%ct", f"{tag}..{base_sha}").split()
+    if not times:
+        return [], []
+    # A day of slack: a pull request's time and its merge commit's can differ.
+    since = datetime.fromtimestamp(min(map(int, times)) - 86_400, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    changes: List[Tuple[int, str, str]] = []
+    missing: List[dict] = []
+    for pr in sorted(gh.merged_prs(since), key=lambda p: p["number"]):
+        if pr["sha"] not in shas or pr["head"] == BRANCH or pr["author"] == "dependabot[bot]":
+            continue
+        if git(root, "diff", "--name-only", f"{pr['sha']}^1", pr["sha"], "--", CHANGELOG).strip():
+            continue
+        found = release_notes.pr_changes(pr["body"])
+        if found is None:
+            missing.append(pr)
+        else:
+            changes += [(pr["number"], kind, sentence) for kind, sentence in found]
+    return changes, missing
+
+
 def _plural(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
@@ -313,18 +354,24 @@ def _to_read(doc: dict) -> str:
     return f"{', '.join(parts)} to read" if parts else "nothing marked to read"
 
 
-def _pr_body(root: Path, doc: dict, base_sha: str) -> str:
+def _pr_body(root: Path, doc: dict, base_sha: str, missing: List[dict]) -> str:
     todos = sum(1 for f in doc.get("fetchers") or [] if str(f.get("note", "")).startswith("TODO"))
     path = f"releases/{doc['version']}.yaml"
     todo_line = f" {_plural(todos, 'fetcher note')} still start with TODO." if todos else ""
+    no_line = ""
+    if missing:
+        no_line = (f"**{_plural(len(missing), 'pull request')} with no changelog line.** To add one, fill in "
+                   "`## Changelog` in its description (or write None), then run the `release-draft` workflow:\n\n"
+                   + "\n".join(f"- #{pr['number']}" for pr in missing) + "\n\n")
     return (
         f"Release v{doc['version']}, drafted from `main` at {base_sha[:12]}.\n\n"
         f"In `{path}`: {_to_read(doc)}.{todo_line}\n\n"
         "Read each row and line marked `draft: true`, fix the text, and remove the mark. "
         "CI stays red while a mark is left.\n\n"
+        f"{no_line}"
         f"How to review and publish: {repo_web_url(root)}/blob/main/{GUIDE}\n\n"
         f"A push to `main` redrafts this branch. It keeps your edits to `{path}`; "
-        "edits to other files are lost, so fix the CHANGELOG on `main`.\n"
+        "edits to other files are lost, so fix a CHANGELOG line in the description of its pull request.\n"
     )
 
 
@@ -377,7 +424,7 @@ def draft(root: Path, *, base: str, today: str, gh: GitHub, notify: Notify = not
     """Build or rebuild release/next and its PR.
 
     Returns "nothing", "opened", "rebuilt", or "unchanged" (an open PR whose
-    branch already matches main: no commit, push or PR edit).
+    branch already matches main: no commit or push).
     """
     if version is not None and parse_release(f"v{version}") is None:
         raise ReleaseError(f"--version {version} is not a version; write it as 0.7.0-beta or 0.7.0, with no v")
@@ -397,6 +444,7 @@ def draft(root: Path, *, base: str, today: str, gh: GitHub, notify: Notify = not
     prev = _version_of(tag)
     changed, added = changed_fetchers(root, tag, base_sha)
     files = read_at(root, base_sha, [CHANGELOG, PYPROJECT, UNRELEASED])
+    on_main = files[CHANGELOG] or ""
     rows = _rows(files[UNRELEASED], f"{UNRELEASED} at {base}")
     if not rows and not changed:
         return "nothing"
@@ -404,8 +452,12 @@ def draft(root: Path, *, base: str, today: str, gh: GitHub, notify: Notify = not
     pr = gh.open_release_pr()
     previous, since, built_on = _on_branch(root, rows) if pr and remote_sha else (None, [], None)
 
-    sections = release_notes.changelog_sections(files[CHANGELOG] or "")
-    body = sections.get("Unreleased", {}).get("body", "")
+    changes, missing = _changes(root, tag, base_sha, gh)
+    url_base = repo_web_url(root)
+    files[CHANGELOG] = release_notes.add_changes(
+        on_main, [(kind, f"{text} ([#{n}]({url_base}/pull/{n}))") for n, kind, text in changes])
+    # Without the links, which would end up in the fetcher notes.
+    body = _section(release_notes.add_changes(on_main, [(kind, text) for _n, kind, text in changes]), "Unreleased")
     fetchers = _fetchers_at(root, base_sha)
     subjects = _subjects_by_name(root, tag, base_sha, set(changed))
     doc = release_notes.draft_release(
@@ -420,7 +472,12 @@ def draft(root: Path, *, base: str, today: str, gh: GitHub, notify: Notify = not
             version = kept  # a version forced higher or a suffix dropped by hand stays
     doc["version"] = version
 
-    if pr and previous is not None and built_on == base_sha and _same(doc, previous):
+    title, pr_body = f"Release v{version}", _pr_body(root, doc, base_sha, missing)
+    if (pr and previous is not None and built_on == base_sha and _same(doc, previous)
+            and _section(read_at(root, f"origin/{BRANCH}", [CHANGELOG])[CHANGELOG] or "", version)
+            == _section(files[CHANGELOG] or "", "Unreleased")):
+        if push and _norm(pr.get("body")) != _norm(pr_body):
+            gh.edit_pr(int(pr["number"]), title, pr_body)
         if reminder:
             send(f"v{version} is still waiting for you.", pr["url"])
         return "unchanged"
@@ -432,7 +489,6 @@ def draft(root: Path, *, base: str, today: str, gh: GitHub, notify: Notify = not
     else:
         print(f"Built {built} (not pushed). Read it with: git show {built}:releases/{version}.yaml")
 
-    title, pr_body = f"Release v{version}", _pr_body(root, doc, base_sha)
     if pr is None:
         if push:
             url = gh.create_pr(title, pr_body, reviewer)
@@ -455,6 +511,10 @@ def draft(root: Path, *, base: str, today: str, gh: GitHub, notify: Notify = not
     if reminder:
         send(f"v{version} is still waiting for you.", url)
     return "rebuilt"
+
+
+def _section(changelog: str, version: str) -> str:
+    return release_notes.changelog_sections(changelog).get(version, {}).get("body", "")
 
 
 def _major(version: str) -> int:

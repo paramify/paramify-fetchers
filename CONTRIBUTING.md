@@ -173,8 +173,11 @@ pytest -n auto --ignore-glob='tests/test_tui_*.py' \
   account IDs or tenant names.
 - **Keep each change small.** A pull request with one fetcher or one fix is the
   easiest to review.
-- **Update the changelog.** If a user can see the change, add a line under
-  `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md). Changes to the public
+- **Write the changelog line in the pull request.** If a user can see the
+  change, write one sentence under `## Changelog` in the description, for example
+  `Fixed: Uploads retry after a timeout.` If not, write `None`. The release
+  builds [`CHANGELOG.md`](CHANGELOG.md) from these lines, so do not edit that
+  file. Changes to the public
   contract obey [`docs/versioning_guide.md`](docs/versioning_guide.md). The
   public contract is the `fetcher.yaml`, manifest and envelope schemas, and the
   `paramify` CLI.

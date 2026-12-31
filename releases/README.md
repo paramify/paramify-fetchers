@@ -16,8 +16,9 @@ same for someone following `main` and someone moving between releases.
 
 Add a row to `unreleased.yaml` in the same pull request, but only when the
 change breaks something or is worth announcing. Most pull requests add none.
-A pull request that adds an entry under `### Breaking` in the CHANGELOG's
-`[Unreleased]` section must add a `breaking` row; a test fails if it doesn't.
+A pull request with a `Breaking:` line under `## Changelog` in its description
+must add a `breaking` row; a test fails on the release pull request if it
+doesn't.
 
 ```yaml
 version: unreleased

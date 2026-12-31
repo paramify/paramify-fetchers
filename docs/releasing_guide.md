@@ -21,7 +21,10 @@ things:
 
 The PR holds five changes:
 
-- `CHANGELOG.md`: the `[Unreleased]` section becomes the new version.
+- `CHANGELOG.md`: a section for the new version. It has the line under
+  `## Changelog` in the description of each merged pull request, and any
+  entries that are in `[Unreleased]`. If a pull request edited `CHANGELOG.md`
+  itself, only that entry is used.
 - `pyproject.toml`: the new version number.
 - `releases/<version>.yaml`: the highlights that `paramify update` shows to
   users. The workflow drafts this file from `releases/unreleased.yaml`, the
@@ -68,8 +71,13 @@ In the tool, Enter marks a row reviewed and goes to the next row that needs
 you. Ctrl+S saves and lists what still fails. Then commit and run
 `git push origin HEAD:release/next`.
 
-Do not fix a CHANGELOG mistake on `release/next`. Fix it on `main` in an
-ordinary PR. The workflow rebuilds `release/next` after each push to `main`
+The release PR lists each merged pull request that has no changelog line. Add
+the line to the description of that pull request, or write `None`. Then run the
+`release-draft` workflow by hand.
+
+Do not fix a CHANGELOG mistake on `release/next`. Edit the description of the
+pull request that the line links to, and run `release-draft` by hand. If the
+entry has no link, fix it on `main` in an ordinary PR. The workflow rebuilds `release/next` after each push to `main`
 while the release PR is open, and the rebuild replaces the CHANGELOG and
 `pyproject.toml` changes.
 

@@ -116,10 +116,15 @@ class FakeGitHub:
     def __init__(self, open_pr=None, published=("v0.6.0-beta",)):
         self.open_pr = open_pr
         self.calls: list = []
+        self.merged: list = []
         self.published = set(published)  # the fixture's v0.6.0-beta already has its GitHub Release
 
     def open_release_pr(self):
         return self.open_pr
+
+    def merged_prs(self, since):
+        self.since = since
+        return self.merged
 
     def create_pr(self, title, body, reviewer):
         self.calls.append(("create_pr", title, body, reviewer))
@@ -621,6 +626,75 @@ def test_publish_refuses_two_release_files(clone, week):
 def test_publish_names_a_head_sha_this_clone_lacks(clone, week):
     with pytest.raises(release.ReleaseError, match="not in this clone"):
         release.publish(clone, head_sha="0" * 40, merge_sha=_sha(clone), gh=FakeGitHub(), notify=lambda t, u: None)
+
+
+def _merge(upstream: Path, number: int, body: str, files: dict, **kw) -> dict:
+    """Merge a branch into upstream main as GitHub does; returns the PR as merged_prs gives it."""
+    _git(upstream, "switch", "-q", "-c", f"pr-{number}")
+    _commit(upstream, files, f"work {number}")
+    _git(upstream, "switch", "-q", "main")
+    _git(upstream, "merge", "-q", "--no-ff", f"pr-{number}", "-m", f"Merge pull request #{number}")
+    return {"number": number, "title": f"PR {number}", "body": body, "sha": _sha(upstream),
+            "head": f"pr-{number}", "author": "someone", **kw}
+
+
+def test_draft_builds_the_changelog_from_pr_descriptions(clone, week, upstream):
+    gh = FakeGitHub()
+    section = "## What\n\nx\n\n## Changelog\n\n{}\n\n## Tests\n\nAdded: not this\n"
+    gh.merged = [
+        _merge(upstream, 12, section.format("Fixed: `demo_alpha` 0.3.0: counts each row once."),
+               {"fetchers/demo/alpha/fetcher.yaml": _fetcher("demo_alpha", "0.3.0")}),
+        _merge(upstream, 11, section.format("Added: Four gadgets."), {"a": "1"}),
+        _merge(upstream, 13, section.format("None"), {"b": "1"}),
+        _merge(upstream, 14, "no section", {"c": "1"}),
+        _merge(upstream, 15, "bump", {"d": "1"}, author="dependabot[bot]"),
+        _merge(upstream, 16, section.format("Added: Twice."),
+               {"CHANGELOG.md": _changelog("**`demo_beta` 0.1.1: counts every image.**", "By hand.")}),
+        {"number": 17, "title": "old", "body": section.format("Added: Shipped before."), "sha": "0" * 40,
+         "head": "x", "author": "someone"},
+    ]
+    assert _draft(clone, gh, []) == "opened"
+    text = _show(clone, "CHANGELOG.md")
+    got = release.release_notes.changelog_sections(text)
+    assert got["Unreleased"]["body"].strip() == ""
+    links = re.sub(r"\(\[#(\d+)\]\([^)]*/pull/\1\)\)", r"(#\1)", got["0.7.0-beta"]["body"])
+    assert links == (
+        "### Added\n\n- **`demo_beta` 0.1.1: counts every image.**\n- By hand.\n- Four gadgets. (#11)\n\n"
+        "### Fixed\n\n- `demo_alpha` 0.3.0: counts each row once. (#12)\n")
+    notes = {f["name"]: f["note"] for f in _release_file(clone, "0.7.0-beta")["fetchers"]}
+    assert notes["demo_alpha"] == "counts each row once"
+    pr_body = gh.calls[0][2]
+    assert "- #14\n" in pr_body and "**1 pull request with no changelog line.**" in pr_body
+    assert "#13" not in pr_body and "#15" not in pr_body
+
+    # A line fixed in the description of a merged PR reaches the release with no new commit on main.
+    assert _draft(clone, gh, []) == "unchanged"
+    gh.merged[3]["body"] = section.format("Security: Safer.")
+    assert _draft(clone, gh, []) == "rebuilt"
+    assert "### Security\n\n- Safer. (" in _show(clone, "CHANGELOG.md")
+    assert "no changelog line" not in gh.calls[-1][3]
+    assert _draft(clone, gh, []) == "unchanged"
+
+
+def test_the_pull_request_template_has_an_empty_changelog_section():
+    """An author who leaves it alone is listed in the release PR, not published."""
+    text = (REPO_ROOT / ".github/pull_request_template.md").read_text()
+    assert "\n## Changelog\n" in text
+    assert release.release_notes.pr_changes(text) is None
+    filled = text.replace("## Changelog\n", "## Changelog\n\nAdded: A gadget.\n")
+    assert release.release_notes.pr_changes(filled) == [("Added", "A gadget.")]
+
+
+def test_merged_prs_reads_pages_until_the_last_release(tmp_path, monkeypatch):
+    def pr(n, updated, merged="2026-11-20T00:00:00Z"):
+        return {"number": n, "title": "t", "body": None, "merge_commit_sha": "s", "head": {"ref": "h"},
+                "user": None, "updated_at": updated, "merged_at": merged}
+
+    pages = [[pr(n, "2026-11-25T00:00:00Z") for n in range(100)],
+             [pr(100, "2026-11-24T00:00:00Z", None), pr(101, "2026-11-24T00:00:00Z"), pr(102, "2026-11-01T00:00:00Z")]]
+    gh = release.GitHub(tmp_path)
+    monkeypatch.setattr(gh, "_gh", lambda *a: json.dumps(pages[int(a[1].rsplit("=", 1)[1]) - 1]))
+    assert [p["number"] for p in gh.merged_prs("2026-11-10T00:00:00Z")] == [*range(100), 101]
 
 
 def _pull(number: int, head_repo, title: str = "t", body="") -> dict:
