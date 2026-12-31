@@ -12,6 +12,25 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`harbor_project_policy` 0.1.0: can someone pull a vulnerable, unsigned or replaced image from Harbor?** One record for
+  each project (`EVD-HARBOR-PROJECT-POLICY`): scan on push, blocking by severity, the signature rule, immutable tags, tag
+  retention, public access and allowed vulnerabilities. Harbor's signature rule checks that a signature is attached, not
+  who signed, and the evidence says so. Maps to KSI-SCR-MIT.
+- **`harbor_scan_coverage` 0.1.0: which images in Harbor were scanned, and when?** Each image with the state of its newest
+  scan, the highest severity, and whether a signature is attached (`EVD-HARBOR-SCAN-COVERAGE`), and the age of the
+  scanner's database. For a multi-platform image, Harbor reports success when the scan of one platform failed; these are
+  counted in `images_scan_incomplete`. `max_scan_age_days` sets your limit; without it, nothing is judged. Maps to
+  KSI-SCR-MON.
+- **`harbor_robot_accounts` 0.1.0: which Harbor robot accounts never expire, and what can they do?** System and project
+  robot accounts with their life, state and permissions (`EVD-HARBOR-ROBOT-ACCOUNTS`). `max_robot_lifetime_days` sets
+  your limit. Maps to KSI-IAM-SNU.
+- **`harbor_access_control` 0.1.0: how do people sign in to Harbor, and who has which role?** Sign-in mode,
+  self-registration, administrators and project members (`EVD-HARBOR-ACCESS-CONTROL`). Names and email addresses are not
+  copied. With LDAP or OIDC, `administrator_list_complete` is null. Maps to KSI-IAM-ELP.
+- **New platform: Harbor.** Its [page](fetchers/harbor/README.md) has the steps for the administrator. All four fetchers use
+  one robot account that can only read. Harbor shortens the project list without saying so, and answers a wrong secret
+  with the public projects; the fetchers find both. They are beta, tested on Harbor 2.16.0 with Trivy. LDAP and OIDC
+  sign-in are not tested, and audit log forwarding is not collected.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
