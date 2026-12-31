@@ -1,0 +1,96 @@
+name: wazuh_endpoint_checks
+version: 0.1.0
+status: beta
+description: >-
+  Shows whether file integrity monitoring and configuration assessment are on for each active Wazuh agent, when they last ran, and what the assessment found.
+category: wazuh
+source: community
+
+supports_targets: false
+
+config_schema:
+  max_scan_age_hours:
+    type: integer
+    required: false
+    env: WAZUH_MAX_SCAN_AGE_HOURS
+    description: >-
+      Hours after which your policy calls a scan too old. Without it, the date is shown and not judged. A value that is
+      not a whole number of 1 or more fails the run.
+  min_sca_score:
+    type: integer
+    required: false
+    env: WAZUH_MIN_SCA_SCORE
+    description: >-
+      Lowest score from 1 to 100 that your policy accepts for a configuration assessment. Without it, the score is shown
+      and not judged.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 7200
+
+output:
+  type: json
+  path: wazuh_endpoint_checks.json
+
+secrets: []              # the user name and password come from the category (fetchers/_categories/wazuh.yaml)
+
+ksis:
+  - KSI-SVC-VRI   # file integrity monitoring compares SHA-256 hashes of files
+  - KSI-MLA-EVC   # configuration assessment tests the settings of each host
+
+evidence_set:
+  reference_id: EVD-WAZUH-ENDPOINT-CHECKS
+  name: Wazuh Endpoint Checks
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wazuh/endpoint_checks/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wazuh/_shared/wazuh_client.py — signs in, reads every page, retries, keeps to the request limit, and records each failed read
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a Wazuh API user with a role that has the policies agents_read_agents, syscheck_read and sca_read. A user that may read only some agents fails the run as not_authorized, because Wazuh would leave out the others. It needs Wazuh 4.x: version 5 removed these results from the server API, and the run says so.
+
+    Commands Executed:
+    - POST /security/user/authenticate — signs in and gets a token; nothing is changed
+    - GET / — the version of the server
+    - GET /security/users/me/policies — what the user may read, because Wazuh leaves out the rest without an error
+    - GET /agents — every enrolled agent
+    - GET /agents/{agent_id}/config/syscheck/syscheck — the running file integrity settings (per active agent)
+    - GET /syscheck/{agent_id}/last_scan — when the last file integrity scan started and ended (per active agent)
+    - GET /agents/{agent_id}/config/wmodules/wmodules — the running configuration assessment settings (per active agent)
+    - GET /sca/{agent_id} — the result of each assessment policy (per active agent)
+
+    Output: wazuh_endpoint_checks.json — each agent, and for an active one the monitored paths, the last scans, and the score and number of checks of each assessment policy. File changes and single checks are not copied. The settings come from the running agent, because Wazuh keeps old results after a check is switched off.
+
+    Summary fields:
+
+    Which agents were read?
+    - agents_active — Number of agents that report in now; the fields below count only these
+    - agents_not_active — Number of agents that do not report in, so their settings cannot be read
+
+    Does file integrity monitoring run?
+    - file_integrity_on — Number of active agents with file integrity monitoring on
+    - file_integrity_off — Number of active agents with file integrity monitoring off
+    - file_integrity_on_without_paths — Number of active agents with monitoring on and no path to monitor
+    - file_integrity_on_without_sha256 — Number of active agents with monitoring on where at least one path is not checked with SHA-256
+    - file_integrity_on_never_scanned — Number of active agents with monitoring on where no scan ever started
+
+    Does configuration assessment run, and what does it find?
+    - configuration_assessment_on — Number of active agents with configuration assessment on
+    - configuration_assessment_off — Number of active agents with configuration assessment off or not installed
+    - configuration_assessment_on_without_results — Number of active agents with the assessment on and no result, for example because no policy fits the operating system
+    - assessment_results — Number of results, one for each policy on each active agent with the assessment on; results from before it was switched off are not counted
+    - checks_passed — Number of checks that passed in these results
+    - checks_failed — Number of checks that failed in these results
+    - checks_not_applicable — Number of checks in these results that Wazuh could not apply to the host
+    - lowest_score — Lowest score in these results, from 0 to 100, where the score is the passed part of the checks that passed or failed; null if there is none
+
+    Do they meet your policy?
+    - min_score — Lowest score that your policy accepts, from the setting min_sca_score; null if not set
+    - results_below_min_score — Number of results with a score below min_score; null if the setting is not set
+    - max_scan_age_hours — Hours after which a scan is too old, from the setting; null if not set
+    - file_integrity_scans_too_old — Number of active agents with monitoring on whose last finished scan is older than max_scan_age_hours; null if the setting is not set
+    - assessment_results_too_old — Number of results older than max_scan_age_hours; null if the setting is not set
