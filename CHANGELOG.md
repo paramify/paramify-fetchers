@@ -12,6 +12,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`wiz_stig_compliance_report` 0.3.0: more columns to map in Paramify.** After the existing columns: Rule
+  Description, Evidence, Internet Accessible, Business Impact, Wiz Projects, Provider ID, Resource Group, Resource
+  Status and Native Type. The new `tag_columns` setting adds a `Tag: <name>` column for each resource tag it names.
+  Evidence can quote secrets from a machine, so it stays blank unless the new `include_evidence` setting is on.
+  Cloud Platform, Region, Subscription and Subscription ID are now filled on host rows. The existing headers and
+  their order are unchanged, so a preset that maps them keeps working.
 - **`wazuh_agent_coverage` 0.1.0: which hosts report to Wazuh?** Each enrolled agent with its status, last sign of life
   and version (`EVD-WAZUH-AGENT-COVERAGE`). Wazuh knows only hosts that were enrolled; `expected_hosts` finds the others.
   `max_silent_hours` sets your limit; without it, nothing is judged. Maps to KSI-MLA-OSM.
@@ -149,6 +155,15 @@ schemas and the `paramify` CLI — not the internal code.
     anonymous access and the RBAC policy (`EVD-ARGOCD-ACCESS-CONTROL`). The policy is not in Argo CD's API, so it also reads
     two ConfigMaps through Kubernetes; `read_configmaps: false` leaves them out and says so. Maps to KSI-IAM-ELP and
     KSI-IAM-SNU.
+- **11 community validators for Azure function apps, phishing simulations and the vulnerability detail report.** Function
+  apps (`EVD-AZURE-FUNCAPP-CONFIG`): every app requires HTTPS and TLS 1.2 or later, refuses unencrypted FTP, has public
+  network access off, and has a managed identity. Attack simulation training (`EVD-AZURE-ATTACK-SIMULATION-TRAINING`):
+  the simulations were read, one completed in the lookback, at least 90% of users were simulated, and no assigned
+  training is overdue. The 90% and the 92-day lookback are defaults: set your own. Vulnerability detail report
+  (`EVD-PARAMIFY-VER-RPT-VDT`): no open vulnerability is overdue, and every one has a completed evaluation. Each check
+  fails when there is nothing to judge, so a subscription with no function apps or a report with no vulnerabilities
+  does not pass. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the attack
+  simulation and vulnerability detail report sets.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
@@ -362,6 +377,20 @@ schemas and the `paramify` CLI — not the internal code.
   to list its permission sets. The instance stays in the evidence, `permission_sets` is `null`, and the new
   `PermissionSetsError` of the instance gives the reason. For the permission sets of an organization, run it in the
   management account or the delegated administrator account.
+- **A list that an AWS fetcher could not read is `null`, not empty.** When AWS refused the main list, 15 fetchers wrote
+  `[]` and totals of 0, as if the account had none. The list and its totals are now `null`: `aws_iam_users_groups` 0.6.0,
+  `aws_iam_policies` 0.5.0, `aws_iam_mfa_status` 0.4.0, `aws_secrets_manager_rotation` 0.4.0, `aws_kms_key_rotation`
+  0.4.0, `aws_ec2_instance_inventory` 0.3.0, `aws_shield_dos_protection` 0.4.0, `aws_cloudformation_drift` 0.3.0,
+  `aws_codebuild_pipeline_config` 0.3.0, `aws_codepipeline_config` 0.3.0, `aws_opensearch_encryption_status` 0.3.0,
+  `aws_network_firewall_rules` 0.4.0, `aws_s3_encryption_status` 0.4.0, `aws_eks_least_privilege` 0.3.0 and
+  `aws_ebs_snapshot_status` 0.5.0. These runs already failed. A policy, pipeline, project, domain or
+  firewall whose details could not be read keeps its record, with `null` for what is missing.
+- **`aws_opensearch_encryption_status` 0.3.0 and `aws_codebuild_pipeline_config` 0.3.0 no longer drop what AWS lists but
+  does not return.** Such a domain or project was not in the evidence, and the run passed. It now has a record with
+  `null` settings, and **the run fails**.
+- **`aws_kms_key_rotation` 0.4.0 tells an unread Config rule from one that does not exist.** Without
+  `config:DescribeComplianceByConfigRule`, `config_rule` was the same as in an account without the rule. It is now
+  `null`. The permission is still optional, and the run does not fail without it.
 - **`aws_elasticache_encryption_status` 0.3.0 counts a replication group once.** The totals counted the group and each of
   its nodes, so `encryption_percentage` gave a large group more weight. **The totals can change.** Each cache cluster now
   has a `replication_group_id`. A list that could not be read is `null`, and so are the totals.
@@ -371,7 +400,7 @@ schemas and the `paramify` CLI — not the internal code.
 - **`aws_resource_inventory` 0.2.0 counts the resources when Resource Explorer has an index.** `resource_count` was
   `null` in every such account. The new `resource_count_complete` is `false` when there are more than the 1,000 that AWS
   counts. **A role without `resource-explorer-2:Search` now fails the run.**
-- **`aws_kms_key_rotation` 0.4.0 finds the Config rule for key rotation in any account.** It asked for a rule by the name
+- **`aws_kms_key_rotation` 0.5.0 finds the Config rule for key rotation in any account.** It asked for a rule by the name
   that it has in one account, so `config_rule` was empty everywhere else. It now looks for the AWS managed rule, which
   needs `config:DescribeConfigRules`. That is optional: `config_rule` is `null` when it could not be read.
 - **`aws_backup_validation` 0.5.0 lists every replication destination.** The new `ReplicationDestinations` has them all;
@@ -390,6 +419,21 @@ schemas and the `paramify` CLI — not the internal code.
 - **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
   November 5. The one of December 19 has Python 3.14.11 and fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd
   and shadow. **Rebuild your image to get them.**
+- **`aws_transit_gateway_routes` 0.2.3 reports a list of routes that AWS cut off.** `routes_truncated` was always
+  `false`, because boto3 drops the flag that says so. **A run with a cut list now fails.** It passed before.
+- **A resource named `None` is in the evidence.** If it was the only one in a region, `aws_athena_encryption_status` 0.2.3,
+  `aws_dynamodb_encryption_status` 0.2.2, `aws_dynamodb_pitr_status` 0.2.2 and
+  `aws_kinesis_encryption_status` 0.2.2 read as if there were none. `aws_glacier_encryption_status` 0.3.1 always
+  left out a vault with that name.
+- **An empty answer from AWS about a listed resource fails the run.** `aws_acm_certificate_status` 0.2.2,
+  `aws_waf_all_rules` 0.2.3, `aws_waf_dos_rules` 0.2.3, `aws_firehose_encryption_status` 0.2.2 and the Athena fetcher left the
+  resource out, and the DynamoDB and Kinesis encryption fetchers called it not encrypted with a KMS key. The Firehose
+  fetcher also no longer reads `NOT_ENABLED` when only a later page of the list fails.
+- **A timeout in an AWS fetcher has the code `target_unreachable`.** It was `partial_failure`.
+- **Failed AWS runs name their cause better.** `aws_codecommit_repositories` 0.1.3 reports a denied KMS key as
+  `not_authorized`. `aws_emr_encryption_status` 0.2.2 counts one unread security configuration as one failure. The
+  messages in `aws_codecommit_repositories` 0.1.3, `aws_cloudwatch_detections` 0.1.3 and `aws_direct_connect_vpn` 0.1.2
+  no longer end in a space.
 
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking

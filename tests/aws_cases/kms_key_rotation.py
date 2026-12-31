@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "the Config rule is found by its AWS identifier, not by the name it has in one account; null when it was not read"
+SINCE_BASH = "the Config rule is found by its AWS identifier, not by the name it has in one account; what was not read is null, not empty"
 
 KEYS, KEY, ROTATION, POLICY = (("kms", op) for op in ("list_keys", "describe_key", "get_key_rotation_status", "get_key_policy"))
 STORES, RULES = ("kms", "describe_custom_key_stores"), ("config", "describe_config_rules")

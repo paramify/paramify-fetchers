@@ -204,8 +204,7 @@ def direct_connect_list(run: aws.Run, operation: str, key: str,
         if page is None:
             return None
         if token and page.get("nextToken") == token:
-            # The space at the end has always been in this evidence.
-            run.error = "the same page token came back twice "
+            run.error = "the same page token came back twice"
             if label is not False:
                 run.fail(label or f"aws directconnect {operation.replace('_', '-')} failed")
             return None

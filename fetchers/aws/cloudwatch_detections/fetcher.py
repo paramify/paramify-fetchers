@@ -119,8 +119,7 @@ def read_filters(run: aws.Run, group: Row) -> None:
     name, region, account = group["log_group_name"], group["region"], group["account_id"]
     group["status"], group["metric_filters"] = "failed", None
     if not name or not region:
-        # The space at the end has always been in this evidence.
-        message = f"not a log group ARN: {group['log_group_arn']} "
+        message = f"not a log group ARN: {group['log_group_arn']}"
         run.fail("the log group ARN could not be read", operation="logs:DescribeMetricFilters",
                  kind=aws.classify([message]), message=message)
         return

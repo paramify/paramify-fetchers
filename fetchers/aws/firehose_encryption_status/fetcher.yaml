@@ -1,5 +1,5 @@
 name: aws_firehose_encryption_status
-version: 0.2.1
+version: 0.2.2
 description: For each Firehose delivery stream, reports server-side encryption status (DeliveryStreamEncryptionConfiguration) and KMS key ARN.
 category: aws
 

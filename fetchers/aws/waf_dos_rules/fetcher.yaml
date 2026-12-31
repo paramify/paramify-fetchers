@@ -1,5 +1,5 @@
 name: aws_waf_dos_rules
-version: 0.2.2
+version: 0.2.3
 description: Lists WAFv2 REGIONAL Web ACLs and captures rate-based and DoS-related managed rule groups for each WebACL.
 category: aws
 

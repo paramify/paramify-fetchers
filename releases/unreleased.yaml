@@ -45,6 +45,14 @@ highlights:
     detail: The evidence always said there were none. The role needs sso:ListPermissionSets and sso:DescribePermissionSet
     fetchers: [aws_iam_identity_center]
   - tag: fix
+    title: AWS OpenSearch and CodeBuild runs fail when AWS leaves one out
+    detail: A domain or project that AWS lists but does not return was dropped, and the run passed
+    fetchers: [aws_opensearch_encryption_status, aws_codebuild_pipeline_config]
+  - tag: fix
     title: AWS cache, database and resource counts are right
     detail: ElastiCache nodes counted twice, DocumentDB and Neptune called Aurora, no Resource Explorer count
     fetchers: [aws_elasticache_encryption_status, aws_database_high_availability, aws_rds_encryption_status, aws_resource_inventory]
+  - tag: fix
+    title: AWS resource inventory now needs resource-explorer-2:Search
+    detail: If the account has an index, a role with only SecurityAudit or ViewOnlyAccess will start to fail
+    fetchers: [aws_resource_inventory]

@@ -40,10 +40,10 @@ def bucket_record(name: str, answer: Optional[Dict[str, Any]]) -> Dict[str, Any]
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("s3", "list_buckets", label="aws s3api list-buckets failed") or {}
+    listed = run.call("s3", "list_buckets", label="aws s3api list-buckets failed")
     buckets = [bucket_record(b["Name"], run.call(
         "s3", "get_bucket_encryption", Bucket=b["Name"], absent="ServerSideEncryptionConfigurationNotFoundError",
-        label=f"aws s3api get-bucket-encryption ({b['Name']}) failed")) for b in listed.get("Buckets") or []]
+        label=f"aws s3api get-bucket-encryption ({b['Name']}) failed")) for b in (listed or {}).get("Buckets") or []]
     flags = [b["encrypted"] for b in buckets]
     encrypted = None if None in flags else sum(flags)
     run.results = {
@@ -54,6 +54,8 @@ def collect(run: aws.Run) -> None:
             "encryption_percentage": None if encrypted is None else encrypted * 100 // len(buckets) if buckets else 0,
         },
     }
+    if listed is None:
+        run.results = {"storage_inventory": {"object": None}, "summary": dict.fromkeys(run.results["summary"])}
 
 
 if __name__ == "__main__":

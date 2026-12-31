@@ -60,10 +60,8 @@ def collect(run: aws.Run) -> None:
         name = cluster.get("SecurityConfiguration", "")
         if name:
             if name not in configs:
-                configs[name] = run.call("emr", "describe_security_configuration", Name=name, label=False)
-            # Reported for each cluster that names it.
-            if configs[name] is None:
-                run.fail(f"aws emr describe-security-configuration ({name}) failed")
+                configs[name] = run.call("emr", "describe_security_configuration", Name=name,
+                                         label=f"aws emr describe-security-configuration ({name}) failed")
         config = configs.get(name)
         run.results.append({
             "id": item["Id"],

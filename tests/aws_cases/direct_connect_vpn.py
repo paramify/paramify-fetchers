@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "no space at the end of a message"
+
 VPN, CGW = ("ec2", "describe_vpn_connections"), ("ec2", "describe_customer_gateways")
 CONNECTIONS, LAGS, VIFS, GATEWAYS, ASSOCIATIONS = (("directconnect", f"describe_{name}") for name in (
     "connections", "lags", "virtual_interfaces", "direct_connect_gateways", "direct_connect_gateway_associations"))

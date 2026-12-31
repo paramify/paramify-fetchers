@@ -61,8 +61,8 @@ def read_details(run: aws.Run, names: List[str]) -> List[Dict[str, Any]]:
         for error in answer.get("errors") or []:
             name, code = error.get("repositoryName") or error.get("repositoryId"), error.get("errorCode")
             errors[name] = {"type": code, "message": error.get("errorMessage")}
-            # The space at the end is part of this evidence since its first version.
-            text = (" ".join(f"{code}: {error.get('errorMessage') or ''}".split()) + " ")[:500]
+            text = " ".join(f"{code}: {error.get('errorMessage') or ''}".split())[:500]
+            run.errors.append(text)
             run.fail(f"aws codecommit batch-get-repositories could not read {name} ({code})",
                      kind=aws.classify([text]), message=text)
     return [repository_record(name, found.get(name), errors.get(name)) for name in names]

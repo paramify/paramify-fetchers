@@ -136,7 +136,7 @@ def test_a_denied_list_still_writes_evidence(tmp_path):
     rules = [on("secretsmanager", "list_secrets", error="AccessDeniedException")]
     run = _Run(tmp_path, rules)
     assert run.exit == 1
-    assert run.evidence["results"] == []
+    assert run.evidence["results"] is None
     assert [f["operation"] for f in run.metadata["api_failures"]] == ["secretsmanager:ListSecrets"]
 
 

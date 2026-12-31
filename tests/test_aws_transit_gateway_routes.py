@@ -7,8 +7,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import botocore.client
-
 from tests import aws_parity
 from tests.aws_fake import on
 
@@ -187,16 +185,12 @@ def test_a_gateway_whose_answers_have_no_lists_is_kept(tmp_path):
     assert doc["results"]["summary"]["total_associations"] == 1
 
 
-def test_a_search_that_boto3_cannot_page_is_reported_as_truncated(tmp_path, monkeypatch):
-    """An older boto3 has no paginator for the search: it answers the first 1000 routes and a flag."""
-    can_paginate = botocore.client.BaseClient.can_paginate
-    monkeypatch.setattr(botocore.client.BaseClient, "can_paginate", lambda client, operation: (
-        operation != "search_transit_gateway_routes" and can_paginate(client, operation)))
+def test_routes_that_aws_cut_off_are_reported_as_truncated(tmp_path):
     search = f"ec2 search-transit-gateway-routes {SPOKE_RTB}"
     r, doc = _run(tmp_path, RESPONSES | {search: RESPONSES[search] | {"AdditionalRoutesAvailable": True}})
     assert r["exit"] == 1
     assert r["failure"] == {"code": "partial_failure", "error": (
-        f"1 AWS API failure(s); first: search-transit-gateway-routes ({SPOKE_RTB}) truncated at 1000 routes; "
+        f"1 AWS API failure(s); first: search-transit-gateway-routes ({SPOKE_RTB}) truncated at 1 routes; "
         "AdditionalRoutesAvailable=true")}
     (tgw,) = doc["results"]["transit_gateways"]
     assert [t["routes_truncated"] for t in tgw["route_tables"]] == [True, False]

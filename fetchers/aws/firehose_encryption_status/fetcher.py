@@ -19,13 +19,19 @@ import aws_common as aws  # noqa: E402
 
 
 def stream_names(run: aws.Run) -> Optional[List[str]]:
-    """Every delivery stream's name, or None when a page failed."""
+    """Every delivery stream's name, or None when Firehose is not in use or a page failed."""
     names: List[str] = []
     start: Dict[str, str] = {}
     while True:
         # boto3 has no paginator for this call. 10000 is the API's maximum; its default is 10.
         page = run.call("firehose", "list_delivery_streams", Limit=10000, label=False, **start)
         if page is None:
+            # Only the first answer can say that the service is not in use.
+            if not start and run.service_unavailable:
+                run.results.append({"status": "NOT_ENABLED",
+                                    "detail": "Firehose is not in use for this account/region (not subscribed/enabled)"})
+            else:
+                run.fail("aws firehose list-delivery-streams (list) failed")
             return None
         found = page.get("DeliveryStreamNames", [])
         names += found
@@ -35,19 +41,11 @@ def stream_names(run: aws.Run) -> Optional[List[str]]:
 
 
 def collect(run: aws.Run) -> None:
-    names = stream_names(run)
-    if names is None:
-        if run.service_unavailable:
-            run.results.append({"status": "NOT_ENABLED",
-                                "detail": "Firehose is not in use for this account/region (not subscribed/enabled)"})
-        else:
-            run.fail("aws firehose list-delivery-streams (list) failed")
-        return
-    for name in names:
+    for name in stream_names(run) or []:
         # The list returns names only.
-        answer = run.call("firehose", "describe_delivery_stream", DeliveryStreamName=name,
-                          label=f"aws firehose describe-delivery-stream ({name}) failed")
+        answer = run.call("firehose", "describe_delivery_stream", DeliveryStreamName=name, label=False)
         if not answer:
+            run.fail(f"aws firehose describe-delivery-stream ({name}) failed")  # An empty answer says nothing about it either.
             continue
         stream = answer.get("DeliveryStreamDescription", {})
         encryption = stream.get("DeliveryStreamEncryptionConfiguration", {})

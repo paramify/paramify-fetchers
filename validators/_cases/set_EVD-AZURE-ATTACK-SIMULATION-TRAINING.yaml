@@ -1,0 +1,35 @@
+evidence_set: EVD-AZURE-ATTACK-SIMULATION-TRAINING
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"simulation_list": "read", "simulations_completed_in_lookback": 1, "trainings_assigned": 2, "trainings_overdue": 0, "users_simulated_percentage": 100}}}'
+
+  - name: ten_times_the_users
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"simulation_list": "read", "simulations_completed_in_lookback": 1, "trainings_assigned": 40, "trainings_overdue": 0, "users_simulated_percentage": 95}}}'
+
+  - name: one_training_overdue
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"simulation_list": "read", "simulations_completed_in_lookback": 1, "trainings_assigned": 2, "trainings_overdue": 1, "users_simulated_percentage": 100}}}'
+
+  - name: too_few_users_simulated
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"simulation_list": "read", "simulations_completed_in_lookback": 1, "trainings_assigned": 2, "trainings_overdue": 0, "users_simulated_percentage": 89}}}'
+
+  - name: none_completed_in_the_lookback
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"simulation_list": "read", "simulations_completed_in_lookback": 0, "trainings_assigned": 2, "trainings_overdue": 0, "users_simulated_percentage": 100}}}'
+
+  - name: empty_tenant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"simulation_list": "read", "simulations_completed_in_lookback": 0, "trainings_assigned": 0, "trainings_overdue": 0, "users_simulated_percentage": null}}}'
+
+  - name: not_licensed
+    expect: FAIL
+    note: >-
+      The run succeeds, and every figure is null.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"simulation_list": "not_licensed", "simulations_completed_in_lookback": null, "trainings_assigned": null, "trainings_overdue": null, "users_simulated_percentage": null}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"summary": {"simulation_list": "not_authorized", "simulations_completed_in_lookback": null, "trainings_assigned": null, "trainings_overdue": null, "users_simulated_percentage": null}}}'
