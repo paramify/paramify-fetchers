@@ -19,6 +19,15 @@ schemas and the `paramify` CLI — not the internal code.
   project with no datasets or no instances passes the BigQuery, Cloud SQL backup and Cloud SQL network sets if the API
   was read. A manifest tracks one only when an entry lists it.
   `collection_succeeded` now covers the five sets.
+- **`slack_channel_alerts` 0.1.0 (beta): do alerts reach the Slack channel where people watch for them?** The first Slack
+  fetcher. One target for each channel, all in `EVD-SLACK-CHANNEL-ALERTS`. It lists each alert in the last
+  `lookback_days` (30) with its time, sender, first line and link, and counts alerts for each sender. An alert is a
+  message from an app, bot or webhook, or an email sent to the channel. `match_words` counts only messages that have one
+  of your words, and shows the words that no message had. Messages that people post themselves are counted and not
+  copied. The first line of anything an app, a workflow or an email posts is copied, also when a person wrote it. If any
+  page of messages can't be read, the counts are null and the run fails. Maps to KSI-MLA-OSM. `collection_succeeded`
+  covers the set, and the community validator `slack_channel_alert_received` checks that at least one alert arrived. It
+  has not run against a live workspace yet.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO

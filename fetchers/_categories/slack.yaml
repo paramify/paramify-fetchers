@@ -1,0 +1,23 @@
+display_name: Slack
+description: >-
+  Slack channel evidence. Reads the channels you name and lists the alerts that
+  monitoring tools posted in them. It reads only channels that the Slack app
+  was added to.
+
+# No `requires:` block: `requests` is a core dependency of the framework.
+
+config_schema:
+  api_url:
+    type: string
+    required: false
+    default: https://slack.com/api
+    env: SLACK_API_URL
+    description: >-
+      Address of the Slack Web API. For GovSlack, use https://slack-gov.com/api.
+
+secrets:
+  - name: bot_token
+    env: SLACK_BOT_TOKEN
+    description: >-
+      Bot token (xoxb-) of an internal Slack app with the read scopes for its
+      channels. The app must be a member of each channel.
