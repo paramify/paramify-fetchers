@@ -1,0 +1,18 @@
+key: vault_keys_none_exportable
+name: Vault Keys Cannot Be Exported
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No transit key can be exported in clear. Supports KSI-SVC-ASM.
+regex: '"keys_exportable":\s*(?<keys_exportable>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+evidence_sets:
+  - EVD-VAULT-KEY-ROTATION

@@ -1,0 +1,20 @@
+validator: vault_audit_two_devices
+cases:
+  - name: good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_recording": 2}}}'
+  - name: bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_recording": 1}}}'
+  - name: renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_recording_x": 2}}}'
+  - name: null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_recording": null}}}'
+  - name: scaled_good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_recording": 20}}}'
+  - name: scaled_bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_recording": 0}}}'

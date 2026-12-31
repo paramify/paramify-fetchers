@@ -1,0 +1,20 @@
+validator: vault_keys_all_auto_rotate
+cases:
+  - name: good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_total": 12, "keys_with_auto_rotation": 12}}}'
+  - name: bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_total": 12, "keys_with_auto_rotation": 11}}}'
+  - name: renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_total": 12, "keys_with_auto_rotation_x": 12}}}'
+  - name: null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_total": null, "keys_with_auto_rotation": null}}}'
+  - name: scaled_good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_total": 120, "keys_with_auto_rotation": 120}}}'
+  - name: scaled_bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"keys_total": 120, "keys_with_auto_rotation": 119}}}'

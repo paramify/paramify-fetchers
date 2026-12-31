@@ -1,0 +1,18 @@
+key: vault_audit_log_raw_off
+name: Vault Audit Devices Hash Secrets
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No audit device has log_raw on, so secrets and tokens are hashed in the audit log. Supports KSI-MLA-LET.
+regex: '"audit_devices_log_raw":\s*(?<audit_devices_log_raw>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+evidence_sets:
+  - EVD-VAULT-AUDIT-DEVICES

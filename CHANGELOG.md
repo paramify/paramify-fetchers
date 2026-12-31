@@ -12,6 +12,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- 11 community validators for HashiCorp Vault evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 HashiCorp Vault evidence sets.
 - **`vault_audit_devices` 0.1.0: does HashiCorp Vault record every request?** One record for each audit device
   (`EVD-VAULT-AUDIT-DEVICES`): type, local or replicated, the kind of destination, and whether it writes secrets in
   clear (`log_raw`), filters entries or discards them. Also the seal type and key shares. HashiCorp advises two devices,

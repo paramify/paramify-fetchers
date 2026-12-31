@@ -1,0 +1,18 @@
+key: vault_keys_none_overdue
+name: Vault Key Rotation Is On Time
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No transit key with a rotation period has a version in use older than that period. Supports KSI-SVC-ASM.
+regex: '"keys_rotation_overdue":\s*(?<keys_rotation_overdue>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+evidence_sets:
+  - EVD-VAULT-KEY-ROTATION

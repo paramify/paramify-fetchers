@@ -1,0 +1,18 @@
+key: vault_policies_no_every_mount
+name: Vault Policies Do Not Grant Every Mount
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No ACL policy has a rule that grants on every mount, such as path *. Built-in root is left out. Supports KSI-IAM-ELP.
+regex: '"policies_granting_every_mount":\s*(?<policies_granting_every_mount>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+evidence_sets:
+  - EVD-VAULT-POLICIES
