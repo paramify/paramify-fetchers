@@ -3,8 +3,8 @@ name: Wazuh No Agent Is Older Than The Server
 type: AUTOMATED
 role: configuration
 source: community
-statement: No agent has a version lower than the server's. An agent that never sent its version is not counted.
-regex: '"agents_enrolled":\s*[1-9]\d*,[\s\S]*?"agents_older_than_server":\s*(?<agents_older_than_server>\d+)'
+statement: No agent with a known version is older than the server, and at least one version is known. An agent that never sent its version is not counted.
+regex: '"agents_version_known":\s*[1-9]\d*,[\s\S]*?"agents_older_than_server":\s*(?<agents_older_than_server>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:

@@ -3,8 +3,8 @@ name: Wazuh Assessment Scores Meet The Minimum
 type: AUTOMATED
 role: configuration
 source: community
-statement: No configuration assessment result has a score below min_sca_score. It needs that setting; without it this does not pass.
-regex: '"assessment_results":\s*[1-9]\d*,[\s\S]*?"results_below_min_score":\s*(?<results_below_min_score>\d+)'
+statement: Every configuration assessment result has a score of min_sca_score or higher. A result where no check applied does not pass. It needs that setting; without it this does not pass. An agent with no result, and the age of a result, are not covered.
+regex: '"assessment_results":\s*[1-9]\d*,[\s\S]*?"results_not_meeting_min_score":\s*(?<results_not_meeting_min_score>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:

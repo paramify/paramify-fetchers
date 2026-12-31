@@ -3,7 +3,7 @@ name: Wazuh Writes Alerts To Its Alert File
 type: AUTOMATED
 role: configuration
 source: community
-statement: Every server node writes alerts to the JSON file. It does not show that they arrive in the Wazuh indexer.
+statement: Every connected server node writes alerts to the JSON file. It does not judge the level from which Wazuh makes alerts (lowest_alert_level), and does not show that they arrive in the Wazuh indexer.
 regex: '"nodes":\s*[1-9]\d*,[\s\S]*?"nodes_not_writing_json_alerts":\s*(?<nodes_not_writing_json_alerts>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:

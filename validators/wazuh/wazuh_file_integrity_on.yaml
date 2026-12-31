@@ -3,8 +3,8 @@ name: Wazuh File Integrity Monitoring Is On
 type: AUTOMATED
 role: configuration
 source: community
-statement: File integrity monitoring is on for every active agent. It does not judge which paths are monitored, and does not show that somebody reviews the changes.
-regex: '"agents_active":\s*[1-9]\d*,[\s\S]*?"file_integrity_off":\s*(?<file_integrity_off>\d+)'
+statement: File integrity monitoring is on for every active agent, and each one has at least one path to monitor. It does not judge which paths are monitored, and does not show that somebody reviews the changes.
+regex: '"file_integrity_on":\s*[1-9]\d*,\s*"file_integrity_off":\s*0,\s*"file_integrity_on_without_paths":\s*(?<without_paths>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:
