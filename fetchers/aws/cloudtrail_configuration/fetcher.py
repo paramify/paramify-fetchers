@@ -128,7 +128,7 @@ def collect(run: aws.Run) -> None:
     run.evidence = {
         "metadata": {**run.metadata, **run.failed_calls()},
         "results": {
-            # null: the trails were not read. Empty: there are none.
+            # null: the list was refused. trail_details and trail_status leave out a trail that could not be read.
             "trails": None if listed is None else trails,
             "trail_details": None if listed is None else details,
             "trail_status": None if listed is None else statuses,
