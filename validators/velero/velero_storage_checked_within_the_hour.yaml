@@ -1,0 +1,19 @@
+key: velero_storage_checked_within_the_hour
+name: 'Velero: Storage Locations Checked Within The Hour'
+type: AUTOMATED
+role: configuration
+source: community
+statement: 'Velero checked every storage location less than one hour before the collection, so Velero runs and the
+  availability it reports is current. The hour is wide: Velero checks about once a minute by default. Supports KSI-RPL-ABO.
+  It does not check the result.'
+regex: '"oldest_location_check_hours":\s*0(?:\.\d+)?\s*,'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-VELERO-BACKUP-RESULTS

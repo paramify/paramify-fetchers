@@ -1,0 +1,32 @@
+validator: velero_every_volume_has_data_copy
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes\": 6,\n      \"volumes_with_data_copy\": 6\n    },\n    \"results\": {}\n\
+    \  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes\": 6,\n      \"volumes_with_data_copy\": 5\n    },\n    \"results\": {}\n\
+    \  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes\": 6,\n      \"volumes_with_data_copy_v2\": 6\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes\": 6,\n      \"volumes_with_data_copy\": null\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes\": 60,\n      \"volumes_with_data_copy\": 60\n    },\n    \"results\":\
+    \ {}\n  }\n}"
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes\": 60,\n      \"volumes_with_data_copy\": 59\n    },\n    \"results\":\
+    \ {}\n  }\n}"

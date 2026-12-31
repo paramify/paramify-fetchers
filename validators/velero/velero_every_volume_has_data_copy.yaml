@@ -1,0 +1,26 @@
+key: velero_every_volume_has_data_copy
+name: 'Velero: Every Volume Has A Copy Of Its Data'
+type: AUTOMATED
+role: configuration
+source: community
+statement: 'At least one bound volume claim is in scope, and a completed Velero backup copied the data of every
+  one. Supports KSI-RPL-ABO. It fails where snapshots stay with the storage provider, because Velero does not record
+  which volumes those hold: do not track it there. It does not check the copy''s age.'
+regex: '"volumes":\s*(?<volumes>[1-9]\d*),\s*"volumes_with_data_copy":\s*(?<volumes_with_data_copy>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 2
+evidence_sets:
+- EVD-VELERO-BACKUP-COVERAGE

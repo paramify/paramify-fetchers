@@ -1,0 +1,32 @@
+validator: velero_namespace_backups_within_max_age
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 7,\n      \"namespaces_over_max_age\": []\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 7,\n      \"namespaces_over_max_age\": [\n        \"team-f\"\n  \
+    \    ]\n    },\n    \"results\": {}\n  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 7,\n      \"namespaces_over_max_age_v2\": []\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 7,\n      \"namespaces_over_max_age\": null\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 70,\n      \"namespaces_over_max_age\": []\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 70,\n      \"namespaces_over_max_age\": [\n        \"team-f\"\n \
+    \     ]\n    },\n    \"results\": {}\n  }\n}"

@@ -1,0 +1,19 @@
+key: velero_volume_restore_within_interval
+name: 'Velero: Volume Data Was Restored Within The Test Interval'
+type: AUTOMATED
+role: configuration
+source: community
+statement: The newest completed Velero restore that wrote volume data back is no older than the restore_test_interval_days
+  setting; the check cannot pass while that is unset. Supports KSI-RPL-TRC. Do not track it where snapshots stay
+  with the storage provider or no volumes exist. It does not show that anybody checked the restored data.
+regex: '"restore_with_volume_data_within_interval":\s*true'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-VELERO-RESTORE-TESTS

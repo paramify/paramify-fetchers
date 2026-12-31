@@ -1,0 +1,32 @@
+validator: velero_volume_copies_within_max_age
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes_with_data_copy\": 6,\n      \"volumes_copy_over_max_age\": []\n    },\n\
+    \    \"results\": {}\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes_with_data_copy\": 6,\n      \"volumes_copy_over_max_age\": [\n        \"\
+    team-a/data\"\n      ]\n    },\n    \"results\": {}\n  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes_with_data_copy\": 6,\n      \"volumes_copy_over_max_age_v2\": []\n    },\n\
+    \    \"results\": {}\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes_with_data_copy\": 6,\n      \"volumes_copy_over_max_age\": null\n    },\n\
+    \    \"results\": {}\n  }\n}"
+- name: ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes_with_data_copy\": 60,\n      \"volumes_copy_over_max_age\": []\n    },\n\
+    \    \"results\": {}\n  }\n}"
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"volumes_with_data_copy\": 60,\n      \"volumes_copy_over_max_age\": [\n       \
+    \ \"team-a/data\"\n      ]\n    },\n    \"results\": {}\n  }\n}"
