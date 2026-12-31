@@ -1,0 +1,19 @@
+key: waf_rule_actions_read
+name: WAF Rule Actions Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one web ACL rule with its action is in the evidence, so a zero count of rules in Count mode
+  reflects the web ACLs and not an unreadable payload. Does not prove that every web ACL was read.
+  Fails when no web ACL has a rule.
+
+regex: '"(?:Action|OverrideAction)":\s*\{\s*"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WAF-ALL-RULES

@@ -95,6 +95,7 @@ To update later, run `paramify update`. See the [versioning guide](docs/versioni
     <td align="center" width="128"><a href="fetchers/loki/"><img src="fetchers/logos/loki.svg" alt="Loki" width="48" height="48"></a><br><sub>Loki</sub></td>
     <td align="center" width="128"><a href="fetchers/openscap/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/openscap-dark.svg"><img src="fetchers/logos/openscap.svg" alt="OpenSCAP" width="48" height="48"></picture></a><br><sub>OpenSCAP</sub></td>
     <td align="center" width="128"><a href="fetchers/kubernetes/"><img src="fetchers/logos/kubernetes.svg" alt="Kubernetes" width="48" height="48"></a><br><sub>Kubernetes</sub></td>
+    <td align="center" width="128"><a href="fetchers/slack/"><img src="fetchers/logos/slack.svg" alt="Slack" width="48" height="48"></a><br><sub>Slack</sub></td>
   </tr>
 </table>
 

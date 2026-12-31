@@ -1,0 +1,20 @@
+key: gcp_apikey_all_keys_restricted
+name: GCP API Keys Are All Restricted
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every API key in the project carries at least one restriction axis — an API service allowlist, or a
+  referrer / IP / Android package / iOS bundle allowlist — or the project holds no API keys at all.
+  Does not assert which axis a key uses, does not require both, and says nothing about how narrow the
+  allowlist is. gcp_apikey_api_readable tells an empty project from one that could not be read.
+
+regex: '"restricted_key_percentage":\s*100(?![0-9])|"total_api_keys":\s*0(?![0-9])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-API-KEYS

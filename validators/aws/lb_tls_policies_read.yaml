@@ -1,0 +1,19 @@
+key: lb_tls_policies_read
+name: Load Balancer TLS Policies Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one listener's TLS policy is in the evidence, so a zero count of weak or non-FIPS policies
+  reflects the load balancers and not an unreadable payload. Does not prove that every listener was
+  read. Fails when no load balancer in the region has an HTTPS or TLS listener.
+
+regex: '"ssl_policy":\s*"ELBSecurityPolicy-'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-LB-ENC-STATUS

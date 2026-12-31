@@ -238,16 +238,25 @@ def collect_clusters(project, creds, collector: Collector) -> list[dict] | None:
         client = container_v1.ClusterManagerClient(credentials=creds)
         # locations/- = every zone and region; ListClustersResponse is not paged.
         response = client.list_clusters(parent=f"projects/{project}/locations/-")
-        return [
+        records = [
             cluster_record(container_v1.Cluster.to_dict(c, use_integers_for_enums=False))
             for c in response.clusters
         ]
+        return records, sorted(response.missing_zones)
 
     # A project that has never run GKE has container.googleapis.com disabled and
     # the call 403s rather than returning an empty list — evidence, not a failure.
-    records = collector.guard("container.clusters.list", _list, tolerate=service_disabled)
-    if records is None:
+    listed = collector.guard("container.clusters.list", _list, tolerate=service_disabled)
+    if listed is None:
         return None
+    records, missing_zones = listed
+    # GKE answers 200 when a zone does not reply and names it here, so the list can
+    # lack clusters. Keep what came back, but fail the run.
+    if missing_zones:
+        collector.record(
+            "container.clusters.list",
+            ConnectionError(f"no answer from {', '.join(missing_zones)}; clusters there can be missing"),
+        )
     return sorted(records, key=lambda r: (r.get("location") or "", r.get("name") or ""))
 
 

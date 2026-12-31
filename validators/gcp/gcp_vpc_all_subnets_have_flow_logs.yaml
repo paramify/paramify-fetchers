@@ -1,0 +1,23 @@
+key: gcp_vpc_all_subnets_have_flow_logs
+name: GCP VPC Flow Logs Enabled On Every Subnet
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every subnet in the project that can produce VPC flow logs has them turned on, so traffic to and from
+  every workload subnet is recorded. Proxy-only subnets (purpose REGIONAL_MANAGED_PROXY,
+  GLOBAL_MANAGED_PROXY or INTERNAL_HTTPS_LOAD_BALANCER) are left out: they hold no instances, and
+  Google Cloud generates no flow logs for them. Does not assert how the logs are tuned — sampling rate, aggregation interval,
+  metadata setting and capture filter are deliberately out of scope — nor where the logs are retained.
+
+# Counts violations; gcp_vpc_subnet_flow_log_flags_present is its integrity partner.
+# "purpose" follows the flag in a subnet; without it, an unlogged subnet still counts.
+regex: '"flow_logs_enabled":\s*false(?![^{}]*"purpose":\s*"(?:REGIONAL_MANAGED_PROXY|GLOBAL_MANAGED_PROXY|INTERNAL_HTTPS_LOAD_BALANCER)")'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-VPC-CONFIG

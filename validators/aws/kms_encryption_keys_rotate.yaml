@@ -1,0 +1,24 @@
+key: kms_encryption_keys_rotate
+name: KMS Encryption Keys Rotate Automatically
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No enabled KMS key for encryption has automatic rotation turned off. A key with rotation off whose
+  state or usage could not be read counts as one. Keys for signing, MACs and key agreement do not
+  count, because KMS cannot rotate them automatically. Does not prove the rotation period, or
+  anything about a key whose rotation status could not be read; kms_every_key_readable does. Some
+  encryption keys cannot rotate automatically either: asymmetric keys, imported key material and
+  keys in a custom key store. They fail this check and need another rotation procedure.
+
+# Reads three neighbouring keys in the order the fetcher writes them. The fetcher writes "Unknown"
+# when DescribeKey was denied. Counts violations; kms_rotation_flags_read is its integrity partner.
+regex: '"key_state":\s*"(?:Enabled|Unknown)",\s*"key_usage":\s*"(?:ENCRYPT_DECRYPT|Unknown)",\s*"rotation_enabled":\s*false'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KMS-ROT

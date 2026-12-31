@@ -85,6 +85,8 @@ FROM ${WOLFI_BASE}
 #   a non-root user and passes the container's environment to each job.
 # `apk upgrade` first: packages already in the pinned base (openssl, glibc) get
 #   their newest fixed builds even when the base digest is days or weeks old.
+#   The base's /etc/apk/world pins each of them to an exact version, and then
+#   `apk upgrade` changes nothing and still exits 0. So `sed` removes the pins.
 # The last step removes apk itself, so nothing can add packages at run time.
 # `apk del` (not rm) keeps the package database correct, and image scanners
 # read that database to list what is installed. The `wolfi-base` package
@@ -94,7 +96,8 @@ FROM ${WOLFI_BASE}
 # image that runs no AWS fetcher and does not set PARAMIFY_SECRETS_ID:
 #   docker build --build-arg INSTALL_EXTRAS=azure --build-arg INSTALL_AWS_CLI=false ...
 ARG INSTALL_AWS_CLI=true
-RUN apk upgrade --no-cache \
+RUN sed -i 's/=.*//' /etc/apk/world \
+    && apk upgrade --no-cache \
     && apk add --no-cache \
         python-3.14 \
         bash coreutils grep sed gawk findutils tzdata \
