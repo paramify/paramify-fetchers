@@ -218,6 +218,13 @@ schemas and the `paramify` CLI — not the internal code.
   assessment ID beside the name. After a close that fails, the banner says so; it stayed on "Closing…".
 - **The TUI no longer shows the name of another assessment.** When an entry sets its own `assessment_id` and the
   platform sets `assessment_name`, the Fetchers and Pipelines tabs showed the platform's name. They now show the ID.
+- **`aws_iam_identity_center` 0.3.0 reports Identity Center.** It looked for fields that AWS does not return, so it always
+  said that there were no instances and no permission sets, and the `Details` of each SAML and OIDC provider were `null`.
+  All three are now read. The role needs `sso:ListPermissionSets` and `sso:DescribePermissionSet` (in ReadOnlyAccess and
+  SecurityAudit); without them the run fails. One case does not fail: another account owns the instance, and AWS refuses
+  to list its permission sets. The instance stays in the evidence, `permission_sets` is `null`, and the new
+  `PermissionSetsError` of the instance gives the reason. For the permission sets of an organization, run it in the
+  management account or the delegated administrator account.
 
 ### Security
 
