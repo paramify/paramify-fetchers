@@ -1,0 +1,24 @@
+key: wazuh_no_custom_administrator_rule
+name: Wazuh No Custom Sign-In Rule Gives Administrator
+type: AUTOMATED
+role: configuration
+source: community
+statement: No added sign-in rule gives the role administrator to people who come from the dashboard. The rules that came with Wazuh are not covered.
+regex: '"users":\s*[1-9]\d*,[\s\S]*?"custom_sign_in_rules_that_give_administrator":\s*(?<custom_sign_in_rules_that_give_administrator>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-WAZUH-API-ACCESS
