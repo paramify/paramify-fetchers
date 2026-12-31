@@ -63,13 +63,62 @@ def test_providers_instance_and_permission_sets_are_read_without_failure(tmp_pat
         ("sts", "get_caller_identity"), *((rule["service"], rule["operation"]) for rule in RULES)}
 
 
-@pytest.mark.parametrize("operation, reason", [
-    ("list_permission_sets", f"aws sso-admin list-permission-sets ({INSTANCE}) failed"),
-    ("describe_permission_set", f"aws sso-admin describe-permission-set ({PERMISSION_SET}) failed")])
-def test_unread_permission_sets_fail_the_run_and_keep_the_instance(tmp_path, operation, reason):
+def _with_owner(owner):
+    """RULES with an instance that `owner` owns; the run is in account 111122223333."""
+    instance = {"InstanceArn": INSTANCE, "Status": "ACTIVE", **({"OwnerAccountId": owner} if owner else {})}
+    return [on("sso-admin", "list_instances", {"Instances": [instance]}), *RULES]
+
+
+def _center(run):
+    (evidence,) = run["files"].values()
+    return evidence["results"]["identity_center"]
+
+
+@pytest.mark.parametrize("operation, reason, permission_sets", [
+    ("list_permission_sets", f"aws sso-admin list-permission-sets ({INSTANCE}) failed", None),
+    ("describe_permission_set", f"aws sso-admin describe-permission-set ({PERMISSION_SET}) failed", [])])
+def test_unread_permission_sets_fail_the_run_and_keep_the_instance(tmp_path, operation, reason, permission_sets):
     run = _run(tmp_path, [on("sso-admin", operation, error="AccessDenied"), *RULES])
     assert run["exit"] == 1
     assert run["failure"] == {"code": "not_authorized", "error": f"1 AWS API failure(s); first: {reason}"}
-    (evidence,) = run["files"].values()
-    center = evidence["results"]["identity_center"]
-    assert (len(center["instances"]), center["permission_sets"]) == (1, [])
+    center = _center(run)
+    assert (len(center["instances"]), center["permission_sets"]) == (1, permission_sets)
+
+
+def test_a_member_account_refused_the_organizations_sets_says_that_it_could_not_read_them(tmp_path):
+    run = _run(tmp_path, [on("sso-admin", "list_permission_sets", error="AccessDeniedException"), *_with_owner("999988887777")])
+    assert run["exit"] == 0, run["stderr"]
+    center = _center(run)
+    assert center["permission_sets"] is None
+    (instance,) = center["instances"]
+    assert (instance["InstanceArn"], instance["OwnerAccountId"]) == (INSTANCE, "999988887777")
+    assert "Not readable from account 111122223333" in instance["PermissionSetsError"]
+    assert "AccessDeniedException" in instance["PermissionSetsError"]
+
+
+def test_a_delegated_administrator_reads_the_organizations_sets(tmp_path):
+    run = _run(tmp_path, _with_owner("999988887777"))
+    assert run["exit"] == 0, run["stderr"]
+    center = _center(run)
+    assert [p["Name"] for p in center["permission_sets"]] == ["ReadOnly"]
+    assert center["instances"][0]["PermissionSetsError"] is None
+
+
+@pytest.mark.parametrize("owner, error, code", [
+    ("999988887777", "ThrottlingException", "rate_limited"),  # not a refusal
+    (None, "AccessDeniedException", "not_authorized"),  # AWS did not name the owner
+])
+def test_any_other_unread_permission_sets_fail_the_run(tmp_path, owner, error, code):
+    run = _run(tmp_path, [on("sso-admin", "list_permission_sets", error=error), *_with_owner(owner)])
+    assert (run["exit"], run["failure"]["code"]) == (1, code)
+    assert _center(run)["permission_sets"] is None
+
+
+@pytest.mark.parametrize("answer", [
+    {"error": "ValidationException", "message": "This operation is not supported for account instances of IAM Identity Center."},
+    {"error": "AccessDeniedException"}])
+def test_an_accepted_answer_does_not_name_the_cause_of_another_failure(tmp_path, answer):
+    run = _run(tmp_path, [
+        on("iam", "get_saml_provider", error="ServiceFailure"),
+        on("sso-admin", "list_permission_sets", **answer), *_with_owner("999988887777")])
+    assert (run["exit"], run["failure"]["code"]) == (1, "partial_failure")
