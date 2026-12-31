@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a list of routes that AWS cut off without a page token is reported, and fails the run"
+SINCE_BASH = "a list of routes that AWS cut off without a page token is reported, and fails the run; what was not read is null, not empty"
 
 GATEWAYS, TABLES = ("ec2", "describe_transit_gateways"), ("ec2", "describe_transit_gateway_route_tables")
 ATTACHMENTS, ROUTES = ("ec2", "describe_transit_gateway_attachments"), ("ec2", "search_transit_gateway_routes")

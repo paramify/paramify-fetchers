@@ -1,5 +1,5 @@
 name: aws_waf_all_rules
-version: 0.2.3
+version: 0.3.0
 description: Lists all WAFv2 REGIONAL Web ACLs and captures every rule in each WebACL (full rule objects, no filtering).
 category: aws
 
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-WAF-ALL-RULES
   name: WAF All Rules
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/waf_all_rules/fetcher.py. Commands executed: aws wafv2 list-web-acls, aws wafv2 get-web-acl'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/waf_all_rules/fetcher.py. Commands executed: aws wafv2 list-web-acls, aws wafv2 get-web-acl. If the web ACLs could not be listed, results is null. A web ACL that could not be read keeps its name, ID and ARN, with null for its DefaultAction and Rules. In both cases, the run fails.'

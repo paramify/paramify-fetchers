@@ -1,5 +1,5 @@
 name: aws_cloudfront_distribution_security
-version: 0.3.0
+version: 0.4.0
 description: Lists CloudFront distributions with their viewer protocol policy, minimum TLS version, WAF (web ACL) association, and access logging state to report transit-protection posture.
 category: aws
 
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CLOUDFRONT-SECURITY
   name: AWS CloudFront Distribution Security
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/cloudfront_distribution_security/fetcher.py. Commands executed: aws cloudfront list-distributions, aws cloudfront get-distribution-config.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/cloudfront_distribution_security/fetcher.py. Commands executed: aws cloudfront list-distributions, aws cloudfront get-distribution-config. If the distributions could not be listed, results is null. If the configuration of a distribution could not be read, its LoggingEnabled is null. In both cases, the run fails.'

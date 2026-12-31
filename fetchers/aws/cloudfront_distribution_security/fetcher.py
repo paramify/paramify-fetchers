@@ -24,6 +24,7 @@ REGION = "us-east-1"
 def collect(run: aws.Run) -> None:
     listed = run.call("cloudfront", "list_distributions", region=REGION)
     if listed is None:
+        run.results = None
         return
     for dist in (listed.get("DistributionList") or {}).get("Items") or []:
         # The list carries everything but the logging flag.

@@ -71,31 +71,36 @@ def read_listeners(run: aws.Run, arn: str) -> Optional[List[Dict[str, Any]]]:
     return (answer or {}).get("Listeners")
 
 
-def group(details: List[Dict[str, Any]]) -> Dict[str, Any]:
+def group(details: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    if details is None:  # The load balancers were not listed.
+        return {"total": None, "encrypted": None, "details": None}
     # One unread load balancer makes the count unknown, not lower.
     unread = any(d["listeners"] is None for d in details)
     return {"total": len(details), "encrypted": None if unread else sum(d["encrypted"] for d in details), "details": details}
 
 
 def line(label: str, balancers: Dict[str, Any]) -> str:
+    if balancers["details"] is None:
+        return f"{label}: unknown"
     unread = sum(d["listeners"] is None for d in balancers["details"])
     count = "unknown" if unread else balancers["encrypted"]
     return f"{label}: {count}/{balancers['total']}" + (f" ({unread} unread)" if unread else "")
 
 
 def collect(run: aws.Run) -> None:
-    run.evidence = {"metadata": run.metadata, "results": {"load_balancers": {"alb": group([]), "nlb": group([])}},
+    run.evidence = {"metadata": run.metadata, "results": {"load_balancers": {"alb": group(None), "nlb": group(None)}},
                     "summary": {}}
     listed = run.call("elbv2", "describe_load_balancers")
     if listed is not None and listed.get("LoadBalancers") is None:
         run.fail("aws elbv2 describe-load-balancers returned no load balancer list")
+    balancers = (listed or {}).get("LoadBalancers")
     details: Dict[str, List[Dict[str, Any]]] = {"application": [], "network": []}
-    for balancer in (listed or {}).get("LoadBalancers") or []:
+    for balancer in balancers or []:
         if balancer.get("Type") in details:
             arn = balancer["LoadBalancerArn"]
             details[balancer["Type"]].append(balancer_record(arn, read_listeners(run, arn)))
 
-    alb, nlb = group(details["application"]), group(details["network"])
+    alb, nlb = (group(None if balancers is None else details[kind]) for kind in ("application", "network"))
     text = f"{line('ALB', alb)}, {line('NLB', nlb)}"
     run.logger.info(text)
     run.evidence["results"]["load_balancers"] = {"alb": alb, "nlb": nlb}

@@ -21,15 +21,13 @@ import aws_common as aws  # noqa: E402
 
 def collect(run: aws.Run) -> None:
     # Two calls for the region, whatever the number of VPCs.
-    listed = run.call("ec2", "describe_vpcs", label="aws ec2 describe-vpcs (list) failed") or {}
-    vpcs = listed.get("Vpcs") or []
+    vpcs = aws.listed(run.call("ec2", "describe_vpcs", label="aws ec2 describe-vpcs (list) failed"), "Vpcs")
     if not vpcs:
+        run.results = vpcs
         return
-    answer = run.call("ec2", "describe_flow_logs")
-    if answer is None:
-        return  # Without it no VPC's logging is known, so no VPC is listed.
+    answer = aws.listed(run.call("ec2", "describe_flow_logs"), "FlowLogs")
     by_resource: Dict[Any, List[Dict[str, Any]]] = {}
-    for log in answer.get("FlowLogs") or []:
+    for log in answer or []:
         by_resource.setdefault(log.get("ResourceId"), []).append({
             "Destination": log.get("LogDestinationType"),
             "LogDestination": log.get("LogDestination"),
@@ -37,14 +35,14 @@ def collect(run: aws.Run) -> None:
             "Status": log.get("FlowLogStatus"),
         })
     for vpc in vpcs:
-        logs = by_resource.get(vpc["VpcId"], [])
+        logs = None if answer is None else by_resource.get(vpc["VpcId"], [])
         name = next((tag.get("Value") for tag in vpc.get("Tags") or [] if tag.get("Key") == "Name"), None)
         run.results.append({
             "Id": vpc["VpcId"],
             "Name": name or "",
             "Default": vpc.get("IsDefault"),
             "CidrBlock": vpc.get("CidrBlock"),
-            "FlowLogsEnabled": bool(logs),
+            "FlowLogsEnabled": None if logs is None else bool(logs),
             "FlowLogs": logs,
         })
 

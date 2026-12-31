@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "false is false, and null means not read"
+SINCE_BASH = "false is false; what was not read is null, not empty"
 
 
 def dist(ident: str, certificate: dict | None = None, policy: str = "redirect-to-https", **extra) -> dict:

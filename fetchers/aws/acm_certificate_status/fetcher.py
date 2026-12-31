@@ -22,8 +22,9 @@ import aws_common as aws  # noqa: E402
 KEY_TYPES = ["RSA_1024", "RSA_2048", "RSA_3072", "RSA_4096", "EC_prime256v1", "EC_secp384r1", "EC_secp521r1"]
 
 
-def certificate_record(cert: Dict[str, Any]) -> Dict[str, Any]:
-    in_use_by = cert.get("InUseBy") or []
+def certificate_record(cert: Dict[str, Any], read: bool = True) -> Dict[str, Any]:
+    """`cert` is only the entry of the list when the details were not `read`. It does not say who uses the certificate."""
+    in_use_by = cert.get("InUseBy") or [] if read else None
     return {
         "certificate_arn": cert.get("CertificateArn"),
         "domain_name": cert.get("DomainName"),
@@ -32,14 +33,16 @@ def certificate_record(cert: Dict[str, Any]) -> Dict[str, Any]:
         "key_algorithm": cert.get("KeyAlgorithm"),
         "not_after": cert.get("NotAfter"),
         "renewal_eligibility": cert.get("RenewalEligibility"),
-        "in_use": len(in_use_by) > 0,
+        "in_use": None if in_use_by is None else len(in_use_by) > 0,
         "in_use_by": in_use_by,
     }
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("acm", "list_certificates", Includes={"keyTypes": KEY_TYPES}) or {}
-    for summary in listed.get("CertificateSummaryList") or []:
+    listed = run.call("acm", "list_certificates", Includes={"keyTypes": KEY_TYPES})
+    if listed is None:
+        run.results = None
+    for summary in aws.listed(listed, "CertificateSummaryList") or []:
         arn = summary.get("CertificateArn")
         if not arn:
             continue
@@ -49,6 +52,7 @@ def collect(run: aws.Run) -> None:
             run.results.append(certificate_record(details.get("Certificate") or {}))
         else:
             run.fail(f"aws acm describe-certificate ({arn}) failed")  # An empty answer says nothing about it either.
+            run.results.append(certificate_record(summary, read=False))
 
 
 if __name__ == "__main__":

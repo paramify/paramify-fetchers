@@ -18,13 +18,15 @@ import aws_common as aws  # noqa: E402
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("route53", "list_health_checks") or {}
-    for check in listed.get("HealthChecks") or []:
+    listed = aws.listed(run.call("route53", "list_health_checks"), "HealthChecks")
+    if listed is None:
+        run.results = None
+    for check in listed or []:
         # One call per health check: the API has no batch form.
         answer = run.call("route53", "get_health_check_status", HealthCheckId=check["Id"],
                           label=f"aws route53 get-health-check-status ({check['Id']}) failed")
         run.results.append({"Type": "Route53_HealthCheck", "HealthCheckInfo": check,
-                            "Status": [] if answer is None else answer.get("HealthCheckObservations")})
+                            "Status": None if answer is None else answer.get("HealthCheckObservations")})
 
 
 if __name__ == "__main__":

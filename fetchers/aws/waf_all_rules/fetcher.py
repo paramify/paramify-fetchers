@@ -12,17 +12,20 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, Iterator
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
 
 
-def web_acls(run: aws.Run) -> Iterator[Dict[str, Any]]:
-    """The full record of each REGIONAL web ACL. The list returns summaries only, so
-    this is one call per web ACL; one that cannot be read is recorded and left out."""
-    listed = run.call("wafv2", "list_web_acls", Scope="REGIONAL") or {}
-    for summary in listed.get("WebACLs") or []:
+def web_acls(run: aws.Run) -> Optional[List[Dict[str, Any]]]:
+    """The full record of each REGIONAL web ACL, None when they could not be listed. The list
+    returns summaries only, so this is one call per web ACL; one that cannot be read has null rules."""
+    listed = aws.listed(run.call("wafv2", "list_web_acls", Scope="REGIONAL"), "WebACLs")
+    if listed is None:
+        return None
+    acls = []
+    for summary in listed:
         # The ID is the last segment when AWS gives an ARN in its place.
         name, ident = summary.get("Name"), (summary.get("Id") or "").rsplit("/", 1)[-1]
         if not name or not ident:
@@ -30,13 +33,15 @@ def web_acls(run: aws.Run) -> Iterator[Dict[str, Any]]:
             continue
         answer = run.call("wafv2", "get_web_acl", Scope="REGIONAL", Name=name, Id=ident, label=False)
         if answer:
-            yield answer["WebACL"]
+            acls.append(answer["WebACL"])
         else:
             run.fail(f"aws wafv2 get-web-acl failed for {name} ({ident})")  # An empty answer says nothing about it either.
+            acls.append({"Name": name, "Id": ident, "ARN": summary.get("ARN"), "DefaultAction": None, "Rules": None})
+    return acls
 
 
 def collect(run: aws.Run) -> None:
-    run.results += web_acls(run)
+    run.results = web_acls(run)
 
 
 if __name__ == "__main__":
