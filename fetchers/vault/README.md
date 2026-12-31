@@ -48,6 +48,7 @@ path "sys/mounts"         { capabilities = ["read"] }
 path "sys/auth"           { capabilities = ["read"] }
 path "sys/policies/acl"   { capabilities = ["list"] }
 path "sys/policies/acl/*" { capabilities = ["read"] }
+path "auth/token/revoke-self" { capabilities = ["update"] }
 
 # For each transit path
 path "transit/keys"       { capabilities = ["list"] }
@@ -69,6 +70,7 @@ vault policy write paramify-evidence paramify-evidence.hcl
 | `<transit path>/keys` | `vault_key_rotation` | Reads the settings of each key. This does not show or use the key. |
 | `sys/auth`, `auth/<path>/role` | `vault_auth_configuration`, `vault_policies` | Reads the settings of each role. Keep the `+` at the end. With `*`, the policy also shows role IDs, and a role ID alone can sign in to a role that needs no secret ID. |
 | `sys/policies/acl` | `vault_policies` | Reads the text of each policy |
+| `auth/token/revoke-self` | All four | Ends the token from the login after each run. This works only on that token. |
 
 If the policy does not include a transit or auth path, the run fails and names the path. It does not report the path as empty.
 
@@ -78,8 +80,11 @@ If `vault auth list` does not show the type `approle`, first run `vault auth ena
 
 ```bash
 vault write auth/approle/role/paramify-evidence \
-  token_policies=paramify-evidence token_ttl=30m token_max_ttl=1h secret_id_ttl=2160h
+  token_policies=paramify-evidence token_no_default_policy=true \
+  token_ttl=30m token_max_ttl=1h secret_id_ttl=2160h
 ```
+
+`token_no_default_policy=true` leaves out Vault's `default` policy, which an administrator can change. The AppRole then has only the access from step 2.
 
 `secret_id_ttl=2160h` makes the secret ID expire after 90 days. If you also limit `secret_id_num_uses`, allow one use for each fetcher in each run. If you know the address of the computer that runs the fetchers, add `secret_id_bound_cidrs`.
 
