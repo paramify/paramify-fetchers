@@ -81,7 +81,7 @@ evidence_set:
     - indices_outside_data_streams — Number of indices outside a data stream whose name does not start with a dot. Elasticsearch reports no newest event time for them, so they are not checked; null on a serverless deployment
 
     Are they still sending?
-    - fresh — Number of data streams whose newest event is at most max_silence_minutes old; null if max_silence_minutes is not set
+    - fresh — Number of data streams whose newest event is at most max_silence_minutes old. An event that Elasticsearch rejected and put in the failure store counts too; null if max_silence_minutes is not set
     - silent — List of data streams whose newest event is older than max_silence_minutes. A stream in no_events or future_dated is not here, and is not shown to be sending either; null if max_silence_minutes is not set
     - no_events — List of data streams that report no event time, because they hold no event
     - future_dated — List of data streams whose newest event is dated more than 10 minutes in the future. That event hides when the last real one came in, so such a stream is counted neither as fresh nor as silent
