@@ -3,33 +3,45 @@ cases:
 - name: good
   expect: PASS
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_failed_since_last_completed\": []\n\
-    \    },\n    \"results\": {}\n  }\n}"
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_by_result\": {\n        \"completed\"\
+    : 3,\n        \"restored_nothing\": 0,\n        \"partially_failed\": 0,\n        \"failed\": 0,\n        \"\
+    refused\": 0,\n        \"unfinished\": 0\n      },\n      \"restores_failed_since_last_completed\": []\n   \
+    \ },\n    \"results\": {}\n  }\n}"
 - name: bad
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_failed_since_last_completed\": [\n\
-    \        \"test-2\"\n      ]\n    },\n    \"results\": {}\n  }\n}"
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_by_result\": {\n        \"completed\"\
+    : 3,\n        \"restored_nothing\": 0,\n        \"partially_failed\": 0,\n        \"failed\": 1,\n        \"\
+    refused\": 0,\n        \"unfinished\": 0\n      },\n      \"restores_failed_since_last_completed\": [\n    \
+    \    \"test-2\"\n      ]\n    },\n    \"results\": {}\n  }\n}"
 - name: renamed
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_failed_since_last_completed_v2\":\
-    \ []\n    },\n    \"results\": {}\n  }\n}"
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_by_result\": {\n        \"completed\"\
+    : 3,\n        \"restored_nothing\": 0,\n        \"partially_failed\": 0,\n        \"failed\": 0,\n        \"\
+    refused\": 0,\n        \"unfinished\": 0\n      },\n      \"restores_failed_since_last_completed_v2\": []\n\
+    \    },\n    \"results\": {}\n  }\n}"
 - name: 'null'
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_failed_since_last_completed\": null\n\
-    \    },\n    \"results\": {}\n  }\n}"
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_by_result\": {\n        \"completed\"\
+    : 3,\n        \"restored_nothing\": 0,\n        \"partially_failed\": 0,\n        \"failed\": 0,\n        \"\
+    refused\": 0,\n        \"unfinished\": 0\n      },\n      \"restores_failed_since_last_completed\": null\n \
+    \   },\n    \"results\": {}\n  }\n}"
 - name: ten_times_larger
   expect: PASS
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_failed_since_last_completed\": []\n\
-    \    },\n    \"results\": {}\n  }\n}"
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_by_result\": {\n        \"completed\"\
+    : 30,\n        \"restored_nothing\": 0,\n        \"partially_failed\": 0,\n        \"failed\": 0,\n        \"\
+    refused\": 0,\n        \"unfinished\": 0\n      },\n      \"restores_failed_since_last_completed\": []\n   \
+    \ },\n    \"results\": {}\n  }\n}"
 - name: ten_times_larger_one_bad
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
-    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_failed_since_last_completed\": [\n\
-    \        \"test-2\"\n      ]\n    },\n    \"results\": {}\n  }\n}"
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_by_result\": {\n        \"completed\"\
+    : 30,\n        \"restored_nothing\": 0,\n        \"partially_failed\": 0,\n        \"failed\": 1,\n        \"\
+    refused\": 0,\n        \"unfinished\": 0\n      },\n      \"restores_failed_since_last_completed\": [\n    \
+    \    \"test-2\"\n      ]\n    },\n    \"results\": {}\n  }\n}"
 - name: filtered_restore_after_a_full_failure
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
@@ -66,3 +78,17 @@ cases:
     : null,\n      \"longest_completed_restore_minutes\": 30.0,\n      \"restore_test_interval_days\": 30,\n   \
     \   \"completed_restore_within_interval\": true,\n      \"restore_with_volume_data_within_interval\": false\n\
     \    },\n    \"results\": {}\n  }\n}"
+- name: only_one_that_never_ended
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_by_result\": {\n        \"completed\"\
+    : 0,\n        \"restored_nothing\": 0,\n        \"partially_failed\": 0,\n        \"failed\": 0,\n        \"\
+    refused\": 0,\n        \"unfinished\": 1\n      },\n      \"restores_failed_since_last_completed\": []\n   \
+    \ },\n    \"results\": {}\n  }\n}"
+- name: only_one_that_restored_nothing
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores_by_result\": {\n        \"completed\"\
+    : 0,\n        \"restored_nothing\": 1,\n        \"partially_failed\": 0,\n        \"failed\": 0,\n        \"\
+    refused\": 0,\n        \"unfinished\": 0\n      },\n      \"restores_failed_since_last_completed\": []\n   \
+    \ },\n    \"results\": {}\n  }\n}"
