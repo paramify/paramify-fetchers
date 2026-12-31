@@ -1,0 +1,18 @@
+key: argocd_admin_account_disabled
+name: 'Argo CD Access: The Built-in Admin Account Is Disabled'
+type: AUTOMATED
+role: configuration
+source: community
+statement: The shared built-in admin account is disabled, as Argo CD recommends after setup. Does not cover other
+  local accounts. Supports KSI-IAM-ELP.
+regex: '"admin_account_enabled":\s*(?<admin_account_enabled>false)\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-ARGOCD-ACCESS-CONTROL

@@ -71,6 +71,90 @@ schemas and the `paramify` CLI — not the internal code.
     when a space that it names is hidden. The list of connectors is optional, because its privilege also lets a key run a connector. KSI-MLA-OSM and KSI-MLA-RVL.
   - `elastic_role_index_access` 0.1.0 (`EVD-ELASTIC-ROLE-INDEX-ACCESS`): which users, roles, role mappings and API keys can
     read or delete logs, API keys without an expiry (keys that call themselves managed are listed apart), and whether audit logging is on and the license includes it. KSI-MLA-ALA.
+- 15 community validators for SonarQube evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 SonarQube evidence sets.
+- **`sonarqube_quality_gates` 0.1.0: does a gate check each SonarQube project, and what was the last result?** Each
+  quality gate with its conditions, the gate each project uses, and the last result with the conditions that failed
+  (`EVD-SONARQUBE-QUALITY-GATES`). A project never analysed has the status `NONE`, which is counted apart from `OK`.
+  `projects_ok_with_no_condition_checked` counts results of `OK` for which SonarQube checked nothing, such as the first
+  analysis of a project on the default gate. A gate result does not show that the pipeline blocks a merge, and the
+  evidence says so. It needs only a plain account. Maps to KSI-CMT-VTD.
+- **`sonarqube_scan_coverage` 0.1.0: which SonarQube projects are analysed, and how recently?** Every project that the
+  token can browse with its last analysis, and those never analysed (`EVD-SONARQUBE-SCAN-COVERAGE`).
+  `max_scan_age_days` sets your limit; without it, nothing is judged. Private projects that the token cannot browse are
+  missing from SonarQube's answer. Only a token with Administer System can show them; with a plain token,
+  `project_list_complete` is null; the gates and findings evidence says the same. An analysis dated in the future is
+  never recent. Maps to KSI-CMT-VTD and KSI-SVC-EIS.
+- **`sonarqube_security_findings` 0.1.0: how many security issues are open, and for how long?** Open security issues by
+  severity, age and project, and those accepted or marked as false positives (`EVD-SONARQUBE-SECURITY-FINDINGS`). It
+  reads totals, not issues, so SonarQube's limit of 10,000 results does not cut a count short. The run fails if the
+  parts do not add up. Issues that an update put in the sandbox are counted apart. Security hotspots are not counted.
+  It needs SonarQube 10.7 or later. Maps to KSI-SVC-EIS.
+- **`sonarqube_access_control` 0.1.0: who can administer SonarQube?** Forced sign-in, global permissions and how each
+  account got them, last connections, and tokens with no expiry (`EVD-SONARQUBE-ACCESS-CONTROL`). It needs a token with
+  Administer System, so it is a separate fetcher that you can leave out. Names, email addresses and token names are not
+  copied. Maps to KSI-IAM-ELP.
+- **New platform: SonarQube.** Its [page](fetchers/sonarqube/README.md) has the steps for the administrator. The four
+  fetchers are beta. They were tested on SonarQube Community Build 26.12. SonarQube Cloud is not supported.
+- 11 community validators for HashiCorp Vault evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 HashiCorp Vault evidence sets.
+- **`vault_audit_devices` 0.1.0: does HashiCorp Vault record every request?** One record for each audit device
+  (`EVD-VAULT-AUDIT-DEVICES`): type, local or replicated, the kind of destination, and whether it writes secrets in
+  clear (`log_raw`), filters entries or discards them. Also the seal type and key shares. HashiCorp advises two devices,
+  because Vault stops answering when it cannot write to any, so the count is a fact and not a verdict. File paths and
+  addresses are not copied. Maps to KSI-MLA-LET. This is the first of four fetchers for Vault, one cluster per target,
+  signed in with an AppRole or a token. They send reads only, apart from the AppRole login and the call that ends the
+  token from it. An empty list, a missing path and a refused read are told apart, so a refused one is null and fails the
+  run. Tested on Vault 2.2.3 Community; Enterprise, HCP Vault and the `namespace` setting are not tested.
+- **`vault_key_rotation` 0.1.0: do Vault's transit keys rotate?** One record for each key (`EVD-VAULT-KEY-ROTATION`):
+  rotation period, the age of the version in use, whether rotation is late, and whether the key can be exported, backed
+  up in clear or deleted. `max_key_age_days` has no default, and age is not judged without it. PKI certificates are not
+  read. Maps to KSI-SVC-ASM.
+- **`vault_auth_configuration` 0.1.0: how do machines sign in to Vault?** Every auth method, and each AppRole,
+  Kubernetes, JWT and OIDC role (`EVD-VAULT-AUTH-CONFIGURATION`): lifetimes, use limits, bound addresses and policies.
+  It says what 0 means for each field, such as a secret ID that never expires. Methods whose roles are not read are
+  listed. Maps to KSI-IAM-SNU.
+- **`vault_policies` 0.1.0: what does each Vault policy allow?** Every ACL policy as paths and capabilities
+  (`EVD-VAULT-POLICIES`), with the policies that grant every mount or give `sudo` on a wildcard path, and the auth roles
+  that use each one. A policy that it cannot parse is counted as unparsed, and the counts of broad policies are then
+  null. Maps to KSI-IAM-ELP.
+- 7 community validators for Trivy evidence, on 2 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 2 Trivy evidence sets.
+- **`trivy_scan_coverage` 0.1.0: is everything that runs in the cluster scanned, and recently?** One record for each
+  workload (`EVD-TRIVY-SCAN-COVERAGE`), with the Trivy Operator vulnerability report of every container and the
+  workload's configuration audit: their age, scanner version and counts by severity. A report counts only when it is
+  for the image digest that runs now, so the report from before an update is not coverage. `max_report_age_hours` sets
+  the age limit for vulnerability reports; without it, ages are given and not judged. The age of an audit is never
+  judged, because Trivy keeps one until the workload or the checks change. Maps to KSI-SCR-MON and KSI-MLA-EVC. New category `trivy`:
+  a kubeconfig or the in-cluster service account that can only list pods, jobs, CronJobs and Trivy's reports. A refused read
+  leaves its fields null and fails the run.
+- **`trivy_cluster_compliance` 0.1.0: which NSA, CIS and Pod Security controls does the cluster fail?** One record for
+  each Trivy benchmark (`EVD-TRIVY-CLUSTER-COMPLIANCE`): version, schedule, last update and failed controls with their
+  severity. Trivy counts manual controls as passes; here they are separate. A control with no failure is not called
+  passed, because Trivy also counts zero for a part it cannot see, which can be the
+  control plane of a managed cluster. The evidence gives
+  how many nodes and control plane components it did assess, and the number and age of the configuration audits that
+  the benchmarks count from. With no audit, no report or a control not evaluated, the failure figures are null, not
+  zero. Maps to KSI-MLA-EVC.
+- **`trivy_vulnerability_report` 0.1.0: Trivy Operator's findings as a CSV for a vulnerability assessment.** One row for
+  each vulnerable package in each container that runs now or in a CronJob, with image digest, fixed version, severity and CVSS score. It
+  writes no file when a read fails or a container has no current report, or no container is in scope, because Paramify would resolve the
+  missing findings. It needs its own CSV intake preset: the operator's reports are not Trivy's native JSON.
+- 18 community validators for Argo CD evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Argo CD evidence sets.
+- **Argo CD is a new platform, with four fetchers (beta).** They read Argo CD's REST API with GET only. Argo CD leaves
+  applications an account may not see out of its list without an error, so each fetcher that lists applications checks its
+  permission and compares the list with the controller's own count. If any are hidden, the run fails and the figures are null.
+  - **`argocd_application_sync` 0.1.0: does each application match Git, and is drift corrected?** Sync status, health, sync
+    policy, the kind of revision each source follows, ignored differences, and the age of the last comparison
+    (`EVD-ARGOCD-APPLICATION-SYNC`). Manual sync is reported, not judged, and drift is counted separately. Maps to
+    KSI-SVC-ACM, KSI-CNA-EIS and KSI-CMT-RMV.
+  - **`argocd_project_restrictions` 0.1.0: what can each project deploy, and where?** Repositories, destinations, resource
+    kinds, sync windows, roles and their tokens, with what a project inherits from global projects, and the applications in
+    an unrestricted project (`EVD-ARGOCD-PROJECT-RESTRICTIONS`). Maps to KSI-IAM-ELP.
+  - **`argocd_deployment_history` 0.1.0: what was deployed, when, and by whom?** The deployments Argo CD keeps for each
+    application (10 by default, so a window and not a full log) and its last operation (`EVD-ARGOCD-DEPLOYMENT-HISTORY`). Maps
+    to KSI-CMT-LMC and KSI-CMT-RMV.
+  - **`argocd_access_control` 0.1.0: who can sign in, and what can they do?** Local accounts, API key expiry, single sign-on,
+    anonymous access and the RBAC policy (`EVD-ARGOCD-ACCESS-CONTROL`). The policy is not in Argo CD's API, so it also reads
+    two ConfigMaps through Kubernetes; `read_configmaps: false` leaves them out and says so. Maps to KSI-IAM-ELP and
+    KSI-IAM-SNU.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
@@ -143,6 +227,15 @@ schemas and the `paramify` CLI — not the internal code.
 - **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
   and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
   regex, statement and rules are unchanged.
+- **12 community validators on 4 AWS IAM evidence sets, the first on each.** IAM users: no active access key, no console
+  password, no policy on the user itself (`EVD-IAM-USERS-GROUPS`). Password policy: at least 14 characters and the last
+  24 passwords blocked (`EVD-IAM-PASSWORD-POLICY`). Customer-managed policies: no Allow on changes to CloudTrail or on
+  reading every secret (`EVD-IAM-POLICIES`). IAM Access Analyzer: an active analyzer for unused access
+  (`EVD-ACCESS-ANALYZER`). Each check that counts violations has a partner that fails when the field was not read. A
+  manifest tracks one only when an entry lists it. `iam_role_no_wildcard_trust_principal` and
+  `iam_role_trust_principal_present` now also apply to `EVD-IAM-ROLES`, and `collection_succeeded` to all five sets.
+- **`iam_role_no_wildcard_trust_principal` counts Allow statements only.** A trust policy that denies `*`, for example to
+  keep out principals from other organizations, no longer fails. An Allow to `*` still fails, also with a condition.
 - **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and

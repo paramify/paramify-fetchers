@@ -3,14 +3,18 @@ name: IAM Role Trust Admits No Wildcard Principal
 type: AUTOMATED
 role: configuration
 statement: >-
-  No statement in the role's trust policy names "*" as a principal, as a bare string or inside
-  a principal object, so the role cannot be assumed by any arbitrary AWS account. Asserts the
+  No Allow statement in the trust policy of any role in the evidence names "*" as a principal, as a
+  bare string or inside a principal object. Deny statements do not count. Asserts the
   absence of a wildcard principal only: it does not assert WHICH accounts are trusted, nor that
-  a named principal is still one you intend to trust.
-  Correctly fails when a trust statement is opened to "*".
+  a named principal is still one you intend to trust. Does not cover an Allow with NotPrincipal.
+  Correctly fails when an Allow statement is opened to "*", also when a condition, such as the
+  organization ID, limits it.
 
 # Counts violations; iam_role_trust_principal_present is its integrity partner.
-regex: '"Principal":\s*(?:"\*"|\{[^}]*"\*")'
+# The tempered span stays inside one policy statement and accepts the statement's keys in any order.
+# It is over the 150-character guideline on purpose: the Allow and the principal must be in the same
+# statement, because a Deny on "*" keeps principals out.
+regex: '\{(?=(?:(?!\},\s*\{|\}\s*\])[\s\S])*?"Effect":\s*"Allow")(?:(?!\},\s*\{|\}\s*\])[\s\S])*?"Principal":\s*(?:"\*"|\{[^}]*"\*")'
 rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
@@ -19,3 +23,4 @@ validation_rules:
 
 evidence_sets:
   - EVD-IAM-ROLE-DETAIL
+  - EVD-IAM-ROLES

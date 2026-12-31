@@ -1,0 +1,108 @@
+name: argocd_application_sync
+version: 0.1.0
+description: >-
+  Shows whether each Argo CD application matches its source in Git, whether Argo CD corrects drift by itself, and whether the application follows a fixed revision or a moving one.
+category: argocd
+source: community
+status: beta
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: argocd_application_sync.json
+
+config_schema:
+  max_comparison_age_minutes:
+    type: integer
+    required: false
+    env: ARGOCD_MAX_COMPARISON_AGE_MINUTES
+    description: >
+      The oldest that Argo CD's last comparison of an application may be, in minutes. There is no default: while it is
+      unset, stale_comparison_applications is null and the age is still reported.
+
+secrets: []          # token comes from the category (fetchers/_categories/argocd.yaml)
+
+ksis:
+  - KSI-SVC-ACM   # configuration deployed by automation and compared with Git for drift
+  - KSI-CNA-EIS   # self-heal enforces the intended state
+  - KSI-CMT-RMV   # changes are deployed from version-controlled sources
+
+evidence_set:
+  reference_id: EVD-ARGOCD-APPLICATION-SYNC
+  name: Argo CD Application Sync
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/argocd/application_sync/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/argocd/_shared/argocd_client.py — signs in with the token, reads with GET only, and checks that no application is hidden
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: An Argo CD account with only the apiKey capability and get on every object of applications, projects, clusters and repositories. Argo CD leaves applications out of its list without an error when the account may not see them, so the fetcher checks its own permission first, then compares the list with the number of applications the controller counts for each cluster. If any are missing, the run fails and the figures are null. It also fails if the controller has not reported a count for a cluster in the last 10 minutes. The controller does not count an application whose project or destination cluster does not exist, so a hidden application of that kind is not noticed. A deny rule that hides a cluster also hides its count, so applications hidden on that cluster are not noticed.
+
+    Commands Executed:
+    - GET /api/v1/account/can-i/applications/get/*/* — confirms the account may see every application; the same for clusters and projects
+    - GET /api/v1/applications — each application's sources, sync policy, sync status, health and last sync
+    - GET /api/v1/projects — which projects exist, for the count comparison, and their sync windows
+    - GET /api/v1/projects/{name}/globalprojects (per project in use) — sync windows that the project inherits from global projects
+    - GET /api/v1/clusters — the controller's count of applications for each cluster
+    - GET /api/v1/repositories/{repository}/refs (per repository) — whether a target revision is a branch or a tag
+    - GET /api/v1/settings — differences that Argo CD ignores for every application
+    - GET /api/version — the Argo CD version
+
+    Output: argocd_application_sync.json — each application with its sync status, health, sync policy, sources, last sync result and ignored differences, without manifests, Helm values, messages or credentials in repository addresses.
+
+    Summary fields:
+
+    Does the cluster match Git?
+    - total_applications — Number of applications; null, as is every field below, if the list could not be read in full
+    - applications_by_sync_status — Number of applications for each sync status:
+      - Synced (the live resources match the source, apart from ignored differences)
+      - OutOfSync (drift: the live resources differ from the source)
+      - Unknown (Argo CD could not compare them, so this is not in sync)
+    - applications_not_compared_in_24_hours — Number of applications that Argo CD last compared more than 24 hours ago, or never; their status can be out of date. Argo CD compares every few minutes by default
+    - applications_compared_with_local_manifests — Number of applications whose last sync used manifests uploaded by a person; until the next sync, Argo CD compares these with the upload, so Synced does not mean that they match Git
+    - out_of_sync_automated_applications — Number of OutOfSync applications that Argo CD syncs automatically
+    - out_of_sync_manual_applications — Number of OutOfSync applications that wait for a person to sync them
+    - applications_by_health — Number of applications for each health status, whatever their sync status:
+      - Healthy (the resources work as intended)
+      - Progressing (not healthy yet, but it can become so)
+      - Degraded (the resources failed)
+      - Suspended (paused)
+      - Missing (the resources are not in the cluster)
+      - Unknown (Argo CD could not tell)
+    - applications_with_errors — Number of applications with an error condition, such as ComparisonError or InvalidSpecError
+
+    Is the comparison recent?
+    - never_compared_applications — Number of applications that Argo CD has never compared with their source
+    - oldest_comparison_minutes — Minutes since the least recent comparison of any application; null if none was compared
+    - max_comparison_age_minutes — The adopted maximum age of a comparison in minutes, as configured; null when not set
+    - stale_comparison_applications — Number of applications compared longer ago than max_comparison_age_minutes, or never; null while no maximum is set
+
+    How are changes applied?
+    - automated_sync_applications — Number of applications that Argo CD syncs by itself when the source changes
+    - self_heal_applications — Number of automated applications where Argo CD also reverts changes made directly in the cluster at all times: self-heal is on, the application is not paused and no sync window applies to it; null if the sync windows could not be read
+    - prune_applications — Number of automated applications where Argo CD also deletes resources that were removed from the source
+    - reconcile_paused_applications — Number of applications, automated or manual, with the skip-reconcile annotation; Argo CD does not compare, sync or correct them
+    - applications_with_sync_windows — Number of applications that a sync window of their project applies to. Argo CD does not sync or self-heal them during a deny window, or outside an allow window; null if the sync windows could not be read
+    - manual_sync_applications — Number of applications that change only when a person or a pipeline starts a sync; this can be a deliberate choice, so it is reported and not judged
+    - automation_switched_off_applications — Number of manual applications whose automated policy is present but set to enabled: false
+    - last_sync_failed_applications — Number of applications whose last sync ended as Failed or Error
+    - never_synced_applications — Number of applications with no sync on record
+
+    Which revision do they follow?
+    - multi_source_applications — Number of applications built from more than one source
+    - applications_by_revision_reference — Number of applications for each kind of target revision:
+      - fixed (every source names a commit, a tag, an image digest or an exact chart version)
+      - moving (at least one source names a branch, the default branch or a version range)
+      - unresolved (no source is moving, and Argo CD could not say what at least one of them names)
+
+    Can drift be hidden?
+    - applications_ignoring_differences — Number of applications with ignoreDifferences rules; a change those rules cover does not make the application OutOfSync
+    - instance_ignore_rules — Number of ignoreDifferences rules that apply to every application; Argo CD 3 has one by default, for the status field; null if the settings could not be read
