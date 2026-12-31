@@ -6,7 +6,7 @@ source: community
 statement: >-
   No Compute Engine instance outside GKE is permitted to forward packets it did not originate, so no
   such VM can act as an unmanaged router around the VPC's firewall and subnet boundaries. GKE nodes are
-  left out, because GKE sets forwarding on them and the owner cannot change it. The evidence knows a
+  left out, because GKE creates them and manages their settings. The evidence knows a
   GKE node only by a name that starts with gke-, so any other VM with such a name is left out too.
   Does not assert anything about the firewall rules themselves (that is EVD-GCP-FW-RULES), does not
   assert that instances lack an external IP address — an external IP is a legitimate configuration for a
