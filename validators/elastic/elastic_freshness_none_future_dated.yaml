@@ -1,0 +1,18 @@
+key: elastic_freshness_none_future_dated
+name: "Elastic: No Log Source Is Dated In The Future"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No data stream has an event dated in the future, which would hide that the source went silent. Supports KSI-MLA-OSM.
+  Does not check whether the collection run succeeded.
+
+regex: '"future_dated":\s*\[\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-LOG-SOURCE-FRESHNESS

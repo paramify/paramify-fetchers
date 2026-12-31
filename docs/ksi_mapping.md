@@ -11,36 +11,36 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | KSI | Name | Fetchers | Platforms |
 |---|---|---|---|
 | [`KSI-CNA-DFP`](#ksi-cna-dfp--defining-functionality-and-privileges) | Defining Functionality and Privileges | 11 | Azure, Kubernetes and AWS |
-| [`KSI-CNA-EIS`](#ksi-cna-eis--enforcing-intended-state-optional-at-low) | Enforcing Intended State | 16 | Azure, Wiz, Qualys and 5 more |
+| [`KSI-CNA-EIS`](#ksi-cna-eis--enforcing-intended-state-optional-at-low) | Enforcing Intended State | 17 | Azure, Wiz, Qualys and 6 more |
 | [`KSI-CNA-IBP`](#ksi-cna-ibp--implementing-best-practices) | Implementing Best Practices | 11 | AWS, Azure, CrowdStrike and 3 more |
 | [`KSI-CNA-MAT`](#ksi-cna-mat--minimizing-attack-surface) | Minimizing Attack Surface | 43 | Azure, AWS, GCP and 6 more |
 | [`KSI-CNA-OFA`](#ksi-cna-ofa--optimizing-for-availability) | Optimizing for Availability | 29 | Azure, AWS, Better Stack and Kubernetes (any cluster) |
 | [`KSI-CNA-RNT`](#ksi-cna-rnt--restricting-network-traffic) | Restricting Network Traffic | 41 | Azure, AWS, Oracle Cloud and 3 more |
 | [`KSI-CNA-RVP`](#ksi-cna-rvp--reviewing-protections) | Reviewing Protections | 12 | AWS, Azure and Sophos Central |
 | [`KSI-CNA-ULN`](#ksi-cna-uln--using-logical-networking) | Using Logical Networking | 24 | Azure, AWS, GCP and 3 more |
-| [`KSI-SVC-ACM`](#ksi-svc-acm--automating-configuration-management) | Automating Configuration Management | 8 | AWS, Azure, Datadog and Wiz |
-| [`KSI-SVC-ASM`](#ksi-svc-asm--automating-secret-management) | Automating Secret Management | 23 | Azure, AWS, GCP and 4 more |
-| [`KSI-SVC-EIS`](#ksi-svc-eis--evaluating-and-improving-security) | Evaluating and Improving Security | 37 | AWS, Azure, Paramify and 7 more |
+| [`KSI-SVC-ACM`](#ksi-svc-acm--automating-configuration-management) | Automating Configuration Management | 9 | AWS, Azure, Argo CD and 2 more |
+| [`KSI-SVC-ASM`](#ksi-svc-asm--automating-secret-management) | Automating Secret Management | 24 | Azure, AWS, GCP and 5 more |
+| [`KSI-SVC-EIS`](#ksi-svc-eis--evaluating-and-improving-security) | Evaluating and Improving Security | 39 | AWS, Azure, Paramify and 8 more |
 | [`KSI-SVC-PRR`](#ksi-svc-prr--preventing-residual-risk-optional-at-low) | Preventing Residual Risk | 4 | Azure |
 | [`KSI-SVC-RUD`](#ksi-svc-rud--removing-unwanted-data-optional-at-low) | Removing Unwanted Data | 2 | Azure |
 | [`KSI-SVC-SIN`](#ksi-svc-sin--securing-information) | Securing Information | 90 | AWS, Azure, GCP and 5 more |
 | [`KSI-SVC-VCM`](#ksi-svc-vcm--validating-communications-optional-at-low) | Validating Communications | 6 | Azure, AWS, Istio and Oracle Cloud |
-| [`KSI-SVC-VRI`](#ksi-svc-vri--validating-resource-integrity) | Validating Resource Integrity | 14 | Azure, GitHub, GCP and 5 more |
-| [`KSI-MLA-ALA`](#ksi-mla-ala--authorizing-log-access-optional-at-low) | Authorizing Log Access | 4 | Azure and Splunk |
-| [`KSI-MLA-EVC`](#ksi-mla-evc--evaluating-configurations) | Evaluating Configurations | 16 | AWS, Azure, Checkov and 4 more |
-| [`KSI-MLA-LET`](#ksi-mla-let--logging-event-types) | Logging Event Types | 39 | Azure, Datadog, Oracle Cloud and 5 more |
-| [`KSI-MLA-OSM`](#ksi-mla-osm--operating-siem-capability) | Operating SIEM Capability | 29 | Azure, Datadog, Splunk and 6 more |
-| [`KSI-MLA-RVL`](#ksi-mla-rvl--reviewing-logs) | Reviewing Logs | 20 | Azure, AWS, Datadog and 3 more |
+| [`KSI-SVC-VRI`](#ksi-svc-vri--validating-resource-integrity) | Validating Resource Integrity | 15 | Azure, GitHub, GCP and 6 more |
+| [`KSI-MLA-ALA`](#ksi-mla-ala--authorizing-log-access-optional-at-low) | Authorizing Log Access | 5 | Azure, Elastic and Splunk |
+| [`KSI-MLA-EVC`](#ksi-mla-evc--evaluating-configurations) | Evaluating Configurations | 19 | AWS, Azure, Checkov and 6 more |
+| [`KSI-MLA-LET`](#ksi-mla-let--logging-event-types) | Logging Event Types | 41 | Azure, Datadog, Oracle Cloud and 7 more |
+| [`KSI-MLA-OSM`](#ksi-mla-osm--operating-siem-capability) | Operating SIEM Capability | 35 | Azure, Datadog, Splunk and 9 more |
+| [`KSI-MLA-RVL`](#ksi-mla-rvl--reviewing-logs) | Reviewing Logs | 21 | Azure, AWS, Datadog and 4 more |
 | [`KSI-IAM-AAM`](#ksi-iam-aam--automating-account-management) | Automating Account Management | 14 | Azure, Rippling, AWS and 5 more |
 | [`KSI-IAM-APM`](#ksi-iam-apm--adopting-passwordless-methods) | Adopting Passwordless Methods | 23 | Azure, AWS, Okta and 6 more |
-| [`KSI-IAM-ELP`](#ksi-iam-elp--ensuring-least-privilege) | Ensuring Least Privilege | 42 | Azure, AWS, GCP and 10 more |
+| [`KSI-IAM-ELP`](#ksi-iam-elp--ensuring-least-privilege) | Ensuring Least Privilege | 47 | Azure, AWS, GCP and 14 more |
 | [`KSI-IAM-JIT`](#ksi-iam-jit--authorizing-just-in-time) | Authorizing Just-in-Time | 11 | Azure, AWS, GitLab and 2 more |
-| [`KSI-IAM-SNU`](#ksi-iam-snu--securing-non-user-authentication) | Securing Non-User Authentication | 27 | Azure, AWS, GCP and 6 more |
+| [`KSI-IAM-SNU`](#ksi-iam-snu--securing-non-user-authentication) | Securing Non-User Authentication | 29 | Azure, AWS, GCP and 8 more |
 | [`KSI-IAM-SUS`](#ksi-iam-sus--responding-to-suspicious-activity) | Responding to Suspicious Activity | 12 | Azure, Keycloak, AWS and 3 more |
-| [`KSI-CMT-LMC`](#ksi-cmt-lmc--logging-changes) | Logging Changes | 24 | Azure, GitLab, AWS and 5 more |
-| [`KSI-CMT-RMV`](#ksi-cmt-rmv--redeploying-vs-modifying) | Redeploying vs Modifying | 11 | Azure, AWS, GitHub and GitLab |
+| [`KSI-CMT-LMC`](#ksi-cmt-lmc--logging-changes) | Logging Changes | 25 | Azure, GitLab, AWS and 6 more |
+| [`KSI-CMT-RMV`](#ksi-cmt-rmv--redeploying-vs-modifying) | Redeploying vs Modifying | 13 | Azure, Argo CD, AWS and 2 more |
 | [`KSI-CMT-RVP`](#ksi-cmt-rvp--reviewing-change-procedures) | Reviewing Change Procedures | 1 | Azure |
-| [`KSI-CMT-VTD`](#ksi-cmt-vtd--validating-throughout-deployment) | Validating Throughout Deployment | 13 | GitHub, GitLab, AWS and 2 more |
+| [`KSI-CMT-VTD`](#ksi-cmt-vtd--validating-throughout-deployment) | Validating Throughout Deployment | 15 | GitHub, GitLab, AWS and 3 more |
 | [`KSI-RPL-ABO`](#ksi-rpl-abo--aligning-backups-with-objectives) | Aligning Backups with Objectives | 21 | Azure, AWS and GCP |
 | [`KSI-RPL-ARP`](#ksi-rpl-arp--aligning-recovery-plan) | Aligning Recovery Plan | 2 | Azure |
 | [`KSI-RPL-RRO`](#ksi-rpl-rro--reviewing-recovery-objectives) | Reviewing Recovery Objectives | 4 | Azure and ServiceNow |
@@ -51,7 +51,7 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-PIY-RSD`](#ksi-piy-rsd--reviewing-security-in-the-sdlc) | Reviewing Security in the SDLC | 3 | Azure, GitLab and Wiz |
 | [`KSI-PIY-RVD`](#ksi-piy-rvd--reviewing-vulnerability-disclosures) | Reviewing Vulnerability Disclosures | 1 | GitHub |
 | [`KSI-SCR-MIT`](#ksi-scr-mit--mitigating-supply-chain-risk) | Mitigating Supply Chain Risk | 9 | FedRAMP Marketplace, GitHub, GitLab and 3 more |
-| [`KSI-SCR-MON`](#ksi-scr-mon--monitoring-supply-chain-risk) | Monitoring Supply Chain Risk | 13 | AWS, FedRAMP Marketplace, Azure and 4 more |
+| [`KSI-SCR-MON`](#ksi-scr-mon--monitoring-supply-chain-risk) | Monitoring Supply Chain Risk | 14 | AWS, FedRAMP Marketplace, Azure and 5 more |
 | [`KSI-CED-RAT`](#ksi-ced-rat--reviewing-all-training) | Reviewing All Training | 10 | Cornerstone, KnowBe4, Azure and Rippling |
 | [`KSI-INR-AAR`](#ksi-inr-aar--generating-after-action-reports) | Generating After Action Reports | 5 | Azure, Datadog, GitLab and 2 more |
 | [`KSI-INR-RIR`](#ksi-inr-rir--reviewing-incident-response-procedures) | Reviewing Incident Response Procedures | 4 | Alertmanager, AWS, Azure and GitLab |
@@ -81,10 +81,11 @@ NIST 800-53 controls: CM-2, SI-3
 
 Automated services are used to persistently assess the security of all machine-based information resources and automatically enforce their intended operational state.
 
-<details><summary><b>16 fetchers</b>: Azure, Wiz, Qualys and 5 more</summary>
+<details><summary><b>17 fetchers</b>: Azure, Wiz, Qualys and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Application Sync](../fetchers/argocd/application_sync) |
 | Azure | [Microsoft Defender for Cloud Security Assessments](../fetchers/azure/defender_assessments), [Microsoft Defender for Cloud Plans](../fetchers/azure/defender_plans), [Policy Assignments](../fetchers/azure/policy_assignments), [Policy Compliance State](../fetchers/azure/policy_compliance), [Resource Inventory](../fetchers/azure/resource_inventory) |
 | CrowdStrike | [Prevention Policies](../fetchers/crowdstrike/prevention_policies) |
 | GitHub | [Organization Security Settings](../fetchers/github/org_security_settings) |
@@ -214,10 +215,11 @@ NIST 800-53 controls: AC-12, AC-17.3, CA-9, SC-4, SC-7, SC-7.7, SC-8, SC-10
 
 The configuration of machine-based information resources is managed using automation and persistently reviewed for drift.
 
-<details><summary><b>8 fetchers</b>: AWS, Azure, Datadog and Wiz</summary>
+<details><summary><b>9 fetchers</b>: AWS, Azure, Argo CD and 2 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Application Sync](../fetchers/argocd/application_sync) |
 | AWS | [Centralized Config Rules](../fetchers/aws/centralized_config_rules), [CloudFormation Drift](../fetchers/aws/cloudformation_drift), [Config Monitoring](../fetchers/aws/config_monitoring) |
 | Azure | [Changes Outside a Pipeline and Their Work Items](../comparators/azure/change_work_items), [Policy Assignments](../fetchers/azure/policy_assignments), [Policy Compliance State](../fetchers/azure/policy_compliance) |
 | Datadog | [Organization Security Settings](../fetchers/datadog/org_security_settings) |
@@ -231,7 +233,7 @@ NIST 800-53 controls: AC-2.4, CM-2, CM-2.2, CM-2.3, CM-6, CM-7.1, PL-9, PL-10, S
 
 Management, protection, and regular rotation of digital keys, certificates, and other secrets is automated and persistently reviewed.
 
-<details><summary><b>23 fetchers</b>: Azure, AWS, GCP and 4 more</summary>
+<details><summary><b>24 fetchers</b>: Azure, AWS, GCP and 5 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -241,6 +243,7 @@ Management, protection, and regular rotation of digital keys, certificates, and 
 | GCP | [API Keys Inventory and Restrictions](../fetchers/gcp/api_keys_inventory), [IAM Service Accounts and Keys](../fetchers/gcp/iam_service_accounts), [Cloud KMS Key Configuration and Rotation](../fetchers/gcp/kms_key_configuration), [Secret Manager Configuration](../fetchers/gcp/secret_manager_configuration) |
 | GitHub | [Non-User Credentials](../fetchers/github/non_user_credentials), [Secret Scanning](../fetchers/github/secret_scanning) |
 | GitLab | [Project Settings](../fetchers/gitlab/project_settings) |
+| HashiCorp Vault | [Vault Key Rotation](../fetchers/vault/key_rotation) |
 | Oracle Cloud | [Key Protection and Rotation](../fetchers/oci/vault_keys) |
 
 NIST 800-53 controls: AC-17.2, IA-5.2, IA-5.6, SC-12, SC-17
@@ -251,7 +254,7 @@ NIST 800-53 controls: AC-17.2, IA-5.2, IA-5.6, SC-12, SC-17
 
 Information resources are persistently evaluated for opportunities to improve security and those improvements are persistently made.
 
-<details><summary><b>37 fetchers</b>: AWS, Azure, Paramify and 7 more</summary>
+<details><summary><b>39 fetchers</b>: AWS, Azure, Paramify and 8 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -263,6 +266,7 @@ Information resources are persistently evaluated for opportunities to improve se
 | GitLab | [Build Provenance](../fetchers/gitlab/build_provenance) |
 | Paramify | [Accepted Vulnerability Info (VER-RPT-AVI)](../fetchers/paramify/accepted_vulnerabilities), [Historical VER Activity (VER-TFR-MRH)](../fetchers/paramify/historical_ver_activity), [Issues Past Remediation SLA](../fetchers/paramify/issues_past_sla), [Vulnerability Detail Report (VER-RPT-VDT)](../fetchers/paramify/vulnerability_detail_report) |
 | Qualys | [Scan Coverage](../fetchers/qualys/scan_coverage), [Vulnerability Findings](../fetchers/qualys/vulnerability_findings), [Vulnerability Remediation](../fetchers/qualys/vulnerability_remediation) |
+| SonarQube | [Scan Coverage](../fetchers/sonarqube/scan_coverage), [Security Findings](../fetchers/sonarqube/security_findings) |
 | Sophos Central | [Endpoint Protection](../fetchers/sophos/endpoint_protection), [Threat Protection Policies](../fetchers/sophos/threat_protection_policies) |
 | Wiz | [Attack Surface Findings](../fetchers/wiz/attack_surface_findings), [Container Vulnerabilities](../fetchers/wiz/container_vulnerabilities), [Infrastructure Vulnerabilities](../fetchers/wiz/infrastructure_vulnerabilities), [Posture Issues](../fetchers/wiz/posture_issues) |
 
@@ -342,7 +346,7 @@ NIST 800-53 controls: SC-23, SI-7.1
 
 Use cryptographic methods to validate the integrity of machine-based information resources.
 
-<details><summary><b>14 fetchers</b>: Azure, GitHub, GCP and 5 more</summary>
+<details><summary><b>15 fetchers</b>: Azure, GitHub, GCP and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -353,6 +357,7 @@ Use cryptographic methods to validate the integrity of machine-based information
 | GitLab | [Build Provenance](../fetchers/gitlab/build_provenance) |
 | NIST CMVP | [Module Validation Status](../fetchers/nist_cmvp/module_validation_status) |
 | Oracle Cloud | [Instance Hardening and Exposure](../fetchers/oci/compute_instances) |
+| Wazuh | [Endpoint Checks](../fetchers/wazuh/endpoint_checks) |
 | Wiz | [File Integrity Monitoring](../fetchers/wiz/file_integrity_monitoring) |
 
 NIST 800-53 controls: CM-2.2, CM-8.3, SC-13, SC-23, SI-7, SI-7.1, SR-10
@@ -365,11 +370,12 @@ NIST 800-53 controls: CM-2.2, CM-8.3, SC-13, SC-23, SI-7, SI-7.1, SR-10
 
 A least-privileged, role and attribute-based, and just-in-time access authorization model is used and persistently reviewed for access to log data based on organizationally defined data sensitivity.
 
-<details><summary><b>4 fetchers</b>: Azure and Splunk</summary>
+<details><summary><b>5 fetchers</b>: Azure, Elastic and Splunk</summary>
 
 | Platform | Fetchers |
 |---|---|
 | Azure | [Log Analytics Workspaces](../fetchers/azure/log_analytics_workspaces), [RBAC Role Assignments](../fetchers/azure/rbac_role_assignments), [Resource Locks](../fetchers/azure/resource_locks) |
+| Elastic | [Role and Index Access](../fetchers/elastic/role_index_access) |
 | Splunk | [Role and Index Access](../fetchers/splunk/role_index_access) |
 
 NIST 800-53 controls: SI-11
@@ -380,7 +386,7 @@ NIST 800-53 controls: SI-11
 
 The configuration of machine-based information resources, especially infrastructure as code, is persistently evaluated and tested.
 
-<details><summary><b>16 fetchers</b>: AWS, Azure, Checkov and 4 more</summary>
+<details><summary><b>19 fetchers</b>: AWS, Azure, Checkov and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -390,6 +396,8 @@ The configuration of machine-based information resources, especially infrastruct
 | Datadog | [Infrastructure Agent Checks](../fetchers/datadog/infra_agent_checks) |
 | GitHub | [Code Scanning Alerts](../fetchers/github/code_scanning_alerts) |
 | Oracle Cloud | [Continuous Security Posture Assessment and Enforcement](../fetchers/oci/cloud_guard_posture) |
+| Trivy | [Cluster Compliance](../fetchers/trivy/cluster_compliance), [Scan Coverage](../fetchers/trivy/scan_coverage) |
+| Wazuh | [Endpoint Checks](../fetchers/wazuh/endpoint_checks) |
 | Wiz | [Cloud Configuration Posture](../fetchers/wiz/cloud_configuration_posture), [Host Configuration Posture (OS STIG)](../fetchers/wiz/host_configuration_posture) |
 
 NIST 800-53 controls: CA-7, CM-2, CM-6, SI-7.7
@@ -400,14 +408,16 @@ NIST 800-53 controls: CA-7, CM-2, CM-6, SI-7.7
 
 A list of information resources and event types that will be logged, monitored, and audited is maintained and persistently reviewed to ensure these activities occur.
 
-<details><summary><b>39 fetchers</b>: Azure, Datadog, Oracle Cloud and 5 more</summary>
+<details><summary><b>41 fetchers</b>: Azure, Datadog, Oracle Cloud and 7 more</summary>
 
 | Platform | Fetchers |
 |---|---|
 | AWS | [Route 53 Resolver DNS Security](../fetchers/aws/route53_resolver_dns_security), [VPC Flow Logs](../fetchers/aws/vpc_flow_logs) |
 | Azure | [AI Hub and Project Configuration](../fetchers/azure/ai_hub_configuration), [AI Services Configuration](../fetchers/azure/ai_services_configuration), [App Service Configuration](../fetchers/azure/app_service_configuration), [Bastion Configuration](../fetchers/azure/bastion_configuration), [Container Workloads Configuration](../fetchers/azure/container_workloads_configuration), [Data Services Configuration](../fetchers/azure/data_services_configuration), [DevOps Audit Streams](../fetchers/azure/devops_audit_streams), [Activity Log Diagnostic Settings](../fetchers/azure/diagnostic_settings), [DNS Security Policy](../fetchers/azure/dns_resolver_policy), [Entra ID Diagnostic Settings](../fetchers/azure/entra_diagnostic_settings), [Entra Sign-in Logs](../fetchers/azure/entra_sign_in_logs), [Firewall Configuration](../fetchers/azure/firewall_configuration), [Front Door WAF Coverage](../fetchers/azure/front_door_waf_coverage), [Key Vault Configuration](../fetchers/azure/key_vault_configuration), [MySQL Flexible Server Configuration](../fetchers/azure/mysql_configuration), [Network Watcher and Flow Logs](../fetchers/azure/network_flow_logs), [PostgreSQL Flexible Server Configuration](../fetchers/azure/postgresql_configuration), [Cache for Redis Configuration](../fetchers/azure/redis_cache_configuration), [Resource Diagnostic Settings](../fetchers/azure/resource_diagnostic_settings), [Sentinel Data Sources](../fetchers/azure/sentinel_data_sources), [Service Log Records](../fetchers/azure/service_log_records), [SQL Managed Instance Configuration](../fetchers/azure/sql_managed_instance_configuration), [SQL Server Configuration](../fetchers/azure/sql_server_configuration) |
 | Datadog | [Audit Trail](../fetchers/datadog/audit_trail), [Log Indexes](../fetchers/datadog/log_indexes), [Log Pipelines](../fetchers/datadog/log_pipelines), [Log Sources](../fetchers/datadog/log_sources), [Organization Security Settings](../fetchers/datadog/org_security_settings) |
+| Elastic | [Log Source Freshness](../fetchers/elastic/log_source_freshness) |
 | GitHub | [Organization Audit Log](../fetchers/github/audit_log) |
+| HashiCorp Vault | [Vault Audit Devices](../fetchers/vault/audit_devices) |
 | Keycloak | [Sign-In and Admin Events](../fetchers/keycloak/admin_events), [Realm Security](../fetchers/keycloak/realm_security) |
 | Oracle Cloud | [Audit Retention, Logging Coverage and Change Monitoring](../fetchers/oci/audit_logging_events), [Network Traffic Rules and Internet Reachability](../fetchers/oci/network_exposure), [Bucket Access, Encryption and Data Logging](../fetchers/oci/object_storage_buckets) |
 | Paramify | [Sign-ins and Authentication Changes](../fetchers/paramify/authentication_activity) |
@@ -421,7 +431,7 @@ NIST 800-53 controls: AC-2.4, AC-6.9, AC-17.1, AC-20.1, AU-2, AU-7.1, AU-12, SI-
 
 A Security Information and Event Management (SIEM) or similar system(s) is used and persistently reviewed for centralized, tamper-resistant logging of events, activities, and changes.
 
-<details><summary><b>29 fetchers</b>: Azure, Datadog, Splunk and 6 more</summary>
+<details><summary><b>35 fetchers</b>: Azure, Datadog, Splunk and 9 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -429,10 +439,13 @@ A Security Information and Event Management (SIEM) or similar system(s) is used 
 | AWS | [CloudTrail Configuration](../fetchers/aws/cloudtrail_configuration), [Security Hub FSBP Findings Summary](../fetchers/aws/securityhub_fsbp_findings), [Security Hub Status](../fetchers/aws/securityhub_status) |
 | Azure | [Activity Log Diagnostic Settings](../fetchers/azure/diagnostic_settings), [Entra ID Diagnostic Settings](../fetchers/azure/entra_diagnostic_settings), [Log Analytics Deletion Rights](../fetchers/azure/log_analytics_deletion_rights), [Log Analytics Workspaces](../fetchers/azure/log_analytics_workspaces), [Log Storage Immutability](../fetchers/azure/log_storage_immutability), [Network Watcher and Flow Logs](../fetchers/azure/network_flow_logs), [Resource Diagnostic Settings](../fetchers/azure/resource_diagnostic_settings), [Sentinel Analytics Rules](../fetchers/azure/sentinel_analytics_rules), [Sentinel Data Sources](../fetchers/azure/sentinel_data_sources), [Service Log Records](../fetchers/azure/service_log_records) |
 | Datadog | [Audit Trail](../fetchers/datadog/audit_trail), [Log Archives](../fetchers/datadog/log_archives), [Log Indexes](../fetchers/datadog/log_indexes), [Log Sources](../fetchers/datadog/log_sources), [SIEM Configuration](../fetchers/datadog/siem_configuration), [SIEM Detection Rules](../fetchers/datadog/siem_detection_rules) |
+| Elastic | [Detection Rules](../fetchers/elastic/detection_rules), [Index Retention](../fetchers/elastic/index_retention), [Log Source Freshness](../fetchers/elastic/log_source_freshness) |
 | GCP | [Cloud Logging Configuration](../fetchers/gcp/cloud_logging_configuration) |
 | GitHub | [Organization Audit Log](../fetchers/github/audit_log) |
 | Oracle Cloud | [Audit Retention, Logging Coverage and Change Monitoring](../fetchers/oci/audit_logging_events) |
+| Slack | [Channel Alerts](../fetchers/slack/channel_alerts) |
 | Splunk | [Alert Rules](../fetchers/splunk/alert_rules), [Index Activity](../fetchers/splunk/index_activity), [Index Retention and Integrity](../fetchers/splunk/index_retention), [Log Source Freshness](../fetchers/splunk/log_source_freshness) |
+| Wazuh | [Agent Coverage](../fetchers/wazuh/agent_coverage), [Detection Settings](../fetchers/wazuh/detection_settings) |
 | Wiz | [File Integrity Monitoring](../fetchers/wiz/file_integrity_monitoring), [Threat Detections](../fetchers/wiz/threat_detections) |
 
 NIST 800-53 controls: AC-17.1, AC-20.1, AU-2, AU-3, AU-3.1, AU-4, AU-5, AU-6.1, AU-6.3, AU-7, AU-7.1, AU-8, AU-9, AU-11, IR-4.1, SI-4.2, SI-4.4, SI-7.7
@@ -443,7 +456,7 @@ NIST 800-53 controls: AC-17.1, AC-20.1, AU-2, AU-3, AU-3.1, AU-4, AU-5, AU-6.1, 
 
 Logs are persistently reviewed and audited.
 
-<details><summary><b>20 fetchers</b>: Azure, AWS, Datadog and 3 more</summary>
+<details><summary><b>21 fetchers</b>: Azure, AWS, Datadog and 4 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -451,6 +464,7 @@ Logs are persistently reviewed and audited.
 | Azure | [Activity Log Alerts](../fetchers/azure/activity_log_alerts), [Monitor Alert Rules](../fetchers/azure/alert_rules), [Microsoft Defender for Cloud Plans](../fetchers/azure/defender_plans), [Log Analytics Query Audit](../fetchers/azure/log_analytics_query_audit), [Monitor Fired Alerts](../fetchers/azure/monitor_fired_alerts), [Sentinel Analytics Rules](../fetchers/azure/sentinel_analytics_rules), [Sentinel Automation Rules](../fetchers/azure/sentinel_automation_rules), [Sentinel Incidents](../fetchers/azure/sentinel_incidents), [Sentinel Playbooks](../fetchers/azure/sentinel_playbooks) |
 | CrowdStrike | [Falcon Detections](../fetchers/crowdstrike/detections) |
 | Datadog | [Monitors List](../fetchers/datadog/monitors_list), [SIEM Detection Rules](../fetchers/datadog/siem_detection_rules), [SIEM Signals](../fetchers/datadog/siem_signals) |
+| Elastic | [Detection Rules](../fetchers/elastic/detection_rules) |
 | SentinelOne | [Activities](../fetchers/sentinelone/activities), [Cloud Detection Rules](../fetchers/sentinelone/cloud_detection_rules) |
 | Splunk | [Alert Delivery](../fetchers/splunk/alert_delivery), [Alert Rules](../fetchers/splunk/alert_rules) |
 
@@ -507,16 +521,18 @@ NIST 800-53 controls: AC-3, IA-5.1, IA-5.2, IA-5.6, IA-6, AC-2, IA-2, IA-2.1, IA
 
 Identity and access management measures are used and persistently reviewed to ensure each user or device can only access the resources they need.
 
-<details><summary><b>42 fetchers</b>: Azure, AWS, GCP and 10 more</summary>
+<details><summary><b>47 fetchers</b>: Azure, AWS, GCP and 14 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Access Control](../fetchers/argocd/access_control), [Project Restrictions](../fetchers/argocd/project_restrictions) |
 | AWS | [IAM Access Analyzer Findings](../fetchers/aws/access_analyzer_findings), [IAM Policies](../fetchers/aws/iam_policies), [IAM Role Detail](../fetchers/aws/iam_role_detail), [IAM Roles](../fetchers/aws/iam_roles), [IAM Users and Groups](../fetchers/aws/iam_users_groups), [Organizations Service Control Policies](../fetchers/aws/organizations_scp), [Amazon WorkSpaces Directories and WorkSpaces](../fetchers/aws/workspaces) |
 | Azure | [Kubernetes Service Cluster Configuration](../fetchers/azure/aks_cluster_configuration), [Container Registry Configuration](../fetchers/azure/container_registry_configuration), [Data Services Configuration](../fetchers/azure/data_services_configuration), [DevOps Permissions](../fetchers/azure/devops_permissions), [Microsoft Entra ID Access Reviews](../fetchers/azure/entra_access_reviews), [Microsoft Entra ID Conditional Access Policies](../fetchers/azure/entra_conditional_access_policies), [Microsoft Entra ID Dormant, Guest and Deleted Identities Holding Roles](../fetchers/azure/entra_dormant_identities), [Microsoft Entra ID PIM Role Assignments](../fetchers/azure/entra_pim_assignments), [Microsoft Entra ID Privileged Directory Roles](../fetchers/azure/entra_privileged_roles), [Microsoft Entra ID Service Principals and Non-User Account Credentials](../fetchers/azure/entra_service_principals), [Key Vault Configuration](../fetchers/azure/key_vault_configuration), [Managed Identity Configuration](../fetchers/azure/managed_identity_configuration), [RBAC Custom Role Definitions](../fetchers/azure/rbac_custom_roles), [RBAC Role Assignments](../fetchers/azure/rbac_role_assignments) |
 | Datadog | [API and Application Keys](../fetchers/datadog/api_app_keys), [Users and Roles](../fetchers/datadog/users_roles) |
 | GCP | [API Keys Inventory and Restrictions](../fetchers/gcp/api_keys_inventory), [BigQuery Dataset Configuration](../fetchers/gcp/bigquery_dataset_configuration), [GKE Cluster Configuration](../fetchers/gcp/gke_cluster_configuration), [IAM Custom Role Definitions](../fetchers/gcp/iam_custom_roles), [IAM Policy Bindings and Audit Configuration](../fetchers/gcp/iam_policy_bindings), [IAM Service Accounts and Keys](../fetchers/gcp/iam_service_accounts) |
 | GitHub | [Organization Access Review](../fetchers/github/access_review), [Organization Security Settings](../fetchers/github/org_security_settings) |
 | GitLab | [Access Tickets](../fetchers/gitlab/access_tickets) |
+| HashiCorp Vault | [Vault Policies](../fetchers/vault/policies) |
 | Istio | [Mesh Security](../fetchers/istio/mesh_security) |
 | Jira | [Privileged Access and Project Roles](../fetchers/jira/access_roles) |
 | Keycloak | [Realm Security](../fetchers/keycloak/realm_security) |
@@ -524,6 +540,8 @@ Identity and access management measures are used and persistently reviewed to en
 | Oracle Cloud | [Just-in-Time Administrative Access](../fetchers/oci/bastion_sessions), [IAM Policy Least Privilege Review](../fetchers/oci/iam_policies), [User MFA and Standing Credentials](../fetchers/oci/iam_users_credentials), [Bucket Access, Encryption and Data Logging](../fetchers/oci/object_storage_buckets) |
 | Rippling | [vs Okta User Access Cross-Reference](../comparators/rippling/vs_okta_users) |
 | SentinelOne | [User Config](../fetchers/sentinelone/user_config) |
+| SonarQube | [Access Control](../fetchers/sonarqube/access_control) |
+| Wazuh | [API Access](../fetchers/wazuh/api_access) |
 
 NIST 800-53 controls: AC-2.5, AC-2.6, AC-3, AC-4, AC-6, AC-12, AC-14, AC-17, AC-17.1, AC-17.2, AC-17.3, AC-20, AC-20.1, CM-2.7, CM-9, IA-2, IA-3, IA-4, IA-4.4, IA-5.2, IA-5.6, IA-11, PS-2, PS-3, PS-4, PS-5, PS-6, SC-4, SC-20, SC-21, SC-22, SC-23, SC-39, SI-3
 
@@ -551,16 +569,18 @@ NIST 800-53 controls: AC-2, AC-2.1, AC-2.2, AC-2.3, AC-2.4, AC-2.6, AC-3, AC-4, 
 
 Appropriately secure authentication methods are used and persistently reviewed for non-user accounts and services.
 
-<details><summary><b>27 fetchers</b>: Azure, AWS, GCP and 6 more</summary>
+<details><summary><b>29 fetchers</b>: Azure, AWS, GCP and 8 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Access Control](../fetchers/argocd/access_control) |
 | AWS | [EKS Least Privilege](../fetchers/aws/eks_least_privilege), [IAM Role Detail](../fetchers/aws/iam_role_detail), [IAM Roles](../fetchers/aws/iam_roles) |
 | Azure | [AI Hub and Project Configuration](../fetchers/azure/ai_hub_configuration), [AI Services Configuration](../fetchers/azure/ai_services_configuration), [Kubernetes Service Cluster Configuration](../fetchers/azure/aks_cluster_configuration), [App Service Configuration](../fetchers/azure/app_service_configuration), [Cosmos DB Account Configuration](../fetchers/azure/cosmosdb_configuration), [Data Services Configuration](../fetchers/azure/data_services_configuration), [Microsoft Entra ID App Registration Credentials](../fetchers/azure/entra_app_registrations), [Microsoft Entra ID Service Principals and Non-User Account Credentials](../fetchers/azure/entra_service_principals), [Entra Sign-in Logs](../fetchers/azure/entra_sign_in_logs), [Managed Identity Configuration](../fetchers/azure/managed_identity_configuration), [Managed Redis Configuration](../fetchers/azure/managed_redis_configuration), [Cache for Redis Configuration](../fetchers/azure/redis_cache_configuration), [Service Log Records](../fetchers/azure/service_log_records) |
 | Datadog | [API and Application Keys](../fetchers/datadog/api_app_keys) |
 | GCP | [API Keys Inventory and Restrictions](../fetchers/gcp/api_keys_inventory), [GKE Cluster Configuration](../fetchers/gcp/gke_cluster_configuration), [IAM Service Accounts and Keys](../fetchers/gcp/iam_service_accounts) |
 | GitHub | [Actions Security](../fetchers/github/actions_security), [Non-User Credentials](../fetchers/github/non_user_credentials) |
 | GitLab | [Project Settings](../fetchers/gitlab/project_settings) |
+| HashiCorp Vault | [Vault Auth Configuration](../fetchers/vault/auth_configuration) |
 | Okta | [Non-User Accounts](../fetchers/okta/non_user_accounts_authentication) |
 | Oracle Cloud | [IAM Policy Least Privilege Review](../fetchers/oci/iam_policies), [User MFA and Standing Credentials](../fetchers/oci/iam_users_credentials) |
 | Wiz | [Tenant Security Settings](../fetchers/wiz/tenant_security_settings) |
@@ -594,10 +614,11 @@ NIST 800-53 controls: AC-2, AC-2.1, AC-2.3, AC-2.13, AC-7, PS-4, PS-8
 
 Modifications to the cloud service offering are logged and monitored.
 
-<details><summary><b>24 fetchers</b>: Azure, GitLab, AWS and 5 more</summary>
+<details><summary><b>25 fetchers</b>: Azure, GitLab, AWS and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Deployment History](../fetchers/argocd/deployment_history) |
 | AWS | [CloudTrail Configuration](../fetchers/aws/cloudtrail_configuration), [Config Monitoring](../fetchers/aws/config_monitoring), [Detect New AWS Resource](../fetchers/aws/detect_new_aws_resource), [EKS Update Events](../fetchers/aws/eks_update_events) |
 | Azure | [Activity Log Alerts](../fetchers/azure/activity_log_alerts), [Changes Outside a Pipeline and Their Work Items](../comparators/azure/change_work_items), [DevOps Work Items](../fetchers/azure/devops_work_items), [Activity Log Diagnostic Settings](../fetchers/azure/diagnostic_settings), [PIM Role Activations](../fetchers/azure/pim_activations) |
 | CrowdStrike | [Falcon File Integrity Changes](../fetchers/crowdstrike/filevantage) |
@@ -615,10 +636,11 @@ NIST 800-53 controls: AU-2, CM-3, CM-3.2, CM-4.2, CM-6, CM-8.3, MA-2
 
 Changes to machine-based information resources are executed through the redeployment of version controlled resources rather than direct modification wherever reasonable.
 
-<details><summary><b>11 fetchers</b>: Azure, AWS, GitHub and GitLab</summary>
+<details><summary><b>13 fetchers</b>: Azure, Argo CD, AWS and 2 more</summary>
 
 | Platform | Fetchers |
 |---|---|
+| Argo CD | [Application Sync](../fetchers/argocd/application_sync), [Deployment History](../fetchers/argocd/deployment_history) |
 | AWS | [CloudFormation Drift](../fetchers/aws/cloudformation_drift), [CodePipeline Configuration](../fetchers/aws/codepipeline_config) |
 | Azure | [App Service Deployments](../fetchers/azure/app_service_deployments), [Change Provenance](../fetchers/azure/change_provenance), [Changes Outside a Pipeline and Their Work Items](../comparators/azure/change_work_items), [Container Workloads Configuration](../fetchers/azure/container_workloads_configuration), [DevOps Pipelines](../fetchers/azure/devops_pipelines) |
 | GitHub | [Deployment Controls](../fetchers/github/deployment_controls), [Workflow Runs](../fetchers/github/workflow_runs) |
@@ -648,7 +670,7 @@ NIST 800-53 controls: CM-3, CM-3.2, CM-3.4, CM-5, CM-7.1, CM-9
 
 Persistent testing and validation of changes throughout deployment is automated.
 
-<details><summary><b>13 fetchers</b>: GitHub, GitLab, AWS and 2 more</summary>
+<details><summary><b>15 fetchers</b>: GitHub, GitLab, AWS and 3 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -656,6 +678,7 @@ Persistent testing and validation of changes throughout deployment is automated.
 | Azure | [DevOps Pipelines](../fetchers/azure/devops_pipelines) |
 | GitHub | [Actions Security](../fetchers/github/actions_security), [Default Branch Protection](../fetchers/github/branch_protection), [Deployment Controls](../fetchers/github/deployment_controls), [Pull Request Reviews and Checks](../fetchers/github/pull_request_checks), [Workflow Runs](../fetchers/github/workflow_runs) |
 | GitLab | [Build Provenance](../fetchers/gitlab/build_provenance), [CI/CD Pipeline Configuration](../fetchers/gitlab/ci_cd_pipeline_config), [Merge Request SAST Results](../fetchers/gitlab/merge_request_sast_results), [Project Settings](../fetchers/gitlab/project_settings) |
+| SonarQube | [Quality Gates](../fetchers/sonarqube/quality_gates), [Scan Coverage](../fetchers/sonarqube/scan_coverage) |
 | Wiz | [Code Findings (SAST)](../fetchers/wiz/code_findings) |
 
 NIST 800-53 controls: CM-3, CM-3.2, CM-4.2, SI-2
@@ -848,7 +871,7 @@ NIST 800-53 controls: AC-20, RA-3.1, SA-9, SA-10, SA-11, SA-15.3, SA-22, SI-7.1,
 
 Third party software information resources are automatically monitored for upstream vulnerabilities using mechanisms that may include contractual notification requirements or active monitoring services.
 
-<details><summary><b>13 fetchers</b>: AWS, FedRAMP Marketplace, Azure and 4 more</summary>
+<details><summary><b>14 fetchers</b>: AWS, FedRAMP Marketplace, Azure and 5 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -859,6 +882,7 @@ Third party software information resources are automatically monitored for upstr
 | Oracle Cloud | [Third-Party Dependency Vulnerabilities](../fetchers/oci/dependency_vulnerabilities) |
 | Qualys | [Vulnerability Findings](../fetchers/qualys/vulnerability_findings) |
 | ServiceNow | [Advisory Review Tasks](../fetchers/servicenow/advisory_tasks) |
+| Trivy | [Scan Coverage](../fetchers/trivy/scan_coverage) |
 
 NIST 800-53 controls: AC-20, CA-3, IR-6.3, PS-7, RA-5, SA-9, SI-5, SR-5, SR-6, SR-8
 
@@ -942,13 +966,24 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-405 of 449 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+428 of 473 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
 | Fetcher | KSIs |
 |---|---|
 | [`alertmanager_alert_delivery`](../fetchers/alertmanager/alert_delivery) | INR-RIR, MLA-OSM |
+
+</details>
+
+<details><summary><b>Argo CD</b>: 4 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`argocd_access_control`](../fetchers/argocd/access_control) | IAM-ELP, IAM-SNU |
+| [`argocd_application_sync`](../fetchers/argocd/application_sync) | CMT-RMV, CNA-EIS, SVC-ACM |
+| [`argocd_deployment_history`](../fetchers/argocd/deployment_history) | CMT-LMC, CMT-RMV |
+| [`argocd_project_restrictions`](../fetchers/argocd/project_restrictions) | IAM-ELP |
 
 </details>
 
@@ -1261,6 +1296,17 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 </details>
 
+<details><summary><b>Elastic</b>: 4 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`elastic_detection_rules`](../fetchers/elastic/detection_rules) | MLA-OSM, MLA-RVL |
+| [`elastic_index_retention`](../fetchers/elastic/index_retention) | MLA-OSM |
+| [`elastic_log_source_freshness`](../fetchers/elastic/log_source_freshness) | MLA-LET, MLA-OSM |
+| [`elastic_role_index_access`](../fetchers/elastic/role_index_access) | MLA-ALA |
+
+</details>
+
 <details><summary><b>FedRAMP Marketplace</b>: 3 fetchers</summary>
 
 | Fetcher | KSIs |
@@ -1334,6 +1380,17 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 | [`gitlab_project_settings`](../fetchers/gitlab/project_settings) | CMT-LMC, CMT-VTD, IAM-JIT, IAM-SNU, PIY-RSD, SVC-ASM |
 | [`gitlab_project_summary`](../fetchers/gitlab/project_summary) | PIY-GIV |
 | [`gitlab_significant_change_notifications`](../fetchers/gitlab/significant_change_notifications) | CMT-LMC |
+
+</details>
+
+<details><summary><b>HashiCorp Vault</b>: 4 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`vault_audit_devices`](../fetchers/vault/audit_devices) | MLA-LET |
+| [`vault_auth_configuration`](../fetchers/vault/auth_configuration) | IAM-SNU |
+| [`vault_key_rotation`](../fetchers/vault/key_rotation) | SVC-ASM |
+| [`vault_policies`](../fetchers/vault/policies) | IAM-ELP |
 
 </details>
 
@@ -1505,6 +1562,25 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 </details>
 
+<details><summary><b>Slack</b>: 1 fetcher</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`slack_channel_alerts`](../fetchers/slack/channel_alerts) | MLA-OSM |
+
+</details>
+
+<details><summary><b>SonarQube</b>: 4 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`sonarqube_access_control`](../fetchers/sonarqube/access_control) | IAM-ELP |
+| [`sonarqube_quality_gates`](../fetchers/sonarqube/quality_gates) | CMT-VTD |
+| [`sonarqube_scan_coverage`](../fetchers/sonarqube/scan_coverage) | CMT-VTD, SVC-EIS |
+| [`sonarqube_security_findings`](../fetchers/sonarqube/security_findings) | SVC-EIS |
+
+</details>
+
 <details><summary><b>Sophos Central</b>: 4 fetchers</summary>
 
 | Fetcher | KSIs |
@@ -1528,6 +1604,26 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 | [`splunk_inventory`](../fetchers/splunk/inventory) | PIY-GIV |
 | [`splunk_log_source_freshness`](../fetchers/splunk/log_source_freshness) | MLA-LET, MLA-OSM |
 | [`splunk_role_index_access`](../fetchers/splunk/role_index_access) | MLA-ALA |
+
+</details>
+
+<details><summary><b>Trivy</b>: 2 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`trivy_cluster_compliance`](../fetchers/trivy/cluster_compliance) | MLA-EVC |
+| [`trivy_scan_coverage`](../fetchers/trivy/scan_coverage) | MLA-EVC, SCR-MON |
+
+</details>
+
+<details><summary><b>Wazuh</b>: 4 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`wazuh_agent_coverage`](../fetchers/wazuh/agent_coverage) | MLA-OSM |
+| [`wazuh_api_access`](../fetchers/wazuh/api_access) | IAM-ELP |
+| [`wazuh_detection_settings`](../fetchers/wazuh/detection_settings) | MLA-OSM |
+| [`wazuh_endpoint_checks`](../fetchers/wazuh/endpoint_checks) | MLA-EVC, SVC-VRI |
 
 </details>
 
@@ -1570,9 +1666,9 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 These fetchers have no mapping on purpose:
 
-<details><summary><b>44 fetchers</b></summary>
+<details><summary><b>45 fetchers</b></summary>
 
-[`aws_codecommit_repositories`](../fetchers/aws/codecommit_repositories), [`aws_discovery_beta`](../fetchers/aws/discovery_beta), [`aws_inspector_ecr_report`](../fetchers/aws/inspector_ecr_report), [`aws_inspector_findings_report`](../fetchers/aws/inspector_findings_report), [`aws_s3_export`](../fetchers/aws/s3_export), [`aws_s3_inventory`](../fetchers/aws/s3_inventory), [`aws_s3_nessus_report`](../fetchers/aws/s3_nessus_report), [`aws_s3_vulnerability_report`](../fetchers/aws/s3_vulnerability_report), [`azure_defender_sql_vulnerability_report`](../fetchers/azure/defender_sql_vulnerability_report), [`azure_defender_vulnerability_report`](../fetchers/azure/defender_vulnerability_report), [`crowdstrike_spotlight_vulnerability_report`](../fetchers/crowdstrike/spotlight_vulnerability_report), [`demo_hello`](../fetchers/demo/hello), [`demo_policy_check`](../comparators/demo/policy_check), [`github_code_scanning_report`](../fetchers/github/code_scanning_report), [`github_dependabot_report`](../fetchers/github/dependabot_report), [`github_secret_scanning_report`](../fetchers/github/secret_scanning_report), [`keycloak_service_accounts`](../fetchers/keycloak/service_accounts), [`keycloak_users_and_roles`](../fetchers/keycloak/users_and_roles), [`knowbe4_discovery_beta`](../fetchers/knowbe4/discovery_beta), [`kubernetes_workload_images`](../fetchers/kubernetes/workload_images), [`loki_log_ingestion`](../fetchers/loki/log_ingestion), [`openscap_benchmark_results`](../fetchers/openscap/benchmark_results), [`paramify_trust_center_deliverables`](../fetchers/paramify/trust_center_deliverables), [`qualys_stig_compliance_report`](../fetchers/qualys/stig_compliance_report), [`qualys_vmdr_vulnerability_findings`](../fetchers/qualys/vmdr_vulnerability_findings), [`qualys_was_findings`](../fetchers/qualys/was_findings), [`qualys_was_findings_csv`](../fetchers/qualys/was_findings_csv), [`sentinelone_sites`](../fetchers/sentinelone/sites), [`servicenow_cases`](../fetchers/servicenow/cases), [`servicenow_change_attachments`](../fetchers/servicenow/change_attachments), [`servicenow_changes`](../fetchers/servicenow/changes), [`servicenow_scripted_rest`](../fetchers/servicenow/scripted_rest), [`sophos_endpoint_check_in`](../fetchers/sophos/endpoint_check_in), [`splunk_search`](../fetchers/splunk/search), [`splunk_vulnerability_report`](../fetchers/splunk/vulnerability_report), [`tenable_vuln_export`](../fetchers/tenable/vuln_export), [`tenable_vuln_scan`](../fetchers/tenable/vuln_scan), [`tenable_vuln_scan_csv`](../fetchers/tenable/vuln_scan_csv), [`web_page_text`](../fetchers/web/page_text), [`web_vulnerability_disclosure`](../fetchers/web/vulnerability_disclosure), [`wiz_issues_report`](../fetchers/wiz/issues_report), [`wiz_stig_compliance_report`](../fetchers/wiz/stig_compliance_report), [`wiz_vulnerability_findings`](../fetchers/wiz/vulnerability_findings), [`zendesk_help_center_section`](../fetchers/zendesk/help_center_section)
+[`aws_codecommit_repositories`](../fetchers/aws/codecommit_repositories), [`aws_discovery_beta`](../fetchers/aws/discovery_beta), [`aws_inspector_ecr_report`](../fetchers/aws/inspector_ecr_report), [`aws_inspector_findings_report`](../fetchers/aws/inspector_findings_report), [`aws_s3_export`](../fetchers/aws/s3_export), [`aws_s3_inventory`](../fetchers/aws/s3_inventory), [`aws_s3_nessus_report`](../fetchers/aws/s3_nessus_report), [`aws_s3_vulnerability_report`](../fetchers/aws/s3_vulnerability_report), [`azure_defender_sql_vulnerability_report`](../fetchers/azure/defender_sql_vulnerability_report), [`azure_defender_vulnerability_report`](../fetchers/azure/defender_vulnerability_report), [`crowdstrike_spotlight_vulnerability_report`](../fetchers/crowdstrike/spotlight_vulnerability_report), [`demo_hello`](../fetchers/demo/hello), [`demo_policy_check`](../comparators/demo/policy_check), [`github_code_scanning_report`](../fetchers/github/code_scanning_report), [`github_dependabot_report`](../fetchers/github/dependabot_report), [`github_secret_scanning_report`](../fetchers/github/secret_scanning_report), [`keycloak_service_accounts`](../fetchers/keycloak/service_accounts), [`keycloak_users_and_roles`](../fetchers/keycloak/users_and_roles), [`knowbe4_discovery_beta`](../fetchers/knowbe4/discovery_beta), [`kubernetes_workload_images`](../fetchers/kubernetes/workload_images), [`loki_log_ingestion`](../fetchers/loki/log_ingestion), [`openscap_benchmark_results`](../fetchers/openscap/benchmark_results), [`paramify_trust_center_deliverables`](../fetchers/paramify/trust_center_deliverables), [`qualys_stig_compliance_report`](../fetchers/qualys/stig_compliance_report), [`qualys_vmdr_vulnerability_findings`](../fetchers/qualys/vmdr_vulnerability_findings), [`qualys_was_findings`](../fetchers/qualys/was_findings), [`qualys_was_findings_csv`](../fetchers/qualys/was_findings_csv), [`sentinelone_sites`](../fetchers/sentinelone/sites), [`servicenow_cases`](../fetchers/servicenow/cases), [`servicenow_change_attachments`](../fetchers/servicenow/change_attachments), [`servicenow_changes`](../fetchers/servicenow/changes), [`servicenow_scripted_rest`](../fetchers/servicenow/scripted_rest), [`sophos_endpoint_check_in`](../fetchers/sophos/endpoint_check_in), [`splunk_search`](../fetchers/splunk/search), [`splunk_vulnerability_report`](../fetchers/splunk/vulnerability_report), [`tenable_vuln_export`](../fetchers/tenable/vuln_export), [`tenable_vuln_scan`](../fetchers/tenable/vuln_scan), [`tenable_vuln_scan_csv`](../fetchers/tenable/vuln_scan_csv), [`trivy_vulnerability_report`](../fetchers/trivy/vulnerability_report), [`web_page_text`](../fetchers/web/page_text), [`web_vulnerability_disclosure`](../fetchers/web/vulnerability_disclosure), [`wiz_issues_report`](../fetchers/wiz/issues_report), [`wiz_stig_compliance_report`](../fetchers/wiz/stig_compliance_report), [`wiz_vulnerability_findings`](../fetchers/wiz/vulnerability_findings), [`zendesk_help_center_section`](../fetchers/zendesk/help_center_section)
 
 </details>
 

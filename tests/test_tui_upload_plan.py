@@ -440,8 +440,8 @@ def test_log_panel_renders_delivery_file_progress(tmp_path, run_tui, stub_parami
 
 def _two_entry_manifest(tmp_path: Path):
     catalog = api.catalog(REPO_ROOT)
-    fetcher = next(f for c in catalog["categories"] for f in c["fetchers"] if f.get("config"))
-    name, cfg_key = fetcher["name"], fetcher["config"][0]["name"]
+    name, cfg_key = next((f["name"], s["name"]) for c in catalog["categories"] for f in c["fetchers"]
+                         for s in f.get("config") or [] if s["type"] == "string" and not s.get("enum"))
     m = api.init_manifest()
     api.set_output_dir(m, str(tmp_path / "evidence"))
     api.add_entry(m, name)

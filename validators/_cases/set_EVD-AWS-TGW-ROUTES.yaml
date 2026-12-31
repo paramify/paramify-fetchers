@@ -1,0 +1,17 @@
+evidence_set: EVD-AWS-TGW-ROUTES
+cases:
+  - name: segmented
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": 3, "unassociated_attachments": 0, "total_route_tables": 2, "total_associations": 3, "total_routes": 5}}}}'
+
+  - name: one_unassociated
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": 3, "unassociated_attachments": 2, "total_route_tables": 2, "total_associations": 3, "total_routes": 5}}}}'
+
+  - name: no_tables
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"transit_gateways": [{"TransitGatewayId": "tgw-1"}], "summary": {"total_gateways": 1, "total_attachments": 3, "unassociated_attachments": 0, "total_route_tables": 0, "total_associations": 3, "total_routes": 5}}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {"transit_gateways": [], "summary": {}}}}'

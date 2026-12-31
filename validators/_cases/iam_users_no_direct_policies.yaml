@@ -1,0 +1,23 @@
+validator: iam_users_no_direct_policies
+cases:
+  - name: groups_only
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}, {"UserName": "bob", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: no_users
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: managed_policy_on_user
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [["ReadOnlyAccess", "arn:aws:iam::aws:policy/ReadOnlyAccess"]], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: inline_policy_on_user
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}, {"UserName": "bob", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [], "InlinePolicies": [{"PolicyName": "adhoc", "PolicyDocument": {"Statement": [{"Effect": "Allow", "Action": "s3:GetObject", "Resource": "*"}]}}], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: lists_renamed
+    expect: PASS
+    note: >-
+      Counts violations. iam_users_policy_lists_read fails here.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "Policies": [["ReadOnlyAccess", "arn:aws:iam::aws:policy/ReadOnlyAccess"]], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'

@@ -1,0 +1,99 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "vault_policies",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "policies[]",
+      "records": 122,
+      "fields": {
+        "name": 122,
+        "builtin_root": 122,
+        "read": 122,
+        "parsed": 121,
+        "parse_problem": 0,
+        "rules": 120,
+        "grants_every_mount": 121,
+        "sudo_on_wildcard": 121,
+        "sudo": 121,
+        "templated": 121,
+        "used_by_roles": 113
+      }
+    },
+    {
+      "path": "policies[].rules[]",
+      "records": 156,
+      "fields": {
+        "path": 156,
+        "capabilities": 156,
+        "wildcard": 156,
+        "templated": 156
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-31T16:03:18Z",
+      "target": "testbed",
+      "base_url": "example-base-url",
+      "tls_verified": false,
+      "namespace": "root",
+      "child_namespaces_read": false,
+      "vault_version": "2.2.3",
+      "enterprise": false,
+      "sign_in": "approle",
+      "login_token_revoked": true,
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "one_namespace_only": false,
+      "policies_total": 122,
+      "policies_unread": 0,
+      "policies_parsed": 121,
+      "policies_unparsed": 0,
+      "policies_granting_every_mount": 0,
+      "policies_with_sudo_on_wildcard": 0,
+      "policies_with_sudo": 1,
+      "policies_templated": 3,
+      "roles_using_broad_policies": 0,
+      "auth_methods_roles_not_read": [
+        "token/",
+        "userpass/"
+      ]
+    },
+    "policies": [
+      {
+        "name": "default",
+        "builtin_root": false,
+        "read": true,
+        "parsed": true,
+        "parse_problem": null,
+        "rules": [
+          {
+            "path": "cubbyhole/*",
+            "capabilities": [
+              "create",
+              "delete",
+              "list"
+            ],
+            "wildcard": true,
+            "templated": false
+          }
+        ],
+        "grants_every_mount": false,
+        "sudo_on_wildcard": false,
+        "sudo": false,
+        "templated": true,
+        "used_by_roles": [
+          "auth/approle/role/bulk-000",
+          "auth/approle/role/bulk-001",
+          "auth/approle/role/bulk-002"
+        ]
+      }
+    ]
+  }
+}

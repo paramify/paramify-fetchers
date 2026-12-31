@@ -1,0 +1,19 @@
+evidence_set: EVD-AZURE-DNS-RESOLVER-POLICY
+cases:
+  - name: every_network_blocks
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"virtual_networks_without_blocking_policy": 0, "virtual_networks_without_threat_intel_block": 0}}}'
+
+  - name: one_network_without_threat_list
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"virtual_networks_without_blocking_policy": 0, "virtual_networks_without_threat_intel_block": 1}}}'
+
+  - name: nothing_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"virtual_networks_without_blocking_policy": null, "virtual_networks_without_threat_intel_block": null}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      Only collection_succeeded fails.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {}, "summary": {"virtual_networks_without_blocking_policy": 0, "virtual_networks_without_threat_intel_block": 0}}}'

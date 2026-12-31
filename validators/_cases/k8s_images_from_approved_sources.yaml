@@ -1,0 +1,21 @@
+validator: k8s_images_from_approved_sources
+cases:
+  - name: all_approved
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"containers": 131, "containers_from_unapproved_source": 0}}}'
+
+  - name: one_unapproved
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"containers": 131, "containers_from_unapproved_source": 1}}}'
+
+  - name: no_containers
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"containers": 0, "containers_from_unapproved_source": 0}}}'
+
+  - name: no_approved_sources_set
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"containers": 131, "containers_from_unapproved_source": null}}}'
+
+  - name: count_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"containers": 131, "unapproved": 0}}}'
