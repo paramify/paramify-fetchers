@@ -188,6 +188,9 @@ want to do.
 
 This project uses the GNU General Public License v3.0. See [`LICENSE`](LICENSE).
 
+The container image also contains software from other people. For its licenses, and to
+ask for its source code, see [Third-party notices](THIRD_PARTY_NOTICES.md).
+
 ## Third-party services
 
 The fetchers connect to services that other companies operate, such as the ones

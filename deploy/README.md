@@ -50,6 +50,9 @@ fetchers, [build your own image](#2-build).
 > comes out. Scan the image with your own tool before you use it. To get newer
 > packages, move to a newer release or build the image yourself.
 
+The image contains software with other licenses. See
+[Third-party notices](../THIRD_PARTY_NOTICES.md) for the licenses and the source code offer.
+
 ### Pull it and pin the digest
 
 The tag is the version without the `v`. While every release is a beta, there is no
