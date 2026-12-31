@@ -1,0 +1,107 @@
+name: vault_auth_configuration
+version: 0.1.0
+description: >-
+  Lists Vault's auth methods and the roles machines sign in with, with credential lifetimes, limits on use and address, and policies.
+category: vault
+source: community
+status: beta
+
+supports_targets: true
+
+target_schema:
+  name:
+    type: string
+    required: true
+    env: VAULT_TARGET_NAME
+    description: Label for this Vault cluster, used in the evidence filename.
+  base_url:
+    type: string
+    required: true
+    env: VAULT_ADDR
+    description: Address of the Vault API, such as https://vault.example.com:8200.
+  namespace:
+    type: string
+    required: false
+    env: VAULT_NAMESPACE
+    description: >-
+      Vault Enterprise or HCP Vault namespace to read, such as admin. Leave it empty for the root namespace and for
+      Vault Community. Child namespaces are not read; give each one its own target.
+  approle_mount:
+    type: string
+    required: false
+    default: approle
+    env: VAULT_APPROLE_MOUNT
+    description: Path of the AppRole auth method that role_id and secret_id belong to.
+  ca_bundle:
+    type: string
+    required: false
+    env: VAULT_CACERT
+    description: Path to the CA bundle that signed Vault's certificate, for a private CA. When set, verify_ssl is ignored.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: VAULT_VERIFY_SSL
+    description: Verify Vault's TLS certificate. Set false only for a test instance.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800
+
+output:
+  type: json
+  path: vault_auth_configuration.json
+  aggregation: per_target
+
+secrets: []          # role_id, secret_id and token come from the category (fetchers/_categories/vault.yaml)
+
+ksis:
+  - KSI-IAM-SNU
+
+evidence_set:
+  reference_id: EVD-VAULT-AUTH-CONFIGURATION
+  name: Vault Auth Configuration
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/vault/auth_configuration/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/vault/_shared/vault_client.py — signs in, reads Vault, and writes the evidence and any failure
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A Vault policy with read on sys/auth, and for each AppRole, Kubernetes, JWT or OIDC method list on auth/<path>/role and read on auth/<path>/role/+. A method that the policy does not cover is listed with its roles unread, and the run fails.
+
+    Commands Executed:
+    - POST /v1/auth/<approle>/login and POST /v1/auth/token/revoke-self — sign in with the AppRole, and end that token after the run; not sent when a token is supplied
+    - GET /v1/sys/health — version, and whether this Vault can answer (no permission)
+    - GET /v1/sys/auth — every auth method with its lease settings
+    - GET /v1/auth/<path>/role?list=true — the role names (per AppRole, Kubernetes, JWT and OIDC method)
+    - GET /v1/auth/<path>/role/<role> — the role's settings (per role)
+
+    Output: vault_auth_configuration_<target>.json — every auth method with its lease settings, and each role with its token and secret ID lifetimes, use limits, bound addresses and policies. Secret IDs, role IDs, tokens and users are not read. The AppRole that these fetchers use is one of the roles. In Vault, 0 means different things: a secret_id_ttl of 0 never expires, a secret_id_num_uses or token_num_uses of 0 is unlimited, and a token_ttl, token_max_ttl or method lease setting of 0 uses the next default, which ends at the system setting (32 days unless the server changes it; not read here).
+
+    Summary fields:
+
+    How can something sign in?
+    - auth_methods_total — Number of auth methods that are enabled, with the built-in token method
+    - auth_methods_by_type — Number of auth methods for each type
+    - userpass_methods — Number of userpass methods, where a password that Vault keeps is enough to sign in unless Vault MFA is set up
+    - auth_methods_roles_not_read — List of auth methods whose roles or users were not read: every type other than AppRole, Kubernetes, JWT and OIDC, and any that Vault refused
+
+    Which roles are there?
+    - roles_total — Number of roles over the AppRole, Kubernetes, JWT and OIDC methods; null if any of these could not be listed
+    - roles_by_type — Number of those roles for each auth method type
+    - approle_roles_total — Number of AppRole roles
+
+    Are AppRole credentials limited?
+    - approle_secret_id_not_required — Number of AppRole roles with bind_secret_id off, where the role ID alone signs in
+    - approle_secret_id_never_expires — Number of AppRole roles whose new secret IDs never expire (secret_id_ttl is 0)
+    - approle_secret_id_unlimited_uses — Number of AppRole roles whose new secret IDs can be used without limit (secret_id_num_uses is 0)
+    - approle_not_address_bound — Number of AppRole roles that work from any address: no bound CIDRs for the login or for the token, or only a range that holds every address
+
+    How long can a token live?
+    - roles_token_limit_set_by — Number of roles for each thing that sets the longest life of their tokens:
+      - role (a maximum on the role)
+      - auth_method (a shorter maximum on the auth method)
+      - system_default (no maximum on either, so Vault's system maximum)
+      - none_periodic (a periodic token with no explicit maximum, which can be renewed for ever)

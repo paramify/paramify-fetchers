@@ -1,0 +1,144 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "vault_auth_configuration",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "auth_methods[]",
+      "records": 5,
+      "fields": {
+        "path": 5,
+        "type": 5,
+        "local": 5,
+        "default_lease_ttl_seconds": 5,
+        "max_lease_ttl_seconds": 5,
+        "token_type": 5,
+        "roles_supported": 5,
+        "roles_read": 5,
+        "roles": 3
+      }
+    },
+    {
+      "path": "roles[]",
+      "records": 118,
+      "fields": {
+        "auth_method": 118,
+        "type": 118,
+        "name": 118,
+        "read": 118,
+        "token_ttl_seconds": 118,
+        "token_max_ttl_seconds": 118,
+        "token_life_limit_seconds": 114,
+        "token_life_limit_set_by": 118,
+        "token_period_seconds": 118,
+        "token_num_uses": 118,
+        "token_type": 118,
+        "token_policies": 117,
+        "token_no_default_policy": 118,
+        "token_bound_cidrs": 1,
+        "address_bound": 118,
+        "secret_id_required": 115,
+        "secret_id_ttl_seconds": 115,
+        "secret_id_never_expires": 115,
+        "secret_id_num_uses": 115,
+        "secret_id_unlimited_uses": 115,
+        "secret_id_bound_cidrs": 2
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-31T04:31:39Z",
+      "target": "testbed",
+      "base_url": "example-base-url",
+      "tls_verified": false,
+      "namespace": "root",
+      "child_namespaces_read": false,
+      "vault_version": "2.2.3",
+      "enterprise": false,
+      "sign_in": "approle",
+      "login_token_revoked": true,
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "auth_methods_total": 5,
+      "auth_methods_by_type": {
+        "approle": 1,
+        "jwt": 1,
+        "kubernetes": 1,
+        "token": 1,
+        "userpass": 1
+      },
+      "userpass_methods": 1,
+      "auth_methods_roles_not_read": [
+        "token/",
+        "userpass/"
+      ],
+      "roles_total": 118,
+      "roles_by_type": {
+        "approle": 115,
+        "jwt": 1,
+        "kubernetes": 2
+      },
+      "approle_roles_total": 115,
+      "approle_secret_id_not_required": 1,
+      "approle_secret_id_never_expires": 2,
+      "approle_secret_id_unlimited_uses": 2,
+      "approle_not_address_bound": 114,
+      "roles_token_limit_set_by": {
+        "auth_method": 2,
+        "none_periodic": 1,
+        "role": 112,
+        "system_default": 3
+      }
+    },
+    "auth_methods": [
+      {
+        "path": "approle/",
+        "type": "approle",
+        "local": false,
+        "default_lease_ttl_seconds": 3600,
+        "max_lease_ttl_seconds": 86400,
+        "token_type": "default-service",
+        "roles_supported": true,
+        "roles_read": true,
+        "roles": 115
+      }
+    ],
+    "roles": [
+      {
+        "auth_method": "approle/",
+        "type": "approle",
+        "name": "good-short-lived",
+        "read": true,
+        "token_ttl_seconds": 900,
+        "token_max_ttl_seconds": 3600,
+        "token_life_limit_seconds": 3600,
+        "token_life_limit_set_by": "role",
+        "token_period_seconds": 0,
+        "token_num_uses": 0,
+        "token_type": "default",
+        "token_policies": [
+          "narrow-good"
+        ],
+        "token_no_default_policy": true,
+        "token_bound_cidrs": [
+          "10.0.0.1/24"
+        ],
+        "address_bound": true,
+        "secret_id_required": true,
+        "secret_id_ttl_seconds": 86400,
+        "secret_id_never_expires": false,
+        "secret_id_num_uses": 40,
+        "secret_id_unlimited_uses": false,
+        "secret_id_bound_cidrs": [
+          "10.0.0.1/24"
+        ]
+      }
+    ]
+  }
+}
