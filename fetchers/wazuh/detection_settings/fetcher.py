@@ -192,8 +192,10 @@ def read() -> Dict[str, Any]:
     summary = summarize(found, rules)
     if summary["integrations_not_known"] and summary["nodes_sending_alerts_nowhere"] is None:
         client.unavailable["nodes_sending_alerts_nowhere"] = "Wazuh does not say what a custom integration does; see integrations_not_known"
+    levels = [n["lowest_alert_level"] for n in found or [] if n["lowest_alert_level"] is not None]
     listed = None if rules is None else [
-        {k: r[k] for k in ("id", "level", "enabled", "file", "replaces_level")} for r in rules if r["custom"] or not r["enabled"]]
+        {**{k: r[k] for k in ("id", "level", "enabled", "file", "replaces_level")}, "silences_built_in_rule": r["enabled"] and silenced(r, levels)}
+        for r in rules if r["custom"] or not r["enabled"]]
     return evidence(client, summary, {"nodes": found, "custom_and_disabled_rules": listed}, LIMITS)
 
 
