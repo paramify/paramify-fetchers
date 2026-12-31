@@ -1,0 +1,17 @@
+validator: elastic_access_has_log_sources
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"log_sources_total": 4, "role_mappings_match_any_value": [], "api_keys_active_without_expiry": [], "marked_api_keys_without_expiry": [], "audit_logging_enabled": true}}}'
+  - name: ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"log_sources_total": 40, "role_mappings_match_any_value": [], "api_keys_active_without_expiry": [], "marked_api_keys_without_expiry": [], "audit_logging_enabled": true}}}'
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"role_mappings_match_any_value": [], "api_keys_active_without_expiry": [], "marked_api_keys_without_expiry": [], "audit_logging_enabled": true, "log_sources_total": 0}}}'
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"role_mappings_match_any_value": [], "api_keys_active_without_expiry": [], "marked_api_keys_without_expiry": [], "audit_logging_enabled": true, "log_sources_total": null}}}'
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"role_mappings_match_any_value": [], "api_keys_active_without_expiry": [], "marked_api_keys_without_expiry": [], "audit_logging_enabled": true, "renamed_log_sources_total": 4}}}'

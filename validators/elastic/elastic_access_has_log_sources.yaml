@@ -1,0 +1,18 @@
+key: elastic_access_has_log_sources
+name: "Elastic: Logs To Judge Access To Were Found"
+type: AUTOMATED
+role: integrity
+source: community
+statement: >
+  At least one data stream or index matches log_patterns, so the other checks of this set judge something.
+  Does not check whether the collection run succeeded.
+
+regex: '"log_sources_total":\s*(?<log_sources_total>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-ROLE-INDEX-ACCESS

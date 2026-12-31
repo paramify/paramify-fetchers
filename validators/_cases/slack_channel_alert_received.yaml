@@ -1,0 +1,17 @@
+validator: slack_channel_alert_received
+cases:
+  - name: alerts_arrived
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"lookback_days":30,"alerts_received":12,"messages_read":15}}}'
+  - name: one_alert
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"lookback_days":30,"alerts_received":1,"messages_read":1}}}'
+  - name: only_people_wrote
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"lookback_days":30,"alerts_received":0,"messages_read":15}}}'
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":1,"status":"failed"},"payload":{"summary":{"lookback_days":30,"alerts_received":null,"messages_read":null}}}'
+  - name: key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"summary":{"lookback_days":30,"alerts_received_renamed":12,"messages_read":15}}}'

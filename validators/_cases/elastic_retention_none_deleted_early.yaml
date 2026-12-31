@@ -1,0 +1,23 @@
+validator: elastic_retention_none_deleted_early
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "deletion_unknown": [], "required_days_counted_from_creation": []}}}'
+  - name: ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 40, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "deletion_unknown": [], "required_days_counted_from_creation": []}}}'
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "deleted_before_required_days": ["example-a"], "deletion_unknown": [], "required_days_counted_from_creation": []}}}'
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "deleted_before_required_days": null, "deletion_unknown": [], "required_days_counted_from_creation": []}}}'
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "renamed_deleted_before_required_days": [], "deletion_unknown": [], "required_days_counted_from_creation": []}}}'
+  - name: age_counted_from_creation
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "deletion_unknown": [], "required_days_counted_from_creation": ["example-a"]}}}'
+  - name: deletion_unknown
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "deletion_unknown": ["example-a"], "required_days_counted_from_creation": []}}}'

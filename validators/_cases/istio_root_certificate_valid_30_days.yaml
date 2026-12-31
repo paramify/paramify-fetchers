@@ -1,0 +1,33 @@
+validator: istio_root_certificate_valid_30_days
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"root_certificate_days_remaining": 365}}}'
+
+  - name: exactly_30
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"root_certificate_days_remaining": 30}}}'
+
+  - name: ten_years
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"root_certificate_days_remaining": 3650}}}'
+
+  - name: 29_days
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"root_certificate_days_remaining": 29}}}'
+
+  - name: 9_days
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"root_certificate_days_remaining": 9}}}'
+
+  - name: expired
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"root_certificate_days_remaining": -3}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"root_certificate_days_remaining": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"root_certificate_days_remaining_v2": 365}}}'
