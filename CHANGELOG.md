@@ -12,6 +12,26 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`vault_audit_devices` 0.1.0: does HashiCorp Vault record every request?** One record for each audit device
+  (`EVD-VAULT-AUDIT-DEVICES`): type, local or replicated, the kind of destination, and whether it writes secrets in
+  clear (`log_raw`), filters entries or discards them. Also the seal type and key shares. HashiCorp advises two devices,
+  because Vault stops answering when it cannot write to any, so the count is a fact and not a verdict. File paths and
+  addresses are not copied. Maps to KSI-MLA-LET. This is the first of four fetchers for Vault, one cluster per target,
+  signed in with an AppRole or a token. They send reads only, apart from the AppRole login and the call that ends the
+  token from it. An empty list, a missing path and a refused read are told apart, so a refused one is null and fails the
+  run. Tested on Vault 2.2.3 Community; Enterprise, HCP Vault and the `namespace` setting are not tested.
+- **`vault_key_rotation` 0.1.0: do Vault's transit keys rotate?** One record for each key (`EVD-VAULT-KEY-ROTATION`):
+  rotation period, the age of the version in use, whether rotation is late, and whether the key can be exported, backed
+  up in clear or deleted. `max_key_age_days` has no default, and age is not judged without it. PKI certificates are not
+  read. Maps to KSI-SVC-ASM.
+- **`vault_auth_configuration` 0.1.0: how do machines sign in to Vault?** Every auth method, and each AppRole,
+  Kubernetes, JWT and OIDC role (`EVD-VAULT-AUTH-CONFIGURATION`): lifetimes, use limits, bound addresses and policies.
+  It says what 0 means for each field, such as a secret ID that never expires. Methods whose roles are not read are
+  listed. Maps to KSI-IAM-SNU.
+- **`vault_policies` 0.1.0: what does each Vault policy allow?** Every ACL policy as paths and capabilities
+  (`EVD-VAULT-POLICIES`), with the policies that grant every mount or give `sudo` on a wildcard path, and the auth roles
+  that use each one. A policy that it cannot parse is counted as unparsed, and the counts of broad policies are then
+  null. Maps to KSI-IAM-ELP.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
