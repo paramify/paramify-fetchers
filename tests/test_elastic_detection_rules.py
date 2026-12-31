@@ -78,6 +78,10 @@ def test_a_full_run(assert_summary_documented):
     assert_summary_documented("elastic/detection_rules", summary)
 
 
+def test_a_snooze_is_not_in_the_answer_of_kibana_so_the_evidence_claims_nothing_about_it():
+    assert not any("snooz" in field for row in collect()[1]["rules"] for field in row)
+
+
 def test_no_query_message_or_connector_setting_is_copied():
     assert "SECRET" not in json.dumps(collect()[1])
 

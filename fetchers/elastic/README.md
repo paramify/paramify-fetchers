@@ -169,4 +169,6 @@ You cannot get the value of a key again. Before it expires, create a new key wit
 - **A data stream is the smallest source that shows.** If one of ten hosts in a stream goes silent, the stream still looks fresh. A source that never sent an event has no stream. Indices outside a data stream are only counted.
 - **An event dated in the future hides the real newest event.** The evidence lists such a stream in `future_dated` and does not call it fresh or silent. The validator for silent sources fails on it, and on a stream without events.
 - **Kibana shows only the rules of the areas that the key can read.** The run fails if detection rules or stack rules are hidden. It cannot find out if rules of another area, such as Observability or Machine Learning, are hidden. `rule_areas_read` lists the areas that it read.
+- **A snoozed rule does not show.** The Kibana API that lists the rules reports a mute, but not a snooze. The actions of a snoozed rule do not run until the snooze ends.
+- **Errors of data stream lifecycles do not show.** `with_ilm_errors` is about index lifecycle management only.
 - **The evidence does not show that a person reviewed an alert,** or that a notification arrived.
