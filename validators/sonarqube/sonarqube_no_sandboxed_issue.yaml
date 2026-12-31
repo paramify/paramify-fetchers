@@ -3,7 +3,7 @@ name: SonarQube No Sandboxed Security Issue
 type: AUTOMATED
 role: configuration
 source: community
-statement: No security issue waits in the sandbox, where SonarQube puts issues that an update raises until a person decides. Counts every severity. Does not pass on a version with no sandbox (before 2025.5). Covers only projects that the token can browse, and does not pass if the evidence shows that others are hidden.
+statement: No security issue waits in the sandbox, where SonarQube puts issues that an update raises until a person decides. Counts every severity. Cannot pass on a server older than 2025.5, which has no sandbox. Covers only projects that the token can browse, and does not pass if the evidence shows that others are hidden.
 regex: '"project_list_complete":\s*(?:true|null),[\s\S]*?"projects_analysed":\s*[1-9]\d*,[\s\S]*?"sandboxed_security_issues":\s*(?<n>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
