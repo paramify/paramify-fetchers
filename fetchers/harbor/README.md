@@ -146,7 +146,7 @@ These settings are optional. In the TUI, select the fetcher in the manifest list
 - **Administrators from a group.** With LDAP or OIDC, a group can give administrator rights that Harbor does not show in the user list. `administrator_list_complete` is then null.
 - **Custom roles.** The evidence shows the name of each role. It does not show what a role that you made can do, so `users_who_administer_a_project` counts only Harbor's own role `projectAdmin`.
 - **Audit log forwarding is not collected.** Harbor shows that setting only to a system administrator, not to a robot account.
-- **Tested version.** The fetchers were tested on Harbor 2.16.0 with the Trivy scanner and accounts that Harbor keeps. LDAP, OIDC and other scanners were not tested. These were tested only with made-up answers: a paused scheduler, a project with no quota, and a robot account from an old Harbor version.
+- **Tested version.** The fetchers were tested on Harbor 2.16.0 with the Trivy scanner and accounts that Harbor keeps. LDAP, OIDC and other scanners were not tested. A robot account from an old Harbor version was tested only by changing a test database.
 
 ## Change the secret
 
