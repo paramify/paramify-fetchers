@@ -4,7 +4,7 @@ type: AUTOMATED
 role: integrity
 source: community
 statement: >
-  The evidence covers at least one data stream, so the other checks of this set judge something.
+  The evidence covers at least one data stream, so the other checks of this set judge something. Fails on a cluster that keeps its logs only in plain indices, although the other checks do judge those; do not use it there.
   Does not check whether the collection run succeeded.
 
 regex: '"data_streams_total":\s*(?<data_streams_total>[1-9]\d*)'

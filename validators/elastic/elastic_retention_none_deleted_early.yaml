@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  No lifecycle rule deletes a data stream, failure store or index before required_days, the number in the retention policy. Fails while that setting is not set, when a rule counts the days from the creation of the index instead of from its last event, and when a rule cannot be worked out. Does not cover deletion by a person or a script. Supports KSI-MLA-OSM.
+  No lifecycle rule deletes a data stream, failure store or index before required_days, the number in the retention policy. Fails while that setting is not set, when a rule counts the days from the creation of the index instead of from its last event (elastic_retention_none_counted_from_creation checks that alone), and when a rule cannot be worked out. Does not cover deletion by a person or a script. Supports KSI-MLA-OSM.
   Does not check whether the collection run succeeded.
 
 regex: '"summary":\s*\{(?=[\s\S]*?"deletion_unknown":\s*\[\])(?=[\s\S]*?"deleted_before_required_days":\s*\[\])(?=[\s\S]*?"required_days_counted_from_creation":\s*\[\])'
