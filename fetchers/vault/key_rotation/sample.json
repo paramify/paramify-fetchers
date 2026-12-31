@@ -1,0 +1,115 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "vault_key_rotation",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "transit_mounts[]",
+      "records": 3,
+      "fields": {
+        "path": 3,
+        "keys_read": 3,
+        "keys": 3
+      }
+    },
+    {
+      "path": "keys[]",
+      "records": 134,
+      "fields": {
+        "mount": 134,
+        "name": 134,
+        "read": 134,
+        "type": 134,
+        "auto_rotate_period_seconds": 134,
+        "auto_rotation": 134,
+        "rotation_overdue": 134,
+        "latest_version": 134,
+        "latest_version_created": 134,
+        "latest_version_age_days": 134,
+        "over_max_age": 0,
+        "min_decryption_version": 134,
+        "older_versions_decrypt": 134,
+        "exportable": 134,
+        "allow_plaintext_backup": 134,
+        "deletion_allowed": 134,
+        "imported": 134
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-31T04:31:39Z",
+      "target": "testbed",
+      "base_url": "example-base-url",
+      "tls_verified": false,
+      "namespace": "root",
+      "child_namespaces_read": false,
+      "vault_version": "2.2.3",
+      "enterprise": false,
+      "sign_in": "approle",
+      "login_token_revoked": true,
+      "max_key_age_days": null,
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "secrets_engines_by_type": {
+        "agent_registry": 1,
+        "cubbyhole": 1,
+        "identity": 1,
+        "kv": 1,
+        "pki": 1,
+        "system": 1,
+        "transit": 3
+      },
+      "transit_mounts_total": 3,
+      "transit_mounts_unread": 0,
+      "keys_total": 134,
+      "keys_by_type": {
+        "aes256-gcm96": 133,
+        "ecdsa-p256": 1
+      },
+      "keys_with_auto_rotation": 133,
+      "keys_without_auto_rotation": 1,
+      "keys_rotation_overdue": 0,
+      "oldest_latest_version_age_days": 0.0,
+      "max_key_age_days": null,
+      "keys_over_max_age": null,
+      "keys_with_older_versions_usable": 1,
+      "keys_exportable": 1,
+      "keys_allow_plaintext_backup": 1,
+      "keys_deletion_allowed": 1
+    },
+    "transit_mounts": [
+      {
+        "path": "team-a/transit/",
+        "keys_read": true,
+        "keys": 1
+      }
+    ],
+    "keys": [
+      {
+        "mount": "team-a/transit/",
+        "name": "good-nested",
+        "read": true,
+        "type": "aes256-gcm96",
+        "auto_rotate_period_seconds": 2592000,
+        "auto_rotation": true,
+        "rotation_overdue": false,
+        "latest_version": 1,
+        "latest_version_created": "2026-12-31T04:20:22Z",
+        "latest_version_age_days": 0.0,
+        "over_max_age": null,
+        "min_decryption_version": 1,
+        "older_versions_decrypt": false,
+        "exportable": false,
+        "allow_plaintext_backup": false,
+        "deletion_allowed": false,
+        "imported": false
+      }
+    ]
+  }
+}
