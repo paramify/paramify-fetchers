@@ -1,0 +1,17 @@
+validator: k8s_workloads_have_ready_pods
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_without_ready_pods": []}}}'
+
+  - name: one_listed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_without_ready_pods": ["app/Deployment/web"]}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_without_ready_pods": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_without_ready_pods_v2": []}}}'

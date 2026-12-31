@@ -1,0 +1,21 @@
+key: gcp_logging_metric_alarm_pair_present
+name: Log-Based Metric Is Paired With An Alerting Policy
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one log-based metric in the project has an alerting policy attached to it — the GCP shape
+  of a metric filter with an alarm. Does not assert that EVERY log-based metric is alerted (dashboard-
+  and SLO-only metrics are a legitimate reason for a metric to carry no alarm), which log events the
+  metric's filter selects, or that the attached policy is enabled — that last one is
+  `gcp_logging_all_alert_policies_enabled`.
+
+regex: '"alerted_log_metrics":\s*(?<alerted_log_metrics>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-LOGGING-CONFIG

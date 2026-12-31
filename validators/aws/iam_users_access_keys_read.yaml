@@ -1,0 +1,19 @@
+key: iam_users_access_keys_read
+name: IAM User Access Key Lists Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one IAM user's access key list is in the evidence, or the account has no IAM users. A zero
+  count of active keys then reflects the account and not an unreadable payload. Does not prove that
+  every user's list was read: a failed read fails the run, and the collection check reports it.
+
+regex: '"users":\s*\[\s*\]|"AccessKeys":\s*\['
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-USERS-GROUPS

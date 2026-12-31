@@ -1,0 +1,19 @@
+key: k8s_workloads_have_ready_pods
+name: Kubernetes Workloads Have Ready Pods
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every workload that should run has at least one ready pod. Does not prove that all its replicas are
+  ready, or that it was ready at another time. Covers Deployments and StatefulSets outside the
+  excluded namespaces in the evidence.
+
+regex: '"workloads_without_ready_pods":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KUBERNETES-WORKLOAD-RESILIENCE

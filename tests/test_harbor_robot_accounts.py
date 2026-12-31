@@ -102,3 +102,22 @@ def test_push_to_every_project_is_judged_by_where_it_can_push(harness, system, e
     server = fake.FakeHarbor(projects, {"/robots": lambda params: lists.get(params.get("q"), fake.Paged([]))})
     s = harness.run(server)[1]["summary"]
     assert (s["active_can_push"], s["active_can_push_to_every_project"]) == (1, everywhere)
+
+
+@pytest.mark.parametrize("actions, pushes", [(["create", "read"], 1), (["create"], 0), (["read"], 0)])
+def test_an_account_that_can_copy_images_can_push(harness, actions, pushes):
+    access = [{"resource": "artifact", "action": a} for a in actions]
+    copier = {**robot(31, "copier", "system"), "permissions": [{"kind": "project", "namespace": "*", "access": access}]}
+    lists = {None: fake.Paged([copier])}
+    server = fake.FakeHarbor([fake.project(1, "a")], {"/robots": lambda params: lists.get(params.get("q"), fake.Paged([]))})
+    s = harness.run(server)[1]["summary"]
+    assert (s["active_can_push"], s["active_can_push_to_every_project"]) == (pushes, pushes)
+
+
+def test_the_account_of_the_only_project_does_not_push_everywhere(harness):
+    own = {**robot(32, "ci", "project"), "permissions": [
+        {"kind": "project", "namespace": "a", "access": [{"resource": "repository", "action": "push"}]}]}
+    lists = {None: fake.Paged([])}
+    server = fake.FakeHarbor([fake.project(1, "a")], {"/robots": lambda params: lists.get(params.get("q"), fake.Paged([own]))})
+    s = harness.run(server)[1]["summary"]
+    assert (s["active_can_push"], s["active_can_push_to_every_project"]) == (1, 0)
