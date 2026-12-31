@@ -100,3 +100,9 @@ def test_lists_that_do_not_fit_together_fail(harness, path, answer):
 def test_unreadable_access_settings(harness, answer):
     code, evidence = harness.run(FakeWazuh({**ROUTES, "/security/config": answer}))
     assert code == 1 and evidence["summary"]["denied_unless_allowed"] is None and evidence["summary"]["users"] == 7
+
+
+def test_a_sign_in_rule_with_an_unknown_role_fails(harness):
+    rules = [*ROUTES["/security/rules"], {"id": 105, "name": "lost", "rule": {}, "roles": [999]}]
+    code, evidence = harness.run(FakeWazuh({**ROUTES, "/security/rules": rules}))
+    assert code == 1 and evidence["summary"]["custom_sign_in_rules_that_can_manage_access"] is None
