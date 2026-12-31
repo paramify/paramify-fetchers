@@ -1,0 +1,18 @@
+key: elastic_access_no_mapping_for_everyone
+name: "Elastic: No Role Mapping Matches Any Value"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No enabled role mapping has a condition that any value meets. Mappings kept in a file do not show. Supports KSI-MLA-ALA.
+  Does not check whether the collection run succeeded.
+
+regex: '"role_mappings_match_any_value":\s*\[\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-ROLE-INDEX-ACCESS

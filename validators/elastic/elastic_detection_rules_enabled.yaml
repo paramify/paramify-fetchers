@@ -1,0 +1,18 @@
+key: elastic_detection_rules_enabled
+name: "Elastic: Detection Rules Are Enabled"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  At least one detection rule is enabled. Does not say that the rules are the right ones. Supports KSI-MLA-OSM.
+  Does not check whether the collection run succeeded.
+
+regex: '"detection_rules_enabled":\s*(?<detection_rules_enabled>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-DETECTION-RULES

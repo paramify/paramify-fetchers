@@ -12,6 +12,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- 19 community validators for Elastic evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Elastic evidence sets.
 - **Elastic, a new platform with four fetchers, one Elasticsearch or Kibana deployment per target.** They send only GET
   requests, with an API key that cannot read log content. A list that Elasticsearch or Kibana shortens because of a
   missing privilege fails the run. Tested on 9.6.0 with the free Basic license; paid features, Elastic Cloud and

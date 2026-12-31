@@ -1,0 +1,18 @@
+key: elastic_retention_all_managed
+name: "Elastic: Every Data Stream And Index Is Managed"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Every data stream and index that is not hidden has a lifecycle rule that is carried out on its newest index. Does not say that the rule deletes, or when. Supports KSI-MLA-OSM.
+  Does not check whether the collection run succeeded.
+
+regex: '"unmanaged":\s*\[\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-INDEX-RETENTION

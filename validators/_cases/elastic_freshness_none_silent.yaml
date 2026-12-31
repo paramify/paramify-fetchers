@@ -1,0 +1,17 @@
+validator: elastic_freshness_none_silent
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "silent": [], "future_dated": []}}}'
+  - name: ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 40, "silent": [], "future_dated": []}}}'
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "future_dated": [], "silent": ["example-a"]}}}'
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "future_dated": [], "silent": null}}}'
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "future_dated": [], "renamed_silent": []}}}'

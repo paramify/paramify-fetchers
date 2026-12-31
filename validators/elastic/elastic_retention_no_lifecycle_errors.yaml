@@ -1,0 +1,18 @@
+key: elastic_retention_no_lifecycle_errors
+name: "Elastic: No Lifecycle Errors"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No index is in a failed lifecycle step, so the policies are carried out. Supports KSI-MLA-OSM.
+  Does not check whether the collection run succeeded.
+
+regex: '"with_ilm_errors":\s*\[\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-INDEX-RETENTION

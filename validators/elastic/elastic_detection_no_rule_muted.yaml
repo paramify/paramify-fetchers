@@ -1,0 +1,18 @@
+key: elastic_detection_no_rule_muted
+name: "Elastic: No Enabled Rule Is Muted"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  No enabled rule is muted or snoozed. Does not show that a rule has an action. Supports KSI-MLA-RVL.
+  Does not check whether the collection run succeeded.
+
+regex: '"enabled_rules_muted":\s*\[\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-DETECTION-RULES

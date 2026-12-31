@@ -1,0 +1,18 @@
+key: elastic_detection_no_rule_warns
+name: "Elastic: No Enabled Rule Ended With A Warning"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  The latest run of no enabled rule ended with a warning, such as no matching index. Supports KSI-MLA-RVL.
+  Does not check whether the collection run succeeded.
+
+regex: '"enabled_rules_last_run_warning":\s*\[\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-DETECTION-RULES

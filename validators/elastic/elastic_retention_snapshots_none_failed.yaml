@@ -1,0 +1,18 @@
+key: elastic_retention_snapshots_none_failed
+name: "Elastic: No Snapshot Policy Failed Last"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  The latest run of no snapshot policy failed. Passes when there is no policy, and does not show that a restore works. Supports KSI-MLA-OSM.
+  Does not check whether the collection run succeeded.
+
+regex: '"snapshot_policies_last_run_failed":\s*\[\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-INDEX-RETENTION
