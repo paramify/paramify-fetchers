@@ -4,7 +4,7 @@
   "fetcher_version": "0.1.0",
   "source": "live",
   "captured_on": "2026-12-31",
-  "reviewed": true,
+  "reviewed": false,
   "collections": [
     {
       "path": "transit_mounts[]",
@@ -17,31 +17,33 @@
     },
     {
       "path": "keys[]",
-      "records": 134,
+      "records": 133,
       "fields": {
-        "mount": 134,
-        "name": 134,
-        "read": 134,
-        "type": 134,
-        "auto_rotate_period_seconds": 134,
-        "auto_rotation": 134,
-        "rotation_overdue": 134,
-        "latest_version": 134,
-        "latest_version_created": 134,
-        "latest_version_age_days": 134,
+        "mount": 133,
+        "name": 133,
+        "read": 133,
+        "type": 133,
+        "auto_rotate_period_seconds": 133,
+        "auto_rotation": 133,
+        "rotation_overdue": 133,
+        "latest_version": 133,
+        "latest_version_created": 133,
+        "age_unknown": 133,
+        "latest_version_age_days": 133,
         "over_max_age": 0,
-        "min_decryption_version": 134,
-        "older_versions_decrypt": 134,
-        "exportable": 134,
-        "allow_plaintext_backup": 134,
-        "deletion_allowed": 134,
-        "imported": 134
+        "min_decryption_version": 133,
+        "older_versions_decrypt": 133,
+        "exportable": 133,
+        "allow_plaintext_backup": 133,
+        "deletion_allowed": 133,
+        "imported": 133,
+        "imported_key_allow_rotation": 0
       }
     }
   ],
   "payload": {
     "metadata": {
-      "collected_at": "2026-12-31T04:31:39Z",
+      "collected_at": "2026-12-31T16:03:16Z",
       "target": "testbed",
       "base_url": "example-base-url",
       "tls_verified": false,
@@ -56,6 +58,7 @@
       "api_failures": []
     },
     "summary": {
+      "one_namespace_only": false,
       "secrets_engines_by_type": {
         "agent_registry": 1,
         "cubbyhole": 1,
@@ -67,21 +70,22 @@
       },
       "transit_mounts_total": 3,
       "transit_mounts_unread": 0,
-      "keys_total": 134,
+      "keys_total": 133,
       "keys_by_type": {
-        "aes256-gcm96": 133,
+        "aes256-gcm96": 132,
         "ecdsa-p256": 1
       },
       "keys_with_auto_rotation": 133,
-      "keys_without_auto_rotation": 1,
+      "keys_without_auto_rotation": 0,
       "keys_rotation_overdue": 0,
+      "keys_age_unknown": 0,
       "oldest_latest_version_age_days": 0.0,
       "max_key_age_days": null,
       "keys_over_max_age": null,
       "keys_with_older_versions_usable": 1,
-      "keys_exportable": 1,
-      "keys_allow_plaintext_backup": 1,
-      "keys_deletion_allowed": 1
+      "keys_exportable": 0,
+      "keys_allow_plaintext_backup": 0,
+      "keys_deletion_allowed": 0
     },
     "transit_mounts": [
       {
@@ -100,7 +104,8 @@
         "auto_rotation": true,
         "rotation_overdue": false,
         "latest_version": 1,
-        "latest_version_created": "2026-12-31T04:20:22Z",
+        "latest_version_created": "2026-12-31T16:01:22Z",
+        "age_unknown": false,
         "latest_version_age_days": 0.0,
         "over_max_age": null,
         "min_decryption_version": 1,
@@ -108,7 +113,8 @@
         "exportable": false,
         "allow_plaintext_backup": false,
         "deletion_allowed": false,
-        "imported": false
+        "imported": false,
+        "imported_key_allow_rotation": null
       }
     ]
   }

@@ -4,7 +4,7 @@
   "fetcher_version": "0.1.0",
   "source": "live",
   "captured_on": "2026-12-31",
-  "reviewed": true,
+  "reviewed": false,
   "collections": [
     {
       "path": "auth_methods[]",
@@ -23,35 +23,38 @@
     },
     {
       "path": "roles[]",
-      "records": 118,
+      "records": 115,
       "fields": {
-        "auth_method": 118,
-        "type": 118,
-        "name": 118,
-        "read": 118,
-        "token_ttl_seconds": 118,
-        "token_max_ttl_seconds": 118,
-        "token_life_limit_seconds": 114,
-        "token_life_limit_set_by": 118,
-        "token_period_seconds": 118,
-        "token_num_uses": 118,
-        "token_type": 118,
-        "token_policies": 117,
-        "token_no_default_policy": 118,
+        "auth_method": 115,
+        "type": 115,
+        "name": 115,
+        "read": 115,
+        "token_ttl_seconds": 115,
+        "token_max_ttl_seconds": 115,
+        "token_life_limit_seconds": 112,
+        "token_life_limit_set_by": 115,
+        "token_period_seconds": 115,
+        "token_num_uses": 115,
+        "token_type": 115,
+        "token_policies": 115,
+        "token_no_default_policy": 115,
         "token_bound_cidrs": 1,
-        "address_bound": 118,
-        "secret_id_required": 115,
-        "secret_id_ttl_seconds": 115,
-        "secret_id_never_expires": 115,
-        "secret_id_num_uses": 115,
-        "secret_id_unlimited_uses": 115,
-        "secret_id_bound_cidrs": 2
+        "address_bound": 115,
+        "secret_id_required": 112,
+        "secret_id_ttl_seconds": 112,
+        "secret_id_never_expires": 112,
+        "secret_id_num_uses": 112,
+        "secret_id_unlimited_uses": 112,
+        "secret_id_bound_cidrs": 1,
+        "service_account_names": 2,
+        "service_account_namespaces": 2,
+        "any_service_account": 2
       }
     }
   ],
   "payload": {
     "metadata": {
-      "collected_at": "2026-12-31T04:31:39Z",
+      "collected_at": "2026-12-31T16:03:17Z",
       "target": "testbed",
       "base_url": "example-base-url",
       "tls_verified": false,
@@ -65,6 +68,7 @@
       "api_failures": []
     },
     "summary": {
+      "one_namespace_only": false,
       "auth_methods_total": 5,
       "auth_methods_by_type": {
         "approle": 1,
@@ -78,20 +82,19 @@
         "token/",
         "userpass/"
       ],
-      "roles_total": 118,
+      "roles_total": 115,
       "roles_by_type": {
-        "approle": 115,
+        "approle": 112,
         "jwt": 1,
         "kubernetes": 2
       },
-      "approle_roles_total": 115,
-      "approle_secret_id_not_required": 1,
-      "approle_secret_id_never_expires": 2,
-      "approle_secret_id_unlimited_uses": 2,
-      "approle_not_address_bound": 114,
+      "approle_roles_total": 112,
+      "approle_secret_id_not_required": 0,
+      "approle_secret_id_never_expires": 0,
+      "approle_secret_id_unlimited_uses": 0,
+      "approle_not_address_bound": 111,
+      "kubernetes_roles_any_service_account": 0,
       "roles_token_limit_set_by": {
-        "auth_method": 2,
-        "none_periodic": 1,
         "role": 112,
         "system_default": 3
       }
@@ -106,7 +109,7 @@
         "token_type": "default-service",
         "roles_supported": true,
         "roles_read": true,
-        "roles": 115
+        "roles": 112
       }
     ],
     "roles": [
