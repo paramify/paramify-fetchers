@@ -65,6 +65,29 @@ schemas and the `paramify` CLI — not the internal code.
     when a space that it names is hidden. The list of connectors is optional, because its privilege also lets a key run a connector. KSI-MLA-OSM and KSI-MLA-RVL.
   - `elastic_role_index_access` 0.1.0 (`EVD-ELASTIC-ROLE-INDEX-ACCESS`): which users, roles, role mappings and API keys can
     read or delete logs, API keys without an expiry (keys that call themselves managed are listed apart), and whether audit logging is on and the license includes it. KSI-MLA-ALA.
+- **`sonarqube_quality_gates` 0.1.0: does a gate check each SonarQube project, and what was the last result?** Each
+  quality gate with its conditions, the gate each project uses, and the last result with the conditions that failed
+  (`EVD-SONARQUBE-QUALITY-GATES`). A project never analysed has the status `NONE`, which is counted apart from `OK`.
+  `projects_ok_with_no_condition_checked` counts results of `OK` for which SonarQube checked nothing, such as the first
+  analysis of a project on the default gate. A gate result does not show that the pipeline blocks a merge, and the
+  evidence says so. It needs only a plain account. Maps to KSI-CMT-VTD.
+- **`sonarqube_scan_coverage` 0.1.0: which SonarQube projects are analysed, and how recently?** Every project that the
+  token can browse with its last analysis, and those never analysed (`EVD-SONARQUBE-SCAN-COVERAGE`).
+  `max_scan_age_days` sets your limit; without it, nothing is judged. Private projects that the token cannot browse are
+  missing from SonarQube's answer. Only a token with Administer System can show them; with a plain token,
+  `project_list_complete` is null; the gates and findings evidence says the same. An analysis dated in the future is
+  never recent. Maps to KSI-CMT-VTD and KSI-SVC-EIS.
+- **`sonarqube_security_findings` 0.1.0: how many security issues are open, and for how long?** Open security issues by
+  severity, age and project, and those accepted or marked as false positives (`EVD-SONARQUBE-SECURITY-FINDINGS`). It
+  reads totals, not issues, so SonarQube's limit of 10,000 results does not cut a count short. The run fails if the
+  parts do not add up. Issues that an update put in the sandbox are counted apart. Security hotspots are not counted.
+  It needs SonarQube 10.7 or later. Maps to KSI-SVC-EIS.
+- **`sonarqube_access_control` 0.1.0: who can administer SonarQube?** Forced sign-in, global permissions and how each
+  account got them, last connections, and tokens with no expiry (`EVD-SONARQUBE-ACCESS-CONTROL`). It needs a token with
+  Administer System, so it is a separate fetcher that you can leave out. Names, email addresses and token names are not
+  copied. Maps to KSI-IAM-ELP.
+- **New platform: SonarQube.** Its [page](fetchers/sonarqube/README.md) has the steps for the administrator. The four
+  fetchers are beta. They were tested on SonarQube Community Build 26.12. SonarQube Cloud is not supported.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
