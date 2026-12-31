@@ -1,5 +1,5 @@
 name: wazuh_agent_coverage
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: >-
   Shows which hosts enrolled in Wazuh report in, which stopped or never started, and which agents are older than the server.

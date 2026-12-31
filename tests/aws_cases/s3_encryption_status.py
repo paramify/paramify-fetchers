@@ -1,6 +1,6 @@
 from tests.aws_parity import ambient_cases, case, on
 
-SINCE_BASH = "a bucket that was not read is null, not unencrypted"
+SINCE_BASH = "what was not read is null, not unencrypted or empty"
 
 LIST, ENCRYPTION = ("s3", "list_buckets"), ("s3", "get_bucket_encryption")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"

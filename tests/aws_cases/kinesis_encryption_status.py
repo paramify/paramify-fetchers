@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a stream named None is a stream; an empty answer is a failure"
+
 LIST, DESCRIBE = ("kinesis", "list_streams"), ("kinesis", "describe_stream_summary")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
 
@@ -20,12 +22,13 @@ CASES = {
     "no_list": case(on(*LIST)),
     "populated": case(on(*LIST, names("zeta", "alpha"), names("bare", "gamma")), KMS, stream("alpha", EncryptionType="NONE"),
                       stream("bare"), stream("gamma", EncryptionType="KMS", KeyId="alias/aws/kinesis")),
-    "missing_fields": case(on(*LIST, names("nothing", "no-summary", "blank")), on(*DESCRIBE, when={"StreamName": "nothing"}),
+    # An answer without anything is a failure, not a stream without encryption.
+    "empty_details": case(on(*LIST, names("nothing", "zeta")), on(*DESCRIBE, when={"StreamName": "nothing"}), KMS),
+    "missing_fields": case(on(*LIST, names("no-summary", "blank")),
                            on(*DESCRIBE, {"StreamDescriptionSummary": {}}, when={"StreamName": "no-summary"}),
                            on(*DESCRIBE, {"StreamDescriptionSummary": {"StreamARN": "", "StreamStatus": "", "EncryptionType": "", "KeyId": ""}},
                               when={"StreamName": "blank"})),
     "stream_named_none": case(on(*LIST, names("None", "zeta")), stream("None"), KMS),
-    # The one name the CLI's text output cannot tell from an empty list.
     "only_stream_named_none": case(on(*LIST, names("None")), stream("None")),
     "stream_denied": case(on(*LIST, names("locked", "zeta")), on(*DESCRIBE, when={"StreamName": "locked"}, error="AccessDenied"), KMS),
     "stream_deleted": case(on(*LIST, names("gone")), on(*DESCRIBE, error="ResourceNotFoundException")),

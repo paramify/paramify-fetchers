@@ -1,6 +1,6 @@
 from tests.aws_parity import ambient_cases, case, on
 
-SINCE_BASH = "a failed identity call fails the run, also when the service is not in use"
+SINCE_BASH = "a failed identity call fails the run, also when the service is not in use; what was not read is null, not empty or false"
 
 STATE, PROTECTIONS, ATTACKS = ("shield", "get_subscription_state"), ("shield", "list_protections"), ("shield", "list_attacks")
 ACTIVE = on(*STATE, {"SubscriptionState": "ACTIVE"})

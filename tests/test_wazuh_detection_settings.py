@@ -83,6 +83,19 @@ def test_silenced_on_one_node_only(harness):
     assert harness.run(server)[1]["summary"]["built_in_rules_silenced"] == 1
 
 
+@pytest.mark.parametrize("first, last, silenced", [(12, 0, 1), (0, 12, 0)])
+def test_the_last_replacement_by_file_name_counts(harness, first, last, silenced):
+    def custom(level, name):
+        return rule(3, level, details={"overwrite": "yes"}, **{**CUSTOM, "filename": name})
+    summary = harness.run(FakeWazuh({**node(), "/rules": [rule(3, 10), custom(last, "z.xml"), custom(first, "a.xml")]}))[1]["summary"]
+    assert (summary["built_in_rules_replaced"], summary["built_in_rules_silenced"]) == (1, silenced)
+
+
+def test_an_id_twice_in_one_file_is_read(harness):
+    code, evidence = harness.run(FakeWazuh({**node(), "/rules": [rule(3, 10), rule(100001, 5, **CUSTOM), rule(100001, 5, **CUSTOM)]}))
+    assert code == 0 and evidence["summary"]["custom_rules"] == 2
+
+
 def test_overwrite_no_replaces_nothing(harness):
     summary = harness.run(FakeWazuh({**node(), "/rules": [rule(3, 10), rule(3, 0, details={"overwrite": "no"}, **CUSTOM)]}))[1]["summary"]
     assert (summary["built_in_rules_replaced"], summary["built_in_rules_silenced"]) == (0, 0)

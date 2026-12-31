@@ -44,10 +44,11 @@ def collect(run: aws.Run) -> None:
         if not arn:
             continue
         # The list has no InUseBy, so this is one call per certificate.
-        details = run.call("acm", "describe_certificate", CertificateArn=arn,
-                           label=f"aws acm describe-certificate ({arn}) failed")
+        details = run.call("acm", "describe_certificate", CertificateArn=arn, label=False)
         if details:
             run.results.append(certificate_record(details.get("Certificate") or {}))
+        else:
+            run.fail(f"aws acm describe-certificate ({arn}) failed")  # An empty answer says nothing about it either.
 
 
 if __name__ == "__main__":

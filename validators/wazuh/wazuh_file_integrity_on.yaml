@@ -1,0 +1,24 @@
+key: wazuh_file_integrity_on
+name: Wazuh File Integrity Monitoring Is On
+type: AUTOMATED
+role: configuration
+source: community
+statement: File integrity monitoring is on for every active agent, and each one has at least one path to monitor. It does not judge which paths are monitored, and does not show that somebody reviews the changes.
+regex: '"file_integrity_on":\s*[1-9]\d*,\s*"file_integrity_off":\s*0,\s*"file_integrity_on_without_paths":\s*(?<without_paths>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-WAZUH-ENDPOINT-CHECKS

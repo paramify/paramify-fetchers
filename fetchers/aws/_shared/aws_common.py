@@ -51,8 +51,6 @@ _STATIC_KEYS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN
 # Most specific first, over the text of every failed call: an expired credential
 # is not reported as a partial failure because a later call was also denied.
 # Kept equal to aws_classify_code in aws.sh while both exist.
-# That includes a gap: "Read timeout on endpoint URL" and "Connect timeout on endpoint URL",
-# the text of a real timeout, match nothing here and give partial_failure.
 _CODES = (
     ("auth_failed", r"ExpiredToken|InvalidClientTokenId|UnrecognizedClientException|SignatureDoesNotMatch|"
                     r"Unable to locate credentials|The security token included in the request is (expired|invalid)|"
@@ -63,7 +61,7 @@ _CODES = (
     ("rate_limited", r"Throttling|ThrottlingException|TooManyRequests|RequestLimitExceeded|SlowDown|"
                      r"Rate exceeded|\(429\)"),
     ("target_unreachable", r"Could not connect to the endpoint URL|EndpointConnectionError|ConnectTimeoutError|"
-                           r"ReadTimeoutError|Connection was closed|Name or service not known|"
+                           r"ReadTimeoutError|(Read|Connect) timeout on endpoint URL|Connection was closed|Name or service not known|"
                            r"temporary failure in name resolution|\(50[34]\)"),
     ("bad_config", r"InvalidParameterValue|ValidationError|ValidationException|MalformedPolicyDocument|"
                    r"Invalid region|Invalid( |-)?ARN|InvalidInput"),

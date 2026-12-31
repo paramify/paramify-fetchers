@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 NAME = "network-firewall"
 LIST, FIREWALL, POLICY, GROUP, METADATA = ((NAME, op) for op in (
     "list_firewalls", "describe_firewall", "describe_firewall_policy", "describe_rule_group",

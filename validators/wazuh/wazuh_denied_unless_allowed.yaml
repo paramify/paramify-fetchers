@@ -1,0 +1,24 @@
+key: wazuh_denied_unless_allowed
+name: Wazuh API Denies What No Policy Allows
+type: AUTOMATED
+role: configuration
+source: community
+statement: A user of the Wazuh server API can do only what a policy allows. It does not judge the policies.
+regex: '"denied_unless_allowed":\s*(?<denied_unless_allowed>true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: 'true'
+evidence_sets:
+- EVD-WAZUH-API-ACCESS

@@ -18,6 +18,11 @@ schemas and the `paramify` CLI — not the internal code.
   Evidence can quote secrets from a machine, so it stays blank unless the new `include_evidence` setting is on.
   Cloud Platform, Region, Subscription and Subscription ID are now filled on host rows. The existing headers and
   their order are unchanged, so a preset that maps them keeps working.
+- 14 community validators for Wazuh evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Wazuh evidence sets.
+- **The four Wazuh fetchers are 0.1.1.** When custom rule files replace a built-in rule more than once,
+  `wazuh_detection_settings` now takes the last file by name, as Wazuh does, so a rule that is silenced last is counted.
+  A rule file that holds the same id twice no longer fails the run. An API address with an `@` in it is refused, and a
+  refused address is left out of the evidence, because it can hold a password.
 - **`wazuh_agent_coverage` 0.1.0: which hosts report to Wazuh?** Each enrolled agent with its status, last sign of life
   and version (`EVD-WAZUH-AGENT-COVERAGE`). Wazuh knows only hosts that were enrolled; `expected_hosts` finds the others.
   `max_silent_hours` sets your limit; without it, nothing is judged. Maps to KSI-MLA-OSM.
@@ -393,6 +398,20 @@ schemas and the `paramify` CLI — not the internal code.
   to list its permission sets. The instance stays in the evidence, `permission_sets` is `null`, and the new
   `PermissionSetsError` of the instance gives the reason. For the permission sets of an organization, run it in the
   management account or the delegated administrator account.
+- **A list that an AWS fetcher could not read is `null`, not empty.** When AWS refused the main list, 15 fetchers wrote
+  `[]` and totals of 0, as if the account had none. The list and its totals are now `null`: `aws_iam_users_groups` 0.6.0,
+  `aws_iam_policies` 0.5.0, `aws_iam_mfa_status` 0.4.0, `aws_secrets_manager_rotation` 0.4.0, `aws_kms_key_rotation`
+  0.4.0, `aws_ec2_instance_inventory` 0.3.0, `aws_shield_dos_protection` 0.4.0, `aws_cloudformation_drift` 0.3.0,
+  `aws_codebuild_pipeline_config` 0.3.0, `aws_codepipeline_config` 0.3.0, `aws_opensearch_encryption_status` 0.3.0,
+  `aws_network_firewall_rules` 0.4.0, `aws_s3_encryption_status` 0.4.0, `aws_eks_least_privilege` 0.3.0 and
+  `aws_ebs_snapshot_status` 0.5.0. These runs already failed. A policy, pipeline, project, domain or
+  firewall whose details could not be read keeps its record, with `null` for what is missing.
+- **`aws_opensearch_encryption_status` 0.3.0 and `aws_codebuild_pipeline_config` 0.3.0 no longer drop what AWS lists but
+  does not return.** Such a domain or project was not in the evidence, and the run passed. It now has a record with
+  `null` settings, and **the run fails**.
+- **`aws_kms_key_rotation` 0.4.0 tells an unread Config rule from one that does not exist.** Without
+  `config:DescribeComplianceByConfigRule`, `config_rule` was the same as in an account without the rule. It is now
+  `null`. The permission is still optional, and the run does not fail without it.
 
 ### Security
 
@@ -407,6 +426,21 @@ schemas and the `paramify` CLI — not the internal code.
 - **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
   November 5. The one of December 19 has Python 3.14.11 and fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd
   and shadow. **Rebuild your image to get them.**
+- **`aws_transit_gateway_routes` 0.2.3 reports a list of routes that AWS cut off.** `routes_truncated` was always
+  `false`, because boto3 drops the flag that says so. **A run with a cut list now fails.** It passed before.
+- **A resource named `None` is in the evidence.** If it was the only one in a region, `aws_athena_encryption_status` 0.2.3,
+  `aws_dynamodb_encryption_status` 0.2.2, `aws_dynamodb_pitr_status` 0.2.2 and
+  `aws_kinesis_encryption_status` 0.2.2 read as if there were none. `aws_glacier_encryption_status` 0.3.1 always
+  left out a vault with that name.
+- **An empty answer from AWS about a listed resource fails the run.** `aws_acm_certificate_status` 0.2.2,
+  `aws_waf_all_rules` 0.2.3, `aws_waf_dos_rules` 0.2.3, `aws_firehose_encryption_status` 0.2.2 and the Athena fetcher left the
+  resource out, and the DynamoDB and Kinesis encryption fetchers called it not encrypted with a KMS key. The Firehose
+  fetcher also no longer reads `NOT_ENABLED` when only a later page of the list fails.
+- **A timeout in an AWS fetcher has the code `target_unreachable`.** It was `partial_failure`.
+- **Failed AWS runs name their cause better.** `aws_codecommit_repositories` 0.1.3 reports a denied KMS key as
+  `not_authorized`. `aws_emr_encryption_status` 0.2.2 counts one unread security configuration as one failure. The
+  messages in `aws_codecommit_repositories` 0.1.3, `aws_cloudwatch_detections` 0.1.3 and `aws_direct_connect_vpn` 0.1.2
+  no longer end in a space.
 
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking

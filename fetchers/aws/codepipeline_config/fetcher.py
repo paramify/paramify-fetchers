@@ -2,7 +2,7 @@
 """AWS CodePipeline configuration.
 
 Each pipeline's stages and actions, its source providers and the KMS encryption
-of its artifact stores, for change-management evidence.
+of its artifact stores, for change-management evidence. What could not be read is null.
 
 Output: $EVIDENCE_DIR/aws_codepipeline_config_<target>.json
 Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_REGION
@@ -47,13 +47,16 @@ def pipeline_record(pipeline: Dict[str, Any]) -> Dict[str, Any]:
 
 def collect(run: aws.Run) -> None:
     listed = run.call("codepipeline", "list_pipelines",
-                      label="aws codepipeline list-pipelines (list) failed") or {}
+                      label="aws codepipeline list-pipelines (list) failed")
+    if listed is None:
+        run.results = None
+        return
     # The list has only names, versions and types, so each definition is its own call.
     for name in [pipeline["name"] for pipeline in listed.get("pipelines") or []]:
         answer = run.call("codepipeline", "get_pipeline", name=name,
                           label=f"aws codepipeline get-pipeline ({name}) failed")
-        if answer is not None:
-            run.results.append(pipeline_record(answer.get("pipeline") or {}))
+        run.results.append(pipeline_record(answer.get("pipeline") or {}) if answer is not None
+                           else {**dict.fromkeys(pipeline_record({})), "name": name})
 
 
 if __name__ == "__main__":

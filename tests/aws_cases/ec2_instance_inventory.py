@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 INSTANCES, IMAGES = ("ec2", "describe_instances"), ("ec2", "describe_images")
 
 

@@ -1,0 +1,24 @@
+key: wazuh_daily_files_hashed
+name: Wazuh Daily Alert Files Get A Checksum
+type: AUTOMATED
+role: configuration
+source: community
+statement: Every connected server node writes a checksum file for the alerts of each day. The checksum has no secret key, so an administrator of the server can make it again.
+regex: '"nodes":\s*[1-9]\d*,[\s\S]*?"nodes_not_hashing_daily_files":\s*(?<nodes_not_hashing_daily_files>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-WAZUH-DETECTION-SETTINGS

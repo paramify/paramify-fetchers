@@ -1,5 +1,5 @@
 name: wazuh_detection_settings
-version: 0.1.0
+version: 0.1.1
 status: beta
 description: >-
   Shows whether Wazuh analyses events and writes alerts, where it sends them, and which detection rules are on, off or replaced.
@@ -84,4 +84,4 @@ evidence_set:
     - rules_that_can_alert — Number of rules in use that can make an alert at lowest_alert_level. A rule with noalert="1" or the option no_log does not count
     - custom_rules — Number of rules in use that did not come with Wazuh; a new installation has one example
     - built_in_rules_replaced — Number of built-in rules that a custom rule replaces
-    - built_in_rules_silenced — Number of replaced built-in rules that could make an alert on at least one node before and cannot now, because of a lower level, noalert="1" or the option no_log. A custom rule with level 0 that depends on a built-in rule can also stop alerts, and is not counted
+    - built_in_rules_silenced — Number of replaced built-in rules that could make an alert on at least one node before and cannot now, because of a lower level, noalert="1" or the option no_log. When custom files replace a rule more than once, the last file by name counts, as in Wazuh. A custom rule with level 0 that depends on a built-in rule can also stop alerts, and is not counted

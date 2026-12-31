@@ -1,5 +1,7 @@
 from tests.aws_parity import ambient_cases, case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 LIST, DETAILS = ("iam", "list_policies"), ("iam", "get_account_authorization_details")
 PREFIX = "arn:aws-us-gov:iam::111122223333:policy/"
 A, B, C = PREFIX + "a", PREFIX + "team/b", PREFIX + "c"

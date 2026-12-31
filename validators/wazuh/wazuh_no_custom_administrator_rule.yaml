@@ -1,0 +1,24 @@
+key: wazuh_no_custom_administrator_rule
+name: Wazuh No Custom Sign-In Rule Can Manage Access
+type: AUTOMATED
+role: configuration
+source: community
+statement: No added sign-in rule gives a role that can create, change or delete users, roles or policies, or change the access settings. Other rights that a rule gives are not judged. The rules that came with Wazuh are not covered.
+regex: '"users":\s*[1-9]\d*,[\s\S]*?"custom_sign_in_rules_that_can_manage_access":\s*(?<custom_sign_in_rules_that_can_manage_access>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-WAZUH-API-ACCESS

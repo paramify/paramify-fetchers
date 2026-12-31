@@ -1,0 +1,23 @@
+validator: wazuh_no_custom_administrator_rule
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"users\": 12,\n      \"custom_sign_in_rules_that_can_manage_access\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"users\": 12,\n      \"custom_sign_in_rules_that_can_manage_access\": 3,\n      \"z\": 1\n    }\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"users\": 12,\n      \"custom_sign_in_rules_that_can_manage_access\": null,\n      \"z\": 1\n    }\n  }\n}"
+- name: key_renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"users\": 12,\n      \"x_custom_sign_in_rules_that_can_manage_access\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: scaled
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"users\": 120,\n      \"custom_sign_in_rules_that_can_manage_access\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: nothing_to_check
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"users\": 0,\n      \"custom_sign_in_rules_that_can_manage_access\": 0,\n      \"z\": 1\n    }\n  }\n}"
+- name: rule_gives_role_with_same_rights
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"summary\": {\n      \"users\": 12,\n      \"custom_sign_in_rules_that_give_administrator\": 0,\n      \"custom_sign_in_rules_that_can_manage_access\": 1,\n      \"z\": 1\n    }\n  }\n}"

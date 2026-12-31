@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tests import aws_parity
 from tests.aws_fake import on
 
@@ -126,3 +128,19 @@ def test_the_external_id_in_an_inline_policy_is_masked(tmp_path):
     for record in (*results["users"], *results["groups"]):
         (statement,) = record["InlinePolicies"][0]["PolicyDocument"]["Statement"]
         assert statement["Condition"] == {"StringEquals": {"sts:ExternalId": "#" * 32 + "abcd"}}
+
+
+@pytest.mark.parametrize("denied, refused, read", [("list_groups", "groups", "users"), ("list_users", "users", "groups")])
+def test_a_refused_list_is_null_and_the_other_list_still_masks_external_ids(tmp_path, denied, refused, read):
+    external_id = "00000000-0000-4000-8000-00000000abcd"
+    inline = [{"PolicyName": "assume", "PolicyDocument": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": "sts:AssumeRole", "Resource": "*",
+         "Condition": {"StringEquals": {"sts:ExternalId": external_id}}}]}}]
+    state = {"Users": [[_user("example-user")]], "UserDetailList": [[{"UserName": "example-user", "UserPolicyList": inline}]],
+             "Groups": [[{"GroupName": "example-group"}]],
+             "GroupDetailList": [[{"GroupName": "example-group", "GroupPolicyList": inline}]]}
+    code, results, _, _ = _run(tmp_path, state | {"denied": [denied]})
+    assert code == 1
+    assert results[refused] is None
+    (statement,) = results[read][0]["InlinePolicies"][0]["PolicyDocument"]["Statement"]
+    assert statement["Condition"] == {"StringEquals": {"sts:ExternalId": "#" * 32 + "abcd"}}

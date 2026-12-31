@@ -3,7 +3,7 @@
 
 Each firewall with its endpoints, its policy's default actions, the stateless and
 stateful rule groups the policy uses (with any override), and each group's rules
-with their actions. Maps to KSI-CNA-RNT.
+with their actions. A firewall or a policy that could not be read is null. Maps to KSI-CNA-RNT.
 
 Output: $EVIDENCE_DIR/aws_network_firewall_rules_<target>.json
 Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_REGION
@@ -265,6 +265,7 @@ def collect(run: aws.Run) -> None:
             run.results.append({"Status": "not-enabled",
                                 "Detail": "AWS Network Firewall is not subscribed/enabled for this account"})
         else:
+            run.results = None
             run.fail("aws network-firewall list-firewalls (list) failed")
         return
     for listing in listed.get("Firewalls") or []:
@@ -272,14 +273,15 @@ def collect(run: aws.Run) -> None:
         answer = run.call("network-firewall", "describe_firewall", FirewallArn=arn,
                           label=f"aws network-firewall describe-firewall ({arn}) failed")
         if answer is None:
+            run.results.append({**dict.fromkeys(firewall_record({})), "FirewallArn": arn,
+                                "FirewallName": listing.get("FirewallName")})
             continue
         record = firewall_record(answer)
         policy_arn = record["FirewallPolicyArn"]
         if policy_arn:
             policy = run.call("network-firewall", "describe_firewall_policy", FirewallPolicyArn=policy_arn,
                               label=f"aws network-firewall describe-firewall-policy ({policy_arn}) failed")
-            if policy is not None:
-                record["FirewallPolicy"] = policy_record(run, policy.get("FirewallPolicy") or {})
+            record["FirewallPolicy"] = None if policy is None else policy_record(run, policy.get("FirewallPolicy") or {})
         run.results.append(record)
 
 

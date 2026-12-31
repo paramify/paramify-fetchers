@@ -93,8 +93,9 @@ def read_node(client: WazuhClient, node: Dict[str, Any]) -> Dict[str, Any]:
 def read_rules(client: WazuhClient) -> Optional[List[Dict[str, Any]]]:
     if not client.sees_every("rules:read", "rule:file"):
         return None
-    # A custom rule that replaces a built-in one has the same id, and Wazuh lists both.
-    rules = client.get_all("list rules", "/rules", ("id", "relative_dirname", "filename"), {"sort": "+id"})
+    # A custom rule that replaces a built-in one has the same id, and Wazuh lists both. One file can also hold an id twice.
+    rules = client.get_all("list rules", "/rules", ("id", "relative_dirname", "filename"), {"sort": "+id"},
+                           repeats=True)
     if rules is None:
         return None
     if any(r.get("status") not in ("enabled", "disabled") or not isinstance(r.get("level"), int) for r in rules):
@@ -105,15 +106,15 @@ def read_rules(client: WazuhClient) -> Optional[List[Dict[str, Any]]]:
             replacing.setdefault(r["id"], []).append(r)
     records = []
     for r in rules:
-        new = replacing.get(r["id"], [])
+        # Wazuh loads the files in the order of their names, so the last replacement is the one in use.
+        new = sorted(replacing.get(r["id"], []), key=lambda n: n["filename"])
         if not new or r is new[-1]:
             old = [o for o in rules if o["id"] == r["id"] and o["status"] == "enabled" and not is_custom(o)] if new else []
             records.append({"id": r["id"], "level": r["level"], "enabled": r["status"] == "enabled", "file": r["filename"],
                             "custom": is_custom(r), "alerts_from": alerts_from(r),
                             "replaces_level": max((o["level"] for o in old), default=None),
                             "replaced_alerts_from": max(map(alerts_from, old), default=NEVER),
-                            # With more than one replacement, the most silent one counts.
-                            "replacement_alerts_from": max(map(alerts_from, new), default=NEVER)})
+                            "replacement_alerts_from": alerts_from(new[-1]) if new else NEVER})
     return records
 
 
