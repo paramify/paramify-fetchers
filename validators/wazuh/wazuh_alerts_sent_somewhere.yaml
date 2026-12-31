@@ -3,7 +3,7 @@ name: Wazuh Server Sends Alerts To Somebody
 type: AUTOMATED
 role: configuration
 source: community
-statement: Every connected server node has an email or syslog output for alerts, or an integration that sends them out (slack, pagerduty or shuffle). An integration that only looks things up does not count, and with only a custom integration this does not pass. It does not show that a message arrived. Notifications of the Wazuh dashboard are not covered, so a server that uses only those fails.
+statement: Every connected server node has an email or syslog output for alerts, or an integration that sends them out (slack, pagerduty or shuffle). An integration that only looks things up does not count, and with only a custom integration this does not pass. It does not judge which alerts are sent. An integration can be for one rule only. It does not show that a message arrived. Notifications of the Wazuh dashboard are not covered, so a server that uses only those fails.
 regex: '"nodes":\s*[1-9]\d*,[\s\S]*?"nodes_sending_alerts_nowhere":\s*(?<nodes_sending_alerts_nowhere>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:

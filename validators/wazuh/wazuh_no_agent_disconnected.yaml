@@ -3,8 +3,8 @@ name: Wazuh No Agent Is Disconnected
 type: AUTOMATED
 role: configuration
 source: community
-statement: No enrolled agent reported in before and then stopped. Agents that never reported in, and hosts without an agent, are not covered. If disconnected_agents_deleted_after_minutes is not 0, Wazuh deletes such an agent after that time and this can pass while a host is silent.
-regex: '"agents_enrolled":\s*[1-9]\d*,[\s\S]*?"agents_disconnected":\s*(?<agents_disconnected>\d+)'
+statement: At least one agent is active, and Wazuh calls no enrolled agent disconnected. disconnected_after_seconds decides when it does; wazuh_no_agent_silent_too_long checks your own limit. Agents that never reported in, and hosts without an agent, are not covered. If disconnected_agents_deleted_after_minutes is not 0, Wazuh deletes such an agent after that time and this can pass while a host is silent.
+regex: '"agents_active":\s*[1-9]\d*,[\s\S]*?"agents_disconnected":\s*(?<agents_disconnected>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
 - regexOperation:

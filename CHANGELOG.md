@@ -18,7 +18,11 @@ schemas and the `paramify` CLI — not the internal code.
   Evidence can quote secrets from a machine, so it stays blank unless the new `include_evidence` setting is on.
   Cloud Platform, Region, Subscription and Subscription ID are now filled on host rows. The existing headers and
   their order are unchanged, so a preset that maps them keeps working.
-- 13 community validators for Wazuh evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Wazuh evidence sets.
+- 14 community validators for Wazuh evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Wazuh evidence sets.
+- **The four Wazuh fetchers are 0.1.1.** When custom rule files replace a built-in rule more than once,
+  `wazuh_detection_settings` now takes the last file by name, as Wazuh does, so a rule that is silenced last is counted.
+  A rule file that holds the same id twice no longer fails the run. An API address with an `@` in it is refused, and a
+  refused address is left out of the evidence, because it can hold a password.
 - **`wazuh_agent_coverage` 0.1.0: which hosts report to Wazuh?** Each enrolled agent with its status, last sign of life
   and version (`EVD-WAZUH-AGENT-COVERAGE`). Wazuh knows only hosts that were enrolled; `expected_hosts` finds the others.
   `max_silent_hours` sets your limit; without it, nothing is judged. Maps to KSI-MLA-OSM.

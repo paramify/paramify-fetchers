@@ -3,7 +3,7 @@ name: Wazuh Expected Hosts Report In
 type: AUTOMATED
 role: configuration
 source: community
-statement: Every host in the setting expected_hosts has an active agent. It needs that setting; without it this does not pass. It does not show whether the list is complete.
+statement: Every host in the setting expected_hosts has an active agent. Wazuh calls an agent active until it is silent for disconnected_after_seconds. It needs that setting; without it this does not pass. It does not show whether the list is complete.
 regex: '"expected_hosts":\s*[1-9]\d*,[\s\S]*?"expected_hosts_not_active":\s*(?<expected_hosts_not_active>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
 validation_rules:
