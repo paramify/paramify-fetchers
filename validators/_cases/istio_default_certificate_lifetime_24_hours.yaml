@@ -1,4 +1,4 @@
-validator: istio_workload_certificates_last_24_hours
+validator: istio_default_certificate_lifetime_24_hours
 cases:
   - name: met
     expect: PASS
