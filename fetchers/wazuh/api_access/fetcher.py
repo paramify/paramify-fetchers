@@ -51,7 +51,10 @@ def join(client: WazuhClient, lists: Dict[str, List[Dict[str, Any]]], everybody:
         actions = {a for p in r["policies"] if policies[p]["effect"] == "allow" for a in policies[p]["actions"]}
         roles[r["id"]] = {"id": r["id"], "name": r["name"], "built_in": r["id"] < FIRST_CUSTOM_ID, "users": len(r["users"]),
                           "sign_in_rules": len(r["rules"]), "can_change": sorted(a for a in actions if changes(a))}
-    by_rule = {who: {r for rule in lists["rules"] if rule["id"] >= FIRST_CUSTOM_ID or who for r in rule["roles"] if r in roles}
+    if any(r not in roles for rule in lists["rules"] for r in rule["roles"]):
+        return client.fail("match sign-in rules with roles", "Mismatch", "a sign-in rule gives a role that is not in the list",
+                           "partial_failure")
+    by_rule = {who: {r for rule in lists["rules"] if rule["id"] >= FIRST_CUSTOM_ID or who for r in rule["roles"]}
                for who in (True, False)}
     users = []
     for u in lists["users"]:
@@ -70,9 +73,9 @@ def join(client: WazuhClient, lists: Dict[str, List[Dict[str, Any]]], everybody:
         return client.fail("find the administrators", "Mismatch", "the role administrator has users, but no user has the role",
                            "partial_failure")
     rules = [{"id": r["id"], "name": r["name"], "built_in": r["id"] < FIRST_CUSTOM_ID,
-              "roles": [roles[i]["name"] if i in roles else str(i) for i in r["roles"]],
+              "roles": [roles[i]["name"] for i in r["roles"]],
               "gives_administrator": ADMINISTRATOR in r["roles"],
-              "can_manage_access": everybody or any(MANAGE_ACCESS & set(roles[i]["can_change"]) for i in r["roles"] if i in roles)}
+              "can_manage_access": everybody or any(MANAGE_ACCESS & set(roles[i]["can_change"]) for i in r["roles"])}
              for r in lists["rules"]]
     return {"users": users, "roles": list(roles.values()), "sign_in_rules": rules}
 
