@@ -45,6 +45,21 @@ def test_only_a_completed_restore_with_items_counts(bad):
     assert collect(90, restores=[bad])["summary"]["completed_restore_within_interval"] is False
 
 
+def test_volume_data_is_found_for_a_name_that_velero_shortens_in_the_label():
+    name = "a-schedule-with-quite-a-long-name-for-one-team-20261231020000-20261231030000"
+    s = collect(30, restores=[restore(name)], podvolumerestores=[volume_restore(name)])["summary"]
+    assert (s["restores_completed_with_volume_data"], s["restore_with_volume_data_within_interval"]) == (1, True)
+
+
+def test_a_restore_of_other_labels_does_not_settle_a_failure():
+    def picks(app):
+        return {"labelSelector": {"matchLabels": {"app": app}}}
+    items = [restore("db", 48, "Failed", **picks("db")), restore("web", 2, **picks("web"))]
+    assert collect(restores=items)["summary"]["restores_failed_since_last_completed"] == ["db"]
+    again = restore("db-2", 1, **picks("db"))
+    assert collect(restores=[*items, again])["summary"]["restores_failed_since_last_completed"] == []
+
+
 PART = {"includedResources": ["configmaps"]}
 
 

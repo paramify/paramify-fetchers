@@ -1,0 +1,19 @@
+key: keycloak_self_registration_off
+name: Keycloak Self-Registration Is Off
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  People cannot create their own account on the realm's sign-in page. Does not prove who can create
+  accounts, or that a first sign-in through an external identity provider creates none. Correctly
+  fails for a realm that is open to the public on purpose.
+
+regex: '"registration_allowed":\s*false\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KEYCLOAK-REALM-SECURITY

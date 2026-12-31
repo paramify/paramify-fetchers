@@ -100,10 +100,10 @@ def volume_record(claim: Record, backups: List[Record], copies: List[Record], no
     """The newest copy of the volume's data in a completed backup. `unknown`: a backup of the namespace took
     snapshots, and Velero records only how many, not of which volumes."""
     namespace, uid = velero.meta(claim, "namespace"), velero.meta(claim, "uid")
-    by_name = {velero.meta(b, "name"): b for b in backups}
-    found = [(c, by_name[velero.label(c, velero.BACKUP_LABEL)]) for c in copies
+    by_uid = {velero.meta(b, "uid"): b for b in backups if velero.meta(b, "uid")}
+    found = [(c, by_uid[velero.label(c, velero.BACKUP_LABEL)]) for c in copies
              if uid and claim_uid(c) == uid and velero.status(c, "phase") == "Completed"
-             and velero.label(c, velero.BACKUP_LABEL) in by_name]
+             and velero.label(c, velero.BACKUP_LABEL) in by_uid]
     last = velero.newest([b for _, b in found])
     held = held_by(backups, namespace, velero.meta(claim, "creationTimestamp"))
     if last is not None:

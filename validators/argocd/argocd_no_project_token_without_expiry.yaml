@@ -1,0 +1,18 @@
+key: argocd_no_project_token_without_expiry
+name: 'Argo CD Projects: Every Project Role Token Expires'
+type: AUTOMATED
+role: configuration
+source: community
+statement: No project role token lacks an expiry date. Passes when there are no tokens. Does not judge how long
+  they last. Supports KSI-IAM-ELP.
+regex: '"project_role_tokens_without_expiry":\s*(?<project_role_tokens_without_expiry>0)\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-ARGOCD-PROJECT-RESTRICTIONS

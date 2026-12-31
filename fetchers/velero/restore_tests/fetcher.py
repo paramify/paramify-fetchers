@@ -27,9 +27,9 @@ def result(restore: Record) -> str:
 
 
 def restore_record(restore: Record, backups: velero.Records, volumes: velero.Records, now: datetime) -> Record:
-    name, source = velero.meta(restore, "name"), velero.spec(restore, "backupName")
+    name, uid, source = velero.meta(restore, "name"), velero.meta(restore, "uid"), velero.spec(restore, "backupName")
     backup = next((b for b in backups or [] if velero.meta(b, "name") == source), {})
-    mine = None if volumes is None else [v for v in volumes if velero.label(v, velero.RESTORE_LABEL) == name]
+    mine = None if volumes is None else [v for v in volumes if uid and velero.label(v, velero.RESTORE_LABEL) == uid]
     plan = restore.get("spec") or {}
     return {
         "name": name, "backup": source, "schedule": velero.spec(restore, "scheduleName"),

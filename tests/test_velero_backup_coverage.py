@@ -54,8 +54,9 @@ def test_which_namespaces_a_backup_selects(spec, held):
 @pytest.mark.parametrize("spec, found", [
     ({"labelSelector": {}}, []), ({"includedResources": ["*"]}, []),
     ({"excludedNamespaceScopedResources": ["volumesnapshots.snapshot.storage.k8s.io"]}, []),  # Velero adds this itself
-    ({"labelSelector": {"matchLabels": {"a": "b"}}}, ["label selector"]),
-    ({"orLabelSelectors": [{"matchExpressions": [{"key": "a", "operator": "Exists"}]}]}, ["label selector"]),
+    ({"labelSelector": {"matchLabels": {"a": "b"}}}, ['label selector [{"matchLabels": {"a": "b"}}]']),
+    ({"orLabelSelectors": [{"matchExpressions": [{"key": "a", "operator": "Exists"}]}]},
+     ['label selector [{"matchExpressions": [{"key": "a", "operator": "Exists"}]}]']),
     ({"includedResources": ["secrets"]}, ["only secrets"]), ({"excludedResources": ["pods"]}, ["not pods"]),
     ({"resourcePolicy": {"kind": "configmap", "name": "p"}}, ["resource policy p"]),
 ])
@@ -125,6 +126,12 @@ def test_only_a_completed_unexpired_backup_of_this_cluster_counts(bad):
     assert s["schedules_without_completed_backup"] == ["daily"]
     assert s["namespaces_without_completed_backup"] == ["team-a"]
     assert s["volumes_without_data_copy"] == ["team-a/data"]
+
+
+def test_volume_copy_is_found_for_a_name_that_velero_shortens_in_the_label():
+    name = "a-schedule-with-quite-a-long-name-for-one-team-in-production-20261231020000"
+    s = cover(**good(backups=[backup(name)], podvolumebackups=[copy(name)]))["summary"]
+    assert (s["volumes_with_data_copy"], s["volumes_without_data_copy"]) == (1, [])
 
 
 def test_a_backup_from_before_the_namespace_or_volume_was_made_does_not_hold_it():

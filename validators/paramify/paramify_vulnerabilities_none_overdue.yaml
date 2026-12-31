@@ -1,0 +1,28 @@
+key: paramify_vulnerabilities_none_overdue
+name: 'Vulnerability Detail Report: No Open Vulnerability Is Overdue'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No vulnerability in the report was open past its due date when the report was made, and the report lists
+  at least one (overdue is 0 and nonAcceptedVulnerabilities is 1 or more). Closed vulnerabilities and false
+  positives are never overdue. Neither is one mitigated to a negligible impact (PAIN rating N0), unless it is
+  a known exploited vulnerability or that could not be checked. An open vulnerability without a due date
+  counts as not overdue, and the evidence does not show which have none. Does not cover accepted
+  vulnerabilities, which are in the accepted vulnerabilities report: those with an accepted deviation, and
+  open ones evaluated 192 or more days ago, even when they are past due. Correctly fails when the report
+  lists no vulnerability, because a failed read looks the same. Does not check whether the collection run
+  succeeded.
+
+regex: '"nonAcceptedVulnerabilities":\s*[1-9][\s\S]*?"overdue":\s*(?<overdue>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # overdue
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-PARAMIFY-VER-RPT-VDT

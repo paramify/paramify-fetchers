@@ -1,0 +1,55 @@
+validator: paramify_vulnerabilities_none_overdue
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 3, "dispositions": {"fullyMitigated": 0, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 1}, "overdue": 0, "notOverdue": 3, "withoutCompletedEvaluation": 0}}}'
+
+  - name: one_overdue
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 4, "dispositions": {"fullyMitigated": 0, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 2}, "overdue": 1, "notOverdue": 3, "withoutCompletedEvaluation": 0}}}'
+
+  - name: one_without_evaluation
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 4, "dispositions": {"fullyMitigated": 0, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 2}, "overdue": 0, "notOverdue": 4, "withoutCompletedEvaluation": 1}}}'
+
+  - name: open_without_due_date
+    expect: PASS
+    note: >-
+      Reads as not overdue; the evidence does not show the missing date.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 4, "dispositions": {"fullyMitigated": 0, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 2}, "overdue": 0, "notOverdue": 4, "withoutCompletedEvaluation": 0}}}'
+
+  - name: known_exploited_past_due
+    expect: FAIL
+    note: >-
+      Mitigated to a negligible impact, but still due because it is a known exploited vulnerability.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 4, "dispositions": {"fullyMitigated": 1, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 1}, "overdue": 1, "notOverdue": 3, "withoutCompletedEvaluation": 0}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 3, "dispositions": {"fullyMitigated": 0, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 1}, "overdue": null, "notOverdue": 3, "withoutCompletedEvaluation": 0}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 3, "dispositions": {"fullyMitigated": 0, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 1}, "notOverdue": 3, "withoutCompletedEvaluation": 0, "overdue_v2": 0}}}'
+
+  - name: total_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "dispositions": {"fullyMitigated": 0, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 1}, "overdue": 0, "notOverdue": 3, "withoutCompletedEvaluation": 0, "nonAcceptedVulnerabilities_v2": 3}}}'
+
+  - name: ten_times_the_vulnerabilities
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 30, "dispositions": {"fullyMitigated": 0, "remediated": 0, "partiallyMitigated": 0, "falsePositive": 0, "inProgress": 30}, "overdue": 0, "notOverdue": 30, "withoutCompletedEvaluation": 0}}}'
+
+  - name: ten_times_the_vulnerabilities_last_one_bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 31, "dispositions": {"fullyMitigated": 0, "remediated": 0, "partiallyMitigated": 0, "falsePositive": 0, "inProgress": 31}, "overdue": 1, "notOverdue": 30, "withoutCompletedEvaluation": 0}}}'
+
+  - name: no_vulnerabilities
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 0, "dispositions": {"fullyMitigated": 0, "remediated": 0, "partiallyMitigated": 0, "falsePositive": 0, "inProgress": 0}, "overdue": 0, "notOverdue": 0, "withoutCompletedEvaluation": 0}}}'
+
+  - name: issues_not_read
+    expect: FAIL
+    note: >-
+      A failed read counts zeros, so the total has to be above 0.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 0, "dispositions": {"fullyMitigated": 0, "remediated": 0, "partiallyMitigated": 0, "falsePositive": 0, "inProgress": 0}, "overdue": 0, "notOverdue": 0, "withoutCompletedEvaluation": 0}}}'

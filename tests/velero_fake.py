@@ -39,7 +39,7 @@ def schedule(name="daily", phase="Enabled", paused=False, cron="0 2 * * *", erro
 def backup(name="daily-1", hours=2, of="daily", phase="Completed", keep=720, synced=False, status=None, **spec):
     started = {} if phase in ("New", "FailedValidation") else {"startTimestamp": ago(hours)}
     ended = {"completionTimestamp": ago(hours - 0.5)} if phase in ("Completed", "PartiallyFailed", "Failed") else {}
-    return {"metadata": {"name": name, "creationTimestamp": ago(hours - 1 if synced else hours),
+    return {"metadata": {"name": name, "uid": f"uid-{name}", "creationTimestamp": ago(hours - 1 if synced else hours),
                          "labels": {"velero.io/schedule-name": of} if of else {}},
             "spec": {"storageLocation": "default", **spec},
             "status": {"phase": phase, "expiration": ago(hours - keep), **started, **ended, **(status or {})}}
@@ -55,17 +55,17 @@ def claim(ns="team-a", uid="u1", hours=1000, phase="Bound"):
 
 
 def copy(of="daily-1", uid="u1", phase="Completed"):
-    return {"metadata": {"labels": {"velero.io/backup-name": of, "velero.io/pvc-uid": uid}}, "status": {"phase": phase}}
+    return {"metadata": {"labels": {"velero.io/backup-name": of[:63], "velero.io/backup-uid": f"uid-{of}", "velero.io/pvc-uid": uid}}, "status": {"phase": phase}}
 
 
 def restore(name="test-1", hours=24, phase="Completed", items=5, source="daily-1", **spec):
     times = {} if phase == "FailedValidation" else {"startTimestamp": ago(hours), "completionTimestamp": ago(hours - 0.5)}
-    return {"metadata": {"name": name, "creationTimestamp": ago(hours)}, "spec": {"backupName": source, **spec},
+    return {"metadata": {"name": name, "uid": f"uid-{name}", "creationTimestamp": ago(hours)}, "spec": {"backupName": source, **spec},
             "status": {"phase": phase, "progress": {"itemsRestored": items} if items else {}, **times}}
 
 
 def volume_restore(of="test-1", phase="Completed"):
-    return {"metadata": {"labels": {"velero.io/restore-name": of}}, "status": {"phase": phase}}
+    return {"metadata": {"labels": {"velero.io/restore-name": of[:63], "velero.io/restore-uid": f"uid-{of}"}}, "status": {"phase": phase}}
 
 
 class ApiError(Exception):

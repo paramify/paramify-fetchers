@@ -1,0 +1,23 @@
+evidence_set: EVD-NETWORK-FIREWALL
+cases:
+  - name: default_deny
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:forward_to_sfe"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "StatefulDefaultActions": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}, {"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:forward_to_sfe"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "StatefulDefaultActions": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'
+
+  - name: passes_uninspected
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:pass"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "StatefulDefaultActions": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'
+
+  - name: not_enabled
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Status": "not-enabled", "Detail": "AWS Network Firewall is not subscribed/enabled for this account"}]}}'
+
+  - name: stateful_key_renamed
+    expect: FAIL
+    note: >-
+      Only the integrity check fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"FirewallArn": "arn:aws:network-firewall:us-east-1:111111111111:firewall/edge", "FirewallPolicy": {"StatelessDefaultActions": ["aws:forward_to_sfe"], "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"], "Defaults": ["aws:drop_strict", "aws:alert_strict"], "StatefulEngineOptions": {"RuleOrder": "STRICT_ORDER"}}}]}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": []}}'

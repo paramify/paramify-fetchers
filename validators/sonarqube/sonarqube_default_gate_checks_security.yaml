@@ -1,0 +1,24 @@
+key: sonarqube_default_gate_checks_security
+name: SonarQube Default Gate Checks Security
+type: AUTOMATED
+role: configuration
+source: community
+statement: The gate that a project gets when nobody chooses one has a condition about security. It does not judge the threshold, and does not show that a failed gate blocks a merge.
+regex: '"default_gate_has_security_condition":\s*(?<default_gate_has_security_condition>true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: 'true'
+evidence_sets:
+- EVD-SONARQUBE-QUALITY-GATES

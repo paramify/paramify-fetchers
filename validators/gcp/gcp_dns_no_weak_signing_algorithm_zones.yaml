@@ -1,0 +1,21 @@
+key: gcp_dns_no_weak_signing_algorithm_zones
+name: No Cloud DNS Zone Signs With RSASHA1
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No Cloud DNS managed zone signs with RSASHA1 in either position — key-signing or zone-signing key.
+  RSASHA1 is configured independently for the two, and either one weak makes the zone's signatures
+  weak, which is why the fetcher rolls both into a single per-zone flag. Does not assert key length,
+  that any zone is signed at all, or that the algorithm in use is the strongest available.
+
+# Counts violations; gcp_dns_zone_signing_strength_flags_present is its integrity partner.
+regex: '"uses_weak_signing_algorithm":\s*true'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-DNS

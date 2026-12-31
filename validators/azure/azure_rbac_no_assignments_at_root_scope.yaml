@@ -1,0 +1,22 @@
+key: azure_rbac_no_assignments_at_root_scope
+name: Azure RBAC Has No Assignments At Root Scope
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No role assignment that reaches the subscription is made at the tenant root scope, where it would
+  cover every subscription and management group. Does not judge assignments at a management group or
+  lower. Correctly fails while a Global Administrator keeps the elevated access that Entra ID offers.
+
+regex: '"assignments_at_root_scope":\s*(?<assignments_at_root_scope>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-RBAC-ASSIGNMENTS

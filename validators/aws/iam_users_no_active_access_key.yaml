@@ -1,0 +1,22 @@
+key: iam_users_no_active_access_key
+name: IAM Users Have No Active Access Key
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No IAM user has an active access key, so no person or workload signs AWS requests with a long-lived
+  IAM user secret. An account with no IAM users passes. Does not prove that workloads use roles, or
+  that no secrets are kept outside IAM. Does not cover the root user's access keys. Correctly fails
+  when any user has an active key. An approved exception fails too, and needs a recorded decision.
+
+# Each key is a row: access key ID, status, creation date. Counts violations;
+# iam_users_access_keys_read is its integrity partner.
+regex: '\[\s*"[A-Z0-9]{16,}",\s*"Active"'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-IAM-USERS-GROUPS

@@ -1,0 +1,37 @@
+evidence_set: EVD-IAM-USERS-GROUPS
+cases:
+  - name: no_standing_user_access
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [["AKIAEXAMPLE000000002", "Inactive", "2026-01-01T00:00:00+00:00"]], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}, {"UserName": "bob", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: no_iam_users
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: active_key
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [["AKIAEXAMPLE000000002", "Inactive", "2026-01-01T00:00:00+00:00"]], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}, {"UserName": "bob", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [["AKIAEXAMPLE000000001", "Active", "2026-01-01T00:00:00+00:00"]], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: key_list_renamed
+    expect: FAIL
+    note: >-
+      Only the integrity check on access keys fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "Keys": [], "MFADevices": [], "HasLoginProfile": false, "AttachedPolicies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: password_flag_renamed
+    expect: FAIL
+    note: >-
+      Only the integrity check on console passwords fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [["AKIAEXAMPLE000000002", "Inactive", "2026-01-01T00:00:00+00:00"]], "MFADevices": [], "ConsoleAccess": false, "AttachedPolicies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: policy_lists_renamed
+    expect: FAIL
+    note: >-
+      Only the integrity check on policy lists fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"users": [{"UserName": "alice", "CreateDate": "2026-01-01T00:00:00+00:00", "PasswordLastUsed": null, "Groups": ["readers"], "AccessKeys": [["AKIAEXAMPLE000000002", "Inactive", "2026-01-01T00:00:00+00:00"]], "MFADevices": [], "HasLoginProfile": false, "Policies": [], "InlinePolicies": [], "HasPermissionsBoundary": false, "PermissionsBoundary": null}], "groups": [{"GroupName": "admins", "CreateDate": "2026-01-01T00:00:00+00:00", "Policies": [["AdministratorAccess", "arn:aws:iam::aws:policy/AdministratorAccess"]], "InlinePolicies": [{"PolicyName": "x", "PolicyDocument": {"Statement": []}}]}]}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      An empty list from a failed run is not an account with no users.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {"users": [], "groups": []}}}'

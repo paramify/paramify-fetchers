@@ -1,0 +1,23 @@
+validator: vault_audit_two_devices
+cases:
+  - name: good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_destinations_with_every_entry": 2}}}'
+  - name: bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_destinations_with_every_entry": 1}}}'
+  - name: renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_destinations_with_every_entry_x": 2}}}'
+  - name: null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_destinations_with_every_entry": null}}}'
+  - name: scaled_good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_destinations_with_every_entry": 20}}}'
+  - name: scaled_bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_destinations_with_every_entry": 0}}}'
+  - name: two_filtered
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"audit_devices_total": 2, "audit_devices_recording": 2, "audit_destinations_with_every_entry": 0, "audit_devices_filtered": 2}}}'

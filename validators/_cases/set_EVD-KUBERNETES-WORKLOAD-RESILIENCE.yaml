@@ -1,0 +1,19 @@
+evidence_set: EVD-KUBERNETES-WORKLOAD-RESILIENCE
+cases:
+  - name: all_met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads": 4, "workloads_ready_pods_in_one_zone": [], "workloads_single_replica": 0, "workloads_with_pdb_blocking_drains": [], "workloads_without_liveness_probe": [], "workloads_without_pdb": [], "workloads_without_readiness_probe": [], "workloads_without_ready_pods": []}}}'
+
+  - name: single_replica
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads": 4, "workloads_ready_pods_in_one_zone": [], "workloads_single_replica": 1, "workloads_with_pdb_blocking_drains": [], "workloads_without_liveness_probe": [], "workloads_without_pdb": [], "workloads_without_readiness_probe": [], "workloads_without_ready_pods": []}}}'
+
+  - name: empty_cluster_read
+    expect: FAIL
+    note: >-
+      Only the integrity check fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads": 0, "workloads_ready_pods_in_one_zone": [], "workloads_single_replica": 0, "workloads_with_pdb_blocking_drains": [], "workloads_without_liveness_probe": [], "workloads_without_pdb": [], "workloads_without_readiness_probe": [], "workloads_without_ready_pods": []}}}'
+
+  - name: nothing_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads": null, "workloads_ready_pods_in_one_zone": null, "workloads_single_replica": null, "workloads_with_pdb_blocking_drains": null, "workloads_without_liveness_probe": null, "workloads_without_pdb": null, "workloads_without_readiness_probe": null, "workloads_without_ready_pods": null}}}'
