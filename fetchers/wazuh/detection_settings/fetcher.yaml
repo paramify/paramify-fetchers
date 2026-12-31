@@ -1,0 +1,87 @@
+name: wazuh_detection_settings
+version: 0.1.0
+status: beta
+description: >-
+  Shows whether Wazuh analyses events and writes alerts, where it sends them, and which detection rules are on, off or replaced.
+category: wazuh
+source: community
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 900
+
+output:
+  type: json
+  path: wazuh_detection_settings.json
+
+secrets: []              # the user name and password come from the category (fetchers/_categories/wazuh.yaml)
+
+ksis:
+  - KSI-MLA-OSM   # the central system runs, writes alerts and hashes its daily files
+
+evidence_set:
+  reference_id: EVD-WAZUH-DETECTION-SETTINGS
+  name: Wazuh Detection Settings
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wazuh/detection_settings/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/wazuh/_shared/wazuh_client.py — signs in, reads every page, retries, keeps to the request limit, and records each failed read
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a Wazuh API user with a role that has the policies cluster_read and rules_read. The policy cluster_read also lets the user read the whole server configuration; Wazuh hides keys in the calls that this fetcher makes. It needs Wazuh 4.x: version 5 has a different detection engine, and the run says so.
+
+    Commands Executed:
+    - POST /security/user/authenticate — signs in and gets a token; nothing is changed
+    - GET / — the version of the server
+    - GET /security/users/me/policies — what the user may read, because Wazuh leaves out the rest without an error
+    - GET /cluster/status — whether the server is part of a cluster
+    - GET /cluster/nodes — every connected server node (in a cluster only)
+    - GET /manager/status — which processes run (per node); in a cluster, this call and the next ones start with /cluster/{node_id}
+    - GET /manager/configuration/analysis/global — whether alerts and events are written to files (per node)
+    - GET /manager/configuration/analysis/alerts — the lowest level that becomes an alert or an email (per node)
+    - GET /manager/configuration/analysis/active_response — the automatic responses (per node)
+    - GET /manager/configuration/monitor/internal — whether daily files get a checksum (per node)
+    - GET /manager/configuration/wmodules/wmodules — whether vulnerability detection is on (per node)
+    - GET /manager/configuration/integrator/integration — the integrations that get alerts (per node, if that process runs)
+    - GET /manager/configuration/csyslog/csyslog — the syslog servers that get alerts (per node, if that process runs)
+    - GET /manager/stats/analysisd — the number of events and alerts since the process started (per node)
+    - GET /rules — every detection rule
+
+    Output: wazuh_detection_settings.json — each connected server node with its running settings and event counts, and each rule that is custom, replaced or switched off. Keys and webhook addresses of integrations, email addresses, alerts and log content are not copied. The way from the server to the Wazuh indexer and the retention in the indexer are not in this API.
+
+    Summary fields:
+
+    Does Wazuh analyse events and write alerts?
+    - nodes — Number of connected server nodes; 1 without a cluster. Wazuh does not list a node that is not connected
+    - nodes_with_a_needed_process_stopped — Number of nodes where a process for receiving, analysing or storing events does not run. When a main process stops, the API refuses every call, so the run fails and does not give a number
+    - nodes_not_writing_json_alerts — Number of nodes that do not write alerts to the JSON file, which is the file that goes to the Wazuh indexer
+    - nodes_keeping_every_event — Number of nodes that keep every event in a file, and not only alerts
+    - nodes_not_hashing_daily_files — Number of nodes that do not write a checksum file for each day's alerts. The checksum file includes the checksum of the day before. It has no secret key, so an administrator of the server can make it again
+    - nodes_without_vulnerability_detection — Number of nodes where vulnerability detection is off; null if a node does not say it
+    - events_received — Number of events that the nodes received since their analysis process started
+    - events_dropped — Number of events that the nodes dropped since then
+    - alerts_written — Number of alerts that the nodes wrote since then
+    - lowest_alert_level — Rule level from which an event becomes an alert; the highest value when nodes differ
+
+    Where do alerts go?
+    - nodes_sending_alerts_nowhere — Number of nodes with no email, no syslog output, and no integration that sends alerts out (slack, pagerduty or shuffle). Null if a node has only a custom integration, because Wazuh does not say what that does. Alerts can still go to the Wazuh indexer, which can send notifications of its own
+    - nodes_sending_email — Number of nodes that send alerts by email
+    - integrations — Number of integrations that are set up
+    - integrations_that_only_look_up — List of the integrations that only ask another service about an alert and send nobody a message, such as virustotal
+    - integrations_not_known — List of the integrations that did not come with Wazuh, so this fetcher does not know what they do
+    - syslog_outputs — Number of syslog servers that get alerts
+    - active_responses — Number of automatic responses that are set up
+
+    Which detection rules are in use?
+    - rules_enabled — Number of rules in use
+    - rules_disabled — Number of rules in files that the configuration leaves out; a new installation leaves out one file
+    - rules_that_can_alert — Number of rules in use that can make an alert at lowest_alert_level. A rule with noalert="1" or the option no_log does not count
+    - custom_rules — Number of rules in use that did not come with Wazuh; a new installation has one example
+    - built_in_rules_replaced — Number of built-in rules that a custom rule replaces
+    - built_in_rules_silenced — Number of replaced built-in rules that could make an alert on at least one node before and cannot now, because of a lower level, noalert="1" or the option no_log. A custom rule with level 0 that depends on a built-in rule can also stop alerts, and is not counted
