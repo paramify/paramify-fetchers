@@ -1,0 +1,21 @@
+key: datadog_audit_trail_records_sign_ins
+name: "Datadog: Audit Trail Records Sign-ins"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Datadog holds at least one audit event for a person signing in during the last lookback_days
+  days (events_by_category.sign_ins is above 0). Does not show that every sign-in was recorded,
+  how people signed in, or that anyone reviews the events. Fails when there is no such event, when
+  sign-ins were left out of the event names searched, or when the search was not read to its end.
+  Supports KSI-MLA-LET. Does not check whether the collection run succeeded.
+
+regex: '"sign_ins":\s*(?<sign_ins>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-AUDIT-TRAIL

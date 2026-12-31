@@ -1,0 +1,24 @@
+key: datadog_log_archives_all_written
+name: "Datadog: Every Log Archive Is Being Written To"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  There is at least one log archive, and Datadog is writing to every one (total_archives equals
+  enabled_archives). Does not show how long the storage keeps the logs, or that they can't be
+  changed there. Datadog leaves out, without a sign, an archive restricted to roles the account
+  doesn't have. Fails when an archive is failing, none is listed, or the archives were not read.
+  Supports KSI-MLA-OSM. Does not check whether the collection run succeeded.
+
+regex: '"total_archives":\s*(?<total_archives>[1-9]\d*),\s*"enabled_archives":\s*(?<enabled_archives>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # total_archives = enabled_archives
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }
+
+evidence_sets:
+  - EVD-DD-LOG-ARCHIVES

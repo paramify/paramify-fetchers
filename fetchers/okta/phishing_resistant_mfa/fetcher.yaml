@@ -1,6 +1,6 @@
 name: okta_phishing_resistant_mfa
 version: 0.3.1
-description: FedRAMP KSI-IAM-APM evidence. Collects phishing-resistant MFA evidence from Okta.
+description: Shows the FIDO2 (WebAuthn) authenticators and sign-on policies set up in Okta, and how many of up to 50 sampled active users have phishing-resistant MFA.
 category: okta
 
 supports_targets: false

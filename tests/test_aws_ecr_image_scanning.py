@@ -11,9 +11,8 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-import pytest
+import botocore.exceptions as botocore_exceptions
 
-botocore_exceptions = pytest.importorskip("botocore.exceptions")
 ClientError = botocore_exceptions.ClientError
 
 ROOT = Path(__file__).resolve().parents[1]

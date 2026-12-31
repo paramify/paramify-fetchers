@@ -341,11 +341,12 @@ def merged_config(
                     else:
                         referenced[name], value = value, held
                         # Checked pattern by pattern, so a reference inside the variable is refused, never read.
-                        found = patterns.check(patterns.parse(held)[0], fdef.prefixes, fdef.bare, fdef.globs)
+                        found = patterns.check(patterns.parse(held)[0], fdef.prefixes, fdef.bare, fdef.globs,
+                                               fdef.case_sensitive)
                         if found:
                             errors[name] = f"config '{name}' from ${{env:{var}}}: " + "; ".join(found)
                 else:
-                    found = patterns.problems(value, fdef.prefixes, fdef.bare, fdef.globs)
+                    found = patterns.problems(value, fdef.prefixes, fdef.bare, fdef.globs, fdef.case_sensitive)
                     if found:
                         errors[name] = f"config '{name}': " + "; ".join(found)
             elif resolved and isinstance(value, (list, dict)):

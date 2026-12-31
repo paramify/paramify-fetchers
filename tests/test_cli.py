@@ -497,11 +497,13 @@ def fetchers():
     # manifest valid. One with required config that has no default (a portal URL,
     # a course list) would still be invalid, so it is skipped. The catalog lists a
     # category's secrets on each fetcher, but the category's config only in its
-    # platform block, so both lists are checked.
+    # platform block, so both lists are checked. At least one secret must be
+    # required: a fetcher whose secrets are all optional (AWS, which can use an
+    # instance role or profile) is valid with none set.
     with_secret = next(
         (
             f for cat_ in cat["categories"] for f in cat_["fetchers"]
-            if f["secrets"] and not f["supports_targets"]
+            if any(s.get("required") for s in f["secrets"]) and not f["supports_targets"]
             and not any(
                 c.get("required") and c.get("default") is None
                 for c in [*f["config"], *((cat_.get("platform") or {}).get("config") or [])]
@@ -2113,3 +2115,31 @@ def test_scripts_sync_refuses_a_missing_default_manifest(tmp_path, monkeypatch):
     result = runner.invoke(app, ["scripts", "sync", "--dry-run", "--json"])
     assert result.exit_code == 1
     assert "--all" in json.loads(result.output)["errors"][0]
+
+
+OKTA_PAGE = "/blob/main/fetchers/okta/README.md"
+
+
+def test_describe_links_to_the_platform_page_and_says_nothing_without_one():
+    page = json.loads(runner.invoke(app, ["describe", "okta_least_privilege", "--json"]).output)["setup_page"]
+    assert page.startswith("https://github.com/") and page.endswith(OKTA_PAGE)
+    assert page in runner.invoke(app, ["describe", "okta_least_privilege"]).output
+    assert json.loads(runner.invoke(app, ["describe", "demo_hello", "--json"]).output)["setup_page"] is None
+    assert "setup page" not in runner.invoke(app, ["describe", "demo_hello"]).output
+
+
+def test_doctor_links_only_to_the_platforms_with_a_problem(monkeypatch, tmp_path):
+    monkeypatch.setenv("OKTA_ORG_URL", "https://example.okta.com")
+    monkeypatch.setenv("GITLAB_API_TOKEN", "x")
+    monkeypatch.delenv("OKTA_API_TOKEN", raising=False)
+    rep = _doctor_json(tmp_path, """run:
+  fetchers:
+    - use: okta_least_privilege
+      secrets: {api_token: "${env:OKTA_API_TOKEN}", org_url: "${env:OKTA_ORG_URL}"}
+    - use: keycloak_realm_security
+    - use: demo_hello
+""")
+    assert [(h["category"], h["name"]) for h in rep["setup_help"]] == [("keycloak", "Keycloak"), ("okta", "Okta")]
+    assert rep["setup_help"][1]["page"].endswith(OKTA_PAGE)
+    monkeypatch.setenv("OKTA_API_TOKEN", "x")
+    assert _doctor_json(tmp_path, DEMO_MANIFEST)["setup_help"] == []

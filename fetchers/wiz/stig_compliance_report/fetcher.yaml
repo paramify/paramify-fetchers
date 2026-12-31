@@ -1,10 +1,8 @@
 name: wiz_stig_compliance_report
 version: 0.2.0
 description: >-
-  STIG checklist results from Wiz as a CSV for a Paramify CONFIGURATION
-  assessment: one row per STIG control, per rule, per resource, with the
-  PASS/FAIL result, for one enabled framework (e.g. Okta IDaaS STIG, DISA
-  GPOS SRG, a CIS STIG benchmark). Read-only; never writes to Wiz.
+  Lists the result of each STIG rule that Wiz checked on each resource, for one framework
+  enabled in Wiz, as a CSV for a Paramify configuration assessment.
 category: wiz
 
 kind: issue_report

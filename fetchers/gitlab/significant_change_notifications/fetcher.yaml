@@ -1,11 +1,8 @@
 name: gitlab_significant_change_notifications
 version: 0.1.3
-description: >
-  FedRAMP Significant Change Notification evidence. Finds GitLab merge requests
-  flagged as significant changes (ticked "Significant Change — SCN required"
-  checkbox, or a configured label), parses the MR description's Significant
-  Change section, and emits one FedRAMP-schema-valid SCN object per flagged MR
-  (schema 2026-06-24, SCN-CSO-INF). Single-target per invocation; runner does fanout.
+description: >-
+  Turns each GitLab merge request flagged as a significant change into a FedRAMP
+  Significant Change Notification that is validated against the FedRAMP schema.
 category: gitlab
 
 supports_targets: true

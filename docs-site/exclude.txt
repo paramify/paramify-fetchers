@@ -1,0 +1,22 @@
+# Files to leave out of the site. One path or pattern on each line, from the top of the repo.
+#   docs/releasing_guide.md    one page
+#   docs/onboarding/           a folder and all that is in it
+#   docs/*_design.md           a pattern
+#   fetchers/loki/             a platform: its pages, its logo on the home page, and its fetchers in the search
+# Links to an excluded page go to the file on GitHub. Remove the # in front of a line to exclude it.
+
+docs/superpowers/
+fetchers/_*/
+
+# For maintainers
+docs/releasing_guide.md
+releases/
+docs/platform_page_guide.md
+
+# Design notes
+docs/*_design.md
+docs/admitted_pod_security_evidence.md
+
+# Onboarding tutorial for developers, made with Lathe, and its diagrams
+docs/onboarding/
+docs/diagrams/

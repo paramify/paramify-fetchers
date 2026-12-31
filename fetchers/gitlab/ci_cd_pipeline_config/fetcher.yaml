@@ -1,11 +1,8 @@
 name: gitlab_ci_cd_pipeline_config
 version: 0.2.1
 description: >-
-  FedRAMP KSI-CMT-VTD evidence. Pulls .gitlab-ci.yml for a GitLab project and analyzes it
-  for test stages, security scanning, deployment jobs, and artifact configuration. Records
-  the merged configuration, with the included files and the jobs that come from them.
-  By default, hides the variable values of .gitlab-ci.yml.
-  Single-target per invocation; runner does fanout.
+  Shows how a GitLab project's CI/CD pipeline is configured, including its test, security
+  scan and deployment jobs, the merged configuration and the files it includes.
 category: gitlab
 
 supports_targets: true

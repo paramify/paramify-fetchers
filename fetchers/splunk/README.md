@@ -1,4 +1,4 @@
-# Splunk
+# Collect compliance evidence from Splunk
 
 New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to Splunk.
 
@@ -33,6 +33,8 @@ standalone instance with its own URL and token.
 | `splunk_alert_rules` | What does Splunk alert on, who hears about it, and did it fire? | `EVD-SPLUNK-ALERT-RULES` | MLA-OSM, MLA-RVL |
 | `splunk_alert_delivery` | When an alert fired, did the notification go out? | `EVD-SPLUNK-ALERT-DELIVERY` | MLA-RVL |
 | `splunk_role_index_access` | Who can read, or delete, which logs? | `EVD-SPLUNK-ROLE-INDEX-ACCESS` | MLA-ALA |
+
+For every fetcher and setting, see the [full list](REFERENCE.md).
 
 ## Before you start
 

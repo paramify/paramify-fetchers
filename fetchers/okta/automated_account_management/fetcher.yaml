@@ -1,6 +1,9 @@
 name: okta_automated_account_management
 version: 0.3.0
-description: FedRAMP KSI-IAM-AAM evidence. Collects automated account management evidence from Okta.
+description: >-
+  Shows how Okta accounts are created, changed and removed: users by status, inactive
+  accounts, automated and manual creations and deactivations, group rules, and time to
+  deprovision.
 category: okta
 
 supports_targets: false

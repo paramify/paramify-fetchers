@@ -1,6 +1,6 @@
 name: okta_non_user_accounts_authentication
 version: 0.3.0
-description: FedRAMP KSI-IAM-SNU evidence. Collects non-user accounts authentication evidence from Okta.
+description: Lists the Okta accounts identified as service accounts and the reason for each, with API tokens, OAuth and SAML apps, and authorization servers.
 category: okta
 
 supports_targets: false

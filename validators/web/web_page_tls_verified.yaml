@@ -1,0 +1,23 @@
+key: web_page_tls_verified
+name: Web Page Served Over Verified TLS
+type: AUTOMATED
+role: configuration
+statement: >-
+  The final page was served over HTTPS and its certificate chain and host name passed verification.
+  `tls` is present only when the connection that served `final_url` used TLS, and `tls.verified` is
+  true only when the run verified the certificate (`verify_ssl` on; a certificate that fails
+  verification ends the run with tls_error). Needs web_page_text 0.2.0 or later. It does not show the
+  HTTP status (see web_page_http_status_200), that the certificate is valid beyond `collected_at`, or
+  anything about redirect hops before the final URL. Fails on a plain-HTTP page (`tls` null), a run
+  with verification off, and evidence from a fetcher version without `tls`.
+regex: '"tls":\s*\{\s*"verified":\s*(?<verified>true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }                  # a TLS block is there to read
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }  # verified
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "true" }
+evidence_sets:
+  - EVD-WEB-PAGE-TEXT

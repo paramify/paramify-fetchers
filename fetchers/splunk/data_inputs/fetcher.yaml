@@ -1,5 +1,5 @@
 name: splunk_data_inputs
-version: 0.1.0
+version: 0.1.1
 description: >-
   What a Splunk instance is configured to collect, and every host, index and
   sourcetype the deployment receives.

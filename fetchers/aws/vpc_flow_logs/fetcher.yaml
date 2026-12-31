@@ -1,13 +1,13 @@
 name: aws_vpc_flow_logs
-version: 0.2.0
+version: 0.2.1
 description: Lists each VPC with whether flow logging is enabled and, when it is, the flow log destination and traffic type.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-VPC-FLOW-LOGS
   name: VPC Flow Logs
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/vpc_flow_logs/fetcher.sh. Commands executed: aws ec2 describe-vpcs, aws ec2 describe-flow-logs.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/vpc_flow_logs/fetcher.py. Commands executed: aws ec2 describe-vpcs, aws ec2 describe-flow-logs.'

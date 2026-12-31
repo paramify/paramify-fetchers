@@ -19,9 +19,9 @@ Client VPN is a different fetcher: `aws_client_vpn_endpoints`.
 
 | Value | How the fetcher keeps it out |
 |---|---|
-| VPN pre-shared key (`PreSharedKey` in each tunnel) | The `--query` of `describe-vpn-connections` does not select it, so it does not leave the AWS CLI. The jq step also builds each tunnel from a fixed list of fields. |
+| VPN pre-shared key (`PreSharedKey` in each tunnel) | The fetcher builds each tunnel from a fixed list of fields, and the key is not one of them. It does not log or write the AWS response. |
 | Customer gateway configuration (`CustomerGatewayConfiguration`, which repeats the pre-shared key) | The same as the pre-shared key. |
-| BGP authentication key (`authKey` on a virtual interface and on each BGP peer) and the router configuration (`customerRouterConfig`) | The `--query` of `describe-virtual-interfaces` does not select them. The jq step also builds each record from a fixed list of fields. |
+| BGP authentication key (`authKey` on a virtual interface and on each BGP peer) and the router configuration (`customerRouterConfig`) | The fetcher builds each record from a fixed list of fields, and these are not in it. |
 | MACsec CAK | The AWS API does not return it. The evidence keeps only the CKN (the key name), the key state and the start date. The ARN of the secret that holds the CAK is not kept. |
 
 `pre_shared_key_in_secrets_manager` is `true` when AWS keeps the pre-shared
@@ -105,5 +105,5 @@ out.
 
 ```bash
 AWS_PROFILE=<profile> AWS_DEFAULT_REGION=<region> \
-  EVIDENCE_DIR=./evidence bash fetchers/aws/direct_connect_vpn/fetcher.sh
+  EVIDENCE_DIR=./evidence python fetchers/aws/direct_connect_vpn/fetcher.py
 ```

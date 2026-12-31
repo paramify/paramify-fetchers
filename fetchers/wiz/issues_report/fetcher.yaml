@@ -1,10 +1,8 @@
 name: wiz_issues_report
 version: 0.4.0
 description: >-
-  Downloads the latest run of a Wiz Issues report as Wiz's own CSV, for a
-  Paramify CONFIGURATION assessment pipeline. Read-only: the report is created
-  and scheduled once in Wiz, and this fetcher only reads its last completed run.
-  Full export every run; no delta mode.
+  Downloads the latest completed run of a Wiz Issues report as Wiz's own CSV, for a
+  Paramify configuration assessment, after you schedule that report in Wiz.
 category: wiz
 kind: issue_report
 

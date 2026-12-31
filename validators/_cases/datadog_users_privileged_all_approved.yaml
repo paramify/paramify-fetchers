@@ -1,0 +1,77 @@
+validator: datadog_users_privileged_all_approved
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: |-
+      {
+        "metadata": {
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "data": {
+            "users": [
+              {
+                "name": "Example Person 0",
+                "inactive": false,
+                "privileged": false
+              },
+              {
+                "name": "Example Person 1",
+                "inactive": false,
+                "privileged": false
+              }
+            ]
+          },
+          "summary": {
+            "users_by_state": {
+              "active": 20,
+              "pending": 0,
+              "disabled": 0
+            },
+            "service_accounts_enabled": 10,
+            "inactive_days": 90,
+            "active_users_inactive": 0,
+            "privileged_permission_rule": [
+              "user_access_manage",
+              "org_management"
+            ],
+            "privileged_permissions_not_in_datadog": [],
+            "privileged_users": 2,
+            "privileged_service_accounts": 0,
+            "approved_privileged_users": [
+              "admin1@example.com",
+              "admin2@example.com"
+            ],
+            "privileged_not_approved": []
+          }
+        }
+      }
+
+  - name: compliant_compact_json
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"data":{"users":[{"name":"Example Person 0","inactive":false,"privileged":false},{"name":"Example Person 1","inactive":false,"privileged":false}]},"summary":{"users_by_state":{"active":20,"pending":0,"disabled":0},"service_accounts_enabled":10,"inactive_days":90,"active_users_inactive":0,"privileged_permission_rule":["user_access_manage","org_management"],"privileged_permissions_not_in_datadog":[],"privileged_users":2,"privileged_service_accounts":0,"approved_privileged_users":["admin1@example.com","admin2@example.com"],"privileged_not_approved":[]}}}'
+
+  - name: compliant_ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"users": [{"name": "Example Person 0", "inactive": false, "privileged": false}, {"name": "Example Person 1", "inactive": false, "privileged": false}, {"name": "Example Person 2", "inactive": false, "privileged": false}, {"name": "Example Person 3", "inactive": false, "privileged": false}, {"name": "Example Person 4", "inactive": false, "privileged": false}, {"name": "Example Person 5", "inactive": false, "privileged": false}, {"name": "Example Person 6", "inactive": false, "privileged": false}, {"name": "Example Person 7", "inactive": false, "privileged": false}, {"name": "Example Person 8", "inactive": false, "privileged": false}, {"name": "Example Person 9", "inactive": false, "privileged": false}, {"name": "Example Person 10", "inactive": false, "privileged": false}, {"name": "Example Person 11", "inactive": false, "privileged": false}, {"name": "Example Person 12", "inactive": false, "privileged": false}, {"name": "Example Person 13", "inactive": false, "privileged": false}, {"name": "Example Person 14", "inactive": false, "privileged": false}, {"name": "Example Person 15", "inactive": false, "privileged": false}, {"name": "Example Person 16", "inactive": false, "privileged": false}, {"name": "Example Person 17", "inactive": false, "privileged": false}, {"name": "Example Person 18", "inactive": false, "privileged": false}, {"name": "Example Person 19", "inactive": false, "privileged": false}]}, "summary": {"users_by_state": {"active": 200, "pending": 0, "disabled": 0}, "service_accounts_enabled": 100, "inactive_days": 90, "active_users_inactive": 0, "privileged_permission_rule": ["user_access_manage", "org_management"], "privileged_permissions_not_in_datadog": [], "privileged_users": 20, "privileged_service_accounts": 0, "approved_privileged_users": ["admin1@example.com", "admin2@example.com"], "privileged_not_approved": []}}}'
+
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"users": [{"name": "Example Person 0", "inactive": false, "privileged": false}, {"name": "Example Person 1", "inactive": false, "privileged": false}]}, "summary": {"users_by_state": {"active": 20, "pending": 0, "disabled": 0}, "service_accounts_enabled": 10, "inactive_days": 90, "active_users_inactive": 0, "privileged_permission_rule": ["user_access_manage", "org_management"], "privileged_permissions_not_in_datadog": [], "privileged_users": 2, "privileged_service_accounts": 0, "approved_privileged_users": ["admin1@example.com", "admin2@example.com"], "privileged_not_approved": ["person@example.com"]}}}'
+
+  - name: one_non_compliant_at_ten_times
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"users": [{"name": "Example Person 0", "inactive": false, "privileged": false}, {"name": "Example Person 1", "inactive": false, "privileged": false}, {"name": "Example Person 2", "inactive": false, "privileged": false}, {"name": "Example Person 3", "inactive": false, "privileged": false}, {"name": "Example Person 4", "inactive": false, "privileged": false}, {"name": "Example Person 5", "inactive": false, "privileged": false}, {"name": "Example Person 6", "inactive": false, "privileged": false}, {"name": "Example Person 7", "inactive": false, "privileged": false}, {"name": "Example Person 8", "inactive": false, "privileged": false}, {"name": "Example Person 9", "inactive": false, "privileged": false}, {"name": "Example Person 10", "inactive": false, "privileged": false}, {"name": "Example Person 11", "inactive": false, "privileged": false}, {"name": "Example Person 12", "inactive": false, "privileged": false}, {"name": "Example Person 13", "inactive": false, "privileged": false}, {"name": "Example Person 14", "inactive": false, "privileged": false}, {"name": "Example Person 15", "inactive": false, "privileged": false}, {"name": "Example Person 16", "inactive": false, "privileged": false}, {"name": "Example Person 17", "inactive": false, "privileged": false}, {"name": "Example Person 18", "inactive": false, "privileged": false}, {"name": "Example Person 19", "inactive": false, "privileged": false}]}, "summary": {"users_by_state": {"active": 200, "pending": 0, "disabled": 0}, "service_accounts_enabled": 100, "inactive_days": 90, "active_users_inactive": 0, "privileged_permission_rule": ["user_access_manage", "org_management"], "privileged_permissions_not_in_datadog": [], "privileged_users": 20, "privileged_service_accounts": 0, "approved_privileged_users": ["admin1@example.com", "admin2@example.com"], "privileged_not_approved": ["person@example.com"]}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"users": [{"name": "Example Person 0", "inactive": false, "privileged": false}, {"name": "Example Person 1", "inactive": false, "privileged": false}]}, "summary": {"users_by_state": {"active": 20, "pending": 0, "disabled": 0}, "service_accounts_enabled": 10, "inactive_days": 90, "active_users_inactive": 0, "privileged_permission_rule": ["user_access_manage", "org_management"], "privileged_permissions_not_in_datadog": [], "privileged_users": 2, "privileged_service_accounts": 0, "approved_privileged_users": ["admin1@example.com", "admin2@example.com"], "privileged_not_approved": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"users": [{"name": "Example Person 0", "inactive": false, "privileged": false}, {"name": "Example Person 1", "inactive": false, "privileged": false}]}, "summary": {"users_by_state": {"active": 20, "pending": 0, "disabled": 0}, "service_accounts_enabled": 10, "inactive_days": 90, "active_users_inactive": 0, "privileged_permission_rule": ["user_access_manage", "org_management"], "privileged_permissions_not_in_datadog": [], "privileged_users": 2, "privileged_service_accounts": 0, "approved_privileged_users": ["admin1@example.com", "admin2@example.com"], "renamed_privileged_not_approved": []}}}'
+
+  - name: no_approved_list_set
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": {"users": [{"name": "Example Person 0", "inactive": false, "privileged": false}, {"name": "Example Person 1", "inactive": false, "privileged": false}]}, "summary": {"users_by_state": {"active": 20, "pending": 0, "disabled": 0}, "service_accounts_enabled": 10, "inactive_days": 90, "active_users_inactive": 0, "privileged_permission_rule": ["user_access_manage", "org_management"], "privileged_permissions_not_in_datadog": [], "privileged_users": 2, "privileged_service_accounts": 0, "approved_privileged_users": null, "privileged_not_approved": null}}}'

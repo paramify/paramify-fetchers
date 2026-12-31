@@ -18,6 +18,7 @@ materialized internally (parse_manifest) for semantic validation and execution.
 """
 
 import difflib
+import functools
 import importlib.util
 import json
 import os
@@ -83,6 +84,7 @@ from framework.issue_reports import (
     ISSUE_REPORTS_DIR,
     assessment_for,
     record_failed_entry,
+    record_skipped,
     target_label,
 )
 from framework.issue_reports import read_index as read_issue_report_index
@@ -263,7 +265,7 @@ def _config_descriptor(f: ConfigField) -> dict:
         "env": f.env,
     }
     if f.type == patterns.TYPE:
-        d.update(prefixes=list(f.prefixes), bare=f.bare, globs=f.globs)
+        d.update(prefixes=list(f.prefixes), bare=f.bare, globs=f.globs, case_sensitive=f.case_sensitive)
     return d
 
 
@@ -574,6 +576,41 @@ def _check_python_packages(names: List[str], pins: Dict[str, str]) -> List[dict]
     return out
 
 
+@functools.lru_cache(maxsize=None)
+def _repo_url(root: Path) -> str:
+    """repo_web_url, asked once: it runs git."""
+    from framework import update  # lazy: the catalog does not need it
+    return update.repo_web_url(root)
+
+
+def setup_page(root: Path, category: Optional[str]) -> Optional[str]:
+    """The web address of a platform's page (fetchers/<category>/README.md): what access it needs, how to test
+    it, and what its errors mean. None when the platform has no page. It is in the repo this clone came from, so
+    a platform added in a private copy resolves too."""
+    if not category or not (root / "fetchers" / category / "README.md").is_file():
+        return None
+    return f"{_repo_url(root)}/blob/main/fetchers/{category}/README.md"
+
+
+def _setup_help(root: Path, manifest_report: Optional[dict], probes: List[dict], fetchers: dict,
+                platforms: dict) -> List[dict]:
+    """The pages that help with what doctor found: one for each platform with a missing secret, a manifest
+    error or a failed live check."""
+    failed = {p["category"] for p in probes if not p["ok"]}
+    manifest_report = manifest_report or {"fetchers": [], "errors": []}
+    for fr in manifest_report["fetchers"]:
+        # An error starts with its entry's key: the fetcher's name, with a suffix when it is used twice.
+        if fr["known"] and (not fr["ok"] or any(re.match(rf"{re.escape(fr['use'])}\b", e)
+                                                for e in manifest_report["errors"])):
+            failed.add(platform_category(fetchers[fr["use"]]))
+    out = []
+    for cat in sorted(c for c in failed if c):
+        if page := setup_page(root, cat):
+            spec = platforms.get(cat)
+            out.append({"category": cat, "name": (spec.display_name if spec else None) or cat, "page": page})
+    return out
+
+
 def doctor(
     root: Path,
     manifest_path: Optional[Path] = None,
@@ -758,6 +795,7 @@ def doctor(
         "upload": upload,
         "upload_required": require_upload,
         "probes": probes,
+        "setup_help": _setup_help(root, manifest_report, probes, fetchers, platforms),
         "ok": ok,
     }
 
@@ -1495,9 +1533,13 @@ def run(
         _Running,
         entry_staging_dir,
         merge_staged_entry,
-        merged_config,
         run_entry,
         secret_env_vars,
+    )
+    from framework.runner.scan_destinations import (
+        entry_assessment,
+        scans_run,
+        skipped_scans,
     )
 
     errs = manifest_loader.schema_errors(manifest, root)
@@ -1514,11 +1556,13 @@ def run(
         id(e): k for e, k in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))
     }
     only_requested = list(only) if only is not None else None
+    every_entry = parsed.entries
     if only_requested is not None:
         parsed.entries = manifest_loader.select_only_entries(
             parsed.entries, only_requested, fetchers
         )
-    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
+    # The whole manifest's: no entry may read a secret of one that --only left out.
+    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), every_entry)
 
     def emit(event: dict) -> None:
         if on_event is not None:
@@ -1545,6 +1589,8 @@ def run(
         "run_id": run_id,
         "run_dir": str(run_dir),
         "fetchers": [e.use for e in entries],
+        # Two entries can use one fetcher; the key (`x`, `x#1`) tells them apart, here and below.
+        "entry_keys": [keys[id(e)] for e in entries],
         "code": code.fields(),
         **({"code_note": code.note} if code.note else {}),
     }
@@ -1566,7 +1612,7 @@ def run(
 
     def skip(entry, key: str, reason: str) -> None:
         nonlocal overall_ok
-        emit({"event": "fetcher_skip", "fetcher": entry.use, "reason": reason})
+        emit({"event": "fetcher_skip", "fetcher": entry.use, "entry_key": key, "reason": reason})
         skipped.append({"entry_key": key, "fetcher": entry.use, "reason": reason})
         overall_ok = False
 
@@ -1584,6 +1630,7 @@ def run(
         start_event = {
             "event": "fetcher_start",
             "fetcher": entry.use,
+            "entry_key": key,
             "targets": n_targets,
             "fanout": fetcher.supports_targets,
         }
@@ -1595,31 +1642,19 @@ def run(
             _inputs_index(fetcher, run_id, run_dir, collected, in_manifest) if fetcher.is_comparator else None
         )
 
-        def on_line(line: str, _use=entry.use) -> None:
-            event = {"event": "log_line", "fetcher": _use, "line": line}
+        def on_line(line: str, _use=entry.use, _key=key) -> None:
+            event = {"event": "log_line", "fetcher": _use, "entry_key": _key, "line": line}
             send(lambda: emit(event))
 
         # Its own event, not a log_line: consumers drop log_line by default, and
         # a dropped credential has to reach the operator.
         def on_note(note: str, _use=entry.use, _key=key) -> None:
             def deliver() -> None:
-                emit({"event": "fetcher_note", "fetcher": _use, "note": note})
+                emit({"event": "fetcher_note", "fetcher": _use, "entry_key": _key, "note": note})
                 notes.append({"entry_key": _key, "fetcher": _use, "note": note})
             send(deliver)
 
-        # Which assessment an issue report is destined for, and whether its cycle
-        # closes after the run, are resolved from the manifest but injected into
-        # no env var — the fetcher has no use for them, only the uploader does.
-        # Read them off the same merged config the runner builds so the ladder
-        # can't drift.
-        assessment = None
-        if fetcher.is_issue_report:
-            values = merged_config(fetcher, spec, platform_cfg, entry, secret_vars).values
-            assessment = {
-                ASSESSMENT_ID_FIELD: values.get(ASSESSMENT_ID_FIELD),
-                ASSESSMENT_NAME_FIELD: values.get(ASSESSMENT_NAME_FIELD),
-                CLOSE_CYCLE_FIELD: values.get(CLOSE_CYCLE_FIELD),
-            }
+        assessment = entry_assessment(fetcher, entry, spec, platform_cfg, secret_vars)
 
         try:
             results = run_entry(
@@ -1650,7 +1685,7 @@ def run(
         nonlocal overall_ok
         fetcher = fetchers[entry.use]
         if error is not None:
-            event = {"event": "fetcher_error", "fetcher": entry.use, "error": str(error)}
+            event = {"event": "fetcher_error", "fetcher": entry.use, "entry_key": key, "error": str(error)}
             send(lambda: emit(event))
             setup_errors.append({"entry_key": key, "fetcher": entry.use, "error": str(error)})
             overall_ok = False
@@ -1677,6 +1712,7 @@ def run(
             result_event = {
                 "event": "fetcher_result",
                 "fetcher": entry.use,
+                "entry_key": key,
                 "exit_code": r.exit_code,
                 "duration_sec": r.duration_sec,
                 "target": r.target,
@@ -1783,6 +1819,10 @@ def run(
         run_in_order([e for e in entries if is_comparator(e)])
     else:
         run_in_order(entries)
+
+    record_skipped(run_dir, skipped_scans(every_entry, full_keys, entries, skip_reason, fetchers, platforms,
+                                          parsed.platforms, secret_vars),
+                   scans_run(all_results, setup_errors, fetchers))
 
     completed_at = utc_now()
     metadata: Dict[str, Any] = {
@@ -4309,7 +4349,8 @@ def generate_env(root: Path, manifest: Mapping[str, Any], write: bool = False, p
     Returns {"text", "added", "already_set", "missing_values", "variables",
     "unmapped", "path"}. `variables` is every variable the manifest needs:
     {name, tool, required, default, note, fetchers (who reads it; empty for
-    Paramify's upload token), set (has a value in the file or environment)};
+    Paramify's upload token), set (has a value in the file or environment),
+    setup_page (the platform's page, or None)};
     never a value. `text`
     is what is added (the whole file when there was none), never existing
     content, so printing it cannot leak a value. `missing_values` names required
@@ -4329,12 +4370,13 @@ def generate_env(root: Path, manifest: Mapping[str, Any], write: bool = False, p
         with target.open(newline="") as fh:
             existing = fh.read()
     found = found or discover(root)
-    groups, unmapped = envgen.env_groups(found["fetchers"], found["platforms"], manifest)
+    groups, unmapped = envgen.env_groups(found["fetchers"], found["platforms"], manifest,
+                                         page=lambda category: setup_page(root, category))
     text, result = envgen.merged(existing, groups)
     if write and result.text:
         _atomic_write(target, text)
     variables = [{"name": v.name, "tool": g.title, "required": v.required, "default": v.default, "note": v.note,
-                  "fetchers": list(v.fetchers), "set": v.name in result.has_value}
+                  "fetchers": list(v.fetchers), "set": v.name in result.has_value, "setup_page": g.page}
                  for g in groups for v in g.vars]
     return {"text": result.text, "added": result.added, "already_set": result.already_set,
             "missing_values": result.missing, "path": str(path), "variables": variables,

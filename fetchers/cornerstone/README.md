@@ -1,151 +1,167 @@
-# Cornerstone Fetchers
+# Collect compliance evidence from Cornerstone
 
-Four fetchers measure security training completion in Cornerstone Learning
-(Cornerstone OnDemand) through the **Reporting API (RAPI)**: read-only OData
-views over Cornerstone's Real-time Data Warehouse. Each one evidences one part
-of **KSI-CED-RAT**, which asks for general training for all employees,
-role-specific training for high-risk roles, secure software delivery training
-for engineers, and training for incident response and disaster recovery staff.
+These fetchers read who completed which security training in Cornerstone Learning (Cornerstone OnDemand). They only read.
 
-| Fetcher | Evidence set | KSI-CED-RAT clause | Courses env var |
+New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to Cornerstone.
+
+**On this page:** [What you get](#what-you-get) · [Before you start](#before-you-start) · [Create access](#create-access) · [Test the credentials](#test-the-credentials) · [Add it and run it](#add-it-and-run-it) · [Settings and limits](#settings-and-limits) · [Change the client secret](#change-the-client-secret)
+
+## What you get
+
+| Question | Fetcher | Evidence set | KSI |
 |---|---|---|---|
-| `cornerstone_security_awareness_training` | `EVD-CORNERSTONE-SECURITY-AWARENESS-TRAINING` | general training for all employees | `CSOD_SECURITY_AWARENESS_COURSES` |
-| `cornerstone_role_based_training` | `EVD-CORNERSTONE-ROLE-BASED-TRAINING` | role-specific training for high-risk roles | `CSOD_ROLE_BASED_COURSES` |
-| `cornerstone_secure_development_training` | `EVD-CORNERSTONE-SECURE-DEVELOPMENT-TRAINING` | secure software delivery training for engineers | `CSOD_SECURE_DEVELOPMENT_COURSES` |
-| `cornerstone_incident_response_training` | `EVD-CORNERSTONE-INCIDENT-RESPONSE-TRAINING` | training for incident response or disaster recovery staff | `CSOD_INCIDENT_RESPONSE_COURSES` |
+| Did every employee complete the security awareness training? | `cornerstone_security_awareness_training` | `EVD-CORNERSTONE-SECURITY-AWARENESS-TRAINING` | CED-RAT |
+| Did people in high-risk roles complete their training? | `cornerstone_role_based_training` | `EVD-CORNERSTONE-ROLE-BASED-TRAINING` | CED-RAT |
+| Did engineers complete the secure development training? | `cornerstone_secure_development_training` | `EVD-CORNERSTONE-SECURE-DEVELOPMENT-TRAINING` | CED-RAT |
+| Did incident response and disaster recovery staff complete their training? | `cornerstone_incident_response_training` | `EVD-CORNERSTONE-INCIDENT-RESPONSE-TRAINING` | CED-RAT |
 
-None of them writes to Cornerstone. The only POST is the OAuth token request;
-every other call is a GET under `/services/api/x/odata/api/views/`.
+All four fetchers work in the same way. You name the courses, and you say who must take them. The evidence identifies people only by their Cornerstone user number. It has no names and no email addresses.
 
----
+> **Caution:** nobody has used these fetchers with a real Cornerstone portal yet. Compare the first result with a report in Cornerstone before you upload it. If something does not work, [tell us](https://github.com/paramify/paramify-fetchers/issues).
 
-## Setting up access in Cornerstone
+For every fetcher and setting, see the [full list](REFERENCE.md).
 
-1. **Enable the Reporting API.** Admin > Tools > Edge > Marketplace > *Reporting
-   API* > Install, then turn it on under Admin > Tools > Edge > API Management.
-   It is free in Pilot and Stage; **Production needs a purchase inquiry** from the
-   same Marketplace tile, so start that early.
-2. **Create a service user** with only the **Reporting API - Read Only** security
-   permission. The OAuth application acts as this user.
-3. **Register an OAuth 2.0 application** (Admin > Tools > Edge > API Management >
-   Manage OAuth 2.0 Applications) bound to that user, and select only these
-   Reporting API endpoints:
-   - `vw_rpt_training` and `vw_rpt_transcript` (all four fetchers)
-   - `vw_rpt_user`, only if you set `user_population_filter`
-4. Copy the client ID and client secret. Cornerstone shows the secret once.
+## Before you start
 
-The fetchers request scopes `vw_rpt_training:read vw_rpt_transcript:read` (plus
-`vw_rpt_user:read` when a population filter is set). Cornerstone cannot limit a
-view by field or by division, so treat the secret as access to every row of
-those views.
+- **A Cornerstone administrator** to create the access. This is often not you, so the next section is written for that person.
+- **The Cornerstone Reporting API.** It is free for pilot and stage portals. For a production portal, your organization must buy it, so ask early.
+- **Network access** from the computer that runs the fetchers to your portal address, for example `your-company.csod.com`, on port 443.
 
-## Credentials and configuration
+## Create access
 
-Declared once on the category ([`_categories/cornerstone.yaml`](../_categories/cornerstone.yaml)):
+> **For the Cornerstone administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need an OAuth 2.0 application that can read two or three views of the Reporting API. The fetchers do not change anything in Cornerstone.
 
-| Variable | Kind | Required | Description |
-|---|---|---|---|
-| `CSOD_PORTAL_URL` | config `portal_url` | Yes | `https://<corpname>.csod.com`; use the pilot or stage host to test. Only hosts one label under `csod.com` are accepted |
-| `CSOD_CLIENT_ID` | secret `client_id` | Yes | OAuth 2.0 application client ID |
-| `CSOD_CLIENT_SECRET` | secret `client_secret` | Yes | OAuth 2.0 application client secret |
+### 1. Turn on the Reporting API
 
-Per fetcher:
+1. In Cornerstone, go to **Admin → Tools → Edge → Marketplace** and open **Reporting API**.
+2. For a pilot or stage portal, select **Install**, accept the terms, and select **Configure Now**. For a production portal, select **Purchase Inquiry**. Cornerstone then contacts you.
+3. Go to **Admin → Tools → Edge → API Management** and make sure that **Reporting API** is on.
 
-| Config key | Env | Default | Description |
-|---|---|---|---|
-| `courses` | see table above | none (required) | Comma-separated courses, matched **exactly** against the training title, the Training Reference Number or the Course Code, or given as the training object id |
-| `retraining_interval_days` | `CSOD_RETRAINING_INTERVAL_DAYS` | `365` | A user whose last completion is older than this (or who never completed) is `needs_retraining` |
-| `content_review_interval_days` | `CSOD_CONTENT_REVIEW_INTERVAL_DAYS` | `365` | Flags a course whose catalog entry has not changed within this many days |
-| `population_filter` | `CSOD_<GROUP>_POPULATION_FILTER` | unset | This fetcher's own population (an OU, group or job-title filter for high-risk roles, engineers, or IR staff). Overrides the shared `CSOD_USER_POPULATION_FILTER` |
+### 2. Create a user for the application
 
-Shared by all four (also on the category):
+Create a user, for example `paramify-evidence`, with only the **Reporting API - Read Only** security permission. The application works as this user, so the user must stay active.
 
-| Config key | Env | Default | Description |
-|---|---|---|---|
-| `user_population_filter` | `CSOD_USER_POPULATION_FILTER` | unset | OData `$filter` over `vw_rpt_user` selecting everyone who must take security training, normally active employees. **Set it.** Without a population, users who were never assigned a course are invisible, `completion_rate_pct` is null and the run reports `partial_or_empty`. Confirm the column names in your portal's User RTDW spec |
-| `withdrawn_status_ids` | `CSOD_WITHDRAWN_STATUS_IDS` | unset | Transcript status ids (from the portal's transcript status lookup) that mean the user withdrew |
-| `failed_status_ids` | `CSOD_FAILED_STATUS_IDS` | unset | Transcript status ids that mean the attempt failed; a completion with `user_lo_pass` false is `failed` even without this |
-| `page_size`, `max_pages`, `http_timeout`, `min_request_interval` | `CSOD_PAGE_SIZE`, `CSOD_MAX_PAGES`, `CSOD_HTTP_TIMEOUT`, `CSOD_MIN_REQUEST_INTERVAL` | 1000, 500, 120, 0.25 | Paging and throttling. The RAPI throttle is about 400 requests per minute per portal |
+### 3. Register the application
 
-Course lists: a comma separates required courses; a `|` separates
-alternatives that satisfy one course, so an annual rollover
-(`"2025 Security Awareness|2026 Security Awareness"`) does not reset everyone
-to 0%.
+You need the **Edge APIs - Manage** security permission for this step.
 
----
+1. Go to **Admin → Tools → Edge → API Management → Manage OAuth 2.0 Applications** and select **Register New Application**.
+2. Enter a name, for example `paramify-evidence`, and the user ID from step 2.
+3. In the scopes, select **Reporting API** and then only these views:
 
-## What it collects
+   | View | Why |
+   |---|---|
+   | `vw_rpt_training` | To find the courses |
+   | `vw_rpt_transcript` | To read who completed them |
+   | `vw_rpt_user` | To count the people who must take the training. We recommend it. |
+4. Select **Register Application**. Copy the client ID and the client secret. Cornerstone shows the secret only once.
 
-| Step | View | Columns |
-|---|---|---|
-| Resolve the configured courses (all names in as few queries as the URL limit allows) | `vw_rpt_training` | `object_id`, `lo_title`, `lo_type`, `lo_version`, `lo_active`, `lo_status`, `lo_create_dt`, `lo_modified_dt`, `training_version_effective_dt`, `is_latest_training_version`, `course_code`, `lo_training_ref` |
-| Every registration for those courses | `vw_rpt_transcript` | `transc_user_id`, `transc_object_id`, `reg_num`, assigned / registered / start / completion / due dates, `user_lo_pct_complete`, `user_lo_pass`, `is_removed`, `archived`, `exempt_dt`, `is_assigned`, `is_required`, `is_latest_reg_num`, `user_lo_last_modified_dt` |
-| User population (optional) | `vw_rpt_user` | `user_id` only |
+Cornerstone cannot limit a view to some fields or departments. So the secret gives access to all the rows in these views, which include personal data. Protect it.
 
-Column names are from Cornerstone's *Training and Transcript RTDW Technical
-Specification* v26.03. **Users are identified only by Cornerstone's numeric
-`user_id`.** No names or email addresses are requested.
+Cornerstone docs: [Configuration](https://csod.dev/guides/reporting/configuration.html), [Authentication](https://csod.dev/guides/getting-started/authentication.html)
 
-Every view read is complete or it fails: the view is counted first
-(`$count=true&$top=0`), every page is followed through `@odata.nextLink`, rows
-are de-duplicated on the view's unique key (Cornerstone warns rows can repeat
-between pages while the warehouse syncs), and fewer unique rows than the count
-is recorded as a failure. A nextLink that leaves the portal or the views root, a
-repeated nextLink, an empty page that still links onward, or hitting
-`CSOD_MAX_PAGES` are failures too.
+### 4. Send back five things
 
-### Per user, per course
+- **The client ID and the client secret.** Share the secret through your password manager, not by email or chat.
+- **The portal address**, for example `https://your-company.csod.com`.
+- **The exact names of the courses** for each kind of training.
+- **The filter for active employees.** See [Who must take the training](#who-must-take-the-training).
 
-| Field | Meaning |
+## Test the credentials
+
+Do this on the computer that runs the fetchers. First, run this command by itself:
+
+```bash
+read -rs CSOD_TEST_SECRET
+```
+
+It waits. Paste the client secret and press `enter`. The secret does not show on the screen. Then put in your client ID and your portal address, and run this command:
+
+```bash
+printf '{"clientId":"%s","clientSecret":"%s","grantType":"client_credentials","scope":"vw_rpt_training:read vw_rpt_transcript:read vw_rpt_user:read"}' \
+  "your-client-id" "$CSOD_TEST_SECRET" |
+  curl -sS -o /dev/null -w "%{http_code}\n" -H "Content-Type: application/json" -d @- \
+  "https://your-company.csod.com/services/api/oauth2/token"
+```
+
+| Result | Cause and fix |
 |---|---|
-| `status` | Of the latest registration: `withdrawn` or `failed` (configured status ids, or a completion with `user_lo_pass` false), `exempt`, `completed`, `overdue` (due date passed, not completed), `in_progress`, `not_started`, or `not_assigned` (in the population, no transcript record) |
-| `last_completed_at`, `days_since_last_completion` | Most recent **passed** completion across all registrations, so last year's completion still counts while this year's re-assignment is open and not yet due |
-| `last_exempt_at` | Most recent exemption; an exemption ages like a completion and must be renewed every interval |
-| `current` / `needs_retraining` | Not overdue, and a passed completion or an exemption within `retraining_interval_days`. An overdue assignment makes the user `needs_retraining` even if an older completion is still inside the window |
-| `latest_registration.cornerstone_status_id` | Cornerstone's own status code, so the derived status can be checked against it |
-| `latest_registration` | Assigned, due and completed dates, `days_overdue`, passed, required, archived, exempt date |
+| `200` | The client ID and the secret work. |
+| `400` | The client ID or the secret is wrong. If both are correct, make sure that the application has all three views. |
+| `Could not resolve host` | The portal address is wrong. |
 
-Removed registrations and rows with no user id are excluded and counted in
-`summary.removed_registrations_excluded` and `summary.rows_without_user_id_excluded`.
+## Add it and run it
 
-### Summary
+**In the TUI**
 
-Per course and overall: users in scope, counts by status, current,
-needs_retraining, `completion_rate_pct` (current / population; null when no
-population filter is set), and the largest `days_overdue`. Each matched catalog entry also reports its version, last
-modified date, version effective date and whether its content changed within
-`content_review_interval_days`.
+1. Open `paramify tui` and open your manifest.
+2. Press `/`, type `cornerstone`, press `enter`, and select a fetcher. Press `a` to add it. Do this again for each one.
+3. Press `tab` until the manifest list is active, select the fetcher, and press `e`. Enter the `courses`, and press `ctrl+s`. Do this for each fetcher.
+4. Press `E`, then `enter`, to add the variable names to `.env`. Close the TUI and [enter the values](../../docs/getting_started.md#5-enter-the-credentials):
 
-**null means not measured; 0 means measured and zero.** A course name that
-matches nothing reports its metrics, and the overall summary, as null;
-`config_resolution` lists what did not resolve. That run exits 0 so a typo shows
-up in the evidence instead of turning the nightly run red.
+   ```text
+   CSOD_CLIENT_ID=your-client-id
+   CSOD_CLIENT_SECRET=your-client-secret
+   ```
+5. Set the portal address and the filter one time for all four fetchers. Use the two `set-platform-config` commands below.
+6. Open the TUI again. Press `2`, then `ctrl+r` to run.
 
-No fetcher decides pass or fail. Whether a completion rate is acceptable is
-Paramify's call, downstream.
+**With commands**
 
-## Output
+```bash
+paramify manifest new training     # skip this if you have the manifest
+paramify manifest set-platform-config cornerstone portal_url=https://your-company.csod.com -f training
+paramify manifest set-platform-config cornerstone "user_population_filter=user_status_id eq 1" -f training
+paramify manifest add cornerstone_security_awareness_training -f training
+paramify manifest set-secret cornerstone_security_awareness_training client_id CSOD_CLIENT_ID -f training
+paramify manifest set-secret cornerstone_security_awareness_training client_secret CSOD_CLIENT_SECRET -f training
+paramify manifest set-config cornerstone_security_awareness_training "courses=2026 Annual Security Awareness Training" -f training
+paramify env -m manifests/training.yaml --write     # then enter the values in .env
+paramify run manifests/training.yaml
+```
 
-`$EVIDENCE_DIR/cornerstone_<short_name>.json`. When any call fails, the file is
-still written with `metadata.partial_failure: true`, `metadata.api_failures[]`,
-`metadata.complete: false` and `metadata.incomplete_reason`, and the run exits
-non-zero with the reason in the envelope's `metadata.error`.
+To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
 
-## Known limits
+## Settings and limits
 
-- **Not yet run against a live portal.** The collect path is covered offline by
-  `tests/test_cornerstone_fetchers.py`; the first run against a pilot or stage
-  portal is still the gate for populated, complete evidence.
-- Population: without a population filter the counts cover only users who hold
-  the course on their transcript, the rate is null and the status is
-  `partial_or_empty`. Set `CSOD_USER_POPULATION_FILTER` (active employees) and,
-  for the role-based, secure development and incident response fetchers, their
-  own `population_filter` naming the role, OU or group.
-- Withdrawn and failed statuses: Cornerstone's status ids are portal lookup
-  values, so they are configured (`CSOD_WITHDRAWN_STATUS_IDS`,
-  `CSOD_FAILED_STATUS_IDS`) rather than hard-coded; `user_lo_pass` false is
-  always treated as failed.
-- Cornerstone recommends its Data Exporter API (DEAPI, `transcript_core`) over
-  RAPI where both cover the data and may deprecate RAPI views over time. The
-  client's read path is the same OData shape, so porting is a change of root and
-  view names.
+### Courses
+
+Set `courses` for each fetcher. Enter the exact title, the Training Reference Number, the Course Code or the training object ID.
+
+- Use a comma between two courses that are both necessary.
+- Use `|` between two courses when one of them is sufficient. This helps when the course changes each year: `2025 Security Awareness|2026 Security Awareness`.
+
+A name that matches nothing does not fail the run. Its results are `null`, which means "not measured". Look at `config_resolution` in the evidence.
+
+### Who must take the training
+
+Without a filter, the fetchers see only the people who have the course in their transcript. They cannot see a person who never got the course. Then `completion_rate_pct` is `null`.
+
+- `user_population_filter` is for all four fetchers. Use it for all active employees.
+- `population_filter` is for one fetcher, and replaces the first one. Use it for engineers, or for high-risk roles.
+
+A filter is a condition on `vw_rpt_user`, for example `user_status_id eq 1`. The number for "active" can be different in your portal, so ask the administrator. The columns are in Cornerstone's [user specification](https://media.csod.dev/Devportal/Reporting/DataExporter_API/Documentation/User_RTDW_Technical_Spec.pdf).
+
+### Other settings
+
+| Setting | Default | What it does |
+|---|---|---|
+| `retraining_interval_days` | 365 | After this number of days, a person must do the training again |
+| `content_review_interval_days` | 365 | Marks a course that did not change in this number of days |
+
+For the settings for withdrawn and failed attempts, pages and speed, see the [full list](REFERENCE.md). For the meaning of each field, see [the details](DETAILS.md).
+
+### When a run fails
+
+| Message | Cause and fix |
+|---|---|
+| `token request to … returned HTTP 400` | See [Test the credentials](#test-the-credentials). |
+| `vw_rpt_training count: HTTP 401` | The user does not have **Reporting API - Read Only**, or the application does not have that view. |
+| `CSOD_PORTAL_URL host must be <corpname>.csod.com` | Enter the portal address without a path, and not a custom address. |
+
+## Change the client secret
+
+1. Tell the people who run the fetchers. The old secret can stop immediately.
+2. In **Manage OAuth 2.0 Applications**, open the application and select **Regenerate**. Copy the new secret.
+3. Change `CSOD_CLIENT_SECRET` in `.env` or in your secret manager.
+4. [Test the new secret](#test-the-credentials).

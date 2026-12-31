@@ -1,0 +1,48 @@
+---
+title: Automate compliance evidence collection
+description: Open-source tool that automates compliance evidence collection for FedRAMP 20x and NIST 800-53 from AWS, Azure, GCP, Okta, Wiz and more.
+hide: [navigation, toc]
+---
+
+<div class="pf pf-hero" markdown>
+
+# Automate compliance evidence collection
+
+Open-source fetchers collect evidence for FedRAMP 20x and NIST 800-53 from the tools that you already run. Send it to Paramify when you are ready.
+
+<form class="pf-find" action="find.html" role="search"><label for="pf-q">What do you need evidence for?</label><input id="pf-q" name="q" type="search" autocomplete="off" placeholder="Try MFA, encryption or IAM-APM" data-src="assets/fetchers.json"><ul id="pf-hits" class="pf-hits" aria-live="polite"></ul></form>
+
+[Get started](docs/getting_started.md){ .md-button .md-button--primary }
+[View on GitHub](https://github.com/paramify/paramify-fetchers){ .md-button }
+
+</div>
+
+## Supported services
+
+There are more than @@COUNT@@ fetchers. Select a service to see what they collect and how to set up the access, or [search all of them](find.md).
+
+@@GRID@@
+
+To ask for a different service, post in [Fetcher requests](https://github.com/paramify/paramify-fetchers/discussions/categories/fetcher-requests).
+
+## How it works
+
+@@DIAGRAM@@
+
+- **Read-only.** Each fetcher is a small script that only reads.
+- **Your environment.** The fetchers run on your computer or in your container. No data leaves until you upload it.
+- **On a schedule.** [Run the fetchers in a container](deploy/README.md) to keep the evidence current.
+- **Mapped to KSIs.** The [KSI mapping](docs/ksi_mapping.md) shows which fetchers give evidence for each FedRAMP 20x Key Security Indicator.
+
+## Try it
+
+The demo makes sample evidence. It needs no credentials.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/paramify/paramify-fetchers/main/install.sh | bash
+cd ~/paramify-fetchers
+paramify run examples/demo.yaml
+paramify evidence evidence/run-*/demo_hello.json
+```
+
+Then follow [Get started](docs/getting_started.md) to collect your first real evidence. You do not need to know Python.
