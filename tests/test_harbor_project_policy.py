@@ -94,7 +94,7 @@ def test_a_hidden_project_is_not_balanced_by_a_visible_one_without_a_quota(harne
     assert code == 0 and (ev["summary"]["project_list_complete"], ev["summary"]["projects_hidden"]) == (False, None)
 
 
-@pytest.mark.parametrize("quotas", [fake.refused(), fake.quotas(1, 2), fake.Paged([{"id": 5, "ref": {}}])])
+@pytest.mark.parametrize("quotas", [fake.refused(), fake.quotas(1, 2), fake.quotas(), fake.Paged([{"id": 5, "ref": {}}])])
 def test_a_project_list_that_cannot_be_checked_is_not_called_complete(harness, quotas):
     code, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(**{"/quotas": quotas})))
     assert code == 0 and ev["summary"]["project_list_complete"] is None and ev["summary"]["projects_hidden"] is None
@@ -145,6 +145,7 @@ def test_a_busy_server_is_asked_again(harness, status):
 
 
 @pytest.mark.parametrize("name, value", [("HARBOR_URL", ""), ("HARBOR_URL", "https://user:pw@harbor.example.com"),
+                                         ("HARBOR_URL", "https://user:pw/1@harbor.example.com"), ("HARBOR_URL", "https://user:pw#1@harbor.example.com"),
                                          ("HARBOR_URL", "harbor.example.com"), ("HARBOR_CA_BUNDLE", "/missing.pem"), ("HARBOR_SECRET", " ")])
 def test_a_bad_setting_is_named(harness, monkeypatch, name, value):
     monkeypatch.setenv(name, value)

@@ -201,18 +201,30 @@ def _error_text(response: Any) -> str:
     return (text or "no error message; check the base URL")[:300]
 
 
+def accepted_address() -> Optional[str]:
+    """HARBOR_URL, or None if it is refused: then it can hold a password, so the evidence must not show it. Any @ is refused,
+    because urlsplit does not find a password with a / or # in it."""
+    address = (os.environ.get("HARBOR_URL") or "").strip()
+    try:
+        url = urlsplit(address)
+    except ValueError:
+        return None
+    good = url.scheme in ("http", "https") and url.hostname and not set(address) & set("@?#")
+    return address.rstrip("/") if good else None
+
+
 def connect() -> HarborClient:
     """A client for a Harbor that accepts the account; raises HarborError otherwise."""
     missing = [n for n in ("HARBOR_URL", "HARBOR_USERNAME", "HARBOR_SECRET") if not (os.environ.get(n) or "").strip()]
     if missing:
         raise HarborError("start", f"missing setting: {', '.join(missing)}", "bad_config")
-    url = urlsplit(os.environ["HARBOR_URL"].strip())
-    if url.scheme not in ("http", "https") or not url.hostname or url.username or url.password or url.query or url.fragment:
+    address = accepted_address()
+    if address is None:
         raise HarborError("start", "HARBOR_URL must be an http(s) address with no sign-in or query in it", "bad_config")
     ca_bundle = (os.environ.get("HARBOR_CA_BUNDLE") or "").strip() or None
     if ca_bundle and not os.path.isfile(ca_bundle):
         raise HarborError("start", "HARBOR_CA_BUNDLE is not a file", "bad_config")
-    client = HarborClient(url.geturl().rstrip("/"), os.environ["HARBOR_USERNAME"].strip(), os.environ["HARBOR_SECRET"].strip(), ca_bundle)
+    client = HarborClient(address, os.environ["HARBOR_USERNAME"].strip(), os.environ["HARBOR_SECRET"].strip(), ca_bundle)
 
     # Harbor answers a wrong secret as an anonymous visitor on some paths, with 200 and only the public projects.
     # /statistics is open to every account and to no visitor.
@@ -249,11 +261,11 @@ def list_projects(client: HarborClient) -> Tuple[Optional[List[Dict[str, Any]]],
     hidden: Optional[int] = None
     if quotas is not None:
         seen, with_quota = {p["project_id"] for p in projects}, {(q.get("ref") or {}).get("id") for q in quotas}
-        if None not in with_quota and seen <= with_quota:
+        if with_quota and None not in with_quota and seen <= with_quota:
             hidden = len(with_quota - seen)
             complete = hidden == 0
         else:
-            client.unavailable[what] = "a project has no quota, or a quota has no project, so other projects can be hidden"
+            client.unavailable[what] = "there is no quota, a project has none, or a quota has no project, so other projects can be hidden"
             complete = False if with_quota - seen - {None} else None
     return projects, {"projects_visible": len(projects), "project_list_complete": complete, "projects_hidden": hidden}
 
@@ -299,6 +311,5 @@ def collect_with(read: Callable[[], Dict[str, Any]], empty_summary: Dict[str, An
 
 
 def _metadata() -> Dict[str, Any]:
-    url = urlsplit(os.environ.get("HARBOR_URL", ""))
-    return {"base_url": f"{url.scheme}://{url.netloc.rpartition('@')[2]}{url.path}".rstrip("/"),
+    return {"base_url": accepted_address(),
             "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}

@@ -80,6 +80,6 @@ evidence_set:
     What can they do?
     - active_on_every_project — Number of active robot accounts that cover all projects, also new ones
     - active_read_only — Number of active robot accounts that can only read, list and pull
-    - active_can_push — Number of active robot accounts that can push images
-    - active_can_push_to_every_project — Number of active robot accounts that can push images to all projects, because they cover all or because each visible project is named. Proxy caches are left out, because nobody can push to them
+    - active_can_push — Number of active robot accounts that can push images, or copy them from one project to another
+    - active_can_push_to_every_project — Number of active robot accounts that can push images to all projects, because they cover all or because each visible project is named. The account of a single project is not counted, also when Harbor has only that project. Proxy caches are left out, because nobody can push to them
     - active_can_manage_accounts — Number of active robot accounts that can create, change or delete users, groups, project members or robot accounts

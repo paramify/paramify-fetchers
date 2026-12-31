@@ -48,7 +48,12 @@ def lifetime_days(robot: Dict[str, Any]) -> Optional[int]:
 def read_robot(robot: Dict[str, Any], max_lifetime: Optional[int], projects: Set[str]) -> Dict[str, Any]:
     expires, lifetime = robot["expires_at"], lifetime_days(robot)
     allowed = [(p, a) for p in robot.get("permissions") or [] for a in p.get("access") or []]
-    push = {p.get("namespace") for p, a in allowed if a.get("resource") in ("repository", "*") and a.get("action") in ("push", "*")}
+
+    def where(resource: str, action: str) -> Set[Any]:
+        return {p.get("namespace") for p, a in allowed if a.get("resource") in (resource, "*") and a.get("action") in (action, "*")}
+
+    # An account that can read an artifact in one project and create one in another can copy the image there without a push.
+    push = where("repository", "push") | (where("artifact", "create") if where("artifact", "read") else set())
     changes = [(p, a) for p, a in allowed if a.get("action") not in READ_ACTIONS]
     if robot.get("disable"):
         state = "disabled"
@@ -63,7 +68,7 @@ def read_robot(robot: Dict[str, Any], max_lifetime: Optional[int], projects: Set
         "over_max_lifetime": over,
         "projects": sorted({p["namespace"] for p in robot.get("permissions") or [] if p.get("kind") == "project"}),
         "every_project": any(p.get("kind") == "project" and p.get("namespace") == "*" for p in robot.get("permissions") or []),
-        "push_projects": sorted(push), "push_to_every_project": "*" in push or bool(projects) and projects <= push,
+        "push_projects": sorted(push), "push_to_every_project": "*" in push or robot.get("level") != "project" and bool(projects) and projects <= push,
         "can_manage_accounts": any(a.get("resource") in (*ACCOUNTS, "*") for _, a in changes),
         "read_only": not changes,
         "permissions": sorted({f"{p.get('kind')} {a.get('resource')}: {a.get('action')}" for p, a in allowed}),

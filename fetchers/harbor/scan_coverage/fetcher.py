@@ -118,7 +118,9 @@ def summarize(listed: Dict[str, Any], artifacts: Optional[List[Dict[str, Any]]],
         "default_scanner": f"{default['name']} {default['version']}" if default.get("version") else None,
         "days_since_database_update": default.get("days_since_database_update"),
         "scheduler_paused": paused,
-        "scheduled_rescan": None if rescan is None else runs_on_schedule(rescan.get("schedule"), paused),
+        # Without a default scanner the schedule still starts, and Harbor then refuses to scan each image.
+        "scheduled_rescan": None if rescan is None or scanners is None else bool(default) and runs_on_schedule(
+            rescan.get("schedule"), paused),
         "images_with_signature": count(images, lambda i: i["signature_attached"]),
         "images_without_signature": count(images, lambda i: not i["signature_attached"]),
     }

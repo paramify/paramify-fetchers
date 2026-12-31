@@ -96,6 +96,13 @@ def test_a_schedule_does_not_count_while_the_scheduler_is_paused(harness, paused
     assert code == 0 and ev["summary"]["scheduled_rescan"] is scheduled
 
 
+@pytest.mark.parametrize("scanners", [[], [{"uuid": "t", "name": "Trivy", "is_default": True, "disabled": True}]])
+def test_a_schedule_does_not_count_without_a_default_scanner(harness, scanners):
+    schedule = {"schedule": {"type": "Daily", "cron": "0 0 0 * * *"}}
+    code, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(**{"/system/scanAll/schedule": schedule, "/scanners": fake.Paged(scanners)})))
+    assert code == 0 and (ev["summary"]["scanners_enabled"], ev["summary"]["scheduled_rescan"]) == (0, False)
+
+
 @pytest.mark.parametrize("scans, old, oldest", [
     ([scan(30)], 1, 30),  # 30 days and 1 hour
     ([scan(29)], 0, 29),

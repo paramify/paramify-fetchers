@@ -33,9 +33,9 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-MLA-RVL`](#ksi-mla-rvl--reviewing-logs) | Reviewing Logs | 21 | Azure, AWS, Datadog and 4 more |
 | [`KSI-IAM-AAM`](#ksi-iam-aam--automating-account-management) | Automating Account Management | 14 | Azure, Rippling, AWS and 5 more |
 | [`KSI-IAM-APM`](#ksi-iam-apm--adopting-passwordless-methods) | Adopting Passwordless Methods | 23 | Azure, AWS, Okta and 6 more |
-| [`KSI-IAM-ELP`](#ksi-iam-elp--ensuring-least-privilege) | Ensuring Least Privilege | 47 | Azure, AWS, GCP and 14 more |
+| [`KSI-IAM-ELP`](#ksi-iam-elp--ensuring-least-privilege) | Ensuring Least Privilege | 48 | Azure, AWS, GCP and 15 more |
 | [`KSI-IAM-JIT`](#ksi-iam-jit--authorizing-just-in-time) | Authorizing Just-in-Time | 11 | Azure, AWS, GitLab and 2 more |
-| [`KSI-IAM-SNU`](#ksi-iam-snu--securing-non-user-authentication) | Securing Non-User Authentication | 29 | Azure, AWS, GCP and 8 more |
+| [`KSI-IAM-SNU`](#ksi-iam-snu--securing-non-user-authentication) | Securing Non-User Authentication | 30 | Azure, AWS, GCP and 9 more |
 | [`KSI-IAM-SUS`](#ksi-iam-sus--responding-to-suspicious-activity) | Responding to Suspicious Activity | 12 | Azure, Keycloak, AWS and 3 more |
 | [`KSI-CMT-LMC`](#ksi-cmt-lmc--logging-changes) | Logging Changes | 25 | Azure, GitLab, AWS and 6 more |
 | [`KSI-CMT-RMV`](#ksi-cmt-rmv--redeploying-vs-modifying) | Redeploying vs Modifying | 13 | Azure, Argo CD, AWS and 2 more |
@@ -50,8 +50,8 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-PIY-RIS`](#ksi-piy-ris--reviewing-investments-in-security) | Reviewing Investments in Security | 2 | Azure and Paramify |
 | [`KSI-PIY-RSD`](#ksi-piy-rsd--reviewing-security-in-the-sdlc) | Reviewing Security in the SDLC | 3 | Azure, GitLab and Wiz |
 | [`KSI-PIY-RVD`](#ksi-piy-rvd--reviewing-vulnerability-disclosures) | Reviewing Vulnerability Disclosures | 1 | GitHub |
-| [`KSI-SCR-MIT`](#ksi-scr-mit--mitigating-supply-chain-risk) | Mitigating Supply Chain Risk | 9 | FedRAMP Marketplace, GitHub, GitLab and 3 more |
-| [`KSI-SCR-MON`](#ksi-scr-mon--monitoring-supply-chain-risk) | Monitoring Supply Chain Risk | 14 | AWS, FedRAMP Marketplace, Azure and 5 more |
+| [`KSI-SCR-MIT`](#ksi-scr-mit--mitigating-supply-chain-risk) | Mitigating Supply Chain Risk | 10 | FedRAMP Marketplace, GitHub, GitLab and 4 more |
+| [`KSI-SCR-MON`](#ksi-scr-mon--monitoring-supply-chain-risk) | Monitoring Supply Chain Risk | 15 | AWS, FedRAMP Marketplace, Azure and 6 more |
 | [`KSI-CED-RAT`](#ksi-ced-rat--reviewing-all-training) | Reviewing All Training | 10 | Cornerstone, KnowBe4, Azure and Rippling |
 | [`KSI-INR-AAR`](#ksi-inr-aar--generating-after-action-reports) | Generating After Action Reports | 5 | Azure, Datadog, GitLab and 2 more |
 | [`KSI-INR-RIR`](#ksi-inr-rir--reviewing-incident-response-procedures) | Reviewing Incident Response Procedures | 4 | Alertmanager, AWS, Azure and GitLab |
@@ -521,7 +521,7 @@ NIST 800-53 controls: AC-3, IA-5.1, IA-5.2, IA-5.6, IA-6, AC-2, IA-2, IA-2.1, IA
 
 Identity and access management measures are used and persistently reviewed to ensure each user or device can only access the resources they need.
 
-<details><summary><b>47 fetchers</b>: Azure, AWS, GCP and 14 more</summary>
+<details><summary><b>48 fetchers</b>: Azure, AWS, GCP and 15 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -532,6 +532,7 @@ Identity and access management measures are used and persistently reviewed to en
 | GCP | [API Keys Inventory and Restrictions](../fetchers/gcp/api_keys_inventory), [BigQuery Dataset Configuration](../fetchers/gcp/bigquery_dataset_configuration), [GKE Cluster Configuration](../fetchers/gcp/gke_cluster_configuration), [IAM Custom Role Definitions](../fetchers/gcp/iam_custom_roles), [IAM Policy Bindings and Audit Configuration](../fetchers/gcp/iam_policy_bindings), [IAM Service Accounts and Keys](../fetchers/gcp/iam_service_accounts) |
 | GitHub | [Organization Access Review](../fetchers/github/access_review), [Organization Security Settings](../fetchers/github/org_security_settings) |
 | GitLab | [Access Tickets](../fetchers/gitlab/access_tickets) |
+| Harbor | [Access Control](../fetchers/harbor/access_control) |
 | HashiCorp Vault | [Vault Policies](../fetchers/vault/policies) |
 | Istio | [Mesh Security](../fetchers/istio/mesh_security) |
 | Jira | [Privileged Access and Project Roles](../fetchers/jira/access_roles) |
@@ -569,7 +570,7 @@ NIST 800-53 controls: AC-2, AC-2.1, AC-2.2, AC-2.3, AC-2.4, AC-2.6, AC-3, AC-4, 
 
 Appropriately secure authentication methods are used and persistently reviewed for non-user accounts and services.
 
-<details><summary><b>29 fetchers</b>: Azure, AWS, GCP and 8 more</summary>
+<details><summary><b>30 fetchers</b>: Azure, AWS, GCP and 9 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -580,6 +581,7 @@ Appropriately secure authentication methods are used and persistently reviewed f
 | GCP | [API Keys Inventory and Restrictions](../fetchers/gcp/api_keys_inventory), [GKE Cluster Configuration](../fetchers/gcp/gke_cluster_configuration), [IAM Service Accounts and Keys](../fetchers/gcp/iam_service_accounts) |
 | GitHub | [Actions Security](../fetchers/github/actions_security), [Non-User Credentials](../fetchers/github/non_user_credentials) |
 | GitLab | [Project Settings](../fetchers/gitlab/project_settings) |
+| Harbor | [Robot Accounts](../fetchers/harbor/robot_accounts) |
 | HashiCorp Vault | [Vault Auth Configuration](../fetchers/vault/auth_configuration) |
 | Okta | [Non-User Accounts](../fetchers/okta/non_user_accounts_authentication) |
 | Oracle Cloud | [IAM Policy Least Privilege Review](../fetchers/oci/iam_policies), [User MFA and Standing Credentials](../fetchers/oci/iam_users_credentials) |
@@ -852,13 +854,14 @@ NIST 800-53 controls: RA-5.11
 
 Persistently identify, review, and mitigate potential supply chain risks.
 
-<details><summary><b>9 fetchers</b>: FedRAMP Marketplace, GitHub, GitLab and 3 more</summary>
+<details><summary><b>10 fetchers</b>: FedRAMP Marketplace, GitHub, GitLab and 4 more</summary>
 
 | Platform | Fetchers |
 |---|---|
 | FedRAMP Marketplace | [FedRAMP Certified Services](../fetchers/fedramp_marketplace/service_filter), [FedRAMP Vendor Certification Status](../fetchers/fedramp_marketplace/vendor_certification_status), [FedRAMP Workspace Vendor Certification Status](../fetchers/fedramp_marketplace/workspace_vendor_certification_status) |
 | GitHub | [Actions Security](../fetchers/github/actions_security), [Release Integrity](../fetchers/github/release_integrity) |
 | GitLab | [Build Provenance](../fetchers/gitlab/build_provenance) |
+| Harbor | [Project Policy](../fetchers/harbor/project_policy) |
 | Kubernetes | [Admission Policies](../fetchers/k8s/admission_policies) |
 | Oracle Cloud | [Third-Party Dependency Vulnerabilities](../fetchers/oci/dependency_vulnerabilities) |
 | ServiceNow | [Advisory Review Tasks](../fetchers/servicenow/advisory_tasks) |
@@ -871,7 +874,7 @@ NIST 800-53 controls: AC-20, RA-3.1, SA-9, SA-10, SA-11, SA-15.3, SA-22, SI-7.1,
 
 Third party software information resources are automatically monitored for upstream vulnerabilities using mechanisms that may include contractual notification requirements or active monitoring services.
 
-<details><summary><b>14 fetchers</b>: AWS, FedRAMP Marketplace, Azure and 5 more</summary>
+<details><summary><b>15 fetchers</b>: AWS, FedRAMP Marketplace, Azure and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -879,6 +882,7 @@ Third party software information resources are automatically monitored for upstr
 | Azure | [Defender Vulnerability Findings by Image and Server](../fetchers/azure/defender_vulnerability_findings), [Service Health Advisories](../fetchers/azure/service_health_advisories) |
 | FedRAMP Marketplace | [FedRAMP Certified Services](../fetchers/fedramp_marketplace/service_filter), [FedRAMP Vendor Certification Status](../fetchers/fedramp_marketplace/vendor_certification_status), [FedRAMP Workspace Vendor Certification Status](../fetchers/fedramp_marketplace/workspace_vendor_certification_status) |
 | GitHub | [Dependabot Alerts](../fetchers/github/dependabot_alerts) |
+| Harbor | [Scan Coverage](../fetchers/harbor/scan_coverage) |
 | Oracle Cloud | [Third-Party Dependency Vulnerabilities](../fetchers/oci/dependency_vulnerabilities) |
 | Qualys | [Vulnerability Findings](../fetchers/qualys/vulnerability_findings) |
 | ServiceNow | [Advisory Review Tasks](../fetchers/servicenow/advisory_tasks) |
@@ -966,7 +970,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-428 of 473 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+432 of 477 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
@@ -1380,6 +1384,17 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 | [`gitlab_project_settings`](../fetchers/gitlab/project_settings) | CMT-LMC, CMT-VTD, IAM-JIT, IAM-SNU, PIY-RSD, SVC-ASM |
 | [`gitlab_project_summary`](../fetchers/gitlab/project_summary) | PIY-GIV |
 | [`gitlab_significant_change_notifications`](../fetchers/gitlab/significant_change_notifications) | CMT-LMC |
+
+</details>
+
+<details><summary><b>Harbor</b>: 4 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`harbor_access_control`](../fetchers/harbor/access_control) | IAM-ELP |
+| [`harbor_project_policy`](../fetchers/harbor/project_policy) | SCR-MIT |
+| [`harbor_robot_accounts`](../fetchers/harbor/robot_accounts) | IAM-SNU |
+| [`harbor_scan_coverage`](../fetchers/harbor/scan_coverage) | SCR-MON |
 
 </details>
 
