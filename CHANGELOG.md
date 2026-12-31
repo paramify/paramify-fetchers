@@ -10,6 +10,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **Third-party notices for the container image.** [The page](THIRD_PARTY_NOTICES.md) lists the GPL and LGPL software in
+  the image, and says how to ask for its source code. The license texts are in `LICENSES/`, and in the image.
+
 ## [0.13.0-beta] - 2026-12-31
 ### Breaking
 
