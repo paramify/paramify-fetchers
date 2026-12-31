@@ -34,7 +34,7 @@ Each page tells you what you get, what to ask your administrator for, and how to
 |---|---|
 | Cloud | [AWS](../fetchers/aws/README.md) · [Azure](../fetchers/azure/README.md) · [Google Cloud](../fetchers/gcp/README.md) · [Oracle Cloud](../fetchers/oci/README.md) |
 | Sign-in and access | [Keycloak](../fetchers/keycloak/README.md) · [Okta](../fetchers/okta/README.md) |
-| Security and scanning | [Checkov](../fetchers/checkov/README.md) · [CrowdStrike](../fetchers/crowdstrike/README.md) · [OpenSCAP](../fetchers/openscap/README.md) · [Qualys](../fetchers/qualys/README.md) · [SentinelOne](../fetchers/sentinelone/README.md) · [Sophos](../fetchers/sophos/README.md) · [Tenable](../fetchers/tenable/README.md) · [Wiz](../fetchers/wiz/README.md) |
+| Security and scanning | [Checkov](../fetchers/checkov/README.md) · [CrowdStrike](../fetchers/crowdstrike/README.md) · [OpenSCAP](../fetchers/openscap/README.md) · [Qualys](../fetchers/qualys/README.md) · [SentinelOne](../fetchers/sentinelone/README.md) · [SonarQube](../fetchers/sonarqube/README.md) · [Sophos](../fetchers/sophos/README.md) · [Tenable](../fetchers/tenable/README.md) · [Wiz](../fetchers/wiz/README.md) |
 | Code and changes | [Azure DevOps](../fetchers/azure/AZURE_DEVOPS.md) · [GitHub](../fetchers/github/README.md) · [GitLab](../fetchers/gitlab/README.md) · [Jira](../fetchers/jira/README.md) |
 | Kubernetes | [EKS clusters](../fetchers/k8s/README.md) · [Any cluster](../fetchers/kubernetes/README.md) · [Istio](../fetchers/istio/README.md) |
 | Logs and monitoring | [Alertmanager](../fetchers/alertmanager/README.md) · [Better Stack](../fetchers/betterstack/README.md) · [Datadog](../fetchers/datadog/README.md) · [Loki](../fetchers/loki/README.md) · [Splunk](../fetchers/splunk/README.md) |
