@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Azure Monitor metric, log search and smart detector alert rules, and whether each reaches an enabled receiver."""
 
+import json
 import logging
 import os
+import re
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -30,6 +32,7 @@ from azure_common import (  # noqa: E402
     report_failure,
 )
 from alert_routing import (  # noqa: E402
+    _tri,
     add_referenced_groups,
     collect_action_groups,
     collect_processing_rules,
@@ -57,6 +60,21 @@ SOURCES = (
     (RULE_LOG_SEARCH, "Microsoft.Insights", "Microsoft.Insights/scheduledQueryRules", LOG_ALERT_API),
     (RULE_SMART_DETECTOR, "Microsoft.AlertsManagement", "microsoft.alertsManagement/smartDetectorAlertRules", SMART_DETECTOR_API),
 )
+
+AVAILABILITY = "availability"
+RATE_LIMIT = "rate limit"
+# The patterns of azure_availability_alert_routed and azure_rate_limit_alert_routed, matched on a value's JSON text as they are.
+WATCHED_CONDITIONS = {
+    AVAILABILITY: {
+        "metricName": r'"[^"]*(?:[Aa]vailability|[Hh]ealth[Cc]heck[Ss]tatus|[Oo]rigin[Hh]ealth[Pp]ercentage|[Hh]ealthy[Hh]ost[Cc]ount)[^"]*"',
+        "query": r'"(?:[^"\\]|\\.)*?[Aa]vailability[Rr]esults',
+    },
+    RATE_LIMIT: {
+        "metricName": r'"[^"]*(?:[Ww]eb[Aa]pplication[Ff]irewall[Rr]equest[Cc]ount|[Aa]zwaf[Cc]ustom[Rr]ule|[Rr]ate[Ll]imit|[Tt]hrottl)[^"]*"',
+        "query": r'"(?:[^"\\]|\\.)*?(?:[Rr]ate[ _-]?[Ll]imit|[Tt]hrottl|(?<![0-9])429(?![0-9])|[Ww]eb[Aa]pplication[Ff]irewall[Ll]og|AGWFirewallLogs|[Aa]pplication[Gg]ateway[Ff]irewall[Ll]og)',
+    },
+}
+WEBTEST_KIND = "Microsoft.Azure.Monitor.WebtestLocationAvailabilityCriteria"
 
 
 # --- pure transforms ---
@@ -192,6 +210,47 @@ def _summarize(rules: list[dict], groups: list[dict], processing_rules: list[dic
     }
 
 
+def watches(rule: dict) -> list[str]:
+    """Which of availability and rate limits the rule alerts on; it can be both."""
+    return [
+        watched for watched, patterns in WATCHED_CONDITIONS.items()
+        if (watched == AVAILABILITY and rule["kind"] == WEBTEST_KIND)
+        or any(re.match(p, json.dumps(c.get(field))) for c in rule["condition"] for field, p in patterns.items())
+    ]
+
+
+def not_working_reasons(rule: dict) -> list[str]:
+    # A disabled rule's own routing verdict is always False, so its groups are judged as if it were enabled.
+    routes = _tri(rule["resolved_action_groups"], lambda g: g["deliverable"])
+    reasons = {
+        "disabled": not rule["enabled"],
+        "not routed to an enabled receiver": routes is False,
+        "routing not known": routes is None,
+        "suppressed": rule["suppressed"] is True,
+        "suppression not known": rule["suppressed"] is None,
+    }
+    return [reason for reason, applies in reasons.items() if applies]
+
+
+def summarize_watched_alerts(rules: list[dict], read: dict) -> dict:
+    """Availability and rate-limit alerts, and those that don't work; null where a list the field needs was not read."""
+    alerts = [{"id": r["id"], "name": r["name"], "watches": watches(r), "reasons": not_working_reasons(r)} for r in rules]
+    not_working = [a for a in alerts if a["watches"] and a["reasons"]]
+
+    def count(watched, only_working=False):
+        return sum(1 for a in alerts if watched in a["watches"] and not (only_working and a["reasons"]))
+
+    judged = all(read.values())
+    return {
+        "availability_alerts": count(AVAILABILITY) if read["alert_rules"] else None,
+        "availability_alerts_working": count(AVAILABILITY, only_working=True) if judged else None,
+        "rate_limit_alerts": count(RATE_LIMIT) if read["alert_rules"] else None,
+        "rate_limit_alerts_working": count(RATE_LIMIT, only_working=True) if judged else None,
+        "availability_rate_limit_alerts_not_working": len(not_working) if judged else None,
+        "availability_rate_limit_alerts_not_working_list": not_working if judged else None,
+    }
+
+
 # --- collection ---
 
 def main() -> int:
@@ -314,6 +373,7 @@ def main() -> int:
         },
         summary={
             **summarize(rules, group_records, processing_rules, read["processing_rules"]),
+            **summarize_watched_alerts(rules, read),
             "provider_registration_status": registration,
             **exclusions.summary(excluded, ("alert_rule", "action_group", "processing_rule"), {
                 name: len(rows) if read[name] else None for name, rows in (

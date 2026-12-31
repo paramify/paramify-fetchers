@@ -328,6 +328,14 @@ schemas and the `paramify` CLI — not the internal code.
   sessions in time. Users have a second factor and are active. Service accounts have an owner, are for machines only and
   are not realm admins. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four
   sets.
+- **`azure_alert_rules` 0.6.0 names the availability and rate-limit alerts that don't work.** The validator "No Disabled
+  or Unrouted Azure Availability or Rate-Limit Alerts" fails on them, but the summary did not say which they are.
+  `availability_rate_limit_alerts_not_working` counts them, and `availability_rate_limit_alerts_not_working_list` gives
+  each one's name, id, what it watches and why it doesn't work: disabled, not routed to an enabled receiver, routing not
+  known, suppressed or suppression not known. `availability_alerts` and `rate_limit_alerts` are the totals, and
+  `availability_alerts_working` and `rate_limit_alerts_working` count the ones that work. All use the validators' own
+  definitions. They are `null` when a list they need was not read. No validator gives another result, and the fetcher
+  needs no new permission.
 
 ### Changed
 
