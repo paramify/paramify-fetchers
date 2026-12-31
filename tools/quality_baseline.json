@@ -2,8 +2,6 @@
   "complexity": {
     "framework/api.py::doctor": 17,
     "framework/api.py::paramify_status": 26,
-    "framework/api.py::validate": 35,
-    "framework/api.py::validate_notes": 12,
     "framework/ask_claude.py::_ask_in": 25,
     "framework/cli.py::_human_run_printer": 14,
     "framework/cli.py::_human_run_printer.on_event": 12,
@@ -58,7 +56,7 @@
     "framework/tui/screens/welcome.py::WelcomeScreen": 450
   },
   "file": {
-    "framework/api.py": 3950,
+    "framework/api.py": 3550,
     "framework/cli.py": 3500,
     "framework/runner/executor.py": 1300,
     "framework/sync/providers/delivery.py": 1050,
