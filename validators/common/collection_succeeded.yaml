@@ -88,9 +88,14 @@ evidence_sets:
   - EVD-GITHUB-CODE-SCANNING
   - EVD-GITHUB-DEPENDABOT-ALERTS
   - EVD-CHECKOV-KUBERNETES
+  - EVD-WAF-ALL-RULES
   - EVD-NIST-CMVP-MODULE-VALIDATION
   - EVD-JIRA-INCIDENT-POSTMORTEMS
   - EVD-JIRA-SITE-INVENTORY
+  - EVD-SECURITY-GROUPS
+  - EVD-VPC-FLOW-LOGS
+  - EVD-AWS-TGW-ROUTES
+  - EVD-NETWORK-FIREWALL
   - EVD-JIRA-REMEDIATION-ITEMS
   # Datadog. Every set here writes the same envelope, and the first 13
   # carried exit_code 0 on the 2026-11-25 run this was checked against. These
