@@ -296,9 +296,9 @@ def test_govcloud_without_restore_testing_is_not_a_failure(tmp_path, error):
     ({"error": "ThrottlingException", "message": "Rate exceeded"}, "rate_limited"),
     ({"error": "ExpiredTokenException", "message": "expired"}, "auth_failed"),
     ({"error": "EndpointConnectionError"}, "target_unreachable"),
-    # The shared classifier has no code for these texts, but they are still network, credential and AWS trouble.
-    ({"error": "Example", "message": 'Read timeout on endpoint URL: "https://backup.example/"'}, "partial_failure"),
-    ({"error": "Example", "message": 'Connect timeout on endpoint URL: "https://backup.example/"'}, "partial_failure"),
+    ({"error": "Example", "message": 'Read timeout on endpoint URL: "https://backup.example/"'}, "target_unreachable"),
+    ({"error": "Example", "message": 'Connect timeout on endpoint URL: "https://backup.example/"'}, "target_unreachable"),
+    # The shared classifier has no code for these texts, but they are still credential and AWS trouble.
     ({"error": "Example", "message": "Error when retrieving credentials from custom-process: exited"}, "partial_failure"),
     ({"error": "ServiceUnavailableException", "message": "Try again later"}, "partial_failure"),
 ], ids=["throttled", "expired", "unreachable", "read-timeout", "connect-timeout", "credentials", "service-unavailable"])

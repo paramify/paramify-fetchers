@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -48,19 +48,32 @@ def read_attachments(run: aws.Run, gateway_id: str) -> Optional[List[Dict[str, A
     return None if answer is None else [attachment_record(a) for a in answer.get("TransitGatewayAttachments") or []]
 
 
+def read_routes(run: aws.Run, ident: str) -> Tuple[List[Dict[str, Any]], bool]:
+    """The routes, and whether AWS has more of them that it gives no token for. The pages are
+    followed here because boto3's paginator drops AdditionalRoutesAvailable."""
+    routes: List[Dict[str, Any]] = []
+    token: Dict[str, str] = {}
+    while True:
+        # The search takes no request without a filter.
+        page = run.call("ec2", "search_transit_gateway_routes", paginate=False, TransitGatewayRouteTableId=ident,
+                        Filters=[{"Name": "state", "Values": ["active", "blackhole"]}],
+                        label=f"aws ec2 search-transit-gateway-routes ({ident}) failed", **token)
+        if page is None:
+            return [], False
+        routes += page.get("Routes") or []
+        following = page.get("NextToken")
+        if not following or following == token.get("NextToken"):
+            return routes, bool(following or page.get("AdditionalRoutesAvailable"))
+        token = {"NextToken": following}
+
+
 def route_table_record(run: aws.Run, table: Dict[str, Any]) -> Dict[str, Any]:
     ident = table["TransitGatewayRouteTableId"]
-    # The search takes no request without a filter.
-    found = run.call("ec2", "search_transit_gateway_routes", TransitGatewayRouteTableId=ident,
-                     Filters=[{"Name": "state", "Values": ["active", "blackhole"]}],
-                     label=f"aws ec2 search-transit-gateway-routes ({ident}) failed") or {}
+    routes, truncated = read_routes(run, ident)
     answer = run.call("ec2", "get_transit_gateway_route_table_associations", TransitGatewayRouteTableId=ident,
                       label=f"aws ec2 get-transit-gateway-route-table-associations ({ident}) failed")
-    # A boto3 that cannot page this search gets the first 1000 routes and this flag.
-    truncated = bool(found.get("AdditionalRoutesAvailable"))
     if truncated:
-        run.fail(f"search-transit-gateway-routes ({ident}) truncated at 1000 routes; AdditionalRoutesAvailable=true")
-    routes = found.get("Routes") or []
+        run.fail(f"search-transit-gateway-routes ({ident}) truncated at {len(routes)} routes; AdditionalRoutesAvailable=true")
     associations = None if answer is None else [
         {key: a.get(key) for key in ("TransitGatewayAttachmentId", "ResourceType", "ResourceId", "State")}
         for a in answer.get("Associations") or []]

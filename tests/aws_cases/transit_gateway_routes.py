@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "a list of routes that AWS cut off without a page token is reported, and fails the run"
+
 GATEWAYS, TABLES = ("ec2", "describe_transit_gateways"), ("ec2", "describe_transit_gateway_route_tables")
 ATTACHMENTS, ROUTES = ("ec2", "describe_transit_gateway_attachments"), ("ec2", "search_transit_gateway_routes")
 ASSOCIATIONS = ("ec2", "get_transit_gateway_route_table_associations")
@@ -74,7 +76,7 @@ CASES = {
     # bash lost the gateway: tests/test_aws_transit_gateway_routes.py has those.
     "no_gateways_in_answer": case(on(*GATEWAYS, {})),
     "no_tables_in_answer": case(on(*GATEWAYS, {"TransitGateways": [TGW_1]}), on(*TABLES, {}), on(*ATTACHMENTS, {"TransitGatewayAttachments": [attachment("a")]})),
-    # The CLI drops AdditionalRoutesAvailable from an answer that it pages.
+    # The CLI, and boto3's paginator, drop AdditionalRoutesAvailable from an answer that they page.
     "more_routes_without_a_token": full(routes_b=on(*ROUTES, {"Routes": [route("0.0.0.0/0", "static")], "AdditionalRoutesAvailable": True}, when=B)),
     "gateways_denied": case(on(*GATEWAYS, **DENIED)),
     "tables_denied": full(tables=on(*TABLES, when=of("tgw-1"), **DENIED)),

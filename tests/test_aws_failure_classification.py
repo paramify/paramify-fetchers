@@ -54,7 +54,8 @@ ERROR_TEXTS = [
     ("rate_limited", "An error occurred (Throttling) when calling the GetAccountSummary operation (reached max retries: 4): Rate exceeded"),
     ("rate_limited", "An error occurred (RequestLimitExceeded) when calling the DescribeVolumes operation: Request limit exceeded."),
     ("target_unreachable", 'Could not connect to the endpoint URL: "https://ec2.us-west-3.amazonaws.com/"'),
-    ("target_unreachable", "Connect timeout on endpoint URL: \"https://sts.amazonaws.com/\" (ConnectTimeoutError)"),
+    ("target_unreachable", 'Connect timeout on endpoint URL: "https://sts.amazonaws.com/"'),
+    ("target_unreachable", 'Read timeout on endpoint URL: "https://sts.amazonaws.com/"'),
     ("bad_config", "An error occurred (ValidationException) when calling the DescribeKey operation: InvalidParameterValue: key id must be a valid ARN"),
     ("bad_config", "An error occurred (MalformedPolicyDocument) when calling the PutKeyPolicy operation: Policy contains a syntax error"),
 ]

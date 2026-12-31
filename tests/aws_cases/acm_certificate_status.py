@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "an empty answer is a failure"
+
 LIST, DESCRIBE = ("acm", "list_certificates"), ("acm", "describe_certificate")
 
 
@@ -27,7 +29,7 @@ CASES = {
         cert("imported", Type="IMPORTED", Status="EXPIRED", KeyAlgorithm="RSA_4096",
              NotAfter="2026-01-01T00:00:00.500000+00:00", RenewalEligibility="INELIGIBLE", InUseBy=[LB]),
         cert("bare")),
-    # A successful call that answers nothing leaves the certificate out; a summary without an ARN is not read.
+    # An answer without anything is a failure; a summary without an ARN is not read.
     "empty_details": case(on(*LIST, {"CertificateSummaryList": [{"DomainName": "x"}, *listed("a", "b")["CertificateSummaryList"]]}),
                           on(*DESCRIBE, {}, when={"CertificateArn": arn("a")}), cert("b", **FULL)),
     "list_denied": case(on(*LIST, error="AccessDenied")),

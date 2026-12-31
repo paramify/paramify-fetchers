@@ -141,7 +141,8 @@ class FakeAws:
             if not outputs:
                 raise ValueError(f"{service} {operation} does not page")
             _put(answer, outputs[0], f"page-{page + 1}")
-        if paging and paging.get("more_results"):
+        # A last page can say itself that AWS has more, without a token.
+        if paging and paging.get("more_results") and (more or paging["more_results"] not in answer):
             _put(answer, paging["more_results"], bool(more))
         answer["ResponseMetadata"] = {}
         return answer

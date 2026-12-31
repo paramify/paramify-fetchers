@@ -1,5 +1,5 @@
 name: aws_glacier_encryption_status
-version: 0.3.0
+version: 0.3.1
 description: Shows the access policy of each S3 Glacier vault, and the state and policy of its vault lock.
 category: aws
 

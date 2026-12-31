@@ -25,13 +25,11 @@ def collect(run: aws.Run) -> None:
         else:
             run.fail("aws kinesis list-streams (list) failed")
         return
-    names = listed.get("StreamNames", [])
-    # A lone stream named "None" reads as no streams, as it always has.
-    for name in names if names != ["None"] else []:
+    for name in listed.get("StreamNames", []):
         # The list has no encryption type.
-        answer = run.call("kinesis", "describe_stream_summary", StreamName=name,
-                          label=f"aws kinesis describe-stream-summary ({name}) failed")
-        if answer is None:
+        answer = run.call("kinesis", "describe_stream_summary", StreamName=name, label=False)
+        if not answer:
+            run.fail(f"aws kinesis describe-stream-summary ({name}) failed")  # An empty answer says nothing about it either.
             continue
         stream = answer.get("StreamDescriptionSummary", {})
         encryption = stream.get("EncryptionType", "NONE")

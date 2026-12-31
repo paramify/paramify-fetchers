@@ -391,6 +391,21 @@ schemas and the `paramify` CLI — not the internal code.
 - **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
   November 5. The one of December 19 has Python 3.14.11 and fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd
   and shadow. **Rebuild your image to get them.**
+- **`aws_transit_gateway_routes` 0.2.3 reports a list of routes that AWS cut off.** `routes_truncated` was always
+  `false`, because boto3 drops the flag that says so. **A run with a cut list now fails.** It passed before.
+- **A resource named `None` is in the evidence.** If it was the only one in a region, `aws_athena_encryption_status` 0.2.3,
+  `aws_dynamodb_encryption_status` 0.2.2, `aws_dynamodb_pitr_status` 0.2.2 and
+  `aws_kinesis_encryption_status` 0.2.2 read as if there were none. `aws_glacier_encryption_status` 0.3.1 always
+  left out a vault with that name.
+- **An empty answer from AWS about a listed resource fails the run.** `aws_acm_certificate_status` 0.2.2,
+  `aws_waf_all_rules` 0.2.3, `aws_waf_dos_rules` 0.2.3, `aws_firehose_encryption_status` 0.2.2 and the Athena fetcher left the
+  resource out, and the DynamoDB and Kinesis encryption fetchers called it not encrypted with a KMS key. The Firehose
+  fetcher also no longer reads `NOT_ENABLED` when only a later page of the list fails.
+- **A timeout in an AWS fetcher has the code `target_unreachable`.** It was `partial_failure`.
+- **Failed AWS runs name their cause better.** `aws_codecommit_repositories` 0.1.3 reports a denied KMS key as
+  `not_authorized`. `aws_emr_encryption_status` 0.2.2 counts one unread security configuration as one failure. The
+  messages in `aws_codecommit_repositories` 0.1.3, `aws_cloudwatch_detections` 0.1.3 and `aws_direct_connect_vpn` 0.1.2
+  no longer end in a space.
 
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking

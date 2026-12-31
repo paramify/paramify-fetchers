@@ -43,8 +43,8 @@ def collect(run: aws.Run) -> None:
             run.fail("aws glacier list-vaults (list) failed")
         return
     for vault in listed.get("VaultList", []):
-        name = vault.get("VaultName", "None")
-        if name == "None":
+        name = vault.get("VaultName")
+        if not name:
             continue
         # A vault with no policy or no lock answers ResourceNotFoundException.
         access = run.call("glacier", "get_vault_access_policy", accountId="-", vaultName=name,
