@@ -21,3 +21,7 @@ cases:
   - name: collection_failed
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": [{"RoleName": "app", "Arn": "arn:aws:iam::111111111111:role/app", "MaxSessionDuration": 3600, "TrustPolicy": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}]}, "AttachedPolicies": [], "InlinePolicies": [{"PolicyName": "p", "PolicyDocument": {"Statement": [{"Effect": "Allow", "Action": "*", "Resource": "*"}]}}]}, {"Type": "PasswordPolicy", "Policy": null}]}}'
+
+  - name: deny_outside_the_organization
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"RoleName": "app", "Arn": "arn:aws:iam::111111111111:role/app", "MaxSessionDuration": 3600, "TrustPolicy": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Principal": {"AWS": "arn:aws:iam::222222222222:role/delegator"}, "Action": "sts:AssumeRole"}, {"Effect": "Deny", "Principal": "*", "Action": "sts:AssumeRole", "Condition": {"StringNotEquals": {"aws:PrincipalOrgID": "o-example"}}}]}, "AttachedPolicies": [], "InlinePolicies": [{"PolicyName": "p", "PolicyDocument": {"Statement": [{"Effect": "Allow", "Action": "*", "Resource": "*"}]}}]}, {"Type": "PasswordPolicy", "Policy": null}]}}'

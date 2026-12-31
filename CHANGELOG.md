@@ -74,6 +74,8 @@ schemas and the `paramify` CLI — not the internal code.
   (`EVD-ACCESS-ANALYZER`). Each check that counts violations has a partner that fails when the field was not read. A
   manifest tracks one only when an entry lists it. `iam_role_no_wildcard_trust_principal` and
   `iam_role_trust_principal_present` now also apply to `EVD-IAM-ROLES`, and `collection_succeeded` to all five sets.
+- **`iam_role_no_wildcard_trust_principal` counts Allow statements only.** A trust policy that denies `*`, for example to
+  keep out principals from other organizations, no longer fails. An Allow to `*` still fails, also with a condition.
 - **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and

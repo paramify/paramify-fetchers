@@ -23,3 +23,11 @@ cases:
     note: >-
       An empty list from a failed run is not an account with no policies.
     artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": []}}'
+
+  - name: cloudtrail_in_other_letter_case
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "CloudTrail:StopLogging", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'
+
+  - name: every_secret_in_other_letter_case
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"PolicyName": "app", "PolicyId": "ANPAEXAMPLE", "Arn": "arn:aws:iam::111111111111:policy/app", "Description": null, "PolicyDocument": {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "SecretsManager:GetSecretValue", "Resource": "*"}]}, "AttachedGroups": [], "AttachedUsers": [], "AttachedRoles": ["app"], "BoundaryUsers": [], "BoundaryRoles": []}]}}'

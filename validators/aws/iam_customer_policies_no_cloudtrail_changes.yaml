@@ -5,16 +5,22 @@ role: configuration
 source: community
 statement: >-
   No customer-managed IAM policy has an Allow statement that names a CloudTrail action which can stop,
-  delete or change a trail (cloudtrail:* or an action that starts with Stop, Delete, Update or Put).
-  Deny statements do not count. Does not cover AWS-managed policies, inline policies, service control
-  policies, or a statement that allows every action with "*". Correctly fails when a customer-managed
-  policy allows such an action, also when a condition limits it. A policy meant for the team that runs
-  CloudTrail fails too, and needs a recorded decision.
+  delete or change a trail: an action that starts with Stop, Delete, Update or Put, or a wildcard that
+  can stand for one, such as cloudtrail:* or cloudtrail:S*, in any letter case. Deny statements do not
+  count. Does not cover AWS-managed policies, inline policies, service control policies, or a
+  statement that allows every action with "*". Does not evaluate NotAction: an Allow with
+  NotAction on another service also allows these actions and passes, and an Allow with NotAction on
+  such a CloudTrail action fails. Correctly fails when a customer-managed policy allows such an action,
+  also when a condition limits it. A policy meant for the team that runs CloudTrail fails too, and
+  needs a recorded decision.
 
 # The tempered span stays inside one policy statement and accepts the statement's keys in any
 # order, because IAM returns them in the order the author wrote them. Counts violations;
 # iam_customer_policy_documents_read is its integrity partner.
-regex: '\{(?=(?:(?!\},\s*\{|\}\s*\])[\s\S])*?"Effect":\s*"Allow")(?:(?!\},\s*\{|\}\s*\])[\s\S])*?"cloudtrail:(?:\*|Stop|Delete|Update|Put)'
+# IAM ignores the case of action names and the evidence keeps the author's spelling, so the action is
+# in letter classes. It is over the 150-character guideline on purpose: the Allow and the action must
+# be in the same statement.
+regex: '\{(?=(?:(?!\},\s*\{|\}\s*\])[\s\S])*?"Effect":\s*"Allow")(?:(?!\},\s*\{|\}\s*\])[\s\S])*?"[Cc][Ll][Oo][Uu][Dd][Tt][Rr][Aa][Ii][Ll]:(?:[*?]|[UuPp]|[Ss](?:[*?]|[Tt](?:[*?]|[Oo]))|[Dd](?:[*?]|[Ee](?:[*?]|[Ll])))'
 rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }
