@@ -20,6 +20,8 @@ import argocd_client as ac  # noqa: E402
 
 GIT, SERVER = "https://git.example.com/apps.git", "https://kubernetes.default.svc"
 COMMIT = "a" * 40
+# What the controller reports for a cluster, without the count.
+COUNTED = {"connectionState": {"status": "Successful", "attemptedAt": "2026-01-01T00:00:00Z"}, "cacheInfo": {"lastCacheSyncTime": "2026-01-01T00:00:00Z"}}
 
 
 def app(name, sync="Synced", rev="main", policy=None, project="team-a", **over):
@@ -51,8 +53,9 @@ def answers():
             app("multi", source=None, sources=[{"repoURL": "https://u:SECRET-PASSWORD@git.example.com/apps.git?x=SECRET", "targetRevision": COMMIT},
                                                {"repoURL": "https://charts.example.com", "chart": "web", "targetRevision": "1.2.3",
                                                 "helm": {"values": "SECRET-VALUES"}}])]},
-        "/api/v1/projects": {"metadata": {}, "items": [{"metadata": {"name": "team-a"}}]},
-        "/api/v1/clusters": {"metadata": {}, "items": [{"name": "in-cluster", "server": SERVER, "info": {"applicationsCount": 5}}]},
+        "/api/v1/projects": {"metadata": {}, "items": [{"metadata": {"name": "team-a"}, "spec": {}}]},
+        "/api/v1/clusters": {"metadata": {}, "items": [{"name": "in-cluster", "server": SERVER, "info": {**COUNTED, "applicationsCount": 5}}]},
+        "/api/v1/projects/team-a/globalprojects": {},
         f"/api/v1/repositories/{GIT}/refs": {"branches": ["main"], "tags": ["v1"]},
         "/api/v1/settings": {"resourceOverrides": {"*/*": {"ignoreDifferences": "jsonPointers: [/status]\n"},
                                                    "apps/ReplicaSet": {"ignoreDifferences": "jsonPointers: null\n"}}},
@@ -159,6 +162,73 @@ def test_applications_hidden_by_a_deny_rule_are_noticed(run):
     code, ev, status, _ = run(bodies)
     assert (code, status["code"]) == (1, "not_authorized") and "in-cluster has 5, the list shows 4" in status["error"]
     assert ev["summary"]["total_applications"] is None
+
+
+@pytest.mark.parametrize("info", [
+    {"connectionState": {"status": "", "attemptedAt": None}, "cacheInfo": {}, "applicationsCount": 0},
+    # The API server writes this one when someone changes the cluster.
+    {"connectionState": {"status": "Successful", "attemptedAt": "2026-01-01T00:00:00Z"}, "cacheInfo": {}, "applicationsCount": 0},
+])
+def test_a_missing_controller_count_fails_the_run(run, info):
+    bodies = answers()
+    bodies["/api/v1/clusters"]["items"][0]["info"] = info
+    bodies["/api/v1/applications"]["items"] = bodies["/api/v1/applications"]["items"][:1]
+    code, ev, status, _ = run(bodies)
+    assert code == 1 and "controller has not reported on in-cluster" in status["error"]
+    assert ev["summary"]["total_applications"] is None and ev["metadata"]["applications_counted_by_controller"] is None
+
+
+def test_an_old_comparison_is_counted_without_a_setting(run):
+    bodies = answers()
+    now = ac.utc(ac.time.time())
+    for a in bodies["/api/v1/applications"]["items"][1:]:
+        a["status"]["reconciledAt"] = now
+    assert run(bodies)[1]["summary"]["applications_not_compared_in_24_hours"] == 1
+
+
+def test_a_paused_application_does_not_self_heal(run):
+    bodies = answers()
+    bodies["/api/v1/applications"]["items"][0]["metadata"]["annotations"] = {fx.SKIP_RECONCILE: "true"}
+    s = run(bodies)[1]["summary"]
+    assert (s["automated_sync_applications"], s["self_heal_applications"], s["reconcile_paused_applications"]) == (2, 0, 1)
+
+
+@pytest.mark.parametrize("window,applies", [
+    ({"applications": ["go*"]}, True), ({"applications": ["other"]}, False), ({"namespaces": ["x"]}, True), ({"clusters": ["https://*"]}, True),
+    ({"applications": ["good"], "namespaces": ["other"]}, True), ({"applications": ["good"], "namespaces": ["other"], "andOperator": True}, False),
+    ({}, False)])
+@pytest.mark.parametrize("inherited", [False, True])
+def test_a_sync_window_blocks_self_heal(run, window, applies, inherited):
+    bodies = answers()
+    spec = {"syncWindows": [{"kind": "deny", "schedule": "* * * * *", "duration": "1h", **window}]}
+    if inherited:
+        bodies["/api/v1/projects/team-a/globalprojects"] = {"items": [{"metadata": {"name": "global"}, "spec": spec}]}
+    else:
+        bodies["/api/v1/projects"]["items"][0]["spec"] = spec
+    _, ev, _, _ = run(bodies)
+    good = ev["results"]["applications"][0]
+    assert (good["self_heal"], good["has_sync_window"], ev["summary"]["self_heal_applications"]) == (True, applies, 0 if applies else 1)
+
+
+def test_unread_global_projects_make_self_heal_null(run):
+    code, ev, _, _ = run({**answers(), "/api/v1/projects/team-a/globalprojects": 403})
+    s = ev["summary"]
+    assert code == 1 and s["self_heal_applications"] is None and s["applications_with_sync_windows"] is None and s["total_applications"] == 6
+
+
+@pytest.mark.parametrize("url,clean", [
+    ("https://u:pa/ss@git.example.com/x.git", "https://git.example.com/x.git"), ("https://u:1/s?s@git.example.com/x.git", "https://git.example.com/x.git"),
+    ("https://u@git.example.com/x.git?token=1", "https://git.example.com/x.git"), ("git@git.example.com:x.git", "git@git.example.com:x.git")])
+def test_clean_url_drops_the_whole_password(url, clean):
+    assert ac.clean_url(url) == clean
+
+
+@pytest.mark.parametrize("pattern,text,separator,matches", [
+    ("*", "a/b", "", True), ("*", "a/b", "/", False), ("**", "a/b", "/", True), ("a.?", "a.b", "", True), ("a.?", "axb", "", False),
+    ("{dev,qa}-*", "qa-1", "", True), ("[!a]b", "ab", "", False), ("[a-c]b", "bb", "", True), ("[a", "a", "", False), ("{a", "a", "", False),
+    ("\\*", "*", "", True), ("\\*", "a", "", False), (None, "a", "", False)])
+def test_glob_match(pattern, text, separator, matches):
+    assert ac.glob_match(pattern, text, separator) is matches
 
 
 def test_an_application_deleted_during_the_run_is_counted_again(run):

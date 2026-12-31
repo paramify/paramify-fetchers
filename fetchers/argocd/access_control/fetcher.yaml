@@ -65,9 +65,10 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: An Argo CD account with only the apiKey capability and get on every account. Also a Kubernetes identity with a Role that allows get on the two ConfigMaps argocd-cm and argocd-rbac-cm by name, because the Argo CD API does not return the RBAC policy. The secret argocd-secret is never read. If the ConfigMaps can't be read, the run fails and their fields are null. Optional: with read_configmaps set to false, they are not read, their fields are null, not_collected says so, and the run passes. The local accounts in argocd-cm must be the ones the Argo CD API lists, or the run fails, because the kubeconfig may point at another cluster.
+    Access: An Argo CD account with only the apiKey capability and get on every account. Also a Kubernetes identity with a Role that allows get on the two ConfigMaps argocd-cm and argocd-rbac-cm by name, because the Argo CD API does not return the RBAC policy. The secret argocd-secret is never read. If the ConfigMaps can't be read, the run fails and their fields are null. Optional: with read_configmaps set to false, they are not read, their fields are null, not_collected says so, and the run passes. The accounts, url and installationID in argocd-cm, and the namespace, must be the ones the Argo CD API shows, or the run fails, because the kubeconfig may point at another cluster. If neither side has a url or an installationID, only the accounts and the namespace are compared. This check also finds an account that a deny rule hides from the list. Without the ConfigMaps, only a hidden admin account is noticed, so the list of accounts is not proven complete.
 
     Commands Executed:
+    - GET /api/v1/account without the token — whether Argo CD refuses a request from someone who did not sign in
     - GET /api/v1/account/can-i/accounts/get/* — confirms the account may see every local account
     - GET /api/v1/account — local accounts with their capabilities and API key dates
     - GET /api/v1/settings — whether single sign-on is configured, and with which provider
@@ -86,23 +87,24 @@ evidence_set:
 
     Do API keys expire?
     - api_keys — Number of API keys of local accounts, expired ones included; null if the accounts could not be read
-    - api_keys_without_expiry — Number of API keys that never expire; null if the accounts could not be read
+    - api_keys_without_expiry — Number of API keys that never expire, of the accounts this account can see; null if the accounts could not be read
     - expired_api_keys — Number of API keys that are past their expiry date; null if the accounts could not be read
     - oldest_api_key_days — Days since the oldest API key was issued; null if there are no keys or the accounts could not be read
     - max_api_key_age_days — The adopted maximum age of an API key in days, as configured; null when not set or when the accounts could not be read
     - api_keys_over_max_age — Number of API keys older than max_api_key_age_days; null while no maximum is set or the accounts could not be read
 
     Is there single sign-on, and is anonymous access off?
-    - sso_configured — True if an OIDC provider or a Dex connector is configured; false if neither is; null if the settings could not be read. What the provider enforces, such as MFA, needs its own evidence
-    - configmaps_read — True if both ConfigMaps were read; false if they were not, so every field below is null
-    - anonymous_access_enabled — True if people can use Argo CD without signing in, with the default role; false if they can't
+    - sso_configured — True if an OIDC provider or a Dex connector is configured; false if neither is, or if there is only Dex and Argo CD has no url, because Dex is then off; null if the settings could not be read. What the provider enforces, such as MFA, needs its own evidence
+    - configmaps_read — True if both ConfigMaps were read; false if they were not, so every field below except sign_in_required is null
+    - sign_in_required — True if Argo CD refused a request without a token; false if it answered, because anonymous access is on or sign-in is turned off for the whole server (server.disable.auth); null if the answer showed neither
+    - anonymous_access_enabled — True if argocd-cm lets people use Argo CD without signing in, with the default role; false if it does not. sign_in_required shows what the server does
     - session_duration — Length of a sign-in session, as configured; 24h is Argo CD's default
     - sso_secret_in_configmap — True if dex.config or oidc.config holds a client secret or password itself; false if each one is a reference to a Kubernetes Secret, or there is none
 
     What can people do?
     - default_role — Role that every signed-in person has when no other rule applies; null if none is set or the ConfigMaps were not read
-    - default_role_is_admin — True if the default role gives full rights; false if it does not or none is set
+    - default_role_is_admin — True if the default role reaches role:admin, or its allow rules together give the same rights to change everything; false if it does not or none is set
     - rbac_rules — Number of permission rules (p lines) in the RBAC policy, without Argo CD's built-in ones
     - rbac_role_members — Number of assignments of a user, group or role to a role (g lines) in the RBAC policy
     - rbac_unread_lines — Number of lines in the RBAC policy that are neither of these, so the other figures leave them out
-    - admin_subjects — Number of users and groups that reach role:admin or a rule allowing every action on every resource, directly or through other roles; the built-in admin account is one, even when it is disabled
+    - admin_subjects — Number of users and groups that reach role:admin, or whose allow rules together give the same rights to change everything, directly or through other roles; deny rules are not subtracted; the built-in admin account is one, even when it is disabled

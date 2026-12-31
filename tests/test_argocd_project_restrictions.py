@@ -18,6 +18,8 @@ spec.loader.exec_module(fx)
 import argocd_client as ac  # noqa: E402
 
 GIT, SERVER = "https://git.example.com/apps.git", "https://kubernetes.default.svc"
+# What the controller reports for a cluster, without the count.
+COUNTED = {"connectionState": {"status": "Successful", "attemptedAt": "2026-01-01T00:00:00Z"}, "cacheInfo": {"lastCacheSyncTime": "2026-01-01T00:00:00Z"}}
 EVERYTHING = {"group": "*", "kind": "*"}
 
 
@@ -43,7 +45,7 @@ def answers():
         "/api/v1/applications": {"metadata": {}, "items": [
             {"metadata": {"name": n}, "spec": {"project": p, "destination": {"server": SERVER}}} for n, p in
             (("a", "strict"), ("b", "default"), ("c", ""), ("d", "gone"))]},
-        "/api/v1/clusters": {"metadata": {}, "items": [{"name": "in-cluster", "server": SERVER, "info": {"applicationsCount": 3}}]},
+        "/api/v1/clusters": {"metadata": {}, "items": [{"name": "in-cluster", "server": SERVER, "info": {**COUNTED, "applicationsCount": 3}}]},
     }
 
 
@@ -77,10 +79,51 @@ def test_strict_open_and_inherited(run, assert_summary_documented):
     # A named cluster with any namespace is not any destination.
     assert by["child"]["allows_any_destination"] is False and by["strict"]["limits_namespace_resources"] is True
     # orphanedResources: {} turns the monitoring on.
-    assert (s["projects_monitoring_orphaned_resources"], s["projects_requiring_signed_commits"], s["projects_with_sync_windows"]) == (1, 1, 1)
+    assert (s["projects_monitoring_orphaned_resources"], s["projects_checking_signatures_for_every_repository"], s["projects_with_sync_windows"]) == (1, 1, 1)
     assert (s["project_roles"], s["project_role_tokens"], s["project_role_tokens_without_expiry"]) == (1, 2, 1)
     assert "SECRET" not in json.dumps(ev)
     assert_summary_documented("argocd/project_restrictions", s)
+
+
+def record(**spec):
+    return fx.project_record(project("p", **spec), [])
+
+
+@pytest.mark.parametrize("repos,server,unrestricted", [
+    (["https://**"], "https://*", True), (["*"], "**", True), (["https://*/**"], "http*", True), (["git@*:**"], "*", True),
+    (["*", "!https://bad.example.com/**"], "*", True), (["!https://bad.example.com/**"], "*", True), (["https://**.git"], "*", True),
+    (["https://*"], "*", False), (["https://git.example.com/**"], "*", False), (["*", "!**"], "*", False),
+    (["*"], "https://10.*", False), (["*"], "!*", False)])
+def test_a_pattern_for_a_whole_scheme_is_any(repos, server, unrestricted):
+    assert record(sourceRepos=repos, destinations=[{"server": server, "namespace": "*"}])["unrestricted"] is unrestricted
+
+
+def test_a_denied_namespace_still_leaves_any_destination():
+    everywhere = {"server": "*", "namespace": "*"}
+    assert record(destinations=[everywhere, {"server": "*", "namespace": "!kube-system"}])["allows_any_destination"] is True
+    assert record(destinations=[everywhere, {"server": "*", "namespace": "!*"}])["allows_any_destination"] is False
+
+
+def test_an_allow_list_of_every_kind_limits_nothing():
+    assert record(namespaceResourceWhitelist=[EVERYTHING])["limits_namespace_resources"] is False
+    assert record(namespaceResourceWhitelist=[EVERYTHING], namespaceResourceBlacklist=[{"kind": "Secret"}])["limits_namespace_resources"] is True
+
+
+def policy(mode, *repos):
+    return {"repos": [{"url": r} for r in repos], "gpg": {"mode": mode, "keys": ["ABCD"]}}
+
+
+@pytest.mark.parametrize("repos,policies,keys,checked", [
+    ([GIT], None, True, True), ([GIT], [policy("strict", "*")], False, True), (["*"], [policy("head", "*")], False, True),
+    # sourceIntegrity.git replaces signatureKeys.
+    ([GIT], [policy("none", "*")], True, False), ([GIT], [], True, False), ([GIT], [policy("strict", "https://other.example.com/*")], True, False),
+    # Two policies for one repository, and a repository that a policy leaves out.
+    ([GIT], [policy("strict", "*"), policy("none", GIT)], False, False), (["*"], [policy("strict", "*", "!" + GIT)], False, False),
+    (["https://git.example.com/*"], [policy("strict", "https://git.example.com/pay*")], False, False), ([], [policy("strict", "*")], False, False)])
+def test_signatures_follow_the_policy_in_force(repos, policies, keys, checked):
+    spec = {"sourceRepos": repos, **({"signatureKeys": [{"keyID": "ABCD"}]} if keys else {}),
+            **({"sourceIntegrity": {"git": {"policies": policies}}} if policies is not None else {})}
+    assert record(**spec)["checks_signatures_for_every_repository"] is checked
 
 
 def test_hidden_applications_null_only_the_application_figures(run):

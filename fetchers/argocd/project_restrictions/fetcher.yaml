@@ -33,7 +33,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: An Argo CD account with only the apiKey capability and get on every object of applications, projects and clusters. Argo CD leaves applications out of its list without an error when the account may not see them, so the fetcher checks its own permission first, then compares the list with the number of applications the controller counts for each cluster. If any are missing, the run fails and the application figures are null. A project that applications use but the account may not see also fails the run. A deny rule that hides a project no application uses is not noticed.
+    Access: An Argo CD account with only the apiKey capability and get on every object of applications, projects and clusters. Argo CD leaves applications out of its list without an error when the account may not see them, so the fetcher checks its own permission first, then compares the list with the number of applications the controller counts for each cluster. If any are missing, the run fails and the application figures are null. It also fails if the controller has not reported a count for a cluster in the last 10 minutes. A project that applications use but the account may not see also fails the run. A deny rule that hides a project no application uses is not noticed.
 
     Commands Executed:
     - GET /api/v1/account/can-i/applications/get/*/* — confirms the account may see every application; the same for clusters and projects
@@ -49,11 +49,11 @@ evidence_set:
     Summary fields:
 
     What do the projects allow?
-    - total_projects — Number of projects, each judged below together with what it inherits from global projects; null, as is every field below, if the projects could not be read in full
-    - projects_allowing_any_repository — Number of projects that accept any source repository (*)
-    - projects_allowing_any_destination — Number of projects with a destination of any cluster and any namespace
+    - total_projects — Number of projects this account can see, each judged below together with what it inherits from global projects; null, as is every field below, if the projects could not be read in full
+    - projects_allowing_any_repository — Number of projects that accept any source repository, or any with one URL scheme, such as https://**; repositories that the project denies do not change this
+    - projects_allowing_any_destination — Number of projects that accept any cluster, or any with one URL scheme, such as https://*, together with any namespace; clusters and namespaces that the project denies do not change this
     - projects_allowing_any_cluster_resource — Number of projects that accept every cluster-scoped kind, such as ClusterRole
-    - projects_limiting_namespace_resources — Number of projects with an allow or deny list for namespaced kinds; without one, every kind is allowed
+    - projects_limiting_namespace_resources — Number of projects with a deny list for namespaced kinds, or an allow list that is not */*; without one, every kind is allowed
     - unrestricted_projects — Number of projects that allow any repository and any destination; Argo CD creates its default project this way
     - projects_inheriting_from_global — Number of projects that a global project adds to
 
@@ -65,7 +65,7 @@ evidence_set:
     Which other limits are set?
     - projects_with_sync_windows — Number of projects with at least one sync window, which allows or denies syncs at set times
     - projects_monitoring_orphaned_resources — Number of projects where Argo CD reports resources that belong to no application
-    - projects_requiring_signed_commits — Number of projects that list the GnuPG keys a commit must be signed with
+    - projects_checking_signatures_for_every_repository — Number of projects where exactly one signature policy, in mode head or strict, applies to each Git repository the project allows. The policies are sourceIntegrity.git, or signatureKeys when that is not set. Mode head checks only the deployed commit or tag. Helm charts and OCI sources are never checked, and Argo CD checks nothing if ARGOCD_GPG_ENABLED is false, which its API does not show
 
     Who can act through a project role?
     - project_roles — Number of roles defined in projects
