@@ -81,7 +81,6 @@ def rule_row(space, rule, detection, connectors):
         "last_run_at": None if result == "not_run" else status.get("last_execution_date"),
         "last_run_reason": (status.get("error") or status.get("warning") or {}).get("reason"),
         "muted": bool(rule.get("mute_all")),
-        "snoozed_until": rule.get("is_snoozed_until"),
         "actions": actions,
         "action_reaches_outside": any(a["connector_type"] not in RECORD_ONLY for a in actions),
     }
@@ -151,7 +150,7 @@ def summarize(spaces, expected, rules, connectors, areas):
         "enabled_rules_oldest_last_run_at": min((r["last_run_at"] for r in enabled or [] if r["last_run_at"]), default=None),
         "enabled_rules_with_action": count(enabled, lambda r: r["actions"]),
         "enabled_rules_with_action_outside": count(enabled, lambda r: r["action_reaches_outside"]),
-        "enabled_rules_muted": names(enabled, lambda r: r["muted"] or r["snoozed_until"], "label"),
+        "enabled_rules_muted": names(enabled, lambda r: r["muted"], "label"),
         "enabled_rules_with_deleted_connector": None if connectors is None else names(
             enabled, lambda r: any(a["connector_exists"] is False for a in r["actions"]), "label"),
         "connectors_total": count(connectors),

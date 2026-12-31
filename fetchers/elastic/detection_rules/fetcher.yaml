@@ -105,7 +105,7 @@ evidence_set:
     Does anyone hear about it?
     - enabled_rules_with_action — Number of enabled rules with at least one action. A detection rule without an action still writes its alerts to the Security app
     - enabled_rules_with_action_outside — Number of enabled rules with an action through a connector other than an index or the server log, which only write a record. It does not show that a notification arrived
-    - enabled_rules_muted — List of enabled rules that are muted or snoozed, so their actions do not run
+    - enabled_rules_muted — List of enabled rules that are muted, so their actions do not run. A snoozed rule is not here, because this Kibana API does not report a snooze
     - enabled_rules_with_deleted_connector — List of enabled rules with an action whose connector does not exist; null if the credential cannot read connectors
     - connectors_total — Number of connectors; null if the credential cannot read them
     - connectors_missing_secrets — List of connectors that have lost their credential, so their actions fail; null if the credential cannot read connectors
