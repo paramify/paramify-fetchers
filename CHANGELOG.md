@@ -131,6 +131,7 @@ schemas and the `paramify` CLI — not the internal code.
   each vulnerable package in each container that runs now or in a CronJob, with image digest, fixed version, severity and CVSS score. It
   writes no file when a read fails or a container has no current report, or no container is in scope, because Paramify would resolve the
   missing findings. It needs its own CSV intake preset: the operator's reports are not Trivy's native JSON.
+- 18 community validators for Argo CD evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Argo CD evidence sets.
 - **Argo CD is a new platform, with four fetchers (beta).** They read Argo CD's REST API with GET only. Argo CD leaves
   applications an account may not see out of its list without an error, so each fetcher that lists applications checks its
   permission and compares the list with the controller's own count. If any are hidden, the run fails and the figures are null.

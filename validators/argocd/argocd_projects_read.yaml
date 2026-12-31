@@ -1,0 +1,18 @@
+key: argocd_projects_read
+name: 'Argo CD Projects: At Least One Project Was Read'
+type: AUTOMATED
+role: integrity
+source: community
+statement: 'At least one project was read, so the zero counts in this set are about real projects. Does not show
+  that the list is complete: a project that a deny rule hides and no application uses is not noticed.'
+regex: '"total_projects":\s*(?<total_projects>[1-9]\d*)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-ARGOCD-PROJECT-RESTRICTIONS
