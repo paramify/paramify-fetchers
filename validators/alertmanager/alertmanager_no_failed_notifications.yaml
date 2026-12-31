@@ -4,10 +4,11 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No notification attempt failed since Alertmanager's process started. Does not prove that a person
-  got the notification, or that any was sent; alertmanager_notifications_sent covers that. A restart
-  sets the count to zero, so it can hide an earlier failure; counters_since in the evidence has the
-  time.
+  No notification finally failed, after all its retries, since Alertmanager's count started. An
+  attempt that failed and then worked on a retry does not count. Does not prove that a person got the
+  notification, or that any was sent; alertmanager_notifications_sent covers that. A restart sets the
+  count to zero, and so does a configuration reload when the metrics have receiver names. That can
+  hide an earlier failure; counters_since in the evidence has the time.
 
 regex: '"notifications_failed":\s*(?<notifications_failed>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0

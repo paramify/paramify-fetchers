@@ -4,9 +4,10 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  Every log source that the fetcher setting expects sent a line to Loki in the recent window. A source
-  that is normally quiet is judged by its heartbeat source. Does not prove that the list of expected
-  sources is complete, or that anyone reviews the logs. Correctly fails when no source is set.
+  Every log source that the fetcher setting expected_sources gives sent a line to Loki in the recent
+  window. A source that is normally quiet is judged by its heartbeat source. Does not prove that the
+  list of expected sources is complete, or that anyone reviews the logs. Correctly fails when no
+  source is set.
 
 regex: '"all_expected_sources_ingesting":\s*true\b'
 rules_summary: MATCH_COUNT NOT_EQUALS 0

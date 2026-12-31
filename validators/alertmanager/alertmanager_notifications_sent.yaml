@@ -4,9 +4,10 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  Alertmanager tried to send at least one notification since its process started. Does not prove that
-  it succeeded; alertmanager_no_failed_notifications does. Correctly fails after a recent restart,
-  because the count starts again; counters_since in the evidence has the time.
+  Alertmanager tried to send at least one notification since its count started. Does not prove that it
+  succeeded; alertmanager_no_failed_notifications does. Correctly fails after a recent restart, or a
+  recent configuration reload when the metrics have receiver names, because the count starts again;
+  counters_since in the evidence has the time.
 
 regex: '"notifications_attempted":\s*[1-9]\d*'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
