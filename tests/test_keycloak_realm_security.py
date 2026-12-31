@@ -386,6 +386,34 @@ def test_the_idle_timeout_is_compared_in_seconds(seconds, within):
     assert kc.summarize(dict(REALM, ssoSessionIdleTimeout=seconds), [], [], [], [], [], {}, 15)["sso_session_idle_within_max"] is within
 
 
+@pytest.mark.parametrize("remember_me, remembered, within, minutes", [
+    (True, 2592000, False, 43200.0), (True, 901, False, 15.0), (True, 900, True, 15.0),
+    (True, 0, True, 15.0), (True, 300, True, 15.0),  # Keycloak applies the longer of the two timeouts
+    (True, None, None, None), (False, 2592000, True, None)])
+def test_the_idle_timeout_of_remembered_sessions_counts_while_remember_me_is_on(remember_me, remembered, within, minutes):
+    realm = dict(REALM, rememberMe=remember_me, ssoSessionIdleTimeoutRememberMe=remembered)
+    s = kc.summarize(realm, [], [], [], [], [], {}, 15)
+    assert (s["sso_session_idle_within_max"], s["remember_me_idle_timeout_minutes"]) == (within, minutes)
+
+
+def test_an_ordinary_timeout_that_is_too_long_fails_even_if_the_remembered_one_is_missing():
+    realm = dict(REALM, ssoSessionIdleTimeout=1800, rememberMe=True)
+    assert kc.summarize(realm, [], [], [], [], [], {}, 15)["sso_session_idle_within_max"] is False
+
+
+def test_a_missing_ordinary_timeout_is_unknown():
+    assert kc.summarize(dict(REALM, ssoSessionIdleTimeout=None), [], [], [], [], [], {}, 15)["sso_session_idle_within_max"] is None
+
+
+@pytest.mark.parametrize("setting, expected", [({"resetPasswordAllowed": False}, False), ({"resetPasswordAllowed": True}, True), ({}, None)])
+def test_forgot_password_is_reported_apart_from_the_flow_and_null_when_missing(keycloak, tmp_path, setting, expected):
+    keycloak(realm={**REALM, **setting})
+    assert kc.main() == 0
+    ev = _evidence(tmp_path)
+    assert (ev["summary"]["forgot_password_enabled"], ev["summary"]["recovery_requires_phishing_resistant"]) == (expected, False)
+    assert ev["results"]["realm_settings"]["resetPasswordAllowed"] is expected
+
+
 def test_a_token_endpoint_404_is_bad_config(keycloak, tmp_path):
     keycloak(token_status=404)
     assert kc.main() == 1

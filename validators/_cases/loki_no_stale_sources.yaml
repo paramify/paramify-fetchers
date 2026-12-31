@@ -1,0 +1,21 @@
+validator: loki_no_stale_sources
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"sources_stale": 0}}}'
+
+  - name: one
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"sources_stale": 1}}}'
+
+  - name: ten
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"sources_stale": 10}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"sources_stale": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"sources_stale_v2": 0}}}'

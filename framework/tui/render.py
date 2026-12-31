@@ -112,6 +112,14 @@ def _config_values(config_view: Optional[List[dict]]) -> dict:
     return {c["name"]: c.get("value") for c in config_view or [] if c.get("value") not in (None, "")}
 
 
+def assessment_name(config_view: Optional[List[dict]]) -> Optional[str]:
+    """The assessment's name, when it is set in the same place as the assessment_id. A name
+    set in another place (the platform, say) can be another assessment's."""
+    fields = {c["name"]: c for c in config_view or []}
+    name, aid = fields.get(ASSESSMENT_NAME_FIELD) or {}, fields.get(ASSESSMENT_ID_FIELD) or {}
+    return name.get("value") if name.get("source") == aid.get("source") else None
+
+
 def _close_policy(config_view: Optional[List[dict]]) -> Optional[str]:
     # A referenced policy counts once it resolves to a known one; the view itself shows the reference.
     policy = view_runtime_value(next((c for c in config_view or [] if c["name"] == CLOSE_CYCLE_FIELD), None))
@@ -146,7 +154,7 @@ def destination_cell(descriptor: Optional[dict], config_view: Optional[List[dict
             return cell
         if not aid:
             return Text("no assessment — press A", style=palette.WARN)
-        cell = Text(str(values.get(ASSESSMENT_NAME_FIELD) or aid), style=palette.FG)
+        cell = Text(str(assessment_name(config_view) or aid), style=palette.FG)
         policy = _close_policy(config_view)
         if policy:
             cell.append(f" · {policy}", style="dim")
@@ -183,7 +191,7 @@ def _destination(f: dict, config_view: Optional[List[dict]] = None, in_manifest:
             values = _config_values(config_view)
             aid = values.get(ASSESSMENT_ID_FIELD)
             if aid:
-                rows.append(("assessment", Text(str(values.get(ASSESSMENT_NAME_FIELD) or aid), style=palette.FG)))
+                rows.append(("assessment", Text(str(assessment_name(config_view) or aid), style=palette.FG)))
             else:
                 rows.append(("assessment", Text(f"unset — press A to pick a {atype} assessment", style=palette.WARN)))
             rows.append(("cycle closes", _close_label(_close_policy(config_view))))

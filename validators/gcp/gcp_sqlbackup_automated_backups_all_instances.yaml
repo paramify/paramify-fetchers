@@ -1,0 +1,23 @@
+key: gcp_sqlbackup_automated_backups_all_instances
+name: Cloud SQL Automated Backups Cover Every Primary Instance
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No primary Cloud SQL instance in the project has automated backups off (KSI-RPL-ABO). Read replicas
+  are not judged, because Cloud SQL does not let you configure backups on a replica. An instance with
+  backups off and no recorded type counts as a violation. Does not assert how many backups are
+  retained, how long they are kept, where they are stored, or that any restore has ever been
+  exercised. A project with no Cloud SQL instances passes; gcp_cloudsql_api_readable tells it from a
+  project that could not be read.
+
+# Counts violations; gcp_sqlbackup_backup_flags_present is its integrity partner.
+regex: '"backup_enabled":\s*false[^{}]*?(?:"instance_type":\s*null|"is_primary":\s*true)'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-CLOUDSQL-BACKUP

@@ -1,0 +1,39 @@
+evidence_set: EVD-GCP-IAM-SA
+cases:
+  - name: keyless_and_least_privileged
+    expect: PASS
+    note: >-
+      The target posture: no user-managed keys anywhere, every key expiring, no key past rotation
+      age, no over-broad project binding.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"service_accounts": [{"email": "sa-one@example", "user_managed_key_count": 0, "user_managed_keys_past_rotation_age": 0, "keys": [{"id": "k1", "user_managed": false, "never_expires": false}]}], "project_role_bindings": [{"role": "roles/logging.logWriter", "over_broad_role": false, "primitive_role": false}]}, "summary": {"total_service_accounts": 1, "no_user_managed_key_percentage": 100, "never_expiring_user_managed_keys": 0, "over_broad_project_role_bindings": 0, "user_managed_keys_past_rotation_age": 0}}}'
+
+  - name: one_account_holds_a_never_expiring_user_managed_key
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"service_accounts": [{"email": "sa-one@example", "user_managed_key_count": 0, "user_managed_keys_past_rotation_age": 0, "keys": [{"id": "k1", "user_managed": false, "never_expires": false}]}, {"email": "sa-two@example", "user_managed_key_count": 1, "user_managed_keys_past_rotation_age": 0, "keys": [{"id": "k2", "user_managed": true, "never_expires": true}]}], "project_role_bindings": [{"role": "roles/logging.logWriter", "over_broad_role": false, "primitive_role": false}]}, "summary": {"total_service_accounts": 2, "no_user_managed_key_percentage": 50, "never_expiring_user_managed_keys": 1, "over_broad_project_role_bindings": 0, "user_managed_keys_past_rotation_age": 0}}}'
+
+  - name: key_expiry_flags_renamed_upstream
+    expect: FAIL
+    note: >-
+      never_expires renamed, everything else reading compliant. Alone, gcp_sa_no_never_expiring_keys
+      counts zero never-expiring keys and reports PASS on an artifact that hides one.
+      gcp_sa_key_expiry_flags_present fails because the key it proves is gone, so the set fails.
+      Delete that validator and this case goes green while the evidence proves nothing — the silent
+      false pass the integrity role exists to prevent.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"service_accounts": [{"email": "sa-one@example", "user_managed_key_count": 0, "user_managed_keys_past_rotation_age": 0, "keys": [{"id": "k1", "user_managed": false, "key_never_expires": false}, {"id": "k2", "user_managed": true, "key_never_expires": true}]}], "project_role_bindings": [{"role": "roles/logging.logWriter", "over_broad_role": false, "primitive_role": false}]}, "summary": {"total_service_accounts": 1, "no_user_managed_key_percentage": 100, "never_expiring_user_managed_keys": 0, "over_broad_project_role_bindings": 0, "user_managed_keys_past_rotation_age": 0}}}'
+
+  - name: rotation_age_counts_renamed_upstream
+    expect: FAIL
+    note: >-
+      user_managed_keys_past_rotation_age renamed, everything else reading compliant.
+      gcp_sa_keys_within_rotation_age counts zero stale keys and would PASS alone;
+      gcp_sa_key_rotation_age_counts_present is what fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"service_accounts": [{"email": "sa-one@example", "user_managed_key_count": 0, "keys_past_rotation_age": 0, "keys": [{"id": "k1", "user_managed": false, "never_expires": false}]}], "project_role_bindings": [{"role": "roles/logging.logWriter", "over_broad_role": false, "primitive_role": false}]}, "summary": {"total_service_accounts": 1, "no_user_managed_key_percentage": 100, "never_expiring_user_managed_keys": 0, "over_broad_project_role_bindings": 0, "rotation_age_days": 90, "keys_past_rotation_age": 0}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      ERROR is the semantically right verdict — compliance is unknown, not bad — but the API
+      discards disposition, so FAIL is the best reachable answer today. What matters is that it does
+      not PASS. collection_succeeded is what catches this; none of the validators above anchor on
+      exit_code.
+    artifact: '{"metadata": {"exit_code": 1, "status": "failed", "error": "PermissionDenied"}, "payload": {}}'

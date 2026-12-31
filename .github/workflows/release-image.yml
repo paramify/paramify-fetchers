@@ -1,0 +1,268 @@
+name: release-image
+
+# A published release: build the public container image from the release's tag
+# and push it to ghcr.io/paramify/paramify-fetchers. See docs/releasing_guide.md.
+#
+# This runs apart from release-publish, after the release is out. It only reads
+# the release, so a failed build changes nothing in it.
+#
+# `release: published` fires here because release-publish creates the release with
+# the App token. A release that GITHUB_TOKEN creates starts no workflow. By hand,
+# for a tag whose build failed or that is older than this workflow:
+#   gh workflow run release-image.yml -f tag=v0.12.0-beta
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The tag of a published release, for example v0.12.0-beta"
+        required: true
+
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/paramify/paramify-fetchers
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+concurrency:
+  group: release-image-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    # A private copy of this repository must not push to our registry. By hand,
+    # only main's version of this file counts.
+    if: >-
+      github.repository == 'paramify/paramify-fetchers'
+      && (github.event_name == 'release' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      latest: ${{ steps.plan.outputs.latest }}
+    steps:
+      - name: check the release, and that its image is not out yet
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)(\.[0-9]+)?)?$ ]]; then
+            echo "::error::not a release tag: $TAG"; exit 1
+          fi
+          # Drafts are not found by tag, so this also refuses a draft.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          version="${TAG#v}"
+
+          # `latest` is for the release that GitHub calls the latest, which is never
+          # a prerelease. A new build of an older release does not move it.
+          latest=false
+          if [ "$(jq .prerelease release.json)" = false ] \
+             && [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG" ]; then
+            latest=true
+          fi
+
+          # A version tag never moves: a second build has newer packages in it, and so
+          # another digest. Before the first image, the package itself is not found.
+          if tags=$(gh api --paginate "orgs/paramify/packages/container/paramify-fetchers/versions" \
+                      --jq '.[].metadata.container.tags[]' 2> error.txt); then
+            if grep -Fxq "$version" <<<"$tags"; then
+              echo "::error::$IMAGE:$version is out already. To finish a publish that failed, use 'Re-run failed jobs' on its run. To build it again, delete that package version first."
+              exit 1
+            fi
+          elif ! grep -q "HTTP 404" error.txt; then
+            cat error.txt; exit 1
+          fi
+          printf 'version=%s\nlatest=%s\n' "$version" "$latest" | tee -a "$GITHUB_OUTPUT"
+
+  # Runs the release's code and installs packages from the internet, so it has no
+  # write permission. It hands the image over as a file, and `publish` pushes that
+  # same file.
+  build:
+    name: build (${{ matrix.arch }})
+    needs: plan
+    strategy:
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      # The smoke test comes from this workflow's own commit: a release older than
+      # the workflow does not have it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci
+          sparse-checkout: tools
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: release
+          ref: refs/tags/${{ env.TAG }}
+          # The code stamp needs main's history and the tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Dockerfile.wolfi, not Dockerfile: it runs as a user that is not root and has
+      # far fewer known CVEs. Every extra, so that every fetcher can run. The checkout
+      # is a clean clone of the tag, so no manifest, .env file or evidence is in it.
+      - name: build
+        working-directory: release
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker buildx build . \
+            --file deploy/Dockerfile.wolfi \
+            --build-arg INSTALL_EXTRAS=tui,checkov,aws,kubernetes,azure,gcp,oci,qualys,tenable,servicenow \
+            --build-arg PARAMIFY_CODE_STAMP="$(python3 -I framework/code_stamp.py)" \
+            --label org.opencontainers.image.title=paramify-fetchers \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.version="$VERSION" \
+            --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
+            --provenance=false \
+            --tag "$IMAGE:$VERSION" \
+            --output "type=docker,dest=$RUNNER_TEMP/image.tar,compression=gzip,force-compression=true"
+          docker load --input "$RUNNER_TEMP/image.tar"
+      - name: smoke test
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: ci/tools/image_smoke.sh "$IMAGE:$VERSION" --published
+      - name: SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}:${{ needs.plan.outputs.version }}
+          # Not SPDX: Syft lists every file there, which is 13 MB. An attestation takes 16 MB.
+          format: cyclonedx-json
+          output-file: ${{ runner.temp }}/sbom.cdx.json
+          upload-artifact: false
+          # On by default for a release event. This workflow never changes the release.
+          upload-release-assets: false
+      - name: vulnerability scan
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ env.IMAGE }}:${{ needs.plan.outputs.version }}
+          output-format: json
+          output-file: ${{ runner.temp }}/scan.json
+          fail-build: false
+      - name: scan summary
+        run: ci/tools/image_scan_summary.sh "$RUNNER_TEMP/scan.json" "${{ matrix.arch }}" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/image.tar
+            ${{ runner.temp }}/sbom.cdx.json
+            ${{ runner.temp }}/scan.json
+          compression-level: 0
+          if-no-files-found: error
+          # Long enough to use "Re-run failed jobs" on a publish that failed.
+          retention-days: 7
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      packages: write
+      id-token: write      # signs the attestations
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-*
+      - name: push
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          LATEST: ${{ needs.plan.outputs.latest }}
+        run: |
+          set -euo pipefail
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+          # Each platform's image goes up by digest alone, with no tag. The index over
+          # both then gets the version tag. A second try pushes the same bytes.
+          refs=()
+          for arch in amd64 arm64; do
+            digest=$(tar -xOf "image-$arch/image.tar" index.json | jq -er '.manifests[0].digest')
+            skopeo copy --preserve-digests "oci-archive:image-$arch/image.tar" "docker://$IMAGE@$digest"
+            echo "$arch=$digest" >> "$GITHUB_OUTPUT"
+            refs+=("$IMAGE@$digest")
+          done
+          tags=(--tag "$IMAGE:$VERSION")
+          if [ "$LATEST" = true ]; then tags+=(--tag "$IMAGE:latest"); fi
+          docker buildx imagetools create "${tags[@]}" \
+            --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --annotation "index:org.opencontainers.image.version=$VERSION" \
+            --annotation "index:org.opencontainers.image.description=Read-only fetchers that collect compliance evidence, and the paramify CLI that runs them." \
+            "${refs[@]}"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: attest the provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      - name: attest the SBOM (amd64)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.amd64 }}
+          sbom-path: image-amd64/sbom.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: attest the SBOM (arm64)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.arm64 }}
+          sbom-path: image-arm64/sbom.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: record the digest
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          LATEST: ${{ needs.plan.outputs.latest }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          AMD64: ${{ steps.push.outputs.amd64 }}
+          ARM64: ${{ steps.push.outputs.arm64 }}
+        run: |
+          {
+            echo "## $IMAGE:$VERSION"
+            echo
+            echo "| Image | Digest |"
+            echo "|---|---|"
+            echo "| Both platforms (pin this one) | \`$DIGEST\` |"
+            echo "| linux/amd64 | \`$AMD64\` |"
+            echo "| linux/arm64 | \`$ARM64\` |"
+            echo
+            echo "Also tagged \`latest\`: $LATEST"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  notify:
+    needs: [plan, build, publish]
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Post that the image failed
+        env:
+          SLACK_RELEASE_WEBHOOK: ${{ secrets.SLACK_RELEASE_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$SLACK_RELEASE_WEBHOOK" ]; then
+            jq -n --arg text "The container image for $TAG failed. The release itself is not affected." --arg url "$RUN_URL" \
+              '{$text, $url}' \
+              | curl -sS -X POST -H 'Content-Type: application/json' -d @- "$SLACK_RELEASE_WEBHOOK" || true
+          fi
