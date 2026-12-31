@@ -146,6 +146,7 @@ def test_a_server_that_cannot_be_read_gives_nulls_and_a_reason(harness, change, 
 
 @pytest.mark.parametrize("env, value", [
     ("SONARQUBE_URL", ""), ("SONARQUBE_URL", "https://sonarcloud.io"), ("SONARQUBE_URL", "https://user:pw-value@sonarqube.example.com"),
+    ("SONARQUBE_URL", "https://user:1/pw-value@sonarqube.example.com"), ("SONARQUBE_URL", "https://user:1#pw-value@sonarqube.example.com"),
     ("SONARQUBE_URL", "sonarqube.example.com"), ("SONARQUBE_TOKEN", "two words"), ("SONARQUBE_CA_BUNDLE", "/no/such/file.pem"),
 ])
 def test_a_bad_setting_makes_no_call(harness, monkeypatch, env, value):

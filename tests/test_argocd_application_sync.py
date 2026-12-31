@@ -273,6 +273,7 @@ def test_refused_branch_names_make_the_revision_counts_null(run):
 
 
 @pytest.mark.parametrize("env", [{"ARGOCD_BASE_URL": None}, {"ARGOCD_TOKEN": None}, {"ARGOCD_BASE_URL": "https://u:hidden@argocd.example.com"},
+                                 {"ARGOCD_BASE_URL": "https://u:1/hidden@argocd.example.com"}, {"ARGOCD_BASE_URL": "https://u:1#hidden@argocd.example.com"},
                                  {"ARGOCD_BASE_URL": "argocd.example.com"}, {"ARGOCD_CA_BUNDLE": "/no/such/file"}])
 def test_a_bad_setting_is_bad_config_and_never_quoted(run, env):
     code, ev, status, session = run(answers(), **env)

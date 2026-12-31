@@ -136,7 +136,8 @@ class ArgoClient:
             raise ConfigError(f"Missing required setting: {', '.join(missing)}")
         url, bundle = os.environ["ARGOCD_BASE_URL"].strip(), os.environ.get("ARGOCD_CA_BUNDLE")
         parts = urlsplit(url)
-        if parts.scheme not in ("https", "http") or not parts.hostname or "@" in parts.netloc or parts.query:
+        # urlsplit does not find a password with a / or # in it, so any @ or # is refused.
+        if parts.scheme not in ("https", "http") or not parts.hostname or set(url) & set("@?#"):
             raise ConfigError("ARGOCD_BASE_URL must be an address such as https://argocd.example.com, without a user or query")
         if bundle and not os.path.isfile(bundle):
             raise ConfigError("ARGOCD_CA_BUNDLE is not a file")

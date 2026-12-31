@@ -201,15 +201,27 @@ def _error_text(response: Any) -> str:
     return (text or "no error message; check the base URL")[:300]
 
 
+def accepted_address() -> Optional[str]:
+    """SONARQUBE_URL, or None if it is refused: then it can hold a password, so the evidence must not show it. Any @ is
+    refused, because urlsplit does not find a password with a / or # in it."""
+    address = (os.environ.get("SONARQUBE_URL") or "").strip()
+    try:
+        url = urlsplit(address)
+    except ValueError:
+        return None
+    good = url.scheme in ("http", "https") and url.hostname and not set(address) & set("@?#")
+    return address.rstrip("/") if good else None
+
+
 def connect() -> SonarQubeClient:
     """A client for a server that says it is UP and accepts the token; raises SonarQubeError otherwise."""
     missing = [n for n in ("SONARQUBE_URL", "SONARQUBE_TOKEN") if not (os.environ.get(n) or "").strip()]
     if missing:
         raise SonarQubeError("settings", f"missing setting: {', '.join(missing)}", "bad_config")
-    url = urlsplit(os.environ["SONARQUBE_URL"].strip())
-    host = (url.hostname or "").lower()
-    if url.scheme not in ("http", "https") or not host or url.username or url.password or url.query or url.fragment:
+    address = accepted_address()
+    if address is None:
         raise SonarQubeError("settings", "SONARQUBE_URL must be an http(s) address with no sign-in or query in it", "bad_config")
+    host = (urlsplit(address).hostname or "").lower()
     if any(host == c or host.endswith("." + c) for c in CLOUD_HOSTS):
         raise SonarQubeError("settings", "SonarQube Cloud is not supported; these fetchers read a SonarQube server", "bad_config")
     ca_bundle = (os.environ.get("SONARQUBE_CA_BUNDLE") or "").strip() or None
@@ -218,7 +230,7 @@ def connect() -> SonarQubeClient:
     token = os.environ["SONARQUBE_TOKEN"].strip()
     if not token.isascii() or len(token.split()) != 1:
         raise SonarQubeError("settings", "SONARQUBE_TOKEN is not a token: it has a space or a special character", "bad_config")
-    client = SonarQubeClient(url.geturl(), token, ca_bundle)
+    client = SonarQubeClient(address, token, ca_bundle)
 
     # While SonarQube starts, other calls answer 401 or 404, which reads as a bad token or a bad address.
     status = client.get("read the server status", "/api/system/status")
@@ -308,6 +320,5 @@ def collect_with(read: Any, empty_summary: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _metadata() -> Dict[str, Any]:
-    url = urlsplit(os.environ.get("SONARQUBE_URL", ""))
-    return {"base_url": f"{url.scheme}://{url.netloc.rpartition('@')[2]}{url.path}".rstrip("/"),
+    return {"base_url": accepted_address(),
             "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}

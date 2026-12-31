@@ -1,5 +1,5 @@
 name: argocd_access_control
-version: 0.1.0
+version: 0.1.1
 description: >-
   Shows who can sign in to Argo CD and what they can do: local accounts, API keys with their expiry, single sign-on, anonymous access and the RBAC policy.
 category: argocd

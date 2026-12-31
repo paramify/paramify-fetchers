@@ -194,6 +194,13 @@ def test_the_right_instance_and_a_key_for_admin(run):
     assert code == 0 and ev["summary"]["configmaps_read"] is True
 
 
+def test_an_installation_id_that_an_old_argo_cd_does_not_return_is_not_another_instance(run):
+    bodies = answers()
+    bodies["/api/v1/settings"].pop("installationID", None)  # before 3.2
+    code, ev, _, _ = run(bodies, cm={**CM, "installationID": "a"})
+    assert code == 0 and ev["summary"]["configmaps_read"] is True
+
+
 @pytest.mark.parametrize("rbac,admin", [
     ({"policy.matchMode": "regex", "policy.csv": "p, role:x, .*, .*, .*, allow"}, True),
     ({"policy.csv": "p, role:x, **, **, **, allow"}, True),

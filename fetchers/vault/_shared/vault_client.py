@@ -307,7 +307,8 @@ def _target_from_env() -> Dict[str, Any]:
     url = urlsplit(base_url)
     if url.scheme not in ("http", "https") or not url.hostname:
         raise VaultError("BadConfig", "base_url is missing or is not an http(s) URL", "bad_config")
-    if url.username or url.password or url.query:
+    # urlsplit does not find a password with a / or # in it, so any @ or # is refused.
+    if set(base_url) & set("@?#"):
         raise VaultError("BadConfig", "base_url must not contain credentials or a query", "bad_config")
     if bool(env["VAULT_ROLE_ID"]) != bool(env["VAULT_SECRET_ID"]):
         raise VaultError("BadConfig", "AppRole needs both role_id and secret_id", "bad_config")

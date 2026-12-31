@@ -85,6 +85,8 @@ def test_refused_audit_read_keeps_the_seal_and_nulls_the_rest(monkeypatch, tmp_p
     ({}, {"VAULT_ROLE_ID": None}, "bad_config", "both role_id and secret_id"),
     ({}, {"VAULT_ROLE_ID": None, "VAULT_SECRET_ID": None}, "bad_config", "no credential"),
     ({}, {"VAULT_ADDR": "https://user:pw@vault.example.com"}, "bad_config", "must not contain credentials"),
+    ({}, {"VAULT_ADDR": "https://user:1/pw@vault.example.com"}, "bad_config", "must not contain credentials"),
+    ({}, {"VAULT_ADDR": "https://user:1#pw@vault.example.com"}, "bad_config", "must not contain credentials"),
     ({}, {"VAULT_ADDR": "vault.example.com"}, "bad_config", "http(s) URL"),
     ({}, {"VAULT_CACERT": "/no/such/ca.pem"}, "bad_config", "ca_bundle"),
 ])
