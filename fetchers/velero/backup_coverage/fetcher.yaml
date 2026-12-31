@@ -1,0 +1,94 @@
+name: velero_backup_coverage
+version: 0.1.0
+description: >-
+  Shows whether every Kubernetes namespace and volume is in a running Velero schedule and a completed backup, how old that backup is, and how long backups are kept.
+category: velero
+source: community
+status: beta
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: velero_backup_coverage.json
+
+secrets: []          # credentials come from the kubeconfig or the in-cluster service account (fetchers/_categories/velero.yaml)
+
+config_schema:
+  excluded_namespaces:
+    type: string
+    required: false
+    default: kube-system,kube-public,kube-node-lease
+    env: VELERO_EXCLUDED_NAMESPACES
+    description: >-
+      Comma-separated namespaces that do not need a backup. They are listed in the evidence. Set it to an empty value to
+      include every namespace.
+  max_backup_age_hours:
+    type: integer
+    required: false
+    env: VELERO_MAX_BACKUP_AGE_HOURS
+    description: >-
+      The oldest the newest completed backup may be, in hours: your recovery point objective plus the time a backup
+      takes. Unset, the evidence gives each age and every field that compares it with a limit is null.
+
+ksis:
+  - KSI-RPL-ABO
+
+evidence_set:
+  reference_id: EVD-VELERO-BACKUP-COVERAGE
+  name: Velero Backup Schedules and Coverage
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/velero/backup_coverage/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/velero/_shared/velero_records.py — reads Velero's records page by page and decides which namespaces a backup selects
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A Kubernetes identity with a ClusterRole allowing list on namespaces and persistentvolumeclaims, and a Role in Velero's namespace allowing list on the schedules, backups, backupstoragelocations, podvolumebackups and datauploads of velero.io. It reads no secrets and no backup contents, and writes nothing.
+
+    Commands Executed:
+    - GET backupstoragelocations — confirms that Velero keeps its records in this namespace
+    - GET schedules — each schedule's times, state, namespaces, filters and retention
+    - GET backups — each schedule's completed backups, and which namespaces they select
+    - GET podvolumebackups — the volumes whose files a backup copied
+    - GET datauploads — the volumes whose snapshot a backup moved to storage; Velero has these from version 1.12
+    - GET /api/v1/namespaces — every namespace that should be backed up
+    - GET /api/v1/persistentvolumeclaims — every volume that should be backed up
+
+    Output: velero_backup_coverage.json — one record per schedule, one per namespace outside the excluded namespaces, and one per bound volume claim. A schedule runs when Velero accepted it and it is not paused. A completed backup here is one that this cluster took, whose phase is Completed and that has not expired. It holds a namespace or volume only when it started after that namespace or volume was made. Its age counts from its start. A backup that Velero copied from storage can come from another cluster, so it does not count; after a cluster is rebuilt, the first new backup does. The records show what a backup selected, not its contents, and a resource policy or a pod annotation can still leave volumes out, which the volume records show.
+
+    Summary fields:
+
+    What is scheduled?
+    - schedules — Number of Velero schedules; null if schedules could not be read, as are the fields below unless noted
+    - schedules_running — Number of schedules that Velero accepted and that are not paused
+    - schedules_paused — List of paused schedules, which make no backups
+    - schedules_refused — List of schedules that Velero refused, such as one with times it cannot read
+    - shortest_retention_hours — Hours that the running schedule with the shortest retention keeps a backup, from its setting or else from its newest completed backup; null if no schedule runs, one gives neither, or backups could not be read
+
+    Is every namespace in a schedule?
+    - namespaces — Number of namespaces in scope; null if namespaces could not be read, as are the namespace fields below
+    - namespaces_scheduled — Number of namespaces that a running schedule selects without a filter
+    - namespaces_scheduled_with_filters_only — List of namespaces that running schedules select only with a filter (a label selector, a list of resource types or a resource policy), so part of the namespace can be left out
+    - namespaces_not_scheduled — List of namespaces that no running schedule selects
+
+    Do the schedules produce backups?
+    - schedules_without_completed_backup — List of running schedules with no completed backup; null if backups could not be read, as are the fields below
+    - namespaces_without_completed_backup — List of namespaces that no completed backup holds, filtered or not
+    - backups_from_storage_not_counted — Number of backups left out of this evidence because Velero copied their record from storage
+    - max_backup_age_hours — Hours the newest completed backup may be old, from the max_backup_age_hours setting; null if unset
+    - schedules_over_max_age — List of running schedules whose newest completed backup is older than max_backup_age_hours, or that have none; null if that is unset
+    - namespaces_over_max_age — List of namespaces whose newest completed backup is older than max_backup_age_hours, or that have none; a backup without filters is preferred to a newer one with filters; null if that is unset
+
+    Is the data in the volumes copied?
+    - volumes — Number of bound volume claims in the namespaces in scope; null if claims, pod volume backups or data uploads could not be read, as are the fields below
+    - volumes_with_data_copy — Number of volumes whose files or moved snapshot a completed backup holds
+    - volumes_data_copy_unknown — Number of volumes with no such copy where a completed backup of the namespace took snapshots that stay with the storage provider; Velero records how many, but not of which volumes
+    - volumes_without_data_copy — List of volumes with no copy and no snapshot in any completed backup, as namespace/claim
+    - volumes_copy_over_max_age — List of volumes whose newest copy is older than max_backup_age_hours, as namespace/claim; null if that is unset
