@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from datetime import datetime, timezone
@@ -12,7 +13,9 @@ GROUP = "velero.io"
 TIMEOUT = (10, 60)  # seconds to connect and to read; the client has no default
 PAGE = 500
 CODES = {401: "auth_failed", 403: "not_authorized", 404: "bad_config", 429: "rate_limited"}
-SCHEDULE_LABEL, BACKUP_LABEL, RESTORE_LABEL = (f"{GROUP}/{n}-name" for n in ("schedule", "backup", "restore"))
+SCHEDULE_LABEL = f"{GROUP}/schedule-name"
+# Velero cuts a name label at 63 characters, so a copy of volume data is matched by the uid of its backup or restore.
+BACKUP_LABEL, RESTORE_LABEL = f"{GROUP}/backup-uid", f"{GROUP}/restore-uid"
 # Both are still running, but an error is already on record and they can only end as PartiallyFailed.
 RUNNING_WITH_ERRORS = ("WaitingForPluginOperationsPartiallyFailed", "FinalizingPartiallyFailed")
 FAILURES = {"PartiallyFailed": "partially_failed", **dict.fromkeys(RUNNING_WITH_ERRORS, "partially_failed"),
@@ -251,12 +254,13 @@ def selects(backup_spec: Dict[str, Any], namespace: str) -> bool:
 
 
 def filters(backup_spec: Dict[str, Any], always_out: Iterable[str] = ()) -> List[str]:
-    """The settings of a backup or restore that can leave part of a selected namespace out. `always_out` are the kinds
-    that Velero excludes itself."""
+    """The settings of a backup or restore that can leave a selected namespace out, in part or whole. Two records with the
+    same list have the same filters. `always_out` are the kinds that Velero excludes itself."""
     found = []
     selectors = [backup_spec.get("labelSelector"), *(backup_spec.get("orLabelSelectors") or [])]
-    if any(s and (s.get("matchLabels") or s.get("matchExpressions")) for s in selectors):
-        found.append("label selector")
+    chosen = [s for s in selectors if s and (s.get("matchLabels") or s.get("matchExpressions"))]
+    if chosen:
+        found.append(f"label selector {json.dumps(chosen, sort_keys=True)}")
     for field in ("includedResources", "includedNamespaceScopedResources"):
         kinds = backup_spec.get(field) or []
         if kinds and "*" not in kinds:

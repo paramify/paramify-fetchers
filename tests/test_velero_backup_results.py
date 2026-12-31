@@ -47,6 +47,13 @@ def test_a_failure_is_settled_by_a_later_success_of_the_same_schedule(later, cur
     assert ("b1" in out["summary"]["backups_with_current_failure"]) is current
 
 
+@pytest.mark.parametrize("app, current", [("db", []), ("web", ["b1"])])
+def test_a_changed_label_selector_does_not_settle_a_failure(app, current):
+    failed = backup("b1", 5, phase="Failed", labelSelector={"matchLabels": {"app": "db"}})
+    s = collect(backups=[failed, backup("b2", 1, labelSelector={"matchLabels": {"app": app}})])["summary"]
+    assert s["backups_with_current_failure"] == current
+
+
 def test_a_success_here_does_not_settle_a_failure_copied_from_storage():
     s = collect(backups=[backup("theirs", 10, phase="Failed", synced=True), backup("mine", 2)])["summary"]
     assert s["backups_with_current_failure"] == ["theirs"]

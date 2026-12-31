@@ -103,6 +103,7 @@ To update later, run `paramify update`. See the [versioning guide](docs/versioni
     <td align="center" width="128"><a href="fetchers/trivy/"><picture><source media="(prefers-color-scheme: dark)" srcset="fetchers/logos/trivy-dark.svg"><img src="fetchers/logos/trivy.svg" alt="Trivy" width="48" height="48"></picture></a><br><sub>Trivy</sub></td>
     <td align="center" width="128"><a href="fetchers/vault/"><img src="fetchers/logos/vault.svg" alt="HashiCorp Vault" width="48" height="48"></a><br><sub>HashiCorp Vault</sub></td>
     <td align="center" width="128"><a href="fetchers/slack/"><img src="fetchers/logos/slack.svg" alt="Slack" width="48" height="48"></a><br><sub>Slack</sub></td>
+    <td align="center" width="128"><a href="fetchers/velero/"><img src="fetchers/logos/velero.svg" alt="Velero" width="48" height="48"></a><br><sub>Velero</sub></td>
   </tr>
 </table>
 
