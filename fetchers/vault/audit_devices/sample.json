@@ -1,0 +1,75 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "vault_audit_devices",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": true,
+  "collections": [
+    {
+      "path": "audit_devices[]",
+      "records": 2,
+      "fields": {
+        "path": 2,
+        "type": 2,
+        "local": 2,
+        "destination": 2,
+        "records_entries": 2,
+        "log_raw": 2,
+        "hmac_accessor": 2,
+        "elide_list_responses": 2,
+        "filtered": 2,
+        "excludes_fields": 2,
+        "fallback": 2
+      }
+    }
+  ],
+  "payload": {
+    "metadata": {
+      "collected_at": "2026-12-31T04:31:39Z",
+      "target": "testbed",
+      "base_url": "example-base-url",
+      "tls_verified": false,
+      "namespace": "root",
+      "child_namespaces_read": false,
+      "vault_version": "2.2.3",
+      "enterprise": false,
+      "sign_in": "approle",
+      "login_token_revoked": true,
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "audit_devices_total": 2,
+      "audit_devices_recording": 2,
+      "audit_devices_by_type": {
+        "file": 2
+      },
+      "audit_devices_local": 0,
+      "audit_devices_log_raw": 0,
+      "audit_devices_accessor_in_clear": 1,
+      "audit_devices_filtered": 0,
+      "audit_devices_excluding_fields": 0,
+      "seal_type": "shamir",
+      "auto_unseal": false,
+      "key_shares": 1,
+      "key_threshold": 1,
+      "storage_type": "raft"
+    },
+    "audit_devices": [
+      {
+        "path": "primary-good/",
+        "type": "file",
+        "local": false,
+        "destination": "file",
+        "records_entries": true,
+        "log_raw": false,
+        "hmac_accessor": true,
+        "elide_list_responses": false,
+        "filtered": false,
+        "excludes_fields": false,
+        "fallback": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,101 @@
+name: vault_audit_devices
+version: 0.1.0
+description: >-
+  Shows every Vault audit device, whether it writes values in clear or leaves entries out, and how the Vault is sealed.
+category: vault
+source: community
+status: beta
+
+supports_targets: true
+
+target_schema:
+  name:
+    type: string
+    required: true
+    env: VAULT_TARGET_NAME
+    description: Label for this Vault cluster, used in the evidence filename.
+  base_url:
+    type: string
+    required: true
+    env: VAULT_ADDR
+    description: Address of the Vault API, such as https://vault.example.com:8200.
+  namespace:
+    type: string
+    required: false
+    env: VAULT_NAMESPACE
+    description: >-
+      Vault Enterprise or HCP Vault namespace to read, such as admin. Leave it empty for the root namespace and for
+      Vault Community. Child namespaces are not read; give each one its own target.
+  approle_mount:
+    type: string
+    required: false
+    default: approle
+    env: VAULT_APPROLE_MOUNT
+    description: Path of the AppRole auth method that role_id and secret_id belong to.
+  ca_bundle:
+    type: string
+    required: false
+    env: VAULT_CACERT
+    description: Path to the CA bundle that signed Vault's certificate, for a private CA. When set, verify_ssl is ignored.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: VAULT_VERIFY_SSL
+    description: Verify Vault's TLS certificate. Set false only for a test instance.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800
+
+output:
+  type: json
+  path: vault_audit_devices.json
+  aggregation: per_target
+
+secrets: []          # role_id, secret_id and token come from the category (fetchers/_categories/vault.yaml)
+
+ksis:
+  - KSI-MLA-LET
+
+evidence_set:
+  reference_id: EVD-VAULT-AUDIT-DEVICES
+  name: Vault Audit Devices
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/vault/audit_devices/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/vault/_shared/vault_client.py — signs in, reads Vault, and writes the evidence and any failure
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A Vault policy with read and sudo on sys/audit. Vault asks for sudo to list audit devices; without update, it cannot change them.
+
+    Commands Executed:
+    - POST /v1/auth/<approle>/login and POST /v1/auth/token/revoke-self — sign in with the AppRole, and end that token after the run; not sent when a token is supplied
+    - GET /v1/sys/health — version, and whether this Vault can answer (no permission)
+    - GET /v1/sys/audit — every audit device with its options
+    - GET /v1/sys/seal-status — seal type, key shares and storage (no permission)
+
+    Output: vault_audit_devices_<target>.json — each audit device with its path, type, destination kind and the options that decide what it records, and the seal. File paths, addresses and other options are not copied. It does not show that log entries arrived anywhere, or which request headers and fields each secrets engine is tuned to log in clear.
+
+    Summary fields:
+
+    Is every request recorded?
+    - audit_devices_total — Number of audit devices that are enabled
+    - audit_devices_recording — Number of audit devices that write their entries somewhere, not to discard or /dev/null. HashiCorp advises at least two, because Vault stops answering when it cannot write to any
+    - audit_devices_by_type — Number of audit devices for each type, such as file, socket or syslog
+    - audit_devices_local — Number of audit devices that are local to this cluster, which replication does not copy to other clusters
+    - audit_devices_filtered — Number of audit devices with a filter, which record only the entries that match it
+    - audit_devices_excluding_fields — Number of audit devices set to leave fields out of their entries
+
+    Do the entries hold secrets in clear?
+    - audit_devices_log_raw — Number of audit devices with log_raw on, which write secrets and tokens in clear instead of hashed; null if any device's value is not known
+    - audit_devices_accessor_in_clear — Number of audit devices with hmac_accessor off, which write token accessors in clear. HashiCorp advises this, so that a token in the log can be revoked
+
+    How is the Vault sealed?
+    - seal_type — Whether a key held elsewhere unseals Vault: shamir (people enter key shares), or the service that does it, such as awskms or transit
+    - auto_unseal — True if a service unseals Vault; false if people enter key shares
+    - key_shares — Number of unseal key shares, or of recovery key shares with auto-unseal
+    - key_threshold — Number of those shares needed together
+    - storage_type — Whether data is kept in raft, file or another storage backend: the backend's name
