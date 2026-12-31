@@ -1,0 +1,22 @@
+key: gcp_sqlnet_no_instance_open_to_internet
+name: No Cloud SQL Instance Whitelists The Open Internet
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No Cloud SQL instance authorizes 0.0.0.0/0 or ::/0, so no instance is reachable from anywhere on the
+  internet. Does not assert that instances have no public IP: a public IP with zero authorized
+  networks is not reachable, and those are different facts (Cloud SQL admits a connection only from an
+  authorized network, so the address existing is not the exposure). Does not judge the narrower CIDRs
+  that are authorized, nor whether they are time-limited.
+
+# Counts violations; gcp_sqlnet_internet_exposure_flags_present is its integrity partner.
+regex: '(?:"open_to_internet":\s*true|"value":\s*"(?:0\.0\.0\.0/0|::/0)")'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-CLOUDSQL-NET

@@ -1,0 +1,27 @@
+key: gcp_sqlenc_cmek_coverage_complete
+name: Cloud SQL Instances All Use Customer-Managed Encryption Keys
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every Cloud SQL instance in the project binds its disk encryption to a customer-managed KMS key
+  (CMEK) rather than the Google-managed default, so key custody — rotation, disablement and
+  destruction — rests with the customer. Does not assert that the data is encrypted: Cloud SQL always
+  encrypts at rest, so this validator failing means the key belongs to Google, not that the database
+  is in the clear. It says nothing about the key's rotation schedule, its IAM grants, its location, or
+  whether the key is itself protected by an HSM. A project reporting zero Cloud SQL instances rolls up
+  to 0% and fails, because an empty population is not a demonstrated posture. Use it where policy asks
+  for customer-managed keys.
+
+regex: '"cmek_percentage":\s*(?<cmek_percentage>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 100
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "100" }
+
+evidence_sets:
+  - EVD-GCP-CLOUDSQL-ENC

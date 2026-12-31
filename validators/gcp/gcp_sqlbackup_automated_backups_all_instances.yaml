@@ -1,0 +1,23 @@
+key: gcp_sqlbackup_automated_backups_all_instances
+name: Cloud SQL Automated Backups Cover Every Instance
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every Cloud SQL instance in the project has automated backups enabled, so the project rollup reports
+  100% backup coverage (KSI-RPL-ABO). Does not assert how many backups are retained, how long they are
+  kept, where they are stored, or that any restore has ever been exercised. A project with no Cloud
+  SQL instances reports 0% and fails: this evidence set presumes at least one instance is in scope.
+
+regex: '"backup_enabled_percentage":\s*(?<backup_enabled_percentage>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 100
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "100" }
+
+evidence_sets:
+  - EVD-GCP-CLOUDSQL-BACKUP

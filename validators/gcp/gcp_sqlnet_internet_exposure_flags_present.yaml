@@ -1,0 +1,19 @@
+key: gcp_sqlnet_internet_exposure_flags_present
+name: Cloud SQL Internet Exposure Flags Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  Per-instance internet exposure flags are present in the evidence, so a zero count of instances
+  whitelisting 0.0.0.0/0 reflects posture rather than an unreadable payload. Does not assert what
+  those flags say.
+
+regex: '"open_to_internet":\s*(?:true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-CLOUDSQL-NET

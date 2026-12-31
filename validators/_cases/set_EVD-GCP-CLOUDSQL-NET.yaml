@@ -1,0 +1,38 @@
+evidence_set: EVD-GCP-CLOUDSQL-NET
+cases:
+  - name: public_ip_instance_with_no_authorized_networks
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "engine": "MYSQL", "public_ip": true, "private_ip_only": false, "authorized_networks": [], "authorized_network_count": 0, "open_to_internet": false, "ssl_required": true, "min_tls_version": null, "unset_security_flags": ["local_infile", "skip_show_database", "tls_version"]}]}, "summary": {"cloud_sql_api_readable": true, "total_instances": 1, "public_ip_instances": 1, "private_ip_only_percentage": 0, "instances_with_authorized_networks": 0, "instances_open_to_internet": 0, "instances_with_min_tls_version": 0, "instances_with_unset_security_flags": 1, "ssl_required_instances": 1, "ssl_required_percentage": 100}}}'
+
+  - name: instance_whitelists_the_open_internet
+    expect: FAIL
+    note: >-
+      gcp_sqlnet_no_instance_open_to_internet is the failing validator; SSL is fine.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "engine": "MYSQL", "public_ip": true, "authorized_networks": [{"name": "anywhere", "value": "0.0.0.0/0", "expiration_time": null, "open_to_internet": true}], "authorized_network_count": 1, "open_to_internet": true, "open_authorized_networks": ["0.0.0.0/0"], "ssl_required": true}]}, "summary": {"cloud_sql_api_readable": true, "total_instances": 1, "public_ip_instances": 1, "instances_with_authorized_networks": 1, "instances_open_to_internet": 1, "ssl_required_instances": 1, "ssl_required_percentage": 100}}}'
+
+  - name: instance_accepts_unencrypted_connections
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "engine": "MYSQL", "public_ip": false, "private_ip_only": true, "authorized_networks": [], "authorized_network_count": 0, "open_to_internet": false, "ssl_mode": "ALLOW_UNENCRYPTED_AND_ENCRYPTED", "ssl_required": false}]}, "summary": {"cloud_sql_api_readable": true, "total_instances": 1, "public_ip_instances": 0, "instances_open_to_internet": 0, "ssl_required_instances": 0, "ssl_required_percentage": 0}}}'
+
+  - name: benign_public_ip_instance_beside_a_restricted_one
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "engine": "MYSQL", "public_ip": true, "private_ip_only": false, "authorized_networks": [], "authorized_network_count": 0, "open_to_internet": false, "ssl_required": true}, {"name": "sql-beta", "engine": "POSTGRES", "public_ip": false, "private_ip_only": true, "authorized_networks": [{"name": "vpn", "value": "198.51.100.0/24", "expiration_time": null, "open_to_internet": false}], "authorized_network_count": 1, "open_to_internet": false, "ssl_required": true}]}, "summary": {"cloud_sql_api_readable": true, "total_instances": 2, "public_ip_instances": 1, "private_ip_only_percentage": 50, "instances_with_authorized_networks": 1, "instances_open_to_internet": 0, "ssl_required_instances": 2, "ssl_required_percentage": 100}}}'
+
+  - name: exposed_instance_beside_a_benign_one
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "engine": "MYSQL", "public_ip": true, "authorized_networks": [], "authorized_network_count": 0, "open_to_internet": false, "ssl_required": true}, {"name": "sql-beta", "engine": "POSTGRES", "public_ip": true, "authorized_networks": [{"name": "anywhere", "value": "0.0.0.0/0", "expiration_time": null, "open_to_internet": true}], "authorized_network_count": 1, "open_to_internet": true, "open_authorized_networks": ["0.0.0.0/0"], "ssl_required": true}]}, "summary": {"cloud_sql_api_readable": true, "total_instances": 2, "public_ip_instances": 2, "instances_with_authorized_networks": 1, "instances_open_to_internet": 1, "ssl_required_instances": 2, "ssl_required_percentage": 100}}}'
+
+  - name: exposure_flag_renamed_upstream
+    expect: FAIL
+    note: >-
+      The case the integrity role exists for. gcp_sqlnet_no_instance_open_to_internet counts the
+      open flag and the raw open CIDR, finds neither, and ALONE reports PASS.
+      gcp_sqlnet_internet_exposure_flags_present fails because the key it proves is gone, and the
+      set therefore fails. Delete that integrity validator and this case goes green while the
+      evidence proves nothing — the silent false pass. Every other value here is compliant, so the
+      integrity partner is the only thing failing.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "engine": "MYSQL", "public_ip": true, "authorized_networks": [], "authorized_network_count": 0, "internet_reachable": false, "ssl_required": true}]}, "summary": {"cloud_sql_api_readable": true, "total_instances": 1, "public_ip_instances": 1, "instances_open_to_internet": 0, "ssl_required_instances": 1, "ssl_required_percentage": 100}}}'
+
+  - name: project_with_no_cloud_sql_instances
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"cloud_sql_api_readable": false, "total_instances": 0, "instances_by_engine": {}, "public_ip_instances": 0, "private_ip_only_percentage": 0, "instances_with_authorized_networks": 0, "instances_open_to_internet": 0, "ssl_required_instances": 0, "ssl_required_percentage": 0}}}'
