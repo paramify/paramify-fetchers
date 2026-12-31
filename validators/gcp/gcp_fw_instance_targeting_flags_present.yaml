@@ -1,0 +1,20 @@
+key: gcp_fw_instance_targeting_flags_present
+name: GCP Firewall Rule Instance Targeting Flags Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one firewall rule in the evidence carries both the applies-to-all-instances flag and the
+  open-to-internet flag, in that order, so a zero count of unscoped internet-facing rules reflects
+  posture rather than an unreadable payload or an empty rule population. Does not assert the flags are
+  false — that is `gcp_fw_no_internet_open_rule_targets_all_instances`.
+
+regex: '"applies_to_all_instances":\s*(?:true|false)(?:(?!"applies_to_all_instances"|"priority")[\s\S])*?"open_to_internet":\s*(?:true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-FW-RULES

@@ -1,0 +1,22 @@
+key: gcp_fw_no_rule_exposes_all_ports_to_internet
+name: No GCP Firewall Rule Exposes All Ports To The Internet
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No enforced ingress allow rule opens the whole port range to the public internet — no rule whose
+  protocol is `all`, or whose tcp/udp entry carries no port list, is reachable from 0.0.0.0/0 or ::/0.
+  This is the widest single exposure a VPC firewall can express and it is never in scope for a narrow
+  allowance. Does not assert anything about rules that open all ports to a PRIVATE range, which is
+  ordinary internal traffic.
+
+# Counts violations; gcp_fw_all_port_exposure_flags_present is its integrity partner.
+regex: '"exposes_all_ports":\s*true'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-FW-RULES

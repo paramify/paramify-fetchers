@@ -52,6 +52,10 @@ schemas and the `paramify` CLI — not the internal code.
   there are none to check.
   Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
   [Datadog details page](fetchers/datadog/DETAILS.md#validators) lists them by fetcher.
+- **19 community validators for GCP networks, the first on four sets.** Public DNS zones are signed, without NSEC or
+  RSASHA1. No firewall rule opens every port, a sensitive port, or every instance to the internet. Load balancers and
+  SSL policies start at TLS 1.2 without the COMPATIBLE profile. Every subnet has flow logs, and the default network is
+  gone. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
 - **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
   and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
   regex, statement and rules are unchanged.
