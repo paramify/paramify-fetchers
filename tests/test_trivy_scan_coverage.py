@@ -11,6 +11,7 @@ from tests.trivy_fake import (
     NOW,
     OLD,
     audit,
+    cronjob,
     finding,
     load,
     owner,
@@ -65,6 +66,21 @@ def test_reports_of_a_cronjob_and_a_custom_controller_pod_are_found():
     out = cover(pods=pods, jobs=jobs, vulnerabilityreports=[vuln_report("cron1", "work"), vuln_report("uid-custom-0", "db")])
     assert [w["workload"] for w in out["results"]["workloads"]] == ["CronJob/nightly", "Pod/custom-0"]
     assert out["summary"]["containers_scanned"] == 2
+
+
+def test_a_cronjob_counts_the_same_during_and_between_its_runs():
+    ran = pod("nightly-1-x", owner("Job", "nightly-1", "job1"), [("work", "app:1.0", f"{HUB}@{D1}")])
+    data = {"jobs": [{"metadata": {"uid": "job1", "ownerReferences": owner("CronJob", "nightly", "cron1")}}],
+            "cronjobs": [cronjob("nightly", "cron1", [("work", "app:1.0")]),
+                         cronjob("system", "cron2", [("work", "app:1.0")], namespace="kube-system")],
+            "vulnerabilityreports": [vuln_report("cron1", "work", findings=[finding()])]}
+    during, between = cover(pods=[ran], **data), cover(pods=[], **data)
+    for out, pods, by_tag in ((during, 1, 0), (between, 0, 1)):
+        s, container = out["summary"], out["results"]["workloads"][0]["containers"][0]
+        assert (s["workloads"], s["containers"], s["containers_scanned"], container["pods"]) == (1, 1, 1, pods)
+        assert (s["vulnerabilities_by_severity"]["high"], s["containers_matched_by_tag_only"]) == (1, by_tag)
+    s = cover(pods=[], **{**data, "vulnerabilityreports": [vuln_report("cron1", "work", tag="0.9")]})["summary"]
+    assert (s["containers_scanned"], s["containers_report_for_other_image"]) == (0, 1)
 
 
 def full_cluster():
@@ -152,6 +168,11 @@ def test_a_refused_read_nulls_what_depends_on_it(refused, known, unknown):
     assert all(out["summary"][k] is None for k in unknown)
     assert (out["status"], out["error_code"]) == ("error", "not_authorized")
     assert out["metadata"]["partial_failure"] and "needs: list" in out["metadata"]["api_failures"][0]["message"]
+
+
+def test_refused_cronjobs_leave_the_workloads_unknown():
+    out = cover(pods=[web_pod()], cronjobs=403)
+    assert out["summary"]["containers"] is None and "cronjobs.batch" in out["message"]
 
 
 def test_refused_jobs_leave_the_workloads_unknown():

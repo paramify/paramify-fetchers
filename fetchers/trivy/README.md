@@ -12,7 +12,7 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md). Th
 |---|---|---|---|
 | Is everything that runs scanned, and recently? | `trivy_scan_coverage` | `EVD-TRIVY-SCAN-COVERAGE` | SCR-MON, MLA-EVC |
 | Which NSA, CIS and Pod Security controls does the cluster fail? | `trivy_cluster_compliance` | `EVD-TRIVY-CLUSTER-COMPLIANCE` | MLA-EVC |
-| Which vulnerabilities are in the images that run now? | `trivy_vulnerability_report` | None. It sends a CSV to an [assessment](vulnerability_report/README.md) | None |
+| Which vulnerabilities are in the images that run now or in a CronJob? | `trivy_vulnerability_report` | None. It sends a CSV to an [assessment](vulnerability_report/README.md) | None |
 
 Start with `trivy_scan_coverage`. The other results mean little for a workload that is not scanned.
 
@@ -32,7 +32,7 @@ cd ~/paramify-fetchers
 
 ## Create access
 
-> **For the Kubernetes administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need a kubeconfig that can only list pods, jobs and the reports of Trivy Operator. The fetchers do not change anything. They do not read Secrets, and they do not read the exposed-secret reports of Trivy.
+> **For the Kubernetes administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need a kubeconfig that can only list pods, jobs, CronJobs and the reports of Trivy Operator. The fetchers do not change anything. They do not read Secrets, and they do not read the exposed-secret reports of Trivy.
 
 ### 1. Make the role
 
@@ -55,7 +55,7 @@ rules:
   resources: [pods]
   verbs: [list]
 - apiGroups: [batch]
-  resources: [jobs]
+  resources: [jobs, cronjobs]
   verbs: [list]
 - apiGroups: [aquasecurity.github.io]
   resources: [vulnerabilityreports, configauditreports, clustercompliancereports, infraassessmentreports, clusterinfraassessmentreports]
@@ -72,6 +72,7 @@ subjects: [{kind: ServiceAccount, name: paramify-trivy, namespace: paramify-evid
 |---|---|
 | `pods` | To know which images run, and on how many nodes |
 | `jobs` | To find the CronJob that started a pod. Trivy keeps its reports on the CronJob |
+| `cronjobs` | To include the containers of a CronJob between its runs |
 | `vulnerabilityreports`, `configauditreports` | The scan results of each workload |
 | The other three | The benchmark results, and how many nodes and control plane components Trivy examined |
 
