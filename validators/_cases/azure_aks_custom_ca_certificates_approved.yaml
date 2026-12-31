@@ -1,0 +1,21 @@
+validator: azure_aks_custom_ca_certificates_approved
+cases:
+  - name: all_approved
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"clusters_with_unapproved_trust_anchor": 0, "clusters_with_unverified_trust_anchor": 0}}}'
+
+  - name: one_unapproved
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"clusters_with_unapproved_trust_anchor": 1, "clusters_with_unverified_trust_anchor": 0}}}'
+
+  - name: one_unreadable
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"clusters_with_unapproved_trust_anchor": 0, "clusters_with_unverified_trust_anchor": 1}}}'
+
+  - name: no_approved_list
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"clusters_with_unapproved_trust_anchor": null, "clusters_with_unverified_trust_anchor": 0}}}'
+
+  - name: counts_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"unapproved": 0, "unverified": 0}}}'

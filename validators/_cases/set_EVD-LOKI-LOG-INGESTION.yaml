@@ -1,0 +1,21 @@
+evidence_set: EVD-LOKI-LOG-INGESTION
+cases:
+  - name: all_met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"all_expected_sources_ingesting": true, "sources_stale": 0}}}'
+
+  - name: stale_source
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"all_expected_sources_ingesting": true, "sources_stale": 1}}}'
+
+  - name: nothing_read
+    expect: FAIL
+    note: >-
+      No check passes on values that were not read.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"all_expected_sources_ingesting": null, "sources_stale": null}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      Only collection_succeeded fails.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {}, "summary": {"all_expected_sources_ingesting": true, "sources_stale": 0}}}'

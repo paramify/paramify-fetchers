@@ -1,0 +1,139 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "sonarqube_quality_gates",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.quality_gates[]",
+      "records": 5,
+      "fields": {
+        "name": 5,
+        "is_default": 5,
+        "is_built_in": 5,
+        "conditions": 4,
+        "security_conditions": 2
+      }
+    },
+    {
+      "path": "results.quality_gates[].conditions[]",
+      "records": 9,
+      "fields": {
+        "metric": 9,
+        "fails_when": 9,
+        "threshold": 9,
+        "applies_to": 9
+      }
+    },
+    {
+      "path": "results.projects[]",
+      "records": 128,
+      "fields": {
+        "key": 128,
+        "visibility": 128,
+        "last_analysis": 7,
+        "gate": 128,
+        "uses_default_gate": 128,
+        "gate_has_security_condition": 128,
+        "status": 128,
+        "conditions_checked": 128,
+        "failing_conditions": 3,
+        "conditions_ignored_small_change": 7,
+        "checked_against_current_gate": 5
+      }
+    },
+    {
+      "path": "results.projects[].failing_conditions[]",
+      "records": 4,
+      "fields": {
+        "metric": 4,
+        "fails_when": 4,
+        "threshold": 4,
+        "actual": 4
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "retrieved_at": "2026-12-31T16:16:22Z",
+      "server": {
+        "version": "26.12.0.136340",
+        "edition": "community"
+      },
+      "token_global_permissions": [],
+      "unavailable": {
+        "list all projects as an administrator": "the token's account does not have Administer System, so projects can be missing here"
+      },
+      "partial_failure": false,
+      "api_failures": [],
+      "limits": "A gate result does not show that a failed gate stops a merge or a deployment: that is set in the pipeline or the code host. Results are for each project's main branch, at its last analysis. Projects that the token cannot browse are missing here; project_list_complete says whether there are any."
+    },
+    "summary": {
+      "gates_total": 5,
+      "gates_without_conditions": 1,
+      "gates_without_security_condition": 3,
+      "gates_in_use_without_security_condition": 2,
+      "default_gate": "Sonar way",
+      "default_gate_has_security_condition": true,
+      "projects_visible": 128,
+      "projects_hidden_from_token": null,
+      "project_list_complete": null,
+      "project_list_complete_reason": "the token's account does not have Administer System, so projects can be missing here",
+      "projects_on_default_gate": 124,
+      "projects_on_gate_without_security_condition": 2,
+      "projects_analysed": 7,
+      "projects_status_ok": 4,
+      "projects_status_error": 3,
+      "projects_status_none": 121,
+      "projects_status_other": 0,
+      "projects_ok_with_no_condition_checked": 3,
+      "projects_checked_against_an_older_gate": 1
+    },
+    "results": {
+      "quality_gates": [
+        {
+          "name": "Sonar way",
+          "is_default": true,
+          "is_built_in": true,
+          "conditions": [
+            {
+              "metric": "new_violations",
+              "fails_when": "GT",
+              "threshold": "0",
+              "applies_to": "new code"
+            }
+          ],
+          "security_conditions": [
+            "new_violations"
+          ]
+        }
+      ],
+      "projects": [
+        {
+          "key": "vulnerable-app-bad",
+          "visibility": "public",
+          "last_analysis": "2026-12-31T16:14:02+0000",
+          "gate": "security-gate-good",
+          "uses_default_gate": false,
+          "gate_has_security_condition": true,
+          "status": "ERROR",
+          "conditions_checked": 2,
+          "failing_conditions": [
+            {
+              "metric": "security_rating",
+              "fails_when": "GT",
+              "threshold": "1",
+              "actual": "4"
+            }
+          ],
+          "conditions_ignored_small_change": false,
+          "checked_against_current_gate": true
+        }
+      ]
+    }
+  }
+}

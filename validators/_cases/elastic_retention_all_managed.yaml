@@ -1,0 +1,17 @@
+validator: elastic_retention_all_managed
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING"}}}'
+  - name: ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 40, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING"}}}'
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "with_unmanaged_indices": ["example-a"]}}}'
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "with_unmanaged_indices": null}}}'
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "renamed_with_unmanaged_indices": []}}}'

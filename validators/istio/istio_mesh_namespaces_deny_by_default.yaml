@@ -1,0 +1,23 @@
+key: istio_mesh_namespaces_deny_by_default
+name: Istio Mesh Namespaces Deny By Default
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one namespace is in the mesh, and an Istio AuthorizationPolicy that allows nothing by
+  default covers every such namespace, by itself or mesh-wide. Does not read Kubernetes
+  NetworkPolicies, so a cluster that denies by default only there correctly fails. Does not judge the
+  rules that then allow traffic.
+
+regex: '"namespaces_in_mesh":\s*(?<namespaces_in_mesh>[1-9]\d*),\s*"namespaces_in_mesh_with_default_deny":\s*(?<with_default_deny>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }
+
+evidence_sets:
+  - EVD-ISTIO-MESH-SECURITY

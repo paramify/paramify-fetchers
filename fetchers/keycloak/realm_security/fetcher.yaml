@@ -1,5 +1,5 @@
 name: keycloak_realm_security
-version: 0.1.0
+version: 0.2.0
 description: >-
   Shows whether a Keycloak realm enforces session timeouts, account lockout, password rules and phishing-resistant sign-in, and whether federation, sign-in notices and event logging are configured.
 category: keycloak
@@ -65,8 +65,9 @@ evidence_set:
     - sso_session_max_lifespan_minutes — Minutes a sign-in session may last in total before the user signs in again
     - access_token_lifespan_minutes — Minutes an access token stays valid
     - remember_me_enabled — True if the sign-in page offers remember me, which keeps sessions under their own longer timeouts
+    - remember_me_idle_timeout_minutes — Minutes a remembered session may sit idle before it ends: the longer of the ordinary and the remember-me idle timeout, as Keycloak applies them; null while remember me is off, or if a timeout is missing
     - max_idle_timeout_minutes — The adopted maximum idle timeout in minutes, as configured; null when not set
-    - sso_session_idle_within_max — True if the realm's idle timeout, compared in seconds, is above 0 and at most max_idle_timeout_minutes; null while no maximum is set or the realm could not be read
+    - sso_session_idle_within_max — True if the realm's idle timeout, compared in seconds, is above 0 and at most max_idle_timeout_minutes, and, while remember me is on, the idle timeout of remembered sessions is at most that too; null while no maximum is set, or if the realm or a timeout could not be read
 
     Are repeated failed sign-ins locked out?
     - brute_force_protected — True if brute-force detection is on; false if failed sign-ins never lock an account
@@ -87,7 +88,8 @@ evidence_set:
     - local_sign_in_requires_phishing_resistant — True if every local way through the browser flow passes a phishing-resistant authenticator, judged by Keycloak's flow rules (ALTERNATIVE steps are ignored where a flow has REQUIRED or CONDITIONAL ones; a CONDITIONAL step may be skipped; where only ALTERNATIVE steps remain, each must require it), leaving out session reuse (auth-cookie), the federated path (identity-provider-redirector) and Keycloak 26's Organization step (organization), which reuses a session or routes to an identity provider or to the forms; a subflow that only wraps those steps in conditions is left out too; null if the flow could not be read
     - federated_sign_in_available — True if at least one external identity provider is enabled; false if none is; a redirector step without an enabled provider does not count. What that provider enforces (such as phishing-resistant sign-in) is not visible here and needs its own evidence; null if the identity providers could not be read
     - identity_provider_redirector_enabled — True if the browser flow has an identity-provider-redirector step that is not disabled; null if the flow could not be read
-    - recovery_requires_phishing_resistant — True if every way through the reset-credentials flow, the recovery path, passes a phishing-resistant authenticator, by the same rules; false if access can be restored without one, such as by an email link alone; null if the flow could not be read
+    - forgot_password_enabled — True if the sign-in page offers Forgot password, which starts the reset-credentials flow; false if it is off, so Keycloak refuses that flow and nobody can use it; null if the setting is missing or the realm could not be read
+    - recovery_requires_phishing_resistant — True if every way through the reset-credentials flow, the recovery path, passes a phishing-resistant authenticator, by the same rules; false if the flow can be finished without one, such as by an email link alone. This judges the flow's steps also while Forgot password is off; null if the flow could not be read
     - reset_credentials_authenticators — List of the enabled authenticators in the reset-credentials flow, the recovery path used to restore access; null if the flow could not be read
 
     What must a user do at sign-in?

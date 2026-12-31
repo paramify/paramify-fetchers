@@ -1,0 +1,20 @@
+key: keycloak_sign_in_needs_phishing_resistant_authenticator
+name: Keycloak Sign-In Needs A Phishing-Resistant Authenticator
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every local way through the realm's browser flow needs a phishing-resistant authenticator: a
+  WebAuthn security key or passkey, or an X.509 client certificate. Does not cover sign-ins through an
+  external identity provider, which need their own evidence, or account recovery. Correctly fails when
+  a password with a one-time code is enough.
+
+regex: '"local_sign_in_requires_phishing_resistant":\s*true\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KEYCLOAK-REALM-SECURITY

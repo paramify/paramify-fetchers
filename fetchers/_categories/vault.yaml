@@ -1,0 +1,30 @@
+display_name: HashiCorp Vault
+description: >-
+  HashiCorp Vault secrets management, read through its HTTP API: audit devices and seal, transit key rotation, auth
+  methods with the roles machines sign in with, and what each ACL policy grants. One Vault cluster per target.
+
+requires:
+  python_packages:
+    - requests
+    - python-dotenv
+
+# One of two ways to sign in: role_id with secret_id (preferred), or token. AppRole is used when both are set.
+secrets:
+  - name: role_id
+    env: VAULT_ROLE_ID
+    required: false
+    per_target: true
+    description: >-
+      Role ID of an AppRole that holds only the policy in fetchers/vault/README.md. Supply it with secret_id.
+  - name: secret_id
+    env: VAULT_SECRET_ID
+    required: false
+    per_target: true
+    description: >-
+      Secret ID of that AppRole. Every fetcher run is one login, so a limit on its uses must allow for that.
+  - name: token
+    env: VAULT_TOKEN
+    required: false
+    per_target: true
+    description: >-
+      A Vault token with the same policy, instead of an AppRole. The fetchers never renew or revoke it.

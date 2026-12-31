@@ -1,0 +1,27 @@
+evidence_set: EVD-KEYCLOAK-USERS-AND-ROLES
+cases:
+  - name: all_met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"enabled_local_users_without_second_factor": 0, "enabled_users_inactive": 0, "privileged_local_users_without_second_factor": 0, "users_enabled": 7}}}'
+
+  - name: inactive_user
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"enabled_local_users_without_second_factor": 0, "enabled_users_inactive": 2, "privileged_local_users_without_second_factor": 0, "users_enabled": 7}}}'
+
+  - name: nothing_read
+    expect: FAIL
+    note: >-
+      No check passes on values that were not read.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"enabled_local_users_without_second_factor": null, "enabled_users_inactive": null, "privileged_local_users_without_second_factor": null, "users_enabled": null}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      Only collection_succeeded fails.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {}, "summary": {"enabled_local_users_without_second_factor": 0, "privileged_local_users_without_second_factor": 0, "enabled_users_inactive": 0, "users_enabled": 7}}}'
+
+  - name: empty_list
+    expect: FAIL
+    note: >-
+      The service account can search users but cannot view them. Only keycloak_users_read fails.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"enabled_local_users_without_second_factor": 0, "enabled_users_inactive": 0, "privileged_local_users_without_second_factor": 0, "users_enabled": 0}}}'

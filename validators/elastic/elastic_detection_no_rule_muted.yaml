@@ -1,0 +1,18 @@
+key: elastic_detection_no_rule_muted
+name: "Elastic: No Enabled Rule Is Muted"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  In the spaces in expected_spaces, no enabled rule of the areas in rule_areas_read is muted. Fails while expected_spaces is not set, because Kibana hides a space without a sign; list every space there. A snoozed rule does not show, because the Kibana API does not report a snooze. Does not show that a rule has an action. Supports KSI-MLA-RVL.
+  Does not check whether the collection run succeeded.
+
+regex: '"summary":\s*\{(?=[\s\S]*?"expected_spaces_read":\s*true)(?=[\s\S]*?"enabled_rules_muted":\s*\[\])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ELASTIC-DETECTION-RULES

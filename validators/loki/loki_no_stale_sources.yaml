@@ -1,0 +1,24 @@
+key: loki_no_stale_sources
+name: Loki Has No Stale Log Source (Quiet Sources Not Counted)
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No expected log source's newest line is older than the maximum age that the fetcher setting
+  max_age_minutes gives. Does not count the sources in the fetcher setting quiet_sources, however old
+  their newest line is; loki_expected_sources_arrive judges those by their heartbeat source. Does not
+  prove that the list of expected sources is complete, or that no line was lost. Correctly fails when
+  no maximum age is set.
+
+regex: '"sources_stale":\s*(?<sources_stale>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-LOKI-LOG-INGESTION

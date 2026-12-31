@@ -13,6 +13,8 @@ statement: >-
 # rule's keys in the order the fetcher writes them. [^}] keeps the match inside one rule. AWS
 # stores every /0 range as 0.0.0.0/0 or ::/0, so no other range can match. Counts violations;
 # sg_inbound_rule_fields_present is its integrity partner.
+# It is over the 150-character guideline on purpose: a regex can only compare the port range with
+# 3389 by listing the digits, and the protocol, ports and source must be in the same rule.
 regex: '"INBOUND RULES",\s*"Protocol":\s*"tcp",\s*"FromPort":\s*(?:\d{1,3}|[12]\d{3}|3[0-2]\d\d|33[0-8]\d),\s*"ToPort":\s*(?:3389|339\d|3[4-9]\d\d|[4-9]\d{3}|\d{5}),[^}]*?(?:0\.0\.0\.0|::)/0'
 rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:

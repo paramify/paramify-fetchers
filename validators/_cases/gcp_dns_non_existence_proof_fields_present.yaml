@@ -1,0 +1,26 @@
+validator: gcp_dns_non_existence_proof_fields_present
+cases:
+  - name: per_zone_fields_present
+    expect: PASS
+    note: >-
+      Passes on any value, null included — the fetcher emits this field for every zone whether or
+      not it is signed, which is what makes it a stable anchor in a project where nothing is signed.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha", "public": false, "dnssec_enabled": false, "dnssec_non_existence": null}, {"name": "zone-beta", "public": true, "dnssec_enabled": true, "dnssec_non_existence": "nsec"}]}, "summary": {"dns_api_readable": true, "total_managed_zones": 2}}}'
+
+  - name: field_renamed_upstream
+    expect: FAIL
+    note: >-
+      The drift its partner cannot see. Envelope intact, per-zone field gone.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha", "public": false, "dnssec_enabled": false, "nsec_mode": null}, {"name": "zone-beta", "public": true, "dnssec_enabled": true, "nsec_mode": "nsec"}]}, "summary": {"dns_api_readable": true, "total_managed_zones": 2}}}'
+
+  - name: no_managed_zones_at_all
+    expect: PASS
+    note: >-
+      No zones is a readable answer. gcp_dns_api_readable tells it from an API that is off.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [], "dns_policies": []}, "summary": {"dns_api_readable": true, "total_managed_zones": 0}}}'
+
+  - name: ten_zones_is_not_zero_zones
+    expect: FAIL
+    note: >-
+      The field is gone and the count only starts with a digit of zero zones.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"managed_zones": [{"name": "zone-alpha"}]}, "summary": {"total_managed_zones": 10}}}'
