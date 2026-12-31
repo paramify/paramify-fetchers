@@ -3,9 +3,10 @@ name: 'Argo CD Access: Every API Key Expires'
 type: AUTOMATED
 role: configuration
 source: community
-statement: No local account has an API key without an expiry date. Passes when there are no keys. Project role tokens
-  are in the project set. Supports KSI-IAM-SNU.
-regex: '"api_keys_without_expiry":\s*(?<api_keys_without_expiry>0)\b'
+statement: No local account has an API key without an expiry date. Passes when there are no keys. Fails when the
+  ConfigMaps were not read, because an account could then be hidden. Project role tokens are in the project set.
+  Supports KSI-IAM-SNU.
+regex: '"api_keys_without_expiry":\s*(?<api_keys_without_expiry>0)\b[^{}]*"configmaps_read":\s*true\b'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
 - regexOperation:

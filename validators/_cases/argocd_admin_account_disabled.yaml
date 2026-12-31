@@ -5,7 +5,8 @@ cases:
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"admin_account_enabled\"\
     : false,\n      \"enabled_local_accounts\": 2,\n      \"api_keys\": 2,\n     \
-    \ \"api_keys_without_expiry\": 0,\n      \"sso_configured\": true,\n      \"anonymous_access_enabled\"\
+    \ \"api_keys_without_expiry\": 0,\n      \"sso_configured\": true,\n      \"configmaps_read\"\
+    : true,\n      \"sign_in_required\": true,\n      \"anonymous_access_enabled\"\
     : false,\n      \"sso_secret_in_configmap\": false,\n      \"default_role_is_admin\"\
     : false\n    }\n  }\n}"
 - name: good_ten_times_larger
@@ -14,14 +15,16 @@ cases:
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"admin_account_enabled\"\
     : false,\n      \"enabled_local_accounts\": 20,\n      \"api_keys\": 20,\n   \
     \   \"api_keys_without_expiry\": 0,\n      \"sso_configured\": true,\n      \"\
-    anonymous_access_enabled\": false,\n      \"sso_secret_in_configmap\": false,\n\
-    \      \"default_role_is_admin\": false\n    }\n  }\n}"
+    configmaps_read\": true,\n      \"sign_in_required\": true,\n      \"anonymous_access_enabled\"\
+    : false,\n      \"sso_secret_in_configmap\": false,\n      \"default_role_is_admin\"\
+    : false\n    }\n  }\n}"
 - name: bad
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"admin_account_enabled\"\
     : true,\n      \"enabled_local_accounts\": 2,\n      \"api_keys\": 2,\n      \"\
-    api_keys_without_expiry\": 0,\n      \"sso_configured\": true,\n      \"anonymous_access_enabled\"\
+    api_keys_without_expiry\": 0,\n      \"sso_configured\": true,\n      \"configmaps_read\"\
+    : true,\n      \"sign_in_required\": true,\n      \"anonymous_access_enabled\"\
     : false,\n      \"sso_secret_in_configmap\": false,\n      \"default_role_is_admin\"\
     : false\n    }\n  }\n}"
 - name: 'null'
@@ -29,7 +32,8 @@ cases:
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"admin_account_enabled\"\
     : null,\n      \"enabled_local_accounts\": 2,\n      \"api_keys\": 2,\n      \"\
-    api_keys_without_expiry\": 0,\n      \"sso_configured\": true,\n      \"anonymous_access_enabled\"\
+    api_keys_without_expiry\": 0,\n      \"sso_configured\": true,\n      \"configmaps_read\"\
+    : true,\n      \"sign_in_required\": true,\n      \"anonymous_access_enabled\"\
     : false,\n      \"sso_secret_in_configmap\": false,\n      \"default_role_is_admin\"\
     : false\n    }\n  }\n}"
 - name: renamed
@@ -37,6 +41,7 @@ cases:
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"renamed_admin_account_enabled\"\
     : false,\n      \"enabled_local_accounts\": 2,\n      \"api_keys\": 2,\n     \
-    \ \"api_keys_without_expiry\": 0,\n      \"sso_configured\": true,\n      \"anonymous_access_enabled\"\
+    \ \"api_keys_without_expiry\": 0,\n      \"sso_configured\": true,\n      \"configmaps_read\"\
+    : true,\n      \"sign_in_required\": true,\n      \"anonymous_access_enabled\"\
     : false,\n      \"sso_secret_in_configmap\": false,\n      \"default_role_is_admin\"\
     : false\n    }\n  }\n}"

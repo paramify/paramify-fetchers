@@ -5,63 +5,76 @@ cases:
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 4,\n\
     \      \"applications_by_sync_status\": {\n        \"Synced\": 4,\n        \"\
-    OutOfSync\": 0,\n        \"Unknown\": 0\n      },\n      \"applications_compared_with_local_manifests\"\
-    : 0,\n      \"out_of_sync_automated_applications\": 0,\n      \"out_of_sync_manual_applications\"\
-    : 0,\n      \"applications_by_health\": {\n        \"Healthy\": 4,\n        \"\
-    Progressing\": 0,\n        \"Degraded\": 0,\n        \"Suspended\": 0,\n     \
-    \   \"Missing\": 0,\n        \"Unknown\": 0\n      },\n      \"automated_sync_applications\"\
-    : 3,\n      \"self_heal_applications\": 3,\n      \"prune_applications\": 3,\n\
-    \      \"manual_sync_applications\": 1,\n      \"last_sync_failed_applications\"\
-    : 0\n    }\n  }\n}"
+    OutOfSync\": 0,\n        \"Unknown\": 0\n      },\n      \"applications_not_compared_in_24_hours\"\
+    : 0,\n      \"applications_compared_with_local_manifests\": 0,\n      \"out_of_sync_automated_applications\"\
+    : 0,\n      \"out_of_sync_manual_applications\": 0,\n      \"applications_by_health\"\
+    : {\n        \"Healthy\": 4,\n        \"Progressing\": 0,\n        \"Degraded\"\
+    : 0,\n        \"Suspended\": 0,\n        \"Missing\": 0,\n        \"Unknown\"\
+    : 0\n      },\n      \"automated_sync_applications\": 3,\n      \"self_heal_applications\"\
+    : 3,\n      \"prune_applications\": 3,\n      \"manual_sync_applications\": 1,\n\
+    \      \"last_sync_failed_applications\": 0\n    }\n  }\n}"
 - name: good_ten_times_larger
   expect: PASS
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 40,\n\
     \      \"applications_by_sync_status\": {\n        \"Synced\": 40,\n        \"\
-    OutOfSync\": 0,\n        \"Unknown\": 0\n      },\n      \"applications_compared_with_local_manifests\"\
-    : 0,\n      \"out_of_sync_automated_applications\": 0,\n      \"out_of_sync_manual_applications\"\
-    : 0,\n      \"applications_by_health\": {\n        \"Healthy\": 40,\n        \"\
-    Progressing\": 0,\n        \"Degraded\": 0,\n        \"Suspended\": 0,\n     \
-    \   \"Missing\": 0,\n        \"Unknown\": 0\n      },\n      \"automated_sync_applications\"\
-    : 30,\n      \"self_heal_applications\": 30,\n      \"prune_applications\": 30,\n\
-    \      \"manual_sync_applications\": 10,\n      \"last_sync_failed_applications\"\
-    : 0\n    }\n  }\n}"
+    OutOfSync\": 0,\n        \"Unknown\": 0\n      },\n      \"applications_not_compared_in_24_hours\"\
+    : 0,\n      \"applications_compared_with_local_manifests\": 0,\n      \"out_of_sync_automated_applications\"\
+    : 0,\n      \"out_of_sync_manual_applications\": 0,\n      \"applications_by_health\"\
+    : {\n        \"Healthy\": 40,\n        \"Progressing\": 0,\n        \"Degraded\"\
+    : 0,\n        \"Suspended\": 0,\n        \"Missing\": 0,\n        \"Unknown\"\
+    : 0\n      },\n      \"automated_sync_applications\": 30,\n      \"self_heal_applications\"\
+    : 30,\n      \"prune_applications\": 30,\n      \"manual_sync_applications\":\
+    \ 10,\n      \"last_sync_failed_applications\": 0\n    }\n  }\n}"
 - name: bad
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 4,\n\
     \      \"applications_by_sync_status\": {\n        \"Synced\": 4,\n        \"\
-    OutOfSync\": 0,\n        \"Unknown\": 1\n      },\n      \"applications_compared_with_local_manifests\"\
-    : 0,\n      \"out_of_sync_automated_applications\": 0,\n      \"out_of_sync_manual_applications\"\
-    : 0,\n      \"applications_by_health\": {\n        \"Healthy\": 4,\n        \"\
-    Progressing\": 0,\n        \"Degraded\": 0,\n        \"Suspended\": 0,\n     \
-    \   \"Missing\": 0,\n        \"Unknown\": 0\n      },\n      \"automated_sync_applications\"\
-    : 3,\n      \"self_heal_applications\": 3,\n      \"prune_applications\": 3,\n\
-    \      \"manual_sync_applications\": 1,\n      \"last_sync_failed_applications\"\
-    : 0\n    }\n  }\n}"
+    OutOfSync\": 0,\n        \"Unknown\": 1\n      },\n      \"applications_not_compared_in_24_hours\"\
+    : 0,\n      \"applications_compared_with_local_manifests\": 0,\n      \"out_of_sync_automated_applications\"\
+    : 0,\n      \"out_of_sync_manual_applications\": 0,\n      \"applications_by_health\"\
+    : {\n        \"Healthy\": 4,\n        \"Progressing\": 0,\n        \"Degraded\"\
+    : 0,\n        \"Suspended\": 0,\n        \"Missing\": 0,\n        \"Unknown\"\
+    : 0\n      },\n      \"automated_sync_applications\": 3,\n      \"self_heal_applications\"\
+    : 3,\n      \"prune_applications\": 3,\n      \"manual_sync_applications\": 1,\n\
+    \      \"last_sync_failed_applications\": 0\n    }\n  }\n}"
 - name: 'null'
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 4,\n\
     \      \"applications_by_sync_status\": {\n        \"Synced\": 4,\n        \"\
-    OutOfSync\": 0,\n        \"Unknown\": null\n      },\n      \"applications_compared_with_local_manifests\"\
-    : 0,\n      \"out_of_sync_automated_applications\": 0,\n      \"out_of_sync_manual_applications\"\
-    : 0,\n      \"applications_by_health\": {\n        \"Healthy\": 4,\n        \"\
-    Progressing\": 0,\n        \"Degraded\": 0,\n        \"Suspended\": 0,\n     \
-    \   \"Missing\": 0,\n        \"Unknown\": 0\n      },\n      \"automated_sync_applications\"\
-    : 3,\n      \"self_heal_applications\": 3,\n      \"prune_applications\": 3,\n\
-    \      \"manual_sync_applications\": 1,\n      \"last_sync_failed_applications\"\
-    : 0\n    }\n  }\n}"
+    OutOfSync\": 0,\n        \"Unknown\": null\n      },\n      \"applications_not_compared_in_24_hours\"\
+    : 0,\n      \"applications_compared_with_local_manifests\": 0,\n      \"out_of_sync_automated_applications\"\
+    : 0,\n      \"out_of_sync_manual_applications\": 0,\n      \"applications_by_health\"\
+    : {\n        \"Healthy\": 4,\n        \"Progressing\": 0,\n        \"Degraded\"\
+    : 0,\n        \"Suspended\": 0,\n        \"Missing\": 0,\n        \"Unknown\"\
+    : 0\n      },\n      \"automated_sync_applications\": 3,\n      \"self_heal_applications\"\
+    : 3,\n      \"prune_applications\": 3,\n      \"manual_sync_applications\": 1,\n\
+    \      \"last_sync_failed_applications\": 0\n    }\n  }\n}"
 - name: renamed
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
     \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 4,\n\
     \      \"applications_by_sync_status\": {\n        \"Synced\": 4,\n        \"\
-    OutOfSync\": 0,\n        \"renamed_Unknown\": 0\n      },\n      \"applications_compared_with_local_manifests\"\
-    : 0,\n      \"out_of_sync_automated_applications\": 0,\n      \"out_of_sync_manual_applications\"\
-    : 0,\n      \"applications_by_health\": {\n        \"Healthy\": 4,\n        \"\
-    Progressing\": 0,\n        \"Degraded\": 0,\n        \"Suspended\": 0,\n     \
-    \   \"Missing\": 0,\n        \"Unknown\": 0\n      },\n      \"automated_sync_applications\"\
-    : 3,\n      \"self_heal_applications\": 3,\n      \"prune_applications\": 3,\n\
-    \      \"manual_sync_applications\": 1,\n      \"last_sync_failed_applications\"\
-    : 0\n    }\n  }\n}"
+    OutOfSync\": 0,\n        \"renamed_Unknown\": 0\n      },\n      \"applications_not_compared_in_24_hours\"\
+    : 0,\n      \"applications_compared_with_local_manifests\": 0,\n      \"out_of_sync_automated_applications\"\
+    : 0,\n      \"out_of_sync_manual_applications\": 0,\n      \"applications_by_health\"\
+    : {\n        \"Healthy\": 4,\n        \"Progressing\": 0,\n        \"Degraded\"\
+    : 0,\n        \"Suspended\": 0,\n        \"Missing\": 0,\n        \"Unknown\"\
+    : 0\n      },\n      \"automated_sync_applications\": 3,\n      \"self_heal_applications\"\
+    : 3,\n      \"prune_applications\": 3,\n      \"manual_sync_applications\": 1,\n\
+    \      \"last_sync_failed_applications\": 0\n    }\n  }\n}"
+- name: status_older_than_a_day
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 4,\n\
+    \      \"applications_by_sync_status\": {\n        \"Synced\": 4,\n        \"\
+    OutOfSync\": 0,\n        \"Unknown\": 0\n      },\n      \"applications_not_compared_in_24_hours\"\
+    : 1,\n      \"applications_compared_with_local_manifests\": 0,\n      \"out_of_sync_automated_applications\"\
+    : 0,\n      \"out_of_sync_manual_applications\": 0,\n      \"applications_by_health\"\
+    : {\n        \"Healthy\": 4,\n        \"Progressing\": 0,\n        \"Degraded\"\
+    : 0,\n        \"Suspended\": 0,\n        \"Missing\": 0,\n        \"Unknown\"\
+    : 0\n      },\n      \"automated_sync_applications\": 3,\n      \"self_heal_applications\"\
+    : 3,\n      \"prune_applications\": 3,\n      \"manual_sync_applications\": 1,\n\
+    \      \"last_sync_failed_applications\": 0\n    }\n  }\n}"

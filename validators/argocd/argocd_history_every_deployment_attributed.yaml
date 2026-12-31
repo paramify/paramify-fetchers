@@ -4,7 +4,8 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: Every retained deployment names automation or an account as its initiator. A shared or pipeline account
-  still counts as a name. Does not cover failed or partial syncs. Supports KSI-CMT-LMC.
+  still counts as a name. Does not cover failed or partial syncs. Passes when no deployment is retained. Supports
+  KSI-CMT-LMC.
 regex: '"unattributed_deployments":\s*(?<unattributed_deployments>0)\b'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:

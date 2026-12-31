@@ -3,8 +3,9 @@ name: 'Argo CD Access: Anonymous Access Is Off'
 type: AUTOMATED
 role: configuration
 source: community
-statement: Nobody can use Argo CD without signing in. Fails also when the ConfigMaps were not read. Supports KSI-IAM-ELP.
-regex: '"anonymous_access_enabled":\s*(?<anonymous_access_enabled>false)\b'
+statement: 'Nobody can use Argo CD without signing in: the anonymous access setting is off, and Argo CD refused
+  a request without a token. Fails also when the ConfigMaps were not read. Supports KSI-IAM-ELP.'
+regex: '"sign_in_required":\s*true,\s*"anonymous_access_enabled":\s*(?<anonymous_access_enabled>false)\b'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
 - regexOperation:

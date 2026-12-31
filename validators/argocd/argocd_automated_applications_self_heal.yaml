@@ -5,7 +5,7 @@ role: configuration
 source: community
 statement: Every application that Argo CD syncs automatically also has self-heal on, so a change made directly in
   the cluster is reverted. Says nothing about manual applications, which can be deliberate. Fails when one automated
-  application lacks self-heal or none is automated. Supports KSI-CNA-EIS.
+  application lacks self-heal, is paused or has a sync window, or when none is automated. Supports KSI-CNA-EIS.
 regex: '"automated_sync_applications":\s*(?<automated>[1-9]\d*),\s*"self_heal_applications":\s*(?<self_heal>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
 validation_rules:
