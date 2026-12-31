@@ -30,7 +30,7 @@ def stream_row(stats, info, now, window):
     elif window is None:
         status = None
     else:
-        status = "silent" if minutes > window else "fresh"
+        status = "silent" if now - newest > window * 60000 else "fresh"  # minutes are rounded down
     return {
         "name": stats["data_stream"],
         "hidden": bool(info.get("hidden")),

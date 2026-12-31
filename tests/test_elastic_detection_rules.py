@@ -105,11 +105,24 @@ def test_a_refused_read_gives_null_and_a_failure(path):
     assert all(result["summary"][k] is None for k in ("detection_rules_total", "enabled_rules_last_run_failed", "enabled_rules_with_action"))
 
 
-def test_refused_connectors_leave_the_rules_readable():
+def test_without_the_connector_privilege_the_run_succeeds_and_says_what_is_missing():
     client, result = collect(**{"/api/actions/connectors": REFUSED})
     summary = result["summary"]
-    assert client.failures and summary["detection_rules_enabled"] == 8
-    assert summary["connectors_total"] is None and summary["enabled_rules_with_deleted_connector"] is None
+    assert not client.failures and summary["detection_rules_enabled"] == 8
+    assert summary["enabled_rules_with_action"] == 3 and summary["enabled_rules_with_action_outside"] == 2
+    assert all(summary[k] is None for k in ("connectors_total", "connectors_missing_secrets", "enabled_rules_with_deleted_connector"))
+    assert client.not_available[0]["item"] == "connectors of space default"
+    assert "connectors" not in client.not_available[0]["reason"] and "run a connector" in client.not_available[0]["reason"]
+
+
+def test_a_failure_other_than_a_missing_privilege_on_connectors_fails_the_run():
+    client = FakeClient({"/x": (500, "broken")})
+    assert client.get_optional("/x", "item", "reason") is None and client.failures and not client.not_available
+
+
+@pytest.mark.parametrize("expected, read", [(None, None), (["default"], True), (["default", "security"], False)])
+def test_whether_the_spaces_are_complete_is_known_only_with_the_setting(expected, read):
+    assert collect(expected=expected)[1]["summary"]["expected_spaces_read"] is read
 
 
 def test_an_expected_space_that_is_hidden_fails_the_run():

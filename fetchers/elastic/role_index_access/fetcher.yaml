@@ -67,7 +67,7 @@ evidence_set:
     - GET / — version, and whether the deployment is serverless
     - GET /_cluster/state/metadata — the name and aliases of every data stream and index
     - GET /_xpack/usage — realms, audit logging, anonymous access, and the counts that the lists below are checked against
-    - GET /_license — license type
+    - GET /_license — license type, and whether it is active
     - GET /_security/role — every role with its privileges
     - GET /_security/user — every native and built-in user with its roles
     - GET /_security/role_mapping — which users from other realms get which roles
@@ -87,12 +87,12 @@ evidence_set:
     - users_can_manage_security — List of enabled users who can change users and roles, and so give themselves any access
     - users_can_read_all_logs — List of enabled users who can read every log source, also when a role limits the documents or fields. Built-in service users are included
     - users_can_read_any_logs — List of enabled users who can read at least one log source
-    - users_can_delete_logs — List of enabled users who can delete events from, or delete, at least one log source
+    - users_can_delete_logs — List of enabled users who can delete events from, or delete, at least one log source, or change how long a data stream keeps its events. The cluster privilege manage_ilm, which can shorten a lifecycle policy, is not counted here; cluster_privileges in the role records shows it
     - users_can_run_as_others — List of enabled users with a role that lets them act as another user
-    - users_with_roles_not_listed — List of enabled users with a role that the role list does not have. Such a role is in a roles file, or no longer exists, and what it grants is not counted
+    - users_with_roles_not_listed — List of enabled users with a role that the role list does not have. Such a role is in a roles file, or no longer exists, and what it grants is not known. The lists above can miss such a user, and the user record has null in place of 0 or false
     - custom_roles_total — Number of roles that are not built in
     - custom_roles_can_read_all_logs — List of roles, not built in, that can read every log source
-    - custom_roles_can_delete_logs — List of roles, not built in, that can delete events from, or delete, at least one log source
+    - custom_roles_can_delete_logs — List of roles, not built in, that can delete events from, or delete, at least one log source, or change how long a data stream keeps its events
 
     Who gets in from another realm?
     - realms_enabled — List of enabled realm types, which are the places users sign in from
@@ -101,22 +101,25 @@ evidence_set:
     - role_mappings_enabled — Number of enabled role mappings
     - role_mappings_can_read_logs — List of enabled role mappings that give the right to read at least one log source
     - role_mappings_can_manage_security — List of enabled role mappings that give the right to change users and roles
-    - role_mappings_match_any_value — List of enabled role mappings with a condition that any value meets
-    - role_mappings_with_unknown_roles — List of enabled role mappings whose roles are made from a template, or are not in the role list, so what they grant is not known
+    - role_mappings_match_any_value — List of enabled role mappings with a condition that any value meets, such as *, /.*/, or a rule that only names who is left out. The patterns are tried on unlike names; null if one cannot be evaluated
+    - role_mappings_not_evaluated — List of enabled role mappings with a pattern that this fetcher cannot evaluate, or with a condition that is met when a user has no such field. Read their rules in Elasticsearch
+    - role_mappings_with_unknown_roles — List of enabled role mappings whose roles are made from a template, or are not in the role list, so what they grant is not known, and the two lists of what mappings can do can miss them
 
     Which API keys have access?
     - api_keys_active — Number of API keys that are neither expired nor invalidated
     - api_keys_active_without_expiry — List of active API keys with no expiry date, leaving out keys marked as managed, which are in marked_api_keys_without_expiry
     - api_keys_active_can_read_logs — List of active API keys that can read at least one log source, by their own privileges and those of their owner, leaving out keys marked as managed, which are in marked_api_keys_can_read_logs
+    - api_keys_active_can_manage_security — List of active API keys that can change users and roles, and so give any access, leaving out keys marked as managed, which are in marked_api_keys_can_manage_security
     - api_keys_active_inheriting_owner_access — List of active API keys with no privileges of their own, so they can do all that the owner could, leaving out keys marked as managed, which are in marked_api_keys_inheriting_owner_access
 
     Which API keys say that they are managed?
     - marked_api_keys_active — Number of active API keys whose metadata says managed. Kibana marks the keys of its rules and tasks this way, but the mark is self-declared: any person who creates a key can set it. Check that each one belongs to a Kibana rule or task
     - marked_api_keys_without_expiry — List of active API keys marked as managed that have no expiry date; the keys of Kibana rules have none by design
     - marked_api_keys_can_read_logs — List of active API keys marked as managed that can read at least one log source
+    - marked_api_keys_can_manage_security — List of active API keys marked as managed that can change users and roles
     - marked_api_keys_inheriting_owner_access — List of active API keys marked as managed that have no privileges of their own
 
     Is access recorded?
     - anonymous_access_enabled — True if requests without a credential are accepted; false if they are refused; null if Elasticsearch does not report it
-    - audit_logging_enabled — True if audit logging of security events is on; false if it is off or the license does not include it; null if Elasticsearch does not report it
-    - license_type — Elastic license type, such as basic or platinum; audit logging needs a paid one
+    - audit_logging_enabled — True if the setting is on, on the node that answers, and an active license includes audit logging; false if the setting is off, or the license is expired or does not include it, because Elasticsearch then writes no audit log; null if Elasticsearch does not report one of the two
+    - license_type — Elastic license type, such as basic or platinum; audit logging needs gold, platinum, enterprise or a trial

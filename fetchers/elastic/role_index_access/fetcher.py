@@ -14,10 +14,14 @@ LOG_PATTERNS = ["logs-*", "filebeat-*", "auditbeat-*", "winlogbeat-*", "packetbe
 CONFIG = {"log_patterns": ("ELASTIC_LOG_PATTERNS", LOG_PATTERNS, pattern_list)}
 
 READ = {"all", "read"}
-DELETE = {"all", "manage", "write", "delete", "delete_index"}
+DELETE = {"all", "manage", "write", "delete", "delete_index", "manage_data_stream_lifecycle"}
 READ_ACTIONS = ("indices:data/read/search",)
-DELETE_ACTIONS = ("indices:admin/delete", "indices:data/write/delete")
+DELETE_ACTIONS = ("indices:admin/delete", "indices:data/write/delete", "indices:admin/data_stream/lifecycle/put")
 MANAGE_SECURITY = {"all", "manage_security"}  # the holder can give any access to itself
+MANAGE_SECURITY_ACTIONS = tuple(f"cluster:admin/xpack/security/{a}" for a in ("user/put", "user/change_password", "role/put", "role_mapping/put"))
+AUDIT_LICENSES, NO_AUDIT_LICENSES = {"gold", "platinum", "enterprise", "trial"}, {"basic", "standard"}
+# User names, email addresses and distinguished names that have little in common.
+UNLIKE_VALUES = (("zoe", "k47x", "maria7"), ("zoe@a1.com", "k47x@b.org"), ("cn=zoe,dc=a1", "UID=k47x,OU=b,O=c"))
 LUCENE_ONLY = set('~&<>@"#')  # operators of Elasticsearch's regular expressions that Python reads differently
 BUILT_IN_REALMS = {"native", "file"}
 
@@ -68,7 +72,8 @@ def log_sources(cluster, patterns):
 
 
 def grants(privileges, named, actions):
-    return any(p in named or (":" in p and any(fnmatchcase(a, p) for a in actions)) for p in privileges)
+    """Whether a named privilege, or an action name, which Elasticsearch reads as the start of a name, is among them."""
+    return any(p in named or (":" in p and any(fnmatchcase(a, p + "*") for a in actions)) for p in map(str.lower, privileges))
 
 
 def access(roles, sources):
@@ -98,14 +103,20 @@ def access(roles, sources):
     return result
 
 
-def access_fields(found, total):
-    read, delete = found["read"], found["delete"]
+def manages_security(found):
+    return grants(found["cluster"], MANAGE_SECURITY, MANAGE_SECURITY_ACTIONS)
+
+
+def access_fields(found, total, complete=True):
+    """With a role that is not known, `complete` is False: what the other roles give is shown, and the rest is None."""
+    read, delete, nothing = found["read"], found["delete"], None if not complete else 0
+    no = None if not complete else False
     return {
-        "log_sources_can_read": None if read is None else len(read),
-        "can_read_all_logs": None if read is None else bool(total) and len(read) == total,
-        "log_sources_can_delete_from": None if delete is None else len(delete),
+        "log_sources_can_read": None if read is None else len(read) or nothing,
+        "can_read_all_logs": None if read is None else (bool(total) and len(read) == total) or no,
+        "log_sources_can_delete_from": None if delete is None else len(delete) or nothing,
         "document_or_field_limits": found["limited"],
-        "can_manage_security": bool(found["cluster"] & MANAGE_SECURITY),
+        "can_manage_security": manages_security(found) or no,
     }
 
 
@@ -124,12 +135,14 @@ def role_row(name, role, sources):
     }
 
 
-def holder(role_names, roles, sources):
+def holder(role_names, roles, sources, templates=False):
     """Access through roles by name. A name that no role has is a role kept in a file, or a role that is gone."""
     held = [roles[r] for r in role_names if r in roles and (roles[r].get("transient_metadata") or {}).get("enabled", True)]
-    found = access(held, sources)
-    return {**access_fields(found, len(sources)), "can_run_as_others": bool(found["run_as"]),
-            "superuser": "superuser" in role_names, "roles_not_listed": sorted(set(role_names) - set(roles))}
+    found, unlisted = access(held, sources), sorted(set(role_names) - set(roles))
+    complete = not (unlisted or templates)
+    return {**access_fields(found, len(sources), complete),
+            "can_run_as_others": True if found["run_as"] else False if complete else None,
+            "superuser": "superuser" in role_names, "roles_not_listed": unlisted}
 
 
 def user_row(user, roles, sources):
@@ -142,13 +155,39 @@ def user_row(user, roles, sources):
     }
 
 
-def rule_fields(rule):
-    """Every (field, values) pair of a mapping rule. A rule below "except" excludes users, so it is left out."""
+def rule_parts(rule):
+    """The rule and every rule inside it. A rule below "except" excludes users, so it is left out."""
+    yield rule
     for key in ("any", "all"):
         for part in rule.get(key) or []:
-            yield from rule_fields(part)
-    for field, value in (rule.get("field") or {}).items():
-        yield field, value if isinstance(value, list) else [value]
+            yield from rule_parts(part)
+
+
+def rule_fields(rule):
+    """Every (field, values) pair of a mapping rule."""
+    for part in rule_parts(rule):
+        for field, value in (part.get("field") or {}).items():
+            yield field, value if isinstance(value, list) else [value]
+
+
+def matches_anyone(rule):
+    """Whether a condition of the rule is met by any value. None when one can't be evaluated and no other is met by any."""
+    if "except" in rule or any("all" in p and all("except" in x for x in p["all"]) for p in rule_parts(rule)):
+        return True  # it only names who is left out
+    unknown = False
+    for _, values in rule_fields(rule):
+        tests = []
+        for value in values:
+            try:
+                if value is None:  # met by each user who does not have the field
+                    raise NotEvaluated
+                if isinstance(value, str) and ("*" in value or value.startswith("/")):
+                    tests.append(matcher(value))
+            except NotEvaluated:
+                unknown = True
+        if any(all(any(t(v) for t in tests) for v in group) for group in UNLIKE_VALUES):
+            return True
+    return None if unknown else False
 
 
 def mapping_row(name, mapping, roles, sources):
@@ -162,8 +201,8 @@ def mapping_row(name, mapping, roles, sources):
         # Values of username, dn and metadata fields can name a person, so only these two are copied.
         "groups": sorted({str(v) for f, values in fields if f == "groups" for v in values}),
         "realms": sorted({str(v) for f, values in fields if f == "realm.name" for v in values}),
-        "matches_any_value": any(v == "*" for _, values in fields for v in values),
-        **holder(mapping.get("roles") or [], roles, sources),
+        "matches_any_value": matches_anyone(mapping.get("rules") or {}),
+        **holder(mapping.get("roles") or [], roles, sources, bool(mapping.get("role_templates"))),
     }
 
 
@@ -192,6 +231,7 @@ def key_row(key, sources, now):
         "log_sources_can_read": None if read is None else len(read),
         "can_read_all_logs": None if read is None else bool(sources) and len(read) == len(sources),
         "log_sources_can_delete_from": None if delete is None else len(delete),
+        "can_manage_security": all(manages_security(p) for p in parts) if own or owner else None,
     }
 
 
@@ -201,7 +241,25 @@ def pick(rows, test, field, key="name"):
     return None if chosen is None or any(r[field] is None for r in chosen) else [r[key] for r in chosen if r[field]]
 
 
-def summarize(sources, users, roles, mappings, keys, security, license_type):
+def pick_known(rows, test, field):
+    """As pick, without the rows whose access is not known because of a role that is not listed. They have their own lists."""
+    def known(row):
+        return test(row) and not (row[field] is None and (row["roles_not_listed"] or row.get("uses_role_templates")))
+    return pick(rows, known, field)
+
+
+def audit_logging(security, license_):
+    """Whether audit logs are written. The usage report repeats the setting, also when the license does not allow them."""
+    setting = ((security or {}).get("audit") or {}).get("enabled")
+    if setting is not True:
+        return setting
+    type_, status = (license_ or {}).get("type"), (license_ or {}).get("status")
+    if type_ in NO_AUDIT_LICENSES or status in ("expired", "invalid"):
+        return False
+    return True if type_ in AUDIT_LICENSES and status == "active" else None
+
+
+def summarize(sources, users, roles, mappings, keys, security, license_):
     def on(row):
         return row["enabled"]
 
@@ -223,11 +281,11 @@ def summarize(sources, users, roles, mappings, keys, security, license_type):
         "users_total": count(users),
         "users_enabled": count(users, on),
         "superusers": names(users, lambda u: on(u) and u["superuser"]),
-        "users_can_manage_security": pick(users, on, "can_manage_security"),
-        "users_can_read_all_logs": pick(users, on, "can_read_all_logs"),
-        "users_can_read_any_logs": pick(users, on, "log_sources_can_read"),
-        "users_can_delete_logs": pick(users, on, "log_sources_can_delete_from"),
-        "users_can_run_as_others": pick(users, on, "can_run_as_others"),
+        "users_can_manage_security": pick_known(users, on, "can_manage_security"),
+        "users_can_read_all_logs": pick_known(users, on, "can_read_all_logs"),
+        "users_can_read_any_logs": pick_known(users, on, "log_sources_can_read"),
+        "users_can_delete_logs": pick_known(users, on, "log_sources_can_delete_from"),
+        "users_can_run_as_others": pick_known(users, on, "can_run_as_others"),
         "users_with_roles_not_listed": pick(users, on, "roles_not_listed"),
         "custom_roles_total": count(roles, custom),
         "custom_roles_can_read_all_logs": pick(roles, custom, "can_read_all_logs"),
@@ -236,22 +294,25 @@ def summarize(sources, users, roles, mappings, keys, security, license_type):
         "realms_outside_user_list": None if realms is None else [r for r in realms if r != "native"],
         "role_mappings_total": count(mappings),
         "role_mappings_enabled": count(mappings, on),
-        "role_mappings_can_read_logs": pick(mappings, on, "log_sources_can_read"),
-        "role_mappings_can_manage_security": pick(mappings, on, "can_manage_security"),
+        "role_mappings_can_read_logs": pick_known(mappings, on, "log_sources_can_read"),
+        "role_mappings_can_manage_security": pick_known(mappings, on, "can_manage_security"),
         "role_mappings_match_any_value": pick(mappings, on, "matches_any_value"),
+        "role_mappings_not_evaluated": names(mappings, lambda m: on(m) and m["matches_any_value"] is None),
         "role_mappings_with_unknown_roles": names(
             mappings, lambda m: on(m) and (m["uses_role_templates"] or m["roles_not_listed"])),
         "api_keys_active": count(keys, active),
         "api_keys_active_without_expiry": pick(keys, unmarked, "never_expires"),
         "api_keys_active_can_read_logs": pick(keys, unmarked, "log_sources_can_read"),
+        "api_keys_active_can_manage_security": pick(keys, unmarked, "can_manage_security"),
         "api_keys_active_inheriting_owner_access": pick(keys, unmarked, "inherits_owner_access"),
         "marked_api_keys_active": count(keys, marked),
         "marked_api_keys_without_expiry": pick(keys, marked, "never_expires"),
         "marked_api_keys_can_read_logs": pick(keys, marked, "log_sources_can_read"),
+        "marked_api_keys_can_manage_security": pick(keys, marked, "can_manage_security"),
         "marked_api_keys_inheriting_owner_access": pick(keys, marked, "inherits_owner_access"),
         "anonymous_access_enabled": None if security is None else (security.get("anonymous") or {}).get("enabled"),
-        "audit_logging_enabled": None if security is None else (security.get("audit") or {}).get("enabled"),
-        "license_type": license_type,
+        "audit_logging_enabled": audit_logging(security, license_),
+        "license_type": (license_ or {}).get("type"),
     }
 
 
@@ -274,14 +335,14 @@ def at_least(client, what, rows, expected):
 
 
 def collect(client, config):
-    cluster = security = license_type = None
+    cluster = security = license_ = None
     if client.serverless:
         client.fail("collect", "Unsupported", "Elastic Cloud Serverless keeps its users in Elastic Cloud, which this "
                     "fetcher does not read", "bad_config")
     else:
         cluster = client.cluster_names()
         security = (client.get("/_xpack/usage", filter_path="security") or {}).get("security")
-        license_type = ((client.get("/_license") or {}).get("license") or {}).get("type")
+        license_ = (client.get("/_license") or {}).get("license")
     fetched = {} if client.serverless else {
         "roles": client.get("/_security/role"),
         "users": client.get("/_security/user"),
@@ -319,8 +380,9 @@ def collect(client, config):
         for t, r in sorted((security.get("realms") or {}).items()) if r.get("enabled")]
     return {
         "metadata": {"not_shown": "Users from any realm other than native are not in the user list. They get access "
-                                  "through role mappings, or through a role mapping file or roles file that no API returns."},
-        "summary": summarize(sources, user_rows, role_rows, mapping_rows, key_rows, security, license_type),
+                                  "through role mappings, or through a role mapping file or roles file that no API returns. "
+                                  "Service account tokens are not listed either."},
+        "summary": summarize(sources, user_rows, role_rows, mapping_rows, key_rows, security, license_),
         "users": user_rows, "roles": role_rows, "role_mappings": mapping_rows, "api_keys": key_rows,
         "realms": realm_rows, "log_sources": None if sources is None else sorted(sources),
     }
