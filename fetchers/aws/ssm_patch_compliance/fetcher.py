@@ -21,20 +21,20 @@ COMPLIANCE_FIELDS = ("ResourceId", "ResourceType", "Status", "OverallSeverity")
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("ssm", "describe_instance_information") or {}
-    instances = [{field: row.get(field) for field in INSTANCE_FIELDS} for row in listed.get("InstanceInformationList") or []]
+    listed = aws.listed(run.call("ssm", "describe_instance_information"), "InstanceInformationList")
+    instances = None if listed is None else [{field: row.get(field) for field in INSTANCE_FIELDS} for row in listed]
     answer = run.call("ssm", "list_resource_compliance_summaries",
-                      Filters=[{"Key": "ComplianceType", "Values": ["Patch"]}]) or {}
-    compliance = [{field: row.get(field) for field in COMPLIANCE_FIELDS}
-                  for row in answer.get("ResourceComplianceSummaryItems") or []]
-    statuses = [row["Status"] for row in compliance]
+                      Filters=[{"Key": "ComplianceType", "Values": ["Patch"]}])
+    compliance = None if answer is None else [
+        {field: row.get(field) for field in COMPLIANCE_FIELDS} for row in answer.get("ResourceComplianceSummaryItems") or []]
+    statuses = None if compliance is None else [row["Status"] for row in compliance]
     run.results = {
         "managed_instances": instances,
         "patch_compliance": compliance,
         "summary": {
-            "managed_instance_count": len(instances),
-            "compliant_count": statuses.count("COMPLIANT"),
-            "non_compliant_count": statuses.count("NON_COMPLIANT"),
+            "managed_instance_count": None if instances is None else len(instances),
+            "compliant_count": None if statuses is None else statuses.count("COMPLIANT"),
+            "non_compliant_count": None if statuses is None else statuses.count("NON_COMPLIANT"),
         },
     }
 

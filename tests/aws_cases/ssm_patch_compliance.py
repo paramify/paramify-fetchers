@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 INSTANCES, PATCH = ("ssm", "describe_instance_information"), ("ssm", "list_resource_compliance_summaries")
 
 

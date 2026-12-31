@@ -108,7 +108,8 @@ def collect(run: aws.Run) -> None:
     configured = configured_calendar()
 
     clusters = []
-    for name in (run.call("eks", "list_clusters") or {}).get("clusters") or []:
+    listed = aws.listed(run.call("eks", "list_clusters"), "clusters")
+    for name in listed or []:
         # A cluster that could not be read keeps its row, with nulls.
         answer = run.call("eks", "describe_cluster", name=name, label=f"aws eks describe-cluster ({name}) failed") or {}
         clusters.append((name, answer.get("cluster") or {}))
@@ -144,25 +145,25 @@ def collect(run: aws.Run) -> None:
             "status": status_of(version, reference, newest, days_left, min_days),
         })
 
-    def count(status: str) -> int:
-        return sum(r["status"] == status for r in results)
+    def count(status: str) -> Optional[int]:
+        return None if listed is None else sum(r["status"] == status for r in results)
 
     run.evidence = {
         "metadata": {**run.metadata, "reference_source": source, "support_calendar_versions": len(calendar),
                      **run.failed_calls()},
         "summary": {
-            "clusters": len(results),
+            "clusters": None if listed is None else len(results),
             "min_days_before_end_of_standard_support": min_days,
             "current": count("current"),
             "behind": count("behind"),
             "past_threshold": count("past_threshold"),
             "unavailable": count("unavailable"),
-            "clusters_past_threshold": [r["resource"] for r in results if r["status"] == "past_threshold"],
+            "clusters_past_threshold": None if listed is None else [r["resource"] for r in results if r["status"] == "past_threshold"],
             "reference_source": source,
             "latest_available_version": newest.get("version"),
             "reference_retrieved_at": run.datetime,
         },
-        "results": sorted(results, key=lambda r: r["resource"]),
+        "results": None if listed is None else sorted(results, key=lambda r: r["resource"]),
     }
 
 

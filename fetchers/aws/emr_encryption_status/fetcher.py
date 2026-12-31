@@ -46,6 +46,7 @@ def collect(run: aws.Run) -> None:
             run.results.append({"service": "emr", "status": "not_enabled"})
         else:
             run.fail("aws emr list-clusters (list) failed")
+            run.results = None
         return
 
     # Each security configuration is described once, however many clusters name it.
@@ -54,9 +55,8 @@ def collect(run: aws.Run) -> None:
         # The list does not carry the security configuration's name.
         answer = run.call("emr", "describe_cluster", ClusterId=item["Id"],
                           label=f"aws emr describe-cluster ({item['Id']}) failed")
-        if answer is None:
-            continue
-        cluster = answer.get("Cluster", {})
+        # The list has the rest, so a cluster that could not be described keeps its row.
+        cluster = item if answer is None else answer.get("Cluster", {})
         name = cluster.get("SecurityConfiguration", "")
         if name:
             if name not in configs:
@@ -68,7 +68,7 @@ def collect(run: aws.Run) -> None:
             "name": cluster.get("Name", "unknown"),
             "arn": cluster.get("ClusterArn", "unknown"),
             "state": cluster.get("Status", {}).get("State", "unknown"),
-            "security_configuration": name,
+            "security_configuration": None if answer is None else name,
             "at_rest_encryption": encryption_flag(config, "EnableAtRestEncryption"),
             "in_transit_encryption": encryption_flag(config, "EnableInTransitEncryption"),
         })

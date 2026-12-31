@@ -37,9 +37,10 @@ def instance_record(instance: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def collect(run: aws.Run) -> None:
-    answer = run.call("ec2", "describe_instances", label="aws ec2 describe-instances (list) failed") or {}
-    run.results += [instance_record(instance) for reservation in answer.get("Reservations") or []
-                    for instance in reservation.get("Instances") or []]
+    answer = run.call("ec2", "describe_instances", label="aws ec2 describe-instances (list) failed")
+    run.results = None if answer is None else [
+        instance_record(instance) for reservation in answer.get("Reservations") or []
+        for instance in reservation.get("Instances") or []]
 
 
 if __name__ == "__main__":

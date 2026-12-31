@@ -10,6 +10,19 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The AWS compute and code fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS
+  refused a list, these 14 fetchers wrote `[]` and totals of 0, as if the account had none, or totals of a part of the
+  list. The list and its totals are now `null`: `aws_auto_scaling_high_availability` 0.3.0,
+  `aws_cloudwatch_high_availability` 0.3.0, `aws_codeartifact_encryption_status` 0.3.0,
+  `aws_codecommit_repositories` 0.2.0, `aws_ec2_public_exposure` 0.3.0, `aws_eks_addon_currency` 0.2.0,
+  `aws_eks_cluster_version_support` 0.3.0, `aws_eks_high_availability` 0.3.0, `aws_eks_node_ami_currency` 0.2.0,
+  `aws_eks_update_events` 0.2.0, `aws_emr_encryption_status` 0.3.0, `aws_lambda_scheduled_cleanup` 0.2.0,
+  `aws_sagemaker_encryption_status` 0.3.0 and `aws_ssm_patch_compliance` 0.3.0. These runs already failed. A list from
+  more than one call keeps what was read. An EKS or EMR cluster, or a SageMaker resource, whose details could not be
+  read was left out; it now keeps its record, with `null` for what is missing.
+
 ## [0.13.0-beta] - 2026-12-31
 ### Breaking
 

@@ -1,5 +1,5 @@
 name: aws_eks_high_availability
-version: 0.2.0
+version: 0.3.0
 description: Collects EKS clusters with their subnet/availability-zone distribution and node-group configuration as evidence of EKS multi-AZ high availability.
 category: aws
 
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-EKS-HA
   name: EKS High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_high_availability/fetcher.py. Commands executed: aws eks list-clusters, aws eks describe-cluster, aws eks list-nodegroups, aws eks describe-nodegroup. The evidence has one record for each managed node group, with the name of the cluster in ClusterName and of the node group in NodeGroupName. A cluster with no managed node group has one record, with NodeGroupName null and NodeGroupInfo {}. A null SubnetDetails or NodeGroupInfo could not be read, and the run fails.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/eks_high_availability/fetcher.py. Commands executed: aws eks list-clusters, aws eks describe-cluster, aws eks list-nodegroups, aws eks describe-nodegroup. The evidence has one record for each managed node group, with the name of the cluster in ClusterName and of the node group in NodeGroupName. A cluster with no managed node group has one record, with NodeGroupName null and NodeGroupInfo {}. A null SubnetDetails or NodeGroupInfo could not be read, and the run fails. If the clusters could not be listed, results is null and the run fails. A cluster that could not be described has a record with a null ClusterInfo, and the run fails.'

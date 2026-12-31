@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 POLICIES, ALARMS = ("autoscaling", "describe_policies"), ("cloudwatch", "describe_alarms")
 
 

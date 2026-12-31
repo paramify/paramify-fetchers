@@ -177,7 +177,7 @@ def test_a_denied_list_addons_fails_the_run_and_leaves_the_cluster_out(tmp_path)
     run = _run(tmp_path, {"c1": {"version": "1.32", "addons": {}}},
                errors=[denied])
     assert run["exit"] == 1
-    assert run["evidence"]["results"] == []
+    assert run["evidence"]["results"] is None
     assert run["evidence"]["metadata"]["api_failures"][0]["operation"] == "eks:ListAddons"
     assert run["failure"]["code"] == "not_authorized"
 

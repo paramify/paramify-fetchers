@@ -1,5 +1,5 @@
 name: aws_cloudwatch_high_availability
-version: 0.2.1
+version: 0.3.0
 description: Lists the Auto Scaling policies and CloudWatch metric alarms in a region, with the settings and current state of each alarm.
 category: aws
 
@@ -35,4 +35,4 @@ ksis:
 evidence_set:
   reference_id: EVD-CLOUDWATCH-HA
   name: CloudWatch High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/cloudwatch_high_availability/fetcher.py. Commands executed: aws autoscaling describe-policies, aws cloudwatch describe-alarms'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/cloudwatch_high_availability/fetcher.py. Commands executed: aws autoscaling describe-policies, aws cloudwatch describe-alarms. results is null if the policies or the alarms could not be listed and the other list has nothing; the run then fails.'

@@ -28,12 +28,12 @@ def subnet_zones(run: aws.Run, cluster: str, subnet_ids: List[str]) -> Optional[
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("eks", "list_clusters") or {}
-    for name in listed.get("clusters") or []:
+    names = aws.listed(run.call("eks", "list_clusters"), "clusters")
+    if names is None:
+        run.results = None
+    for name in names or []:
         described = run.call("eks", "describe_cluster", name=name, label=f"aws eks describe-cluster ({name}) failed")
-        if described is None:
-            continue
-        cluster = described.get("cluster")
+        cluster = (described or {}).get("cluster")
         subnet_ids = ((cluster or {}).get("resourcesVpcConfig") or {}).get("subnetIds") or []
         if not subnet_ids:
             run.results.append({"Type": "EKS_Cluster", "ClusterName": name, "ClusterInfo": cluster})
@@ -42,10 +42,10 @@ def collect(run: aws.Run) -> None:
         groups = run.call("eks", "list_nodegroups", clusterName=name,
                           label=f"aws eks list-nodegroups ({name}) failed")
         record = {"Type": "EKS_Cluster", "ClusterName": name, "ClusterInfo": cluster, "SubnetDetails": subnets}
-        names = (groups or {}).get("nodegroups") or []
-        if not names:
+        group_names = aws.listed(groups, "nodegroups") or []
+        if not group_names:
             run.results.append({**record, "NodeGroupName": None, "NodeGroupInfo": None if groups is None else {}})
-        for group in names:
+        for group in group_names:
             answer = run.call("eks", "describe_nodegroup", clusterName=name, nodegroupName=group,
                               label=f"aws eks describe-nodegroup ({name}/{group}) failed")
             run.results.append({**record, "NodeGroupName": group,

@@ -19,17 +19,17 @@ import aws_common as aws  # noqa: E402
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("autoscaling", "describe_auto_scaling_groups") or {}
-    groups = listed.get("AutoScalingGroups") or []
+    groups = aws.listed(run.call("autoscaling", "describe_auto_scaling_groups"), "AutoScalingGroups")
     if not groups:
+        run.results = groups
         return
     # Every instance in the region in one paginated call, not one call per group.
-    answer = run.call("autoscaling", "describe_auto_scaling_instances") or {}
+    instances = aws.listed(run.call("autoscaling", "describe_auto_scaling_instances"), "AutoScalingInstances")
     by_group: Dict[str, List[Dict[str, Any]]] = {}
-    for instance in answer.get("AutoScalingInstances") or []:
+    for instance in instances or []:
         by_group.setdefault(instance["AutoScalingGroupName"], []).append(instance)
     run.results += [{"Type": "AutoScalingGroup", "ASGInfo": group,
-                     "Instances": by_group.get(group["AutoScalingGroupName"], [])} for group in groups]
+                     "Instances": None if instances is None else by_group.get(group["AutoScalingGroupName"], [])} for group in groups]
 
 
 if __name__ == "__main__":

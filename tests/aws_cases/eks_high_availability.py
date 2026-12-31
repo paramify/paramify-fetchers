@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "ClusterName is the cluster, and a cluster with no managed node group has a record"
+SINCE_BASH = "ClusterName is the cluster, and a cluster with no managed node group has a record; what was not read is null, not empty"
 
 LIST, GROUPS = ("eks", "list_clusters"), ("eks", "list_nodegroups")
 
