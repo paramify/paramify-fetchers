@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  The latest run of no snapshot policy failed. Passes when there is no policy, and does not show that a restore works. Supports KSI-MLA-OSM.
+  The latest run of no snapshot policy failed. Passes when there is no policy, and also for a policy that has never run; snapshot_policies_never_run lists those. Does not show that a restore works. Supports KSI-MLA-OSM.
   Does not check whether the collection run succeeded.
 
 regex: '"snapshot_policies_last_run_failed":\s*\[\]'

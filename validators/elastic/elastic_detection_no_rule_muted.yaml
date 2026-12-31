@@ -4,10 +4,10 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  No enabled rule is muted or snoozed. Does not show that a rule has an action. Supports KSI-MLA-RVL.
+  In the spaces in expected_spaces, no enabled rule of the areas in rule_areas_read is muted or snoozed. Fails while expected_spaces is not set, because Kibana hides a space without a sign; list every space there. Does not show that a rule has an action. Supports KSI-MLA-RVL.
   Does not check whether the collection run succeeded.
 
-regex: '"enabled_rules_muted":\s*\[\]'
+regex: '"summary":\s*\{(?=[\s\S]*?"expected_spaces_read":\s*true)(?=[\s\S]*?"enabled_rules_muted":\s*\[\])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  No enabled role mapping has a condition that any value meets. Mappings kept in a file do not show. Supports KSI-MLA-ALA.
+  No enabled role mapping has a condition that any value meets, such as *, /.*/, or a rule that only names who is left out. The patterns are tried on unlike names. Fails when a pattern cannot be evaluated; role_mappings_not_evaluated lists those. Mappings kept in a file do not show. Supports KSI-MLA-ALA.
   Does not check whether the collection run succeeded.
 
 regex: '"role_mappings_match_any_value":\s*\[\]'

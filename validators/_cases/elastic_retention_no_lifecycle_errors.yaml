@@ -2,16 +2,16 @@ validator: elastic_retention_no_lifecycle_errors
 cases:
   - name: compliant
     expect: PASS
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "unmanaged": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING"}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING"}}}'
   - name: ten_times_larger
     expect: PASS
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 40, "deleted_before_required_days": [], "unmanaged": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING"}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 40, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "with_ilm_errors": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING"}}}'
   - name: non_compliant
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "unmanaged": [], "ilm_skipped": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "with_ilm_errors": ["example-a"]}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "with_ilm_errors": ["example-a"]}}}'
   - name: field_null
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "unmanaged": [], "ilm_skipped": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "with_ilm_errors": null}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "with_ilm_errors": null}}}'
   - name: field_renamed
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "unmanaged": [], "ilm_skipped": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "renamed_with_ilm_errors": []}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "deleted_before_required_days": [], "with_unmanaged_indices": [], "ilm_skipped": [], "snapshot_policies_last_run_failed": [], "ilm_operation_mode": "RUNNING", "renamed_with_ilm_errors": []}}}'

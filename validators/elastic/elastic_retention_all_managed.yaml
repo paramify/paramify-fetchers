@@ -4,10 +4,10 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  Every data stream and index that is not hidden has a lifecycle rule that is carried out on its newest index. Does not say that the rule deletes, or when. Supports KSI-MLA-OSM.
+  Every index that is not hidden, also each one behind a data stream or failure store, has a lifecycle rule that is carried out, and so has the next index of each data stream. Does not say that the rule deletes, or when. Supports KSI-MLA-OSM.
   Does not check whether the collection run succeeded.
 
-regex: '"unmanaged":\s*\[\]'
+regex: '"with_unmanaged_indices":\s*\[\]'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

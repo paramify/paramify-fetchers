@@ -4,10 +4,10 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  Every data stream has an event newer than max_silence_minutes. Fails while that setting is not set. One quiet host in a stream does not show. Supports KSI-MLA-OSM and KSI-MLA-LET.
+  Every data stream that is not hidden has an event that is at most max_silence_minutes old. Fails while that setting is not set, and when a stream has no event or its newest event is dated in the future, because it is then not shown to be sending. One quiet host in a stream does not show. Supports KSI-MLA-OSM and KSI-MLA-LET.
   Does not check whether the collection run succeeded.
 
-regex: '"silent":\s*\[\]'
+regex: '"summary":\s*\{(?=[\s\S]*?"silent":\s*\[\])(?=[\s\S]*?"no_events":\s*\[\])(?=[\s\S]*?"future_dated":\s*\[\])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  Audit logging of security events is on. It needs a paid license. Does not show which events are recorded. Supports KSI-MLA-ALA.
+  The setting for audit logging of security events is on, on the node that answered, and an active license includes it. Does not show which events are recorded, or the setting of the other nodes. Supports KSI-MLA-ALA.
   Does not check whether the collection run succeeded.
 
 regex: '"audit_logging_enabled":\s*(?<audit_logging_enabled>true|false)'

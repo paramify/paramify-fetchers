@@ -4,10 +4,10 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  The latest run of no enabled rule failed. Supports KSI-MLA-RVL.
+  In the spaces in expected_spaces, each enabled rule of the areas in rule_areas_read has run, and no latest run failed. Fails while expected_spaces is not set, because Kibana hides a space without a sign; list every space there. Fails while an enabled rule has not run yet, because that rule is not shown to work. Supports KSI-MLA-RVL.
   Does not check whether the collection run succeeded.
 
-regex: '"enabled_rules_last_run_failed":\s*\[\]'
+regex: '"summary":\s*\{(?=[\s\S]*?"expected_spaces_read":\s*true)(?=[\s\S]*?"enabled_rules_last_run_failed":\s*\[\])(?=[\s\S]*?"enabled_rules_not_run":\s*\[\])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

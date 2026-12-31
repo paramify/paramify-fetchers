@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  At least one detection rule is enabled. Does not say that the rules are the right ones. Supports KSI-MLA-OSM.
+  At least one detection rule is enabled in the Kibana spaces that were read. Does not say that the rules are the right ones. Supports KSI-MLA-OSM.
   Does not check whether the collection run succeeded.
 
 regex: '"detection_rules_enabled":\s*(?<detection_rules_enabled>[1-9]\d*)'

@@ -2,16 +2,22 @@ validator: elastic_freshness_none_silent
 cases:
   - name: compliant
     expect: PASS
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "silent": [], "future_dated": []}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "silent": [], "future_dated": [], "no_events": []}}}'
   - name: ten_times_larger
     expect: PASS
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 40, "silent": [], "future_dated": []}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 40, "silent": [], "future_dated": [], "no_events": []}}}'
   - name: non_compliant
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "future_dated": [], "silent": ["example-a"]}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "future_dated": [], "silent": ["example-a"], "no_events": []}}}'
   - name: field_null
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "future_dated": [], "silent": null}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "future_dated": [], "silent": null, "no_events": []}}}'
   - name: field_renamed
     expect: FAIL
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "future_dated": [], "renamed_silent": []}}}'
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "future_dated": [], "renamed_silent": [], "no_events": []}}}'
+  - name: stream_without_events
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "silent": [], "future_dated": [], "no_events": ["example-a"]}}}'
+  - name: stream_dated_in_the_future
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"data_streams_total": 4, "silent": [], "future_dated": ["example-a"], "no_events": []}}}'
