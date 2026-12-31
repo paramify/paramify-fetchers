@@ -1,0 +1,91 @@
+name: sonarqube_access_control
+version: 0.1.0
+status: beta
+description: >-
+  Shows whether SonarQube forces sign-in, who can administer the server and its quality gates, when each
+  account last connected, and which tokens never expire.
+category: sonarqube
+source: community
+
+supports_targets: false
+
+config_schema:
+  user_inactive_days:
+    type: integer
+    required: false
+    env: SONARQUBE_USER_INACTIVE_DAYS
+    description: >-
+      Days without a connection after which your policy calls an account inactive. Without it, the last connection
+      is shown and not judged. A value that is not a whole number of 1 or more fails the run.
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800          # one call for each user
+
+output:
+  type: json
+  path: sonarqube_access_control.json
+
+secrets: []              # the token comes from the category (fetchers/_categories/sonarqube.yaml)
+
+ksis:
+  - KSI-IAM-ELP          # who holds which global permission, and through what
+
+evidence_set:
+  reference_id: EVD-SONARQUBE-ACCESS-CONTROL
+  name: SonarQube Access Control
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sonarqube/access_control/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/sonarqube/_shared/sonarqube_client.py — signs in, reads every page, retries, and records each failed read
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a user token of an account with the global permission Administer System. SonarQube has no read-only form of this permission, so the token can also change the server; this fetcher only reads. A token without it fails the run as not_authorized, and only the sign-in settings are read. The user and group calls use the v2 web API, because SonarQube deprecated the older calls in version 10.4.
+
+    Commands Executed:
+    - GET /api/system/status — the server version, and whether it is up
+    - GET /api/users/current — whether the token works, and its global permissions
+    - GET /api/navigation/global — the SonarQube edition
+    - GET /api/settings/values — whether sign-in is forced, and which sign-in providers are on
+    - GET /api/permissions/groups — the global permissions of each group
+    - GET /api/permissions/users — the global permissions given directly to a user
+    - GET /api/v2/authorizations/groups — every group, and which one every account belongs to
+    - GET /api/v2/authorizations/group-memberships — the members (per group with a global permission)
+    - GET /api/v2/users-management/users — every active account, where it comes from and when it last connected
+    - GET /api/user_tokens/search — the type, dates and expiry of tokens (per user)
+
+    Output: sonarqube_access_control.json — each group that has a global permission, and each active account with its login, source, last connection, global permissions and how it got them, and its tokens. Names, email addresses, token names and token values are not copied, but a login can be an email address. Permissions on single projects, and accounts that may edit one quality gate only, are not read. A sign-in provider set in the file sonar.properties, such as LDAP, shows only as the source of an account.
+
+    Summary fields:
+
+    How do people sign in?
+    - force_authentication — True if SonarQube shows nothing until a person signs in; false if anonymous visitors can read public projects
+    - sign_in_providers_enabled — List of the sign-in providers that are on, from saml, github, gitlab and bitbucket
+    - users_active — Number of active accounts, for people and for tools
+    - users_local — Number of active accounts whose password SonarQube keeps
+    - users_from_identity_provider — Number of active accounts that sign in through an identity provider
+
+    Who can administer SonarQube?
+    - administrators — Number of active accounts with the global permission Administer System, directly or through a group
+    - administrators_local — Number of administrators whose password SonarQube keeps
+    - gate_administrators — Number of active accounts with the global permission Administer Quality Gates, directly or through a group. An administrator without it is not counted, but can give it to themselves
+    - users_with_direct_global_permission — Number of active accounts with a global permission given to the account and not through a group
+    - every_account_global_permissions — List of the global permissions of the default group, which every account has; as installed, these are provisioning (create projects) and scan (send analyses)
+    - anyone_global_permissions — List of the global permissions of people who are not signed in; empty if there are none or this SonarQube version does not allow it
+
+    Are accounts in use?
+    - user_inactive_days — Days without a connection that make an account inactive, from the setting; null if not set
+    - users_never_connected — Number of active accounts with no connection; SonarQube does not say when an account was made, so some can be new
+    - administrators_never_connected — Number of administrators with no connection
+    - users_inactive — Number of active accounts whose last connection is more than user_inactive_days ago, not counting those that never connected; null if the setting is not set
+    - administrators_inactive — Number of administrators whose last connection is more than user_inactive_days ago, not counting those that never connected; null if the setting is not set
+
+    Do tokens expire?
+    - tokens_usable — Number of tokens of active accounts that are not expired
+    - tokens_usable_without_expiry — Number of tokens that are not expired and have no expiry date
+    - administrator_tokens_without_expiry — Number of user tokens of administrators that have no expiry date; analysis tokens are not counted, because they can only send analyses
+    - tokens_expired — Number of tokens past their expiry date that are still listed
