@@ -27,7 +27,7 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-SVC-VCM`](#ksi-svc-vcm--validating-communications-optional-at-low) | Validating Communications | 6 | Azure, AWS, Istio and Oracle Cloud |
 | [`KSI-SVC-VRI`](#ksi-svc-vri--validating-resource-integrity) | Validating Resource Integrity | 15 | Azure, GitHub, GCP and 6 more |
 | [`KSI-MLA-ALA`](#ksi-mla-ala--authorizing-log-access-optional-at-low) | Authorizing Log Access | 5 | Azure, Elastic and Splunk |
-| [`KSI-MLA-EVC`](#ksi-mla-evc--evaluating-configurations) | Evaluating Configurations | 17 | AWS, Azure, Checkov and 5 more |
+| [`KSI-MLA-EVC`](#ksi-mla-evc--evaluating-configurations) | Evaluating Configurations | 19 | AWS, Azure, Checkov and 6 more |
 | [`KSI-MLA-LET`](#ksi-mla-let--logging-event-types) | Logging Event Types | 41 | Azure, Datadog, Oracle Cloud and 7 more |
 | [`KSI-MLA-OSM`](#ksi-mla-osm--operating-siem-capability) | Operating SIEM Capability | 35 | Azure, Datadog, Splunk and 9 more |
 | [`KSI-MLA-RVL`](#ksi-mla-rvl--reviewing-logs) | Reviewing Logs | 21 | Azure, AWS, Datadog and 4 more |
@@ -51,7 +51,7 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-PIY-RSD`](#ksi-piy-rsd--reviewing-security-in-the-sdlc) | Reviewing Security in the SDLC | 3 | Azure, GitLab and Wiz |
 | [`KSI-PIY-RVD`](#ksi-piy-rvd--reviewing-vulnerability-disclosures) | Reviewing Vulnerability Disclosures | 1 | GitHub |
 | [`KSI-SCR-MIT`](#ksi-scr-mit--mitigating-supply-chain-risk) | Mitigating Supply Chain Risk | 9 | FedRAMP Marketplace, GitHub, GitLab and 3 more |
-| [`KSI-SCR-MON`](#ksi-scr-mon--monitoring-supply-chain-risk) | Monitoring Supply Chain Risk | 13 | AWS, FedRAMP Marketplace, Azure and 4 more |
+| [`KSI-SCR-MON`](#ksi-scr-mon--monitoring-supply-chain-risk) | Monitoring Supply Chain Risk | 14 | AWS, FedRAMP Marketplace, Azure and 5 more |
 | [`KSI-CED-RAT`](#ksi-ced-rat--reviewing-all-training) | Reviewing All Training | 10 | Cornerstone, KnowBe4, Azure and Rippling |
 | [`KSI-INR-AAR`](#ksi-inr-aar--generating-after-action-reports) | Generating After Action Reports | 5 | Azure, Datadog, GitLab and 2 more |
 | [`KSI-INR-RIR`](#ksi-inr-rir--reviewing-incident-response-procedures) | Reviewing Incident Response Procedures | 4 | Alertmanager, AWS, Azure and GitLab |
@@ -384,7 +384,7 @@ NIST 800-53 controls: SI-11
 
 The configuration of machine-based information resources, especially infrastructure as code, is persistently evaluated and tested.
 
-<details><summary><b>17 fetchers</b>: AWS, Azure, Checkov and 5 more</summary>
+<details><summary><b>19 fetchers</b>: AWS, Azure, Checkov and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -394,6 +394,7 @@ The configuration of machine-based information resources, especially infrastruct
 | Datadog | [Infrastructure Agent Checks](../fetchers/datadog/infra_agent_checks) |
 | GitHub | [Code Scanning Alerts](../fetchers/github/code_scanning_alerts) |
 | Oracle Cloud | [Continuous Security Posture Assessment and Enforcement](../fetchers/oci/cloud_guard_posture) |
+| Trivy | [Cluster Compliance](../fetchers/trivy/cluster_compliance), [Scan Coverage](../fetchers/trivy/scan_coverage) |
 | Wazuh | [Endpoint Checks](../fetchers/wazuh/endpoint_checks) |
 | Wiz | [Cloud Configuration Posture](../fetchers/wiz/cloud_configuration_posture), [Host Configuration Posture (OS STIG)](../fetchers/wiz/host_configuration_posture) |
 
@@ -864,7 +865,7 @@ NIST 800-53 controls: AC-20, RA-3.1, SA-9, SA-10, SA-11, SA-15.3, SA-22, SI-7.1,
 
 Third party software information resources are automatically monitored for upstream vulnerabilities using mechanisms that may include contractual notification requirements or active monitoring services.
 
-<details><summary><b>13 fetchers</b>: AWS, FedRAMP Marketplace, Azure and 4 more</summary>
+<details><summary><b>14 fetchers</b>: AWS, FedRAMP Marketplace, Azure and 5 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -875,6 +876,7 @@ Third party software information resources are automatically monitored for upstr
 | Oracle Cloud | [Third-Party Dependency Vulnerabilities](../fetchers/oci/dependency_vulnerabilities) |
 | Qualys | [Vulnerability Findings](../fetchers/qualys/vulnerability_findings) |
 | ServiceNow | [Advisory Review Tasks](../fetchers/servicenow/advisory_tasks) |
+| Trivy | [Scan Coverage](../fetchers/trivy/scan_coverage) |
 
 NIST 800-53 controls: AC-20, CA-3, IR-6.3, PS-7, RA-5, SA-9, SI-5, SR-5, SR-6, SR-8
 
@@ -958,7 +960,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-422 of 466 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+424 of 469 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
@@ -1588,6 +1590,15 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 </details>
 
+<details><summary><b>Trivy</b>: 2 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`trivy_cluster_compliance`](../fetchers/trivy/cluster_compliance) | MLA-EVC |
+| [`trivy_scan_coverage`](../fetchers/trivy/scan_coverage) | MLA-EVC, SCR-MON |
+
+</details>
+
 <details><summary><b>Wazuh</b>: 4 fetchers</summary>
 
 | Fetcher | KSIs |
@@ -1638,9 +1649,9 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 These fetchers have no mapping on purpose:
 
-<details><summary><b>44 fetchers</b></summary>
+<details><summary><b>45 fetchers</b></summary>
 
-[`aws_codecommit_repositories`](../fetchers/aws/codecommit_repositories), [`aws_discovery_beta`](../fetchers/aws/discovery_beta), [`aws_inspector_ecr_report`](../fetchers/aws/inspector_ecr_report), [`aws_inspector_findings_report`](../fetchers/aws/inspector_findings_report), [`aws_s3_export`](../fetchers/aws/s3_export), [`aws_s3_inventory`](../fetchers/aws/s3_inventory), [`aws_s3_nessus_report`](../fetchers/aws/s3_nessus_report), [`aws_s3_vulnerability_report`](../fetchers/aws/s3_vulnerability_report), [`azure_defender_sql_vulnerability_report`](../fetchers/azure/defender_sql_vulnerability_report), [`azure_defender_vulnerability_report`](../fetchers/azure/defender_vulnerability_report), [`crowdstrike_spotlight_vulnerability_report`](../fetchers/crowdstrike/spotlight_vulnerability_report), [`demo_hello`](../fetchers/demo/hello), [`demo_policy_check`](../comparators/demo/policy_check), [`github_code_scanning_report`](../fetchers/github/code_scanning_report), [`github_dependabot_report`](../fetchers/github/dependabot_report), [`github_secret_scanning_report`](../fetchers/github/secret_scanning_report), [`keycloak_service_accounts`](../fetchers/keycloak/service_accounts), [`keycloak_users_and_roles`](../fetchers/keycloak/users_and_roles), [`knowbe4_discovery_beta`](../fetchers/knowbe4/discovery_beta), [`kubernetes_workload_images`](../fetchers/kubernetes/workload_images), [`loki_log_ingestion`](../fetchers/loki/log_ingestion), [`openscap_benchmark_results`](../fetchers/openscap/benchmark_results), [`paramify_trust_center_deliverables`](../fetchers/paramify/trust_center_deliverables), [`qualys_stig_compliance_report`](../fetchers/qualys/stig_compliance_report), [`qualys_vmdr_vulnerability_findings`](../fetchers/qualys/vmdr_vulnerability_findings), [`qualys_was_findings`](../fetchers/qualys/was_findings), [`qualys_was_findings_csv`](../fetchers/qualys/was_findings_csv), [`sentinelone_sites`](../fetchers/sentinelone/sites), [`servicenow_cases`](../fetchers/servicenow/cases), [`servicenow_change_attachments`](../fetchers/servicenow/change_attachments), [`servicenow_changes`](../fetchers/servicenow/changes), [`servicenow_scripted_rest`](../fetchers/servicenow/scripted_rest), [`sophos_endpoint_check_in`](../fetchers/sophos/endpoint_check_in), [`splunk_search`](../fetchers/splunk/search), [`splunk_vulnerability_report`](../fetchers/splunk/vulnerability_report), [`tenable_vuln_export`](../fetchers/tenable/vuln_export), [`tenable_vuln_scan`](../fetchers/tenable/vuln_scan), [`tenable_vuln_scan_csv`](../fetchers/tenable/vuln_scan_csv), [`web_page_text`](../fetchers/web/page_text), [`web_vulnerability_disclosure`](../fetchers/web/vulnerability_disclosure), [`wiz_issues_report`](../fetchers/wiz/issues_report), [`wiz_stig_compliance_report`](../fetchers/wiz/stig_compliance_report), [`wiz_vulnerability_findings`](../fetchers/wiz/vulnerability_findings), [`zendesk_help_center_section`](../fetchers/zendesk/help_center_section)
+[`aws_codecommit_repositories`](../fetchers/aws/codecommit_repositories), [`aws_discovery_beta`](../fetchers/aws/discovery_beta), [`aws_inspector_ecr_report`](../fetchers/aws/inspector_ecr_report), [`aws_inspector_findings_report`](../fetchers/aws/inspector_findings_report), [`aws_s3_export`](../fetchers/aws/s3_export), [`aws_s3_inventory`](../fetchers/aws/s3_inventory), [`aws_s3_nessus_report`](../fetchers/aws/s3_nessus_report), [`aws_s3_vulnerability_report`](../fetchers/aws/s3_vulnerability_report), [`azure_defender_sql_vulnerability_report`](../fetchers/azure/defender_sql_vulnerability_report), [`azure_defender_vulnerability_report`](../fetchers/azure/defender_vulnerability_report), [`crowdstrike_spotlight_vulnerability_report`](../fetchers/crowdstrike/spotlight_vulnerability_report), [`demo_hello`](../fetchers/demo/hello), [`demo_policy_check`](../comparators/demo/policy_check), [`github_code_scanning_report`](../fetchers/github/code_scanning_report), [`github_dependabot_report`](../fetchers/github/dependabot_report), [`github_secret_scanning_report`](../fetchers/github/secret_scanning_report), [`keycloak_service_accounts`](../fetchers/keycloak/service_accounts), [`keycloak_users_and_roles`](../fetchers/keycloak/users_and_roles), [`knowbe4_discovery_beta`](../fetchers/knowbe4/discovery_beta), [`kubernetes_workload_images`](../fetchers/kubernetes/workload_images), [`loki_log_ingestion`](../fetchers/loki/log_ingestion), [`openscap_benchmark_results`](../fetchers/openscap/benchmark_results), [`paramify_trust_center_deliverables`](../fetchers/paramify/trust_center_deliverables), [`qualys_stig_compliance_report`](../fetchers/qualys/stig_compliance_report), [`qualys_vmdr_vulnerability_findings`](../fetchers/qualys/vmdr_vulnerability_findings), [`qualys_was_findings`](../fetchers/qualys/was_findings), [`qualys_was_findings_csv`](../fetchers/qualys/was_findings_csv), [`sentinelone_sites`](../fetchers/sentinelone/sites), [`servicenow_cases`](../fetchers/servicenow/cases), [`servicenow_change_attachments`](../fetchers/servicenow/change_attachments), [`servicenow_changes`](../fetchers/servicenow/changes), [`servicenow_scripted_rest`](../fetchers/servicenow/scripted_rest), [`sophos_endpoint_check_in`](../fetchers/sophos/endpoint_check_in), [`splunk_search`](../fetchers/splunk/search), [`splunk_vulnerability_report`](../fetchers/splunk/vulnerability_report), [`tenable_vuln_export`](../fetchers/tenable/vuln_export), [`tenable_vuln_scan`](../fetchers/tenable/vuln_scan), [`tenable_vuln_scan_csv`](../fetchers/tenable/vuln_scan_csv), [`trivy_vulnerability_report`](../fetchers/trivy/vulnerability_report), [`web_page_text`](../fetchers/web/page_text), [`web_vulnerability_disclosure`](../fetchers/web/vulnerability_disclosure), [`wiz_issues_report`](../fetchers/wiz/issues_report), [`wiz_stig_compliance_report`](../fetchers/wiz/stig_compliance_report), [`wiz_vulnerability_findings`](../fetchers/wiz/vulnerability_findings), [`zendesk_help_center_section`](../fetchers/zendesk/help_center_section)
 
 </details>
 

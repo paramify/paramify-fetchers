@@ -1,0 +1,48 @@
+display_name: Trivy
+description: >-
+  Trivy Operator's scan results, read from the custom resources it writes in a Kubernetes cluster, with a standard
+  kubeconfig or the in-cluster service account. LIST only; never the exposed-secret reports.
+
+requires:
+  python_packages:
+    - kubernetes
+    - python-dotenv
+
+config_schema:
+  context:
+    type: string
+    required: false
+    env: TRIVY_KUBE_CONTEXT
+    description: >-
+      The kubeconfig context to use. Leave unset to use the kubeconfig's current context, or the in-cluster service
+      account when the fetcher runs in a pod.
+  excluded_namespaces:
+    type: string
+    required: false
+    default: kube-system,kube-public,kube-node-lease
+    env: TRIVY_EXCLUDED_NAMESPACES
+    description: >-
+      Comma-separated namespaces whose workloads are left out, such as the cluster's own system namespaces. Set it to
+      an empty value to include every namespace. trivy_cluster_compliance ignores it: Trivy checks the whole cluster.
+  max_report_age_hours:
+    type: integer
+    required: false
+    env: TRIVY_MAX_REPORT_AGE_HOURS
+    description: >-
+      The oldest a Trivy vulnerability or compliance report may be under your policy, in hours. Unset, the evidence
+      gives each report's age and every field that compares it with a limit is null. Configuration audits are not
+      compared: Trivy keeps one until the workload or the checks change.
+
+# No secrets: credentials come from the kubeconfig or the in-cluster service account. The AZURE_ variables are for an
+# AKS kubeconfig that signs in through kubelogin.
+auth:
+  passthrough_env:
+    - KUBECONFIG
+    - KUBERNETES_SERVICE_HOST
+    - KUBERNETES_SERVICE_PORT
+    - AZURE_CLIENT_ID
+    - AZURE_TENANT_ID
+    - AZURE_CLIENT_SECRET
+    - AZURE_FEDERATED_TOKEN_FILE
+    - AZURE_AUTHORITY_HOST
+    - AAD_LOGIN_METHOD
