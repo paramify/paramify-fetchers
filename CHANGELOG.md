@@ -448,6 +448,20 @@ schemas and the `paramify` CLI — not the internal code.
 - **`aws_kms_key_rotation` 0.4.0 tells an unread Config rule from one that does not exist.** Without
   `config:DescribeComplianceByConfigRule`, `config_rule` was the same as in an account without the rule. It is now
   `null`. The permission is still optional, and the run does not fail without it.
+- **`aws_elasticache_encryption_status` 0.3.0 counts a replication group once.** The totals counted the group and each of
+  its nodes, so `encryption_percentage` gave a large group more weight. **The totals can change.** Each cache cluster now
+  has a `replication_group_id`. A list that could not be read is `null`, and so are the totals.
+- **A DocumentDB, Neptune or Multi-AZ DB cluster is no longer called Aurora.** `Type` in `aws_database_high_availability`
+  0.3.0 is now `DocumentDB_Cluster`, `Neptune_Cluster` or `RDS_Cluster`, and `type` in `aws_rds_encryption_status` 0.3.0
+  is `documentdb_cluster`, `neptune_cluster` or `rds_cluster`. Aurora clusters keep their values.
+- **`aws_resource_inventory` 0.2.0 counts the resources when Resource Explorer has an index.** `resource_count` was
+  `null` in every such account. The new `resource_count_complete` is `false` when there are more than the 1,000 that AWS
+  counts. **A role without `resource-explorer-2:Search` now fails the run.**
+- **`aws_kms_key_rotation` 0.5.0 finds the Config rule for key rotation in any account.** It asked for a rule by the name
+  that it has in one account, so `config_rule` was empty everywhere else. It now looks for the AWS managed rule, which
+  needs `config:DescribeConfigRules`. That is optional: `config_rule` is `null` when it could not be read.
+- **`aws_backup_validation` 0.5.0 lists every replication destination.** The new `ReplicationDestinations` has them all;
+  `ReplicationDestination` is still the first one.
 
 ### Security
 

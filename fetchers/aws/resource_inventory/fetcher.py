@@ -2,9 +2,8 @@
 """AWS resource inventory (KSI-PIY-GIV).
 
 The Resource Explorer indexes and views of the account as an asset inventory,
-with the default view. Without an index, the number of resources that Resource
-Explorer counts. An account that does not use Resource Explorer reads
-"status": "not_enabled".
+with the default view and the number of resources that Resource Explorer counts.
+An account that does not use Resource Explorer reads "status": "not_enabled".
 
 Output: $EVIDENCE_DIR/aws_resource_inventory_<target>.json
 Optional env (else the ambient identity and region): AWS_PROFILE, AWS_DEFAULT_REGION
@@ -51,12 +50,14 @@ def collect(run: aws.Run) -> None:
 
     results["default_view_arn"] = read_optional(run, "get_default_view").get("ViewArn") or None
 
-    if not results["indexes"]:
-        # A size signal when there is no index. The first page has the whole count.
-        found = read_optional(run, "search", paginate=False, QueryString="*", MaxResults=1)
-        results["resource_count"] = (found.get("Count") or {}).get("TotalResources")
+    # A search uses the default view. With an index and no default view, AWS refuses it with a 401.
+    if results["default_view_arn"] or run.error or not results["indexes"]:
+        # The first page has the whole count, up to 1,000 resources.
+        count = read_optional(run, "search", paginate=False, QueryString="*", MaxResults=1).get("Count") or {}
+        results["resource_count"], results["resource_count_complete"] = count.get("TotalResources"), count.get("Complete")
 
 
 if __name__ == "__main__":
     sys.exit(aws.run_fetcher("aws_resource_inventory", collect, results={
-        "indexes": [], "views": [], "default_view_arn": None, "resource_count": None}, regional=False))
+        "indexes": [], "views": [], "default_view_arn": None, "resource_count": None, "resource_count_complete": None},
+        regional=False))

@@ -1,6 +1,6 @@
 name: aws_rds_encryption_status
-version: 0.2.1
-description: For each RDS instance and Aurora cluster, reports encryption at rest (StorageEncrypted, KMS key, engine). Aggregates a per-account encryption-coverage percentage.
+version: 0.3.0
+description: For each RDS instance and DB cluster (Aurora, Multi-AZ, DocumentDB and Neptune), reports encryption at rest (StorageEncrypted, KMS key, engine). Aggregates a per-account encryption-coverage percentage.
 category: aws
 
 supports_targets: true
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-RDS-ENC
   name: RDS Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/rds_encryption_status/fetcher.py. Commands executed: aws rds describe-db-instances, aws rds describe-db-clusters'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/rds_encryption_status/fetcher.py. Commands executed: aws rds describe-db-instances, aws rds describe-db-clusters. The type of a cluster is rds_aurora, documentdb_cluster, neptune_cluster or rds_cluster (a Multi-AZ DB cluster).'

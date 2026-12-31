@@ -77,11 +77,13 @@ def test_the_eks_counts_are_null_when_a_cluster_was_not_read(tmp_path, case, exp
     assert (run["exit"], list(evidence["summary"]["clusters"].values())) == (1, expected)
 
 
-@pytest.mark.parametrize("error, expected", [
-    ("NoSuchConfigRuleException", {"ComplianceByConfigRules": []}), ("AccessDeniedException", None), ("ThrottlingException", None)])
-def test_a_config_rule_that_was_not_read_is_not_an_absent_one(tmp_path, error, expected):
+@pytest.mark.parametrize("rules, expected", [
+    (on("config", "describe_config_rules", {"ConfigRules": []}), {"ComplianceByConfigRules": []}),
+    (on("config", "describe_config_rules", error="AccessDeniedException"), None),
+    (on("config", "describe_config_rules", error="ThrottlingException"), None)])
+def test_a_config_rule_that_was_not_read_is_not_an_absent_one(tmp_path, rules, expected):
     run = aws_parity.run_python("kms_key_rotation", aws_parity.case(
-        on("config", "describe_compliance_by_config_rule", error=error),
+        rules,
         on("kms", "describe_custom_key_stores", {"CustomKeyStores": []}), on("kms", "list_keys", {"Keys": []})), tmp_path)
     (evidence,) = run["files"].values()
     assert (run["exit"], evidence["results"]["config_rule"]) == (0, expected)
