@@ -131,10 +131,11 @@ def test_shift_c_closes_a_manifest_assessment_after_a_warning(tmp_path, monkeypa
         await pilot.press("C")
         await pilot.pause()
         assert isinstance(app.screen, PickerModal)
-        assert app.screen._options == [("A-1", "Monthly Scan")]
+        assert app.screen._options == [("A-1", "Monthly Scan (A-1)")]
         app.screen.dismiss("A-1")
         await pilot.pause()
         assert isinstance(app.screen, ConfirmModal)
+        assert "Close the current cycle of Monthly Scan (A-1)?" in str(app.screen._message)
         assert "auto-closed" in str(app.screen._message)
         await pilot.press("y")
         await _settle(app, pilot)
@@ -158,14 +159,75 @@ def test_the_close_list_is_where_the_reports_really_go(tmp_path, monkeypatch, ru
         ]
         page = app.screen.query_one(PipelinesPage)
         # Not A-default: every entry overrides it, so closing it would touch another cycle.
-        assert page._manifest_assessments() == [
-            ("A-env", "A-env"), ("A-target", "A-target"), ("A-1", "Monthly Scan")]
+        assert page._manifest_assessments() == ([
+            ("A-env", "A-env"), ("A-target", "A-target"), ("A-1", "Monthly Scan")], None)
         run["fetchers"] = [{"use": SCAN}]
-        assert page._manifest_assessments() == [("A-default", "A-default")]
+        assert page._manifest_assessments() == ([("A-default", "A-default")], None)
         run["fetchers"] = [{"use": SCAN, "targets": [{"assessment_id": "A-target"}]}]
         page.rebuild()
         cell = page.query_one("#pipelines-fetchers", DataTable).get_row_at(0)[1]
         assert "set per target" in cell.plain
+
+    run_tui(body, _write_manifest(tmp_path))
+
+
+def test_a_name_set_in_another_place_than_the_id_is_not_shown(tmp_path, run_tui):
+    """A name from the platform, or from a target without an ID, can be another assessment's."""
+    async def body(app, pilot):
+        run = app.manifest["run"]
+        run["platforms"] = {"wiz": {"config": {"assessment_id": "A-default", "assessment_name": "Default Scan"}}}
+        run["fetchers"] = [
+            {"use": SCAN, "config": {"assessment_id": "A-1"}},
+            {"use": SCAN},
+            {"use": SCAN, "config": {"assessment_id": "A-2"}, "targets": [{"assessment_name": "Other Scan"}]},
+            {"use": SCAN, "targets": [{"assessment_id": "A-3", "assessment_name": "Target Scan"}]},
+        ]
+        await pilot.press("6")
+        await pilot.press("C")
+        await pilot.pause()
+        assert app.screen._options == [("A-1", "A-1"), ("A-default", "Default Scan (A-default)"),
+                                       ("A-2", "A-2"), ("A-3", "Target Scan (A-3)")]
+        await pilot.press("escape")
+        page = app.screen.query_one(PipelinesPage)
+        page.rebuild()
+        table = page.query_one("#pipelines-fetchers", DataTable)
+        assert [table.get_row_at(i)[1].plain.split(" · ")[0] for i in range(2)] == ["A-1", "Default Scan"]
+
+    run_tui(body, _write_manifest(tmp_path))
+
+
+def test_a_changed_dotenv_is_read_before_the_list_and_the_confirmed_assessment_is_closed(
+        tmp_path, monkeypatch, run_tui):
+    closed = []
+    monkeypatch.setattr(api, "issues_close", lambda root, aid, **kw: closed.append(aid) or {
+        "job_id": "job-close", "status": "COMPLETED", "type": "CLOSE", "counts": {}})
+    monkeypatch.delenv("PYTHON_DOTENV_DISABLED")
+    monkeypatch.setattr(api, "_FILLED_FROM_DOTENV", {})
+    monkeypatch.setenv("SCAN_A", "")  # restored after the test
+    refresh = api.refresh_env
+    monkeypatch.setattr(api, "refresh_env", lambda root: refresh(tmp_path))
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("SCAN_A=A-old\n")
+
+    async def body(app, pilot):
+        app.manifest["run"]["fetchers"] = [{"use": SCAN, "config": {
+            "assessment_id": "${env:SCAN_A}", "assessment_name": "Monthly Scan"}}]
+        api.refresh_env(tmp_path)
+        await pilot.press("6")
+        dotenv.write_text("SCAN_A=A-new\n")
+        await pilot.press("C")
+        await pilot.pause()
+        assert app.screen._options == [("A-new", "Monthly Scan (A-new)")]
+        # From here the choice is fixed, whatever changes under the list and the confirm.
+        dotenv.write_text("SCAN_A=A-later\n")
+        api.refresh_env(tmp_path)
+        await pilot.press("enter")
+        await pilot.pause()
+        assert "Close the current cycle of Monthly Scan (A-new)?" in str(app.screen._message)
+        app.manifest["run"]["fetchers"] = [{"use": SCAN, "config": {"assessment_id": "A-other"}}]
+        await pilot.press("y")
+        await _settle(app, pilot)
+        assert closed == ["A-new"]
 
     run_tui(body, _write_manifest(tmp_path))
 
