@@ -1,0 +1,17 @@
+validator: gcp_lbtls_compute_api_readable
+cases:
+  - name: answered
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"compute_api_readable": true}}}'
+
+  - name: not_readable
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"compute_api_readable": false}}}'
+
+  - name: unknown
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"compute_api_readable": null}}}'
+
+  - name: flag_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"readable": true}}}'

@@ -1,0 +1,32 @@
+validator: trivy_every_workload_config_audited
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"workloads\": 8,\n      \"workloads_with_config_audit\": 8\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"workloads\": 8,\n      \"workloads_with_config_audit\": 7\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"workloads\": 8,\n      \"workloads_with_config_audit_v2\": 8\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"workloads\": 8,\n      \"workloads_with_config_audit\": null\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"workloads\": 80,\n      \"workloads_with_config_audit\": 80\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"workloads\": 80,\n      \"workloads_with_config_audit\": 79\n    },\n    \"results\"\
+    : {}\n  }\n}"

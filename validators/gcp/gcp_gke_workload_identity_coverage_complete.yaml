@@ -1,0 +1,22 @@
+key: gcp_gke_workload_identity_coverage_complete
+name: GKE Workload Identity Coverage Is Total
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every GKE cluster in the project has Workload Identity enabled, so pods can authenticate to Google
+  APIs as their own federated identity rather than by borrowing the node's service account credentials
+  from the metadata server, or the project has no clusters. Does not assert that individual node pools
+  run GKE_METADATA, that the Kubernetes service accounts are actually bound to Google service accounts,
+  or that those bindings are least-privileged. gcp_gke_api_readable tells an empty project from one that
+  could not be read.
+
+regex: '"workload_identity_percentage":\s*100(?![0-9])|"total_clusters":\s*0(?![0-9])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-GKE-CONFIG

@@ -1,0 +1,20 @@
+validator: vault_policies_all_parsed
+cases:
+  - name: good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_unparsed": 0}}}'
+  - name: bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_unparsed": 1}}}'
+  - name: renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_unparsed_x": 0}}}'
+  - name: null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_unparsed": null}}}'
+  - name: scaled_good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_unparsed": 0}}}'
+  - name: scaled_bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_unparsed": 1}}}'

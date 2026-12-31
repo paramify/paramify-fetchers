@@ -1,0 +1,23 @@
+key: gcp_vm_os_login_enforced_on_all_instances
+name: GCP Compute Instances All Enforce OS Login
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  OS Login is in effect on every Compute Engine instance in the project — either inherited from the
+  project-wide metadata default or set on the instance itself — so SSH access is governed by IAM
+  identities and their lifecycle rather than by metadata SSH keys, or the project holds no instances
+  at all. Does not assert OS Login two-factor authentication, does not assert block-project-ssh-keys
+  (OS Login makes project-wide keys inert on its own), and says nothing about which principals hold
+  the OS Login roles. gcp_vm_compute_api_readable tells an empty project from one that could not be
+  read.
+
+regex: '"os_login_percentage":\s*100(?![0-9])|"total_instances":\s*0(?![0-9])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-VM-CONFIG

@@ -1,0 +1,17 @@
+evidence_set: EVD-PARAMIFY-VER-RPT-VDT
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 3, "dispositions": {"fullyMitigated": 0, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 1}, "overdue": 0, "notOverdue": 3, "withoutCompletedEvaluation": 0}}}'
+
+  - name: overdue_and_not_evaluated
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 4, "dispositions": {"fullyMitigated": 0, "remediated": 1, "partiallyMitigated": 0, "falsePositive": 1, "inProgress": 2}, "overdue": 1, "notOverdue": 3, "withoutCompletedEvaluation": 1}}}'
+
+  - name: no_vulnerabilities
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 0, "dispositions": {"fullyMitigated": 0, "remediated": 0, "partiallyMitigated": 0, "falsePositive": 0, "inProgress": 0}, "overdue": 0, "notOverdue": 0, "withoutCompletedEvaluation": 0}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"_summary": {"report": "VER-RPT-VDT", "nonAcceptedVulnerabilities": 0, "dispositions": {"fullyMitigated": 0, "remediated": 0, "partiallyMitigated": 0, "falsePositive": 0, "inProgress": 0}, "overdue": 0, "notOverdue": 0, "withoutCompletedEvaluation": 0}}}'

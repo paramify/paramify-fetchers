@@ -1,0 +1,22 @@
+key: azure_aks_no_public_node_ips
+name: AKS Nodes Have No Public IP
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No AKS cluster in scope has a node pool that gives its nodes public IP addresses. Does not prove
+  that nodes cannot reach the internet, or that the services on them are private. Passes when no
+  cluster is in scope.
+
+regex: '"clusters_with_public_node_ips":\s*(?<clusters_with_public_node_ips>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-AKS-CONFIG

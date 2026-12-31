@@ -1,0 +1,21 @@
+validator: istio_mesh_namespaces_deny_by_default
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"namespaces_in_mesh": 12, "namespaces_in_mesh_with_default_deny": 12}}}'
+
+  - name: one_without
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"namespaces_in_mesh": 12, "namespaces_in_mesh_with_default_deny": 11}}}'
+
+  - name: no_namespace_in_mesh
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"namespaces_in_mesh": 0, "namespaces_in_mesh_with_default_deny": 0}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"namespaces_in_mesh": null, "namespaces_in_mesh_with_default_deny": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"namespaces_in_mesh_v2": 12, "namespaces_in_mesh_with_default_deny_v2": 12}}}'

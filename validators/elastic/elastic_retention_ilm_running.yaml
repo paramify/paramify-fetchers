@@ -1,0 +1,21 @@
+key: elastic_retention_ilm_running
+name: "Elastic: Lifecycle Management Is Running"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Index lifecycle management is running and not stopped. Supports KSI-MLA-OSM.
+  Does not check whether the collection run succeeded.
+
+regex: '"ilm_operation_mode":\s*"(?<ilm_operation_mode>[A-Z]+)"'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS RUNNING
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "RUNNING" }
+
+evidence_sets:
+  - EVD-ELASTIC-INDEX-RETENTION

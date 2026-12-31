@@ -1,0 +1,20 @@
+key: keycloak_sign_in_events_arrive
+name: Keycloak Has Recent Sign-In Events
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Keycloak saved at least one sign-in event in the lookback window (lookback_days in the evidence, 7
+  by default). The fetcher's own token requests do not count. This shows that events are produced and
+  kept, not only that saving is on. Does not prove that every sign-in was saved, or that events reach
+  a log analysis tool. Correctly fails when nobody signed in during the window.
+
+regex: '"newest_login_event":\s*"\d{4}-'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KEYCLOAK-ADMIN-EVENTS

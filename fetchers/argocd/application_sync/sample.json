@@ -1,0 +1,174 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "argocd_application_sync",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.applications[]",
+      "records": 15,
+      "fields": {
+        "name": 15,
+        "namespace": 15,
+        "project": 15,
+        "destination": 15,
+        "sync_status": 15,
+        "health_status": 15,
+        "sync_mode": 15,
+        "automation_switched_off": 15,
+        "self_heal": 15,
+        "reconcile_paused": 15,
+        "has_sync_window": 15,
+        "prune": 15,
+        "sync_options": 5,
+        "sources": 15,
+        "revision_reference": 15,
+        "compared_revisions": 14,
+        "compared_with_local_manifests": 15,
+        "compared_at": 14,
+        "last_sync_result": 11,
+        "last_sync_finished_at": 11,
+        "ever_synced": 15,
+        "ignore_differences": 1,
+        "error_conditions": 2
+      }
+    },
+    {
+      "path": "results.applications[].sources[]",
+      "records": 16,
+      "fields": {
+        "repo_url": 16,
+        "path": 16,
+        "chart": 0,
+        "target_revision": 16,
+        "reference_type": 16
+      }
+    },
+    {
+      "path": "results.applications[].ignore_differences[]",
+      "records": 1,
+      "fields": {
+        "kind": 1,
+        "json_pointers": 1
+      }
+    },
+    {
+      "path": "results.instance_ignore_rules[]",
+      "records": 1,
+      "fields": {
+        "resource": 1,
+        "json_pointers": 1
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "argocd_version": "v3.6.7",
+      "retrieved_at": "2026-12-31T16:11:09Z",
+      "partial_failure": false,
+      "api_failures": [],
+      "applications_listed": 15,
+      "applications_counted_by_controller": 14
+    },
+    "results": {
+      "applications": [
+        {
+          "name": "multi-source",
+          "namespace": "argocd",
+          "project": "open-everything",
+          "destination": {
+            "server": "https://kubernetes.default.svc",
+            "name": null,
+            "namespace": "multi"
+          },
+          "sync_status": "Synced",
+          "health_status": "Healthy",
+          "sync_mode": "automated",
+          "automation_switched_off": false,
+          "self_heal": false,
+          "reconcile_paused": false,
+          "has_sync_window": false,
+          "prune": false,
+          "sync_options": [
+            "CreateNamespace=true"
+          ],
+          "sources": [
+            {
+              "repo_url": "git://git.git-server.svc/apps.git",
+              "path": "web",
+              "chart": null,
+              "target_revision": "v1.0.1",
+              "reference_type": "tag"
+            }
+          ],
+          "revision_reference": "moving",
+          "compared_revisions": [
+            "0000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000002"
+          ],
+          "compared_with_local_manifests": false,
+          "compared_at": "2026-12-31T16:10:40Z",
+          "last_sync_result": "Succeeded",
+          "last_sync_finished_at": "2026-12-31T16:08:32Z",
+          "ever_synced": true,
+          "ignore_differences": [],
+          "error_conditions": []
+        }
+      ],
+      "instance_ignore_rules": [
+        {
+          "resource": "*/*",
+          "json_pointers": [
+            "/status"
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "total_applications": 15,
+      "applications_by_sync_status": {
+        "Synced": 8,
+        "OutOfSync": 5,
+        "Unknown": 2
+      },
+      "applications_not_compared_in_24_hours": 1,
+      "out_of_sync_automated_applications": 1,
+      "out_of_sync_manual_applications": 4,
+      "applications_by_health": {
+        "Healthy": 11,
+        "Progressing": 0,
+        "Degraded": 0,
+        "Suspended": 0,
+        "Missing": 3,
+        "Unknown": 1
+      },
+      "applications_compared_with_local_manifests": 1,
+      "applications_with_errors": 2,
+      "never_compared_applications": 1,
+      "oldest_comparison_minutes": 2.7,
+      "max_comparison_age_minutes": null,
+      "stale_comparison_applications": null,
+      "automated_sync_applications": 7,
+      "self_heal_applications": 1,
+      "prune_applications": 4,
+      "reconcile_paused_applications": 1,
+      "applications_with_sync_windows": 3,
+      "manual_sync_applications": 8,
+      "automation_switched_off_applications": 1,
+      "last_sync_failed_applications": 1,
+      "never_synced_applications": 4,
+      "multi_source_applications": 1,
+      "applications_by_revision_reference": {
+        "fixed": 7,
+        "moving": 8,
+        "unresolved": 0
+      },
+      "applications_ignoring_differences": 1,
+      "instance_ignore_rules": 1
+    }
+  }
+}

@@ -25,15 +25,15 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-SVC-RUD`](#ksi-svc-rud--removing-unwanted-data-optional-at-low) | Removing Unwanted Data | 2 | Azure |
 | [`KSI-SVC-SIN`](#ksi-svc-sin--securing-information) | Securing Information | 90 | AWS, Azure, GCP and 5 more |
 | [`KSI-SVC-VCM`](#ksi-svc-vcm--validating-communications-optional-at-low) | Validating Communications | 6 | Azure, AWS, Istio and Oracle Cloud |
-| [`KSI-SVC-VRI`](#ksi-svc-vri--validating-resource-integrity) | Validating Resource Integrity | 14 | Azure, GitHub, GCP and 5 more |
+| [`KSI-SVC-VRI`](#ksi-svc-vri--validating-resource-integrity) | Validating Resource Integrity | 15 | Azure, GitHub, GCP and 6 more |
 | [`KSI-MLA-ALA`](#ksi-mla-ala--authorizing-log-access-optional-at-low) | Authorizing Log Access | 5 | Azure, Elastic and Splunk |
-| [`KSI-MLA-EVC`](#ksi-mla-evc--evaluating-configurations) | Evaluating Configurations | 18 | AWS, Azure, Checkov and 5 more |
+| [`KSI-MLA-EVC`](#ksi-mla-evc--evaluating-configurations) | Evaluating Configurations | 19 | AWS, Azure, Checkov and 6 more |
 | [`KSI-MLA-LET`](#ksi-mla-let--logging-event-types) | Logging Event Types | 41 | Azure, Datadog, Oracle Cloud and 7 more |
-| [`KSI-MLA-OSM`](#ksi-mla-osm--operating-siem-capability) | Operating SIEM Capability | 32 | Azure, Datadog, Splunk and 7 more |
+| [`KSI-MLA-OSM`](#ksi-mla-osm--operating-siem-capability) | Operating SIEM Capability | 35 | Azure, Datadog, Splunk and 9 more |
 | [`KSI-MLA-RVL`](#ksi-mla-rvl--reviewing-logs) | Reviewing Logs | 21 | Azure, AWS, Datadog and 4 more |
 | [`KSI-IAM-AAM`](#ksi-iam-aam--automating-account-management) | Automating Account Management | 14 | Azure, Rippling, AWS and 5 more |
 | [`KSI-IAM-APM`](#ksi-iam-apm--adopting-passwordless-methods) | Adopting Passwordless Methods | 23 | Azure, AWS, Okta and 6 more |
-| [`KSI-IAM-ELP`](#ksi-iam-elp--ensuring-least-privilege) | Ensuring Least Privilege | 46 | Azure, AWS, GCP and 13 more |
+| [`KSI-IAM-ELP`](#ksi-iam-elp--ensuring-least-privilege) | Ensuring Least Privilege | 47 | Azure, AWS, GCP and 14 more |
 | [`KSI-IAM-JIT`](#ksi-iam-jit--authorizing-just-in-time) | Authorizing Just-in-Time | 11 | Azure, AWS, GitLab and 2 more |
 | [`KSI-IAM-SNU`](#ksi-iam-snu--securing-non-user-authentication) | Securing Non-User Authentication | 29 | Azure, AWS, GCP and 8 more |
 | [`KSI-IAM-SUS`](#ksi-iam-sus--responding-to-suspicious-activity) | Responding to Suspicious Activity | 12 | Azure, Keycloak, AWS and 3 more |
@@ -346,7 +346,7 @@ NIST 800-53 controls: SC-23, SI-7.1
 
 Use cryptographic methods to validate the integrity of machine-based information resources.
 
-<details><summary><b>14 fetchers</b>: Azure, GitHub, GCP and 5 more</summary>
+<details><summary><b>15 fetchers</b>: Azure, GitHub, GCP and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -357,6 +357,7 @@ Use cryptographic methods to validate the integrity of machine-based information
 | GitLab | [Build Provenance](../fetchers/gitlab/build_provenance) |
 | NIST CMVP | [Module Validation Status](../fetchers/nist_cmvp/module_validation_status) |
 | Oracle Cloud | [Instance Hardening and Exposure](../fetchers/oci/compute_instances) |
+| Wazuh | [Endpoint Checks](../fetchers/wazuh/endpoint_checks) |
 | Wiz | [File Integrity Monitoring](../fetchers/wiz/file_integrity_monitoring) |
 
 NIST 800-53 controls: CM-2.2, CM-8.3, SC-13, SC-23, SI-7, SI-7.1, SR-10
@@ -385,7 +386,7 @@ NIST 800-53 controls: SI-11
 
 The configuration of machine-based information resources, especially infrastructure as code, is persistently evaluated and tested.
 
-<details><summary><b>18 fetchers</b>: AWS, Azure, Checkov and 5 more</summary>
+<details><summary><b>19 fetchers</b>: AWS, Azure, Checkov and 6 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -396,6 +397,7 @@ The configuration of machine-based information resources, especially infrastruct
 | GitHub | [Code Scanning Alerts](../fetchers/github/code_scanning_alerts) |
 | Oracle Cloud | [Continuous Security Posture Assessment and Enforcement](../fetchers/oci/cloud_guard_posture) |
 | Trivy | [Cluster Compliance](../fetchers/trivy/cluster_compliance), [Scan Coverage](../fetchers/trivy/scan_coverage) |
+| Wazuh | [Endpoint Checks](../fetchers/wazuh/endpoint_checks) |
 | Wiz | [Cloud Configuration Posture](../fetchers/wiz/cloud_configuration_posture), [Host Configuration Posture (OS STIG)](../fetchers/wiz/host_configuration_posture) |
 
 NIST 800-53 controls: CA-7, CM-2, CM-6, SI-7.7
@@ -429,7 +431,7 @@ NIST 800-53 controls: AC-2.4, AC-6.9, AC-17.1, AC-20.1, AU-2, AU-7.1, AU-12, SI-
 
 A Security Information and Event Management (SIEM) or similar system(s) is used and persistently reviewed for centralized, tamper-resistant logging of events, activities, and changes.
 
-<details><summary><b>32 fetchers</b>: Azure, Datadog, Splunk and 7 more</summary>
+<details><summary><b>35 fetchers</b>: Azure, Datadog, Splunk and 9 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -441,7 +443,9 @@ A Security Information and Event Management (SIEM) or similar system(s) is used 
 | GCP | [Cloud Logging Configuration](../fetchers/gcp/cloud_logging_configuration) |
 | GitHub | [Organization Audit Log](../fetchers/github/audit_log) |
 | Oracle Cloud | [Audit Retention, Logging Coverage and Change Monitoring](../fetchers/oci/audit_logging_events) |
+| Slack | [Channel Alerts](../fetchers/slack/channel_alerts) |
 | Splunk | [Alert Rules](../fetchers/splunk/alert_rules), [Index Activity](../fetchers/splunk/index_activity), [Index Retention and Integrity](../fetchers/splunk/index_retention), [Log Source Freshness](../fetchers/splunk/log_source_freshness) |
+| Wazuh | [Agent Coverage](../fetchers/wazuh/agent_coverage), [Detection Settings](../fetchers/wazuh/detection_settings) |
 | Wiz | [File Integrity Monitoring](../fetchers/wiz/file_integrity_monitoring), [Threat Detections](../fetchers/wiz/threat_detections) |
 
 NIST 800-53 controls: AC-17.1, AC-20.1, AU-2, AU-3, AU-3.1, AU-4, AU-5, AU-6.1, AU-6.3, AU-7, AU-7.1, AU-8, AU-9, AU-11, IR-4.1, SI-4.2, SI-4.4, SI-7.7
@@ -517,7 +521,7 @@ NIST 800-53 controls: AC-3, IA-5.1, IA-5.2, IA-5.6, IA-6, AC-2, IA-2, IA-2.1, IA
 
 Identity and access management measures are used and persistently reviewed to ensure each user or device can only access the resources they need.
 
-<details><summary><b>46 fetchers</b>: Azure, AWS, GCP and 13 more</summary>
+<details><summary><b>47 fetchers</b>: Azure, AWS, GCP and 14 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -537,6 +541,7 @@ Identity and access management measures are used and persistently reviewed to en
 | Rippling | [vs Okta User Access Cross-Reference](../comparators/rippling/vs_okta_users) |
 | SentinelOne | [User Config](../fetchers/sentinelone/user_config) |
 | SonarQube | [Access Control](../fetchers/sonarqube/access_control) |
+| Wazuh | [API Access](../fetchers/wazuh/api_access) |
 
 NIST 800-53 controls: AC-2.5, AC-2.6, AC-3, AC-4, AC-6, AC-12, AC-14, AC-17, AC-17.1, AC-17.2, AC-17.3, AC-20, AC-20.1, CM-2.7, CM-9, IA-2, IA-3, IA-4, IA-4.4, IA-5.2, IA-5.6, IA-11, PS-2, PS-3, PS-4, PS-5, PS-6, SC-4, SC-20, SC-21, SC-22, SC-23, SC-39, SI-3
 
@@ -961,7 +966,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-423 of 468 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+428 of 473 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
@@ -1557,6 +1562,14 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 </details>
 
+<details><summary><b>Slack</b>: 1 fetcher</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`slack_channel_alerts`](../fetchers/slack/channel_alerts) | MLA-OSM |
+
+</details>
+
 <details><summary><b>SonarQube</b>: 4 fetchers</summary>
 
 | Fetcher | KSIs |
@@ -1600,6 +1613,17 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 |---|---|
 | [`trivy_cluster_compliance`](../fetchers/trivy/cluster_compliance) | MLA-EVC |
 | [`trivy_scan_coverage`](../fetchers/trivy/scan_coverage) | MLA-EVC, SCR-MON |
+
+</details>
+
+<details><summary><b>Wazuh</b>: 4 fetchers</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`wazuh_agent_coverage`](../fetchers/wazuh/agent_coverage) | MLA-OSM |
+| [`wazuh_api_access`](../fetchers/wazuh/api_access) | IAM-ELP |
+| [`wazuh_detection_settings`](../fetchers/wazuh/detection_settings) | MLA-OSM |
+| [`wazuh_endpoint_checks`](../fetchers/wazuh/endpoint_checks) | MLA-EVC, SVC-VRI |
 
 </details>
 

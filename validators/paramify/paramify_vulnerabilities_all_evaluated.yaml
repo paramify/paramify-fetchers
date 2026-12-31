@@ -1,0 +1,27 @@
+key: paramify_vulnerabilities_all_evaluated
+name: 'Vulnerability Detail Report: Every Vulnerability Has a Completed Evaluation'
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every vulnerability in the report has the date its evaluation was completed, and the report lists at least
+  one (withoutCompletedEvaluation is 0 and nonAcceptedVulnerabilities is 1 or more). Open vulnerabilities,
+  those closed in the report period and false positives all count. A missing date, one that cannot be read and
+  one before the year 2000 count as no evaluation. A vulnerability found recently and not evaluated yet fails
+  too, even inside the time allowed for its evaluation. Does not prove that an evaluation was on time or
+  what it found. Does not cover accepted vulnerabilities, which are in the accepted vulnerabilities report.
+  Correctly fails when the report lists no vulnerability, because a failed read looks the same. Does not
+  check whether the collection run succeeded.
+
+regex: '"nonAcceptedVulnerabilities":\s*[1-9][\s\S]*?"withoutCompletedEvaluation":\s*(?<without_completed_evaluation>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # withoutCompletedEvaluation
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-PARAMIFY-VER-RPT-VDT
