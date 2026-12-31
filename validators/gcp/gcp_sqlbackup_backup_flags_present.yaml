@@ -1,0 +1,19 @@
+key: gcp_sqlbackup_backup_flags_present
+name: Cloud SQL Backup And Primary Flags Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one instance record carries both the automated backup flag and the primary flag, so a zero
+  count of primaries without backups reflects posture rather than an unreadable payload. A project
+  that reports zero instances also passes. Does not assert what the flags say.
+
+regex: '"backup_enabled":\s*(?:true|false)[^{}]*?"is_primary":\s*(?:true|false)|"total_instances":\s*0(?![0-9])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-CLOUDSQL-BACKUP

@@ -29,7 +29,7 @@ Fetchers cover **37 of the 37** KSIs that configuration can show. The other 9 ne
 | [`KSI-MLA-ALA`](#ksi-mla-ala--authorizing-log-access-optional-at-low) | Authorizing Log Access | 4 | Azure and Splunk |
 | [`KSI-MLA-EVC`](#ksi-mla-evc--evaluating-configurations) | Evaluating Configurations | 16 | AWS, Azure, Checkov and 4 more |
 | [`KSI-MLA-LET`](#ksi-mla-let--logging-event-types) | Logging Event Types | 39 | Azure, Datadog, Oracle Cloud and 5 more |
-| [`KSI-MLA-OSM`](#ksi-mla-osm--operating-siem-capability) | Operating SIEM Capability | 29 | Azure, Datadog, Splunk and 6 more |
+| [`KSI-MLA-OSM`](#ksi-mla-osm--operating-siem-capability) | Operating SIEM Capability | 30 | Azure, Datadog, Splunk and 7 more |
 | [`KSI-MLA-RVL`](#ksi-mla-rvl--reviewing-logs) | Reviewing Logs | 20 | Azure, AWS, Datadog and 3 more |
 | [`KSI-IAM-AAM`](#ksi-iam-aam--automating-account-management) | Automating Account Management | 14 | Azure, Rippling, AWS and 5 more |
 | [`KSI-IAM-APM`](#ksi-iam-apm--adopting-passwordless-methods) | Adopting Passwordless Methods | 23 | Azure, AWS, Okta and 6 more |
@@ -421,7 +421,7 @@ NIST 800-53 controls: AC-2.4, AC-6.9, AC-17.1, AC-20.1, AU-2, AU-7.1, AU-12, SI-
 
 A Security Information and Event Management (SIEM) or similar system(s) is used and persistently reviewed for centralized, tamper-resistant logging of events, activities, and changes.
 
-<details><summary><b>29 fetchers</b>: Azure, Datadog, Splunk and 6 more</summary>
+<details><summary><b>30 fetchers</b>: Azure, Datadog, Splunk and 7 more</summary>
 
 | Platform | Fetchers |
 |---|---|
@@ -432,6 +432,7 @@ A Security Information and Event Management (SIEM) or similar system(s) is used 
 | GCP | [Cloud Logging Configuration](../fetchers/gcp/cloud_logging_configuration) |
 | GitHub | [Organization Audit Log](../fetchers/github/audit_log) |
 | Oracle Cloud | [Audit Retention, Logging Coverage and Change Monitoring](../fetchers/oci/audit_logging_events) |
+| Slack | [Channel Alerts](../fetchers/slack/channel_alerts) |
 | Splunk | [Alert Rules](../fetchers/splunk/alert_rules), [Index Activity](../fetchers/splunk/index_activity), [Index Retention and Integrity](../fetchers/splunk/index_retention), [Log Source Freshness](../fetchers/splunk/log_source_freshness) |
 | Wiz | [File Integrity Monitoring](../fetchers/wiz/file_integrity_monitoring), [Threat Detections](../fetchers/wiz/threat_detections) |
 
@@ -942,7 +943,7 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 
 ## By fetcher
 
-405 of 449 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
+406 of 450 fetchers have a mapping. Select a platform to see the KSIs of each fetcher.
 
 <details><summary><b>Alertmanager</b>: 1 fetcher</summary>
 
@@ -1502,6 +1503,14 @@ NIST 800-53 controls: IR-3, IR-4, IR-4.1, IR-5, IR-8
 | [`servicenow_after_action_reports`](../fetchers/servicenow/after_action_reports) | INR-AAR |
 | [`servicenow_cmdb_summary`](../fetchers/servicenow/cmdb_summary) | PIY-GIV |
 | [`servicenow_rro`](../fetchers/servicenow/rro) | RPL-RRO, RPL-TRC |
+
+</details>
+
+<details><summary><b>Slack</b>: 1 fetcher</summary>
+
+| Fetcher | KSIs |
+|---|---|
+| [`slack_channel_alerts`](../fetchers/slack/channel_alerts) | MLA-OSM |
 
 </details>
 

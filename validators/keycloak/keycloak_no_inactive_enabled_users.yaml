@@ -1,0 +1,22 @@
+key: keycloak_no_inactive_enabled_users
+name: Keycloak Has No Inactive Enabled Users
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No enabled user has gone without a sign-in for the period in inactive_days, 90 days by default and
+  configurable in the fetcher. Does not cover service accounts. Correctly fails when saved sign-in
+  events do not reach back over the whole period, because inactivity cannot be judged then.
+
+regex: '"enabled_users_inactive":\s*(?<enabled_users_inactive>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KEYCLOAK-USERS-AND-ROLES

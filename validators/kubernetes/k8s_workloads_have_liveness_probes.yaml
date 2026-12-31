@@ -1,0 +1,19 @@
+key: k8s_workloads_have_liveness_probes
+name: Kubernetes Workloads Have Liveness Probes
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every container of every running workload has a liveness probe, so Kubernetes restarts a container
+  that hangs. Does not prove that the probe tests the right thing. Covers Deployments and StatefulSets
+  outside the excluded namespaces in the evidence.
+
+regex: '"workloads_without_liveness_probe":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KUBERNETES-WORKLOAD-RESILIENCE
