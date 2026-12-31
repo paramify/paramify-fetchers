@@ -1,0 +1,17 @@
+validator: k8s_workloads_read
+cases:
+  - name: some
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads": 44}}}'
+
+  - name: none
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads": 0}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads": null}}}'
+
+  - name: list_only
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"workloads": []}, "summary": {}}}'

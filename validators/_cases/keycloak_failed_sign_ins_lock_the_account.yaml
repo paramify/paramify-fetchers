@@ -1,0 +1,17 @@
+validator: keycloak_failed_sign_ins_lock_the_account
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"brute_force_protected": true}}}'
+
+  - name: opposite
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"brute_force_protected": false}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"brute_force_protected": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"brute_force_protected_v2": true}}}'

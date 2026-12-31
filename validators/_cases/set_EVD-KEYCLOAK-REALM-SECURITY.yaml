@@ -1,0 +1,21 @@
+evidence_set: EVD-KEYCLOAK-REALM-SECURITY
+cases:
+  - name: all_met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"admin_events_details_enabled": true, "admin_events_enabled": true, "brute_force_protected": true, "local_sign_in_requires_phishing_resistant": true, "login_events_enabled": true, "recovery_requires_phishing_resistant": true, "registration_allowed": false, "remember_me_enabled": false, "sso_session_idle_within_max": true}}}'
+
+  - name: lockout_off
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"admin_events_details_enabled": true, "admin_events_enabled": true, "brute_force_protected": false, "local_sign_in_requires_phishing_resistant": true, "login_events_enabled": true, "recovery_requires_phishing_resistant": true, "registration_allowed": false, "remember_me_enabled": false, "sso_session_idle_within_max": true}}}'
+
+  - name: nothing_read
+    expect: FAIL
+    note: >-
+      No check passes on values that were not read.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"admin_events_details_enabled": null, "admin_events_enabled": null, "brute_force_protected": null, "local_sign_in_requires_phishing_resistant": null, "login_events_enabled": null, "recovery_requires_phishing_resistant": null, "registration_allowed": null, "remember_me_enabled": null, "sso_session_idle_within_max": null}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      Only collection_succeeded fails.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {}, "summary": {"admin_events_details_enabled": true, "admin_events_enabled": true, "brute_force_protected": true, "local_sign_in_requires_phishing_resistant": true, "login_events_enabled": true, "recovery_requires_phishing_resistant": true, "registration_allowed": false, "remember_me_enabled": false, "sso_session_idle_within_max": true}}}'

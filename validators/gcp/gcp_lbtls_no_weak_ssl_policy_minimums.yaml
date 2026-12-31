@@ -1,0 +1,21 @@
+key: gcp_lbtls_no_weak_ssl_policy_minimums
+name: No Weak Minimum TLS Version In GCP SSL Policies
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No SSL policy defined in the project sets a minimum TLS version below 1.2. This covers policies that
+  are defined but not currently attached to any front end, which the per-proxy check cannot see and
+  which become a live weakness the moment someone attaches one. Does not assert that a policy is
+  attached, that its cipher profile is strong, or that every proxy uses one.
+
+# Counts violations; gcp_lbtls_ssl_policy_minimum_version_present is its integrity partner.
+regex: '"min_tls_version":\s*(?:"TLS_1_0"|"TLS_1_1"|null)'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-LB-TLS

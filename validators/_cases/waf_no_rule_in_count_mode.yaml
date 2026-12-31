@@ -1,0 +1,25 @@
+validator: waf_no_rule_in_count_mode
+cases:
+  - name: rules_act
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "AWSManagedRulesCommonRuleSet", "Priority": 1, "Statement": {"ManagedRuleGroupStatement": {"VendorName": "AWS", "Name": "AWSManagedRulesCommonRuleSet"}}, "OverrideAction": {"None": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}, {"Name": "rate", "Priority": 2, "Statement": {"RateBasedStatement": {"Limit": 2000, "AggregateKeyType": "IP"}}, "Action": {"Block": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}]}}'
+
+  - name: one_rule_inside_a_group_counts
+    expect: PASS
+    note: >-
+      Not covered, as the statement says.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "AWSManagedRulesCommonRuleSet", "Priority": 1, "Statement": {"ManagedRuleGroupStatement": {"VendorName": "AWS", "Name": "AWSManagedRulesCommonRuleSet", "RuleActionOverrides": [{"Name": "SizeRestrictions_BODY", "ActionToUse": {"Count": {}}}]}}, "OverrideAction": {"None": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}]}}'
+
+  - name: group_counts
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "AWSManagedRulesCommonRuleSet", "Priority": 1, "Statement": {"ManagedRuleGroupStatement": {"VendorName": "AWS", "Name": "AWSManagedRulesCommonRuleSet"}}, "OverrideAction": {"Count": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}, {"Name": "rate", "Priority": 2, "Statement": {"RateBasedStatement": {"Limit": 2000, "AggregateKeyType": "IP"}}, "Action": {"Block": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}]}}'
+
+  - name: own_rule_counts
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "AWSManagedRulesCommonRuleSet", "Priority": 1, "Statement": {"ManagedRuleGroupStatement": {"VendorName": "AWS", "Name": "AWSManagedRulesCommonRuleSet"}}, "OverrideAction": {"None": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}, {"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "rate", "Priority": 2, "Statement": {"RateBasedStatement": {"Limit": 2000, "AggregateKeyType": "IP"}}, "Action": {"Count": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}]}}'
+
+  - name: action_renamed
+    expect: PASS
+    note: >-
+      Counts violations. waf_rule_actions_read fails here.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"Name": "edge", "Id": "1", "ARN": "arn:aws:wafv2:us-east-1:111111111111:regional/webacl/edge/1", "DefaultAction": {"Allow": {}}, "Rules": [{"Name": "rate", "Priority": 2, "Statement": {"RateBasedStatement": {"Limit": 2000, "AggregateKeyType": "IP"}}, "RuleAction": {"Count": {}}, "VisibilityConfig": {"SampledRequestsEnabled": true, "CloudWatchMetricsEnabled": true, "MetricName": "m"}}], "Capacity": 700}]}}'

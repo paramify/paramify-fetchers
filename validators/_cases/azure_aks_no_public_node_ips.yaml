@@ -1,0 +1,21 @@
+validator: azure_aks_no_public_node_ips
+cases:
+  - name: none
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"clusters_with_public_node_ips": 0}}}'
+
+  - name: one
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"clusters_with_public_node_ips": 1}}}'
+
+  - name: ten
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"clusters_with_public_node_ips": 10}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"clusters_with_public_node_ips": null}}}'
+
+  - name: count_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"clusters_with_public_node_ips_v2": 0}}}'

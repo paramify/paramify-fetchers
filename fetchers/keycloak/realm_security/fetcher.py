@@ -123,6 +123,28 @@ def _minutes(seconds: Any) -> Optional[float]:
     return round(int(seconds) / 60, 1) if isinstance(seconds, (int, float)) else None
 
 
+def remembered_idle_seconds(realm: Dict[str, Any]) -> Optional[int]:
+    """Seconds a remembered session may sit idle; null when remember me is off or a timeout is missing. Keycloak uses the
+    longer of the ordinary and the remember-me timeout, so 0 (not set) means the ordinary one."""
+    ordinary, remembered = realm.get("ssoSessionIdleTimeout"), realm.get("ssoSessionIdleTimeoutRememberMe")
+    if not realm.get("rememberMe") or not isinstance(ordinary, int) or not isinstance(remembered, int):
+        return None
+    return max(ordinary, remembered)
+
+
+def idle_within_max(realm: Dict[str, Any], max_idle_minutes: int) -> Optional[bool]:
+    """Compared in seconds: rounding first would let 902 seconds pass as 15.0 minutes."""
+    limit, ordinary = max_idle_minutes * 60, realm.get("ssoSessionIdleTimeout")
+    if not isinstance(ordinary, int):
+        return None
+    if not 0 < ordinary <= limit:
+        return False
+    if not realm.get("rememberMe"):
+        return True
+    remembered = remembered_idle_seconds(realm)
+    return remembered <= limit if remembered is not None else None
+
+
 def summarize(realm: Optional[Dict[str, Any]], browser: Optional[List[Dict[str, Any]]], reset: Optional[List[Dict[str, Any]]],
               actions: Optional[List[Dict[str, Any]]], idps: Optional[List[Dict[str, Any]]],
               storage: Optional[List[Dict[str, Any]]], events: Optional[Dict[str, Any]],
@@ -148,11 +170,9 @@ def summarize(realm: Optional[Dict[str, Any]], browser: Optional[List[Dict[str, 
         "sso_session_max_lifespan_minutes": realm_value(_minutes(r.get("ssoSessionMaxLifespan"))),
         "access_token_lifespan_minutes": realm_value(_minutes(r.get("accessTokenLifespan"))),
         "remember_me_enabled": realm_value(bool(r.get("rememberMe"))),
+        "remember_me_idle_timeout_minutes": realm_value(_minutes(remembered_idle_seconds(r))),
         "max_idle_timeout_minutes": max_idle_minutes,
-        # Compared in seconds: rounding first would let 902 seconds pass as 15.0 minutes.
-        "sso_session_idle_within_max": (isinstance(r.get("ssoSessionIdleTimeout"), int)
-                                        and 0 < r["ssoSessionIdleTimeout"] <= max_idle_minutes * 60)
-        if rs and max_idle_minutes is not None else None,
+        "sso_session_idle_within_max": idle_within_max(r, max_idle_minutes) if rs and max_idle_minutes is not None else None,
         # Lockout
         "brute_force_protected": realm_value(bool(r.get("bruteForceProtected"))),
         "lockout_failure_threshold": realm_value(r.get("failureFactor") if r.get("bruteForceProtected") else None),
@@ -174,6 +194,8 @@ def summarize(realm: Optional[Dict[str, Any]], browser: Optional[List[Dict[str, 
         "federated_sign_in_available": any(i.get("enabled") for i in idps or []) if idps is not None else None,
         "identity_provider_redirector_enabled": (any(e["provider"] == "identity-provider-redirector" and e["requirement"] != "DISABLED"
                                                      for e in flow or []) if flow is not None else None),
+        # While this is off, Keycloak refuses the reset-credentials flow, whatever its steps are.
+        "forgot_password_enabled": realm_value(r.get("resetPasswordAllowed")),
         "recovery_requires_phishing_resistant": requires_phishing_resistant(reset) if reset is not None else None,
         "reset_credentials_authenticators": sorted({e["provider"] for e in effective_requirements(reset)
                                                     if not e["subflow"] and e["requirement"] != "DISABLED"}) if reset is not None else None,
@@ -198,7 +220,7 @@ def summarize(realm: Optional[Dict[str, Any]], browser: Optional[List[Dict[str, 
     }
 
 
-REALM_KEYS = ("realm", "enabled", "sslRequired", "registrationAllowed", "verifyEmail", "loginWithEmailAllowed", "rememberMe",
+REALM_KEYS = ("realm", "enabled", "sslRequired", "registrationAllowed", "verifyEmail", "loginWithEmailAllowed", "rememberMe", "resetPasswordAllowed",
               "ssoSessionIdleTimeout", "ssoSessionMaxLifespan", "ssoSessionIdleTimeoutRememberMe", "ssoSessionMaxLifespanRememberMe",
               "offlineSessionIdleTimeout", "accessTokenLifespan", "revokeRefreshToken", "bruteForceProtected", "failureFactor",
               "permanentLockout", "maxFailureWaitSeconds", "waitIncrementSeconds", "minimumQuickLoginWaitSeconds",
