@@ -44,8 +44,34 @@ def test_counts(harness, assert_summary_documented, version):
         "denied_unless_allowed": True, "sign_in_lasts_seconds": 900, "users": 7, "administrators": 3, "users_that_can_manage_access": 3,
         "users_that_can_change_something": 4, "users_that_only_read": 2, "users_without_role": 1, "users_that_may_act_for_others": 1,
         "built_in_users": ["wazuh", "wazuh-wui"], "built_in_administrators": 2, "custom_roles": 2, "custom_roles_that_can_change_something": 1,
-        "sign_in_rules_that_give_administrator": 2, "custom_sign_in_rules_that_give_administrator": 1}
+        "sign_in_rules_that_give_administrator": 2, "custom_sign_in_rules_that_can_manage_access": 1}
     assert "PERSON" not in harness.text
+
+
+def with_run_as(**changed):
+    return {**ROUTES, "/security/users": [*ROUTES["/security/users"], user(105, "acts-for-others", 2, run_as=True)], **changed}
+
+
+def test_a_user_that_may_act_for_others_gets_the_roles_of_custom_rules(harness):
+    code, evidence = harness.run(FakeWazuh(with_run_as()))
+    summary = evidence["summary"]
+    assert (summary["users_that_only_read"], summary["users_that_can_change_something"], summary["users_that_can_manage_access"]) == (2, 5, 4)
+    found = next(u for u in evidence["results"]["users"] if u["id"] == 105)
+    assert found["roles_through_sign_in_rules"] == ["administrator"] and found["administrator"] is False
+
+
+def test_built_in_rules_apply_only_to_the_dashboard_user(harness):
+    built_in = [r for r in ROUTES["/security/rules"] if r["id"] < 100]
+    evidence = harness.run(FakeWazuh(with_run_as(**{"/security/rules": built_in})))[1]
+    assert evidence["summary"]["users_that_only_read"] == 3
+
+
+@pytest.mark.parametrize("action, counted", [("security:update", 1), ("security:create_user", 1), ("agent:delete", 0), ("security:read", 0)])
+def test_a_custom_rule_is_judged_by_what_its_role_can_do(harness, action, counted):
+    routes = {**ROUTES, "/security/policies": [*ROUTES["/security/policies"], policy(110, action)],
+              "/security/roles": [*ROUTES["/security/roles"], role(110, "soc-lead", [110], [], [100])],
+              "/security/rules": [ROUTES["/security/rules"][0], {"id": 100, "name": "soc", "rule": {}, "roles": [110]}]}
+    assert harness.run(FakeWazuh(routes))[1]["summary"]["custom_sign_in_rules_that_can_manage_access"] == counted
 
 
 def test_black_mode_counts_every_user(harness):

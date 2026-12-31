@@ -1,11 +1,13 @@
 """wazuh_endpoint_checks: settings of running agents, old results, scan dates and scores."""
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from tests.wazuh_fake import RIGHTS, FakeWazuh, Harness, error, items, partial
 
 HASH = ["check_sha256sum", "check_perm"]
-OLD, NEW = "2020-01-01T00:00:00+00:00", "2999-01-01T00:00:00+00:00"
+OLD, NEW, FUTURE = "2020-01-01T00:00:00+00:00", datetime.now(timezone.utc).isoformat(), "2999-01-01T00:00:00+00:00"
 
 
 def fim(disabled="no", *paths):
@@ -52,21 +54,43 @@ def test_counts(harness, monkeypatch, assert_summary_documented):
         "agents_active": 3, "agents_not_active": 1, "file_integrity_on": 2, "file_integrity_off": 1, "file_integrity_on_without_paths": 0,
         "file_integrity_on_without_sha256": 1, "file_integrity_on_never_scanned": 0, "configuration_assessment_on": 2,
         "configuration_assessment_off": 1, "configuration_assessment_on_without_results": 0, "assessment_results": 3, "checks_passed": 14,
-        "checks_failed": 6, "checks_not_applicable": 6, "lowest_score": 50, "min_score": 80, "results_below_min_score": 1,
-        "max_scan_age_hours": 24, "file_integrity_scans_too_old": 1, "assessment_results_too_old": 1}
+        "checks_failed": 6, "checks_not_applicable": 6, "results_without_score": 1, "lowest_score": 50, "min_score": 80, "results_not_meeting_min_score": 2,
+        "max_scan_age_hours": 24, "file_integrity_scans_not_in_time": 1, "assessment_results_not_in_time": 1}
     first = evidence["results"]["agents"][0]["file_integrity"]
     assert (first["paths"], first["paths_watched_in_real_time"]) == (["/etc", "/bin"], 1)
 
 
 def test_nothing_is_judged_without_settings(harness):
     summary = harness.run(FakeWazuh(ROUTES))[1]["summary"]
-    assert [summary[k] for k in ("results_below_min_score", "file_integrity_scans_too_old", "assessment_results_too_old")] == [None] * 3
+    assert [summary[k] for k in ("results_not_meeting_min_score", "file_integrity_scans_not_in_time", "assessment_results_not_in_time")] == [None] * 3
 
 
 def test_a_scan_that_never_ends_becomes_too_old(harness, monkeypatch):
     monkeypatch.setenv("WAZUH_MAX_SCAN_AGE_HOURS", "24")
     server = FakeWazuh({"/agents": agents("active"), **routes("001", fim("no", ("/etc", HASH)), (OLD, None), sca(), [result("cis", 90, 9, 1)])})
-    assert harness.run(server)[1]["summary"]["file_integrity_scans_too_old"] == 1
+    assert harness.run(server)[1]["summary"]["file_integrity_scans_not_in_time"] == 1
+
+
+def ago(**age):
+    return (datetime.now(timezone.utc) - timedelta(**age)).isoformat()
+
+
+@pytest.mark.parametrize("scan, late", [
+    ((None, None), 1), ((FUTURE, FUTURE), 1), ((ago(hours=25), ago(hours=24, seconds=30)), 1), ((ago(hours=24), ago(hours=23, minutes=59)), 0),
+    ((ago(minutes=1), None), 0), ((ago(minutes=-2), ago(minutes=-2)), 0)])
+def test_only_a_known_recent_date_is_in_time(harness, monkeypatch, scan, late):
+    monkeypatch.setenv("WAZUH_MAX_SCAN_AGE_HOURS", "24")
+    server = FakeWazuh({"/agents": agents("active"), **routes("001", fim("no", ("/etc", HASH)), scan, sca(), [result("cis", 90, 9, 1, scan[1] or scan[0])])})
+    code, evidence = harness.run(server)
+    assert code == 0
+    assert (evidence["summary"]["file_integrity_scans_not_in_time"], evidence["summary"]["assessment_results_not_in_time"]) == (late, late)
+
+
+def test_a_result_with_no_check_that_applied_does_not_meet_the_score(harness, monkeypatch):
+    monkeypatch.setenv("WAZUH_MIN_SCA_SCORE", "80")
+    server = FakeWazuh({"/agents": agents("active"), **routes("001", fim("no"), (NEW, NEW), sca(), [result("a", 90, 9, 1), result("b", 0, 0, 0)])})
+    summary = harness.run(server)[1]["summary"]
+    assert (summary["lowest_score"], summary["results_without_score"], summary["results_not_meeting_min_score"]) == (90, 1, 1)
 
 
 def test_on_but_empty(harness):

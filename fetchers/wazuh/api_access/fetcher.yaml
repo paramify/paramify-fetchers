@@ -56,12 +56,12 @@ evidence_set:
 
     Who can change something?
     - users — Number of API users
-    - administrators — Number of users with the built-in role administrator
-    - users_that_can_manage_access — Number of users that can create, change or delete users, roles or policies, or change the access settings
-    - users_that_can_change_something — Number of users with at least one action that does more than read. Policies that deny an action are not subtracted. When denied_unless_allowed is false, every user counts
+    - administrators — Number of users that have the built-in role administrator themselves
+    - users_that_can_manage_access — Number of users that can create, change or delete users, roles or policies, or change the access settings, with their own roles or with a role from a sign-in rule
+    - users_that_can_change_something — Number of users with at least one action that does more than read, with their own roles or with a role from a sign-in rule. Policies that deny an action are not subtracted. When denied_unless_allowed is false, every user counts
     - users_that_only_read — Number of users with a role and no action that does more than read
     - users_without_role — Number of users with no role
-    - users_that_may_act_for_others — Number of users that may sign in for a different person, as the dashboard does
+    - users_that_may_act_for_others — Number of users that may sign in for a different person (allow_run_as), as the dashboard does. Such a user says itself who that person is, so it can get the role of every custom sign-in rule, and those rights are counted above
 
     Are built-in accounts still there?
     - built_in_users — List of the accounts that Wazuh makes when it is installed and that are still there. Wazuh does not show if their first password was changed
@@ -70,5 +70,5 @@ evidence_set:
     Which roles and sign-in rules give rights?
     - custom_roles — Number of roles that did not come with Wazuh
     - custom_roles_that_can_change_something — Number of these roles with at least one action that does more than read
-    - sign_in_rules_that_give_administrator — Number of rules that give the role administrator to a person who comes from the dashboard; a new installation has two
-    - custom_sign_in_rules_that_give_administrator — Number of these rules that did not come with Wazuh
+    - sign_in_rules_that_give_administrator — Number of rules that give the built-in role administrator to a person who comes from the dashboard; a new installation has two
+    - custom_sign_in_rules_that_can_manage_access — Number of sign-in rules that did not come with Wazuh and give a role that can create, change or delete users, roles or policies, or change the access settings

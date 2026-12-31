@@ -42,7 +42,7 @@ def test_counts_and_expected_hosts(harness, monkeypatch, assert_summary_document
     assert evidence["summary"] == {
         "server_version": "4.14.12", "agents_enrolled": 5, "agents_active": 2, "agents_disconnected": 1, "agents_pending": 0,
         "agents_never_connected": 2, "disconnected_after_seconds": 900, "disconnected_agents_deleted_after_minutes": 0,
-        "max_silent_hours": 24, "agents_silent_too_long": 3, "agents_older_than_server": 1, "agents_version_unknown": 2,
+        "max_silent_hours": 24, "agents_silent_too_long": 3, "agents_version_known": 3, "agents_older_than_server": 1, "agents_version_unknown": 2,
         "active_agents_group_settings_not_synced": 1, "names_used_more_than_once": 1, "expected_hosts": 3,
         "expected_hosts_not_enrolled": 1, "expected_hosts_not_active": 2, "agents_not_expected": 2}
     assert evidence["results"]["expected_hosts_not_enrolled"] == ["missing"]

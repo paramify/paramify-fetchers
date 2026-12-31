@@ -8,7 +8,7 @@ import logging
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, FrozenSet, List, Optional, Tuple
 from urllib.parse import quote, urlsplit
 
@@ -22,6 +22,7 @@ PACE = 0.3  # Wazuh allows 300 requests a minute for everybody together, the das
 TIMEOUT = 60
 PAGE = 500
 MAX_FAILURES = 10  # a per-agent loop stops here
+CLOCK_DIFFERENCE = timedelta(minutes=5)  # how far the clock of a host may be ahead
 GONE = "gone"  # what `get` returns when Wazuh answers one of the caller's `gone` error codes
 CODES = {401: "auth_failed", 403: "not_authorized", 429: "rate_limited"}
 SIGN_IN = "/security/user/authenticate"
@@ -74,6 +75,16 @@ def hours_since(value: Optional[str]) -> Optional[float]:
     if not value:
         return None
     return round((datetime.now(timezone.utc) - datetime.fromisoformat(value.replace("Z", "+00:00"))).total_seconds() / 3600, 1)
+
+
+def in_time(value: Optional[str], max_hours: Optional[int]) -> Optional[bool]:
+    """Whether a date is at most max_hours ago; None without a limit. No date and a date in the future are not in time."""
+    if not max_hours:
+        return None
+    if not value:
+        return False
+    age = datetime.now(timezone.utc) - datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return -CLOCK_DIFFERENCE <= age <= timedelta(hours=max_hours)
 
 
 def version_tuple(value: Optional[str]) -> Optional[Tuple[int, ...]]:
@@ -286,7 +297,7 @@ def _first_failure(client: WazuhClient) -> WazuhError:
 
 
 def list_nodes(client: WazuhClient) -> Optional[List[Dict[str, Any]]]:
-    """Each server node with the API path of its settings, or None. A server outside a cluster is one node."""
+    """Each connected server node with the API path of its settings, or None. Wazuh does not list a node that is not connected."""
     status = client.get("read the cluster status", "/cluster/status")
     if status is None:
         return None

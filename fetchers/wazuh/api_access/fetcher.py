@@ -15,6 +15,7 @@ from wazuh_client import WazuhClient, collect_with, connect, count, evidence  # 
 logger = logging.getLogger("wazuh_api_access")
 
 ADMINISTRATOR = 1  # id of the built-in role administrator
+DASHBOARD_USER = 2  # the only user for which Wazuh applies its built-in sign-in rules
 FIRST_CUSTOM_ID = 100  # Wazuh keeps the lower ids for what it makes itself
 MANAGE_ACCESS = frozenset(f"security:{a}" for a in ("create", "create_user", "update", "delete", "edit_run_as", "update_config"))
 MODES = {"white": True, "black": False}
@@ -50,15 +51,19 @@ def join(client: WazuhClient, lists: Dict[str, List[Dict[str, Any]]], everybody:
         actions = {a for p in r["policies"] if policies[p]["effect"] == "allow" for a in policies[p]["actions"]}
         roles[r["id"]] = {"id": r["id"], "name": r["name"], "built_in": r["id"] < FIRST_CUSTOM_ID, "users": len(r["users"]),
                           "sign_in_rules": len(r["rules"]), "can_change": sorted(a for a in actions if changes(a))}
+    by_rule = {who: {r for rule in lists["rules"] if rule["id"] >= FIRST_CUSTOM_ID or who for r in rule["roles"] if r in roles}
+               for who in (True, False)}
     users = []
     for u in lists["users"]:
         if any(r not in roles for r in u["roles"]):
             return client.fail("match users with roles", "Mismatch", f"the user {u['username']} has a role that is not in the list",
                                "partial_failure")
-        actions = {a for r in u["roles"] for a in roles[r]["can_change"]}
+        # A user with allow_run_as says itself who it signs in for, so it can get the role of each sign-in rule that applies to it.
+        extra = by_rule[u["id"] == DASHBOARD_USER] - set(u["roles"]) if u["allow_run_as"] else set()
+        actions = {a for r in {*u["roles"], *extra} for a in roles[r]["can_change"]}
         users.append({
             "id": u["id"], "username": u["username"], "built_in": u["id"] < FIRST_CUSTOM_ID, "roles": [roles[r]["name"] for r in u["roles"]],
-            "administrator": ADMINISTRATOR in u["roles"], "can_change_something": everybody or bool(actions),
+            "roles_through_sign_in_rules": sorted(roles[r]["name"] for r in extra), "administrator": ADMINISTRATOR in u["roles"], "can_change_something": everybody or bool(actions),
             "can_manage_access": everybody or bool(actions & MANAGE_ACCESS), "may_act_for_others": u["allow_run_as"],
         })
     if not any(u["administrator"] for u in users) and any(r["users"] for r in roles.values() if r["id"] == ADMINISTRATOR):
@@ -66,7 +71,9 @@ def join(client: WazuhClient, lists: Dict[str, List[Dict[str, Any]]], everybody:
                            "partial_failure")
     rules = [{"id": r["id"], "name": r["name"], "built_in": r["id"] < FIRST_CUSTOM_ID,
               "roles": [roles[i]["name"] if i in roles else str(i) for i in r["roles"]],
-              "gives_administrator": ADMINISTRATOR in r["roles"]} for r in lists["rules"]]
+              "gives_administrator": ADMINISTRATOR in r["roles"],
+              "can_manage_access": everybody or any(MANAGE_ACCESS & set(roles[i]["can_change"]) for i in r["roles"] if i in roles)}
+             for r in lists["rules"]]
     return {"users": users, "roles": list(roles.values()), "sign_in_rules": rules}
 
 
@@ -87,7 +94,7 @@ def summarize(config: Dict[str, Any], found: Dict[str, Any]) -> Dict[str, Any]:
         "custom_roles": count(roles, lambda r: not r["built_in"]),
         "custom_roles_that_can_change_something": count(roles, lambda r: not r["built_in"] and bool(r["can_change"])),
         "sign_in_rules_that_give_administrator": count(rules, lambda r: r["gives_administrator"]),
-        "custom_sign_in_rules_that_give_administrator": count(rules, lambda r: r["gives_administrator"] and not r["built_in"]),
+        "custom_sign_in_rules_that_can_manage_access": count(rules, lambda r: r["can_manage_access"] and not r["built_in"]),
     }
 
 

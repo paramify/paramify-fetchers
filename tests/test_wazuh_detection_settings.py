@@ -48,6 +48,7 @@ def test_counts_without_keys(harness, assert_summary_documented):
         "nodes": 1, "nodes_with_a_needed_process_stopped": 0, "nodes_not_writing_json_alerts": 0, "nodes_keeping_every_event": 0,
         "nodes_not_hashing_daily_files": 0, "nodes_without_vulnerability_detection": 0, "events_received": 100, "events_dropped": 0,
         "alerts_written": 7, "lowest_alert_level": 3, "nodes_sending_alerts_nowhere": 0, "nodes_sending_email": 0, "integrations": 1,
+        "integrations_that_only_look_up": [], "integrations_not_known": [],
         "syslog_outputs": 1, "active_responses": 1, "rules_enabled": 5, "rules_disabled": 1, "rules_that_can_alert": 2, "custom_rules": 2,
         "built_in_rules_replaced": 1, "built_in_rules_silenced": 1}
     assert "SECRET" not in harness.text
@@ -65,6 +66,46 @@ def test_bad_settings(harness):
                   "nodes_without_vulnerability_detection", "nodes_sending_alerts_nowhere"):
         assert summary[field] == 1, field
     assert (summary["integrations"], summary["rules_that_can_alert"], summary["built_in_rules_silenced"]) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("level, details, silenced, can_alert", [
+    (10, {"noalert": "1"}, 1, 0), (10, {"noalert": "0"}, 0, 1), (10, {"options": "no_log"}, 1, 0), (10, {"options": ["no_full_log", "no_log"]}, 1, 0),
+    (1, {"options": "log_alert"}, 0, 1), (0, {"options": "log_alert"}, 1, 0), (2, {}, 1, 0), (3, {}, 0, 1)])
+def test_silenced_rule(harness, level, details, silenced, can_alert):
+    replacement = rule(3, level, details={"overwrite": "yes", **details}, **CUSTOM)
+    summary = harness.run(FakeWazuh({**node(), "/rules": [rule(3, 10), replacement]}))[1]["summary"]
+    assert (summary["built_in_rules_replaced"], summary["built_in_rules_silenced"], summary["rules_that_can_alert"]) == (1, silenced, can_alert)
+
+
+def test_silenced_on_one_node_only(harness):
+    server = FakeWazuh({"/cluster/status": {"enabled": "yes"}, "/cluster/nodes": [{"name": "m1", "type": "master"}, {"name": "w1", "type": "worker"}],
+                        **node("/cluster/m1"), **node("/cluster/w1", level=10), "/rules": [rule(3, 7), rule(3, 0, details={"overwrite": "yes"}, **CUSTOM)]})
+    assert harness.run(server)[1]["summary"]["built_in_rules_silenced"] == 1
+
+
+def test_overwrite_no_replaces_nothing(harness):
+    summary = harness.run(FakeWazuh({**node(), "/rules": [rule(3, 10), rule(3, 0, details={"overwrite": "no"}, **CUSTOM)]}))[1]["summary"]
+    assert (summary["built_in_rules_replaced"], summary["built_in_rules_silenced"]) == (0, 0)
+
+
+@pytest.mark.parametrize("names, nowhere, lookups, unknown", [
+    (["virustotal"], 1, ["virustotal"], []), (["maltiverse", "virustotal"], 1, ["maltiverse", "virustotal"], []),
+    (["custom-soc"], None, [], ["custom-soc"]), (["custom-soc", "slack"], 0, [], ["custom-soc"]), (["shuffle"], 0, [], [])])
+def test_only_integrations_that_send_count(harness, names, nowhere, lookups, unknown):
+    routes = node(processes={**RUNNING, "wazuh-csyslogd": "stopped"})
+    routes["/manager/configuration/integrator/integration"] = items({"integration": [{"name": n, "api_key": "SECRET"} for n in names]})
+    code, evidence = harness.run(FakeWazuh({**routes, "/rules": RULES}))
+    summary = evidence["summary"]
+    assert (code, summary["nodes_sending_alerts_nowhere"], summary["integrations_that_only_look_up"], summary["integrations_not_known"]) == (
+        0, nowhere, lookups, unknown)
+    assert ("nodes_sending_alerts_nowhere" in evidence["metadata"]["unavailable"]) == (nowhere is None)
+
+
+@pytest.mark.parametrize("modules, off", [
+    ([{"vulnerability-detector": {"enabled": "yes"}}], 0), ([{"vulnerability-detector": {"enabled": "no"}}], 1), ([{"sca": {}}], None)])
+def test_vulnerability_detection_name(harness, modules, off):
+    routes = {**ROUTES, "/manager/configuration/wmodules/wmodules": items({"wmodules": modules})}
+    assert harness.run(FakeWazuh(routes))[1]["summary"]["nodes_without_vulnerability_detection"] == off
 
 
 @pytest.mark.parametrize("notification, process, sends", [("yes", "running", 1), ("yes", "stopped", 0), ("no", "running", 0)])

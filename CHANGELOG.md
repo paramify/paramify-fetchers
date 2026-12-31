@@ -23,9 +23,10 @@ schemas and the `paramify` CLI — not the internal code.
 - **`wazuh_detection_settings` 0.1.0: does Wazuh write alerts, and where do they go?** The processes, alert files,
   outputs and event counts of each server node, and which rules are off, custom or replaced
   (`EVD-WAZUH-DETECTION-SETTINGS`). `built_in_rules_silenced` counts built-in rules that a custom rule stops from making
-  an alert. Keys and webhook addresses are not copied. Maps to KSI-MLA-OSM.
+  an alert. Integrations that only look things up do not count as sending alerts. Keys and webhook addresses are not copied. Maps to KSI-MLA-OSM.
 - **`wazuh_api_access` 0.1.0: who can use the Wazuh server API?** Each API user with its roles and what they can change,
-  the built-in accounts, and the sign-in rules that give administrator rights (`EVD-WAZUH-API-ACCESS`). Dashboard users
+  the built-in accounts, and the sign-in rules that give rights to manage access (`EVD-WAZUH-API-ACCESS`). A user that may sign in for
+  others also counts with the rights of the custom sign-in rules. Dashboard users
   are in the Wazuh indexer and are not listed. Maps to KSI-IAM-ELP.
 - **New platform: Wazuh.** Its [page](fetchers/wazuh/README.md) has the steps for the administrator. The four fetchers are
   beta. They were tested on Wazuh 4.14.12 and 5.0.0. On Wazuh 5, `wazuh_endpoint_checks` and `wazuh_detection_settings`
