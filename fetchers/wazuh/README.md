@@ -101,6 +101,7 @@ A run shows a short message:
 | `Permission denied` | The role does not have a policy that the call needs. Do step 2. |
 | `this fetcher supports 4.x only` | The server runs a version that does not have this data. Leave this fetcher out. |
 | `the limit of requests a minute stayed reached` | Wazuh allows 300 requests a minute for all users together. Run again when other programs use the API less. |
+| `Some Wazuh daemons are not ready yet` | A process of the Wazuh server does not run, and the message names it. Wazuh then refuses all calls. Tell the Wazuh administrator. |
 | `no answer from the Wazuh API` | The address or the port is wrong, or the network blocks it. |
 
 ## Add it and run it

@@ -59,7 +59,7 @@ evidence_set:
 
     Does Wazuh analyse events and write alerts?
     - nodes — Number of server nodes; 1 without a cluster
-    - nodes_with_a_needed_process_stopped — Number of nodes where a process for receiving, analysing or storing events does not run
+    - nodes_with_a_needed_process_stopped — Number of nodes where a process for receiving, analysing or storing events does not run. When a main process stops, the API refuses every call, so the run fails and does not give a number
     - nodes_not_writing_json_alerts — Number of nodes that do not write alerts to the JSON file, which is the file that goes to the Wazuh indexer
     - nodes_keeping_every_event — Number of nodes that keep every event in a file, and not only alerts
     - nodes_not_hashing_daily_files — Number of nodes that do not write a checksum file for each day's alerts. The checksum file includes the checksum of the day before. It has no secret key, so an administrator of the server can make it again
