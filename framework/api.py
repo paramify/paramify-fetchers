@@ -23,14 +23,9 @@ import importlib.util
 import json
 import os
 import re
-import secrets
 import shutil
 import sys
 import tempfile
-import threading
-from concurrent.futures import Future, ThreadPoolExecutor
-from datetime import datetime, timezone
-from functools import partial
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as pkg_version
 from pathlib import Path
@@ -55,9 +50,6 @@ from packaging.utils import canonicalize_name
 
 from framework import envgen, patterns, upload_config, yaml_io
 from framework import samples as _samples
-from framework.clock import utc_now
-from framework.code_stamp import CodeStamp
-from framework.code_stamp import stamp as code_stamp
 from framework.config_loader import discover_fetchers, discover_platforms
 from framework.contract import (
     ConfigField,
@@ -74,7 +66,7 @@ from framework.contract import (
     platform_for,
 )
 from framework.custom_tags import category_display_names
-from framework.envelope import ENVELOPE_KEYS, is_enveloped, wrap_outputs
+from framework.envelope import ENVELOPE_KEYS, is_enveloped
 from framework.issue_reports import (
     ASSESSMENT_FIELDS,
     ASSESSMENT_ID_FIELD,
@@ -83,12 +75,9 @@ from framework.issue_reports import (
     CLOSE_CYCLE_VALUES,
     ISSUE_REPORTS_DIR,
     assessment_for,
-    record_failed_entry,
-    record_skipped,
     target_label,
 )
 from framework.issue_reports import read_index as read_issue_report_index
-from framework.issue_reports import record_outputs as record_issue_reports
 
 # Re-exported: the front-ends call these as api.<name>.
 from framework.manifest_edit import (  # noqa: F401
@@ -140,6 +129,7 @@ from framework.paramify_auth import (
 from framework.probe import probe_categories
 from framework.run_files import is_evidence_file
 from framework.runner import dependency_graph, manifest_loader
+from framework.runner.manifest_run import run_manifest
 from framework.secret_resolver import (
     env_var_name,
     is_credential_env_name,
@@ -157,9 +147,6 @@ from framework.targets import (
     set_label,
     target_collisions,
 )
-
-_STDERR_TAIL_CHARS = 4000
-
 
 # --------------------------------------------------------------------------- #
 # Repo discovery
@@ -1362,47 +1349,6 @@ def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, struc
 # --------------------------------------------------------------------------- #
 
 
-def _invocation_record(r) -> dict:
-    record = {
-        "fetcher_name": r.fetcher_name,
-        "fetcher_version": r.fetcher_version,
-        "target": r.target,
-        "started_at": r.started_at,
-        "completed_at": r.completed_at,
-        "duration_sec": r.duration_sec,
-        "exit_code": r.exit_code,
-        "outputs": r.outputs,
-    }
-    if r.exit_code != 0 and r.stderr:
-        record["stderr_tail"] = r.stderr[-_STDERR_TAIL_CHARS:]
-    if r.exit_code != 0:
-        # Why it failed, with the precedence the fetcher_result event uses.
-        reason = r.error or _last_line(r.stderr)
-        if reason:
-            record["error"] = reason
-        if r.error_code:
-            record["error_code"] = r.error_code
-    if r.inputs is not None:
-        record["inputs"] = r.inputs
-    if r.overwritten:
-        record["overwritten"] = r.overwritten
-    record["entry_key"] = r.entry_key
-    return record
-
-
-def _wrap_results(results, fetcher, run_id: str, run_dir: Path, code: Optional[CodeStamp] = None) -> None:
-    """Envelope the outputs of one entry's invocations, all targets at once.
-
-    Every target of an entry runs before any is wrapped. So when a later target
-    wrote over an earlier target's file, the earlier result still names it, and
-    wrapping it would label the later target's data with the earlier target and
-    status. Such a file is left raw; the later invocation already failed for it.
-    """
-    skip = frozenset(name for r in results for name in r.overwritten)
-    for r in results:
-        wrap_outputs(r, fetcher, run_id, run_dir, skip=skip, code=code)
-
-
 def _manifest_id(path, root: Path) -> str:
     """Stable identity for a manifest in run metadata: its path relative to the
     repo root (so attribution survives the repo moving), absolute otherwise."""
@@ -1411,98 +1357,6 @@ def _manifest_id(path, root: Path) -> str:
         return str(p.relative_to(Path(root).resolve()))
     except ValueError:
         return str(p)
-
-
-def _last_line(text: Optional[str]) -> str:
-    """Last non-blank line of `text`, or ''."""
-    for line in reversed((text or "").splitlines()):
-        if line.strip():
-            return line.strip()
-    return ""
-
-
-def _input_record(r) -> dict:
-    """What a comparator is told about one invocation of its input; from the result, never the payload."""
-    failed = r.exit_code != 0
-    return {
-        "target": r.target,
-        "status": "failed" if failed else "success",
-        "exit_code": r.exit_code,
-        "error": (r.error or _last_line(r.stderr) or None) if failed else None,
-        "error_code": r.error_code if failed else None,
-        "collected_at": r.completed_at,
-        "outputs": [o for o in r.outputs if o.endswith(".json")],
-    }
-
-
-def _setup_failure_record(error: str) -> dict:
-    return {
-        "target": None, "status": "failed", "exit_code": None, "error": error,
-        "error_code": "runner_setup_failed", "collected_at": None, "outputs": [],
-    }
-
-
-def _inputs_index(fetcher, run_id: str, run_dir: Path, collected: dict, in_manifest: set) -> dict:
-    """The $COMPARATOR_INPUTS index: each input's invocations and the paths of their files."""
-    return {
-        "run_id": run_id,
-        "run_dir": str(run_dir),
-        "inputs": {
-            dep: {
-                "in_manifest": dep in in_manifest,
-                "invocations": [
-                    {**{k: v for k, v in rec.items() if k != "outputs"},
-                     "files": [str(run_dir / name) for name in rec["outputs"]]}
-                    for rec in collected.get(dep, [])
-                ],
-            }
-            for dep in fetcher.depends_on
-        },
-    }
-
-
-def _metadata_inputs(fetcher, run_id: str, collected: dict) -> List[dict]:
-    """`metadata.inputs`: one row per input file, or one per input that has none."""
-    rows: List[dict] = []
-    for dep in fetcher.depends_on:
-        records = collected.get(dep)
-        if not records:
-            rows.append({"fetcher_name": dep, "target": None, "run_id": None,
-                         "collected_at": None, "status": "missing", "file": None})
-            continue
-        for rec in records:
-            for name in rec["outputs"] or [None]:
-                rows.append({"fetcher_name": dep, "target": rec["target"], "run_id": run_id,
-                             "collected_at": rec["collected_at"], "status": rec["status"],
-                             "file": name})
-    return rows
-
-
-class _OrderedSends:
-    """Deliver each entry's events in manifest order while entries run at once.
-
-    The entry at the head of the order delivers as it goes; a later one's are
-    held until it becomes the head. Delivery happens under one lock, so the
-    event callback is never called from two threads at once.
-    """
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._head: Optional[int] = None
-        self._held: Dict[int, List[Callable[[], None]]] = {}
-
-    def send(self, index: int, fn: Callable[[], None]) -> None:
-        with self._lock:
-            if index == self._head:
-                fn()
-            else:
-                self._held.setdefault(index, []).append(fn)
-
-    def advance(self, index: int) -> None:
-        with self._lock:
-            self._head = index
-            for fn in self._held.pop(index, []):
-                fn()
 
 
 def run(
@@ -1529,344 +1383,16 @@ def run(
     (setup failed before any invocation) and `notes`, each naming its entry.
     Raises ValueError if the manifest is schema-invalid.
     """
-    from framework.runner.executor import (  # lazy: avoid import cycle
-        _Running,
-        entry_staging_dir,
-        merge_staged_entry,
-        run_entry,
-        secret_env_vars,
-    )
-    from framework.runner.scan_destinations import (
-        entry_assessment,
-        scans_run,
-        skipped_scans,
-    )
-
     errs = manifest_loader.schema_errors(manifest, root)
     if errs:
         raise ValueError("manifest schema invalid:\n  " + "\n  ".join(errs))
     refresh_env(root)  # a value kept in .env reaches ${env:...}, whoever started the run
-
     fetchers = discover_fetchers(root)
     platforms = discover_platforms(root)
-    parsed = manifest_loader.parse_manifest(manifest)
-    # Entry keys are keyed off the full manifest so a partial run still names
-    # `foo#1` the same way a full run would.
-    full_keys = {
-        id(e): k for e, k in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))
-    }
-    only_requested = list(only) if only is not None else None
-    every_entry = parsed.entries
-    if only_requested is not None:
-        parsed.entries = manifest_loader.select_only_entries(
-            parsed.entries, only_requested, fetchers
-        )
-    # The whole manifest's: no entry may read a secret of one that --only left out.
-    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), every_entry)
-
-    def emit(event: dict) -> None:
-        if on_event is not None:
-            on_event(event)
-
-    # The suffix keeps two runs started in the same second apart.
-    run_id = f"{datetime.now(timezone.utc):%Y-%m-%dT%H-%M-%SZ}-{secrets.token_hex(2)}"
-    run_dir = parsed.output_dir.resolve() / f"run-{run_id}"
-    run_dir.mkdir(parents=True, exist_ok=False)
-    # Read once per run: every envelope and sidecar record of the run carries the same stamp.
-    code = code_stamp(root)
-    # Keys come from full-manifest order; dependency_graph.order only reorders the same objects.
-    keys = {id(e): full_keys[id(e)] for e in parsed.entries}
-
-    # Two phases: every fetcher in manifest order, then every comparator.
-    entries = dependency_graph.order(parsed.entries, fetchers)
-    in_manifest = {e.use for e in entries}
-    collected: Dict[str, List[dict]] = {}
-    problems = dependency_graph.problems(fetchers)
-    collisions = target_collisions([(keys[id(e)], e) for e in entries], fetchers, secret_vars)
-
-    start_event = {
-        "event": "run_start",
-        "run_id": run_id,
-        "run_dir": str(run_dir),
-        "fetchers": [e.use for e in entries],
-        # Two entries can use one fetcher; the key (`x`, `x#1`) tells them apart, here and below.
-        "entry_keys": [keys[id(e)] for e in entries],
-        "code": code.fields(),
-        **({"code_note": code.note} if code.note else {}),
-    }
-    if only_requested is not None:
-        start_event["only"] = only_requested
-    emit(start_event)
-
-    all_results = []
-    # Entries that end with no invocation, and notes that must not be silent.
-    # The summary carries them, so a caller that reads no events still sees them.
-    skipped: List[dict] = []
-    setup_errors: List[dict] = []
-    notes: List[dict] = []
-    overall_ok = True
-    started_at = utc_now()
-
-    def skip_reason(entry) -> Optional[str]:
-        return "not discovered" if entry.use not in fetchers else problems.get(entry.use)
-
-    def skip(entry, key: str, reason: str) -> None:
-        nonlocal overall_ok
-        emit({"event": "fetcher_skip", "fetcher": entry.use, "entry_key": key, "reason": reason})
-        skipped.append({"entry_key": key, "fetcher": entry.use, "reason": reason})
-        overall_ok = False
-
-    def execute(entry, key: str, out_dir: Path, send: Callable[[Callable[[], None]], None],
-                running=None):
-        """Start one entry and run it into out_dir: (results, setup error, assessment).
-
-        Every event goes through `send`, which calls what it is given now or,
-        for an entry running alongside an earlier one, once the earlier one is done.
-        """
-        fetcher = fetchers[entry.use]
-        spec, platform_cfg = platform_for(fetcher, platforms), platform_for(fetcher, parsed.platforms)
-        # An ambient run (supports_targets, no targets[]) is a single invocation.
-        n_targets = len(entry.targets) if (fetcher.supports_targets and entry.targets) else 1
-        start_event = {
-            "event": "fetcher_start",
-            "fetcher": entry.use,
-            "entry_key": key,
-            "targets": n_targets,
-            "fanout": fetcher.supports_targets,
-        }
-        if fetcher.is_comparator:
-            start_event["depends_on"] = list(fetcher.depends_on)
-        send(lambda: emit(start_event))
-
-        inputs_index = (
-            _inputs_index(fetcher, run_id, run_dir, collected, in_manifest) if fetcher.is_comparator else None
-        )
-
-        def on_line(line: str, _use=entry.use, _key=key) -> None:
-            event = {"event": "log_line", "fetcher": _use, "entry_key": _key, "line": line}
-            send(lambda: emit(event))
-
-        # Its own event, not a log_line: consumers drop log_line by default, and
-        # a dropped credential has to reach the operator.
-        def on_note(note: str, _use=entry.use, _key=key) -> None:
-            def deliver() -> None:
-                emit({"event": "fetcher_note", "fetcher": _use, "entry_key": _key, "note": note})
-                notes.append({"entry_key": _key, "fetcher": _use, "note": note})
-            send(deliver)
-
-        assessment = entry_assessment(fetcher, entry, spec, platform_cfg, secret_vars)
-
-        try:
-            results = run_entry(
-                fetcher,
-                entry,
-                out_dir,
-                spec,
-                platform_cfg,
-                on_line=on_line,
-                on_note=on_note,
-                inputs_index=inputs_index,
-                secret_vars=secret_vars,
-                entry_key=key,
-                running=running,
-                refused={i: why for (k, i), why in collisions.items() if k == key},
-            )
-        except (RuntimeError, ValueError) as e:
-            return None, e, assessment
-        return results, None, assessment
-
-    def finish(entry, key: str, results, error, assessment,
-               send: Callable[[Callable[[], None]], None]) -> None:
-        """Record one entry's outcome, once its files are in the run dir: envelopes, sidecars, result events.
-
-        Only the events go through `send`, so the files are written without
-        holding up other categories' log lines.
-        """
-        nonlocal overall_ok
-        fetcher = fetchers[entry.use]
-        if error is not None:
-            event = {"event": "fetcher_error", "fetcher": entry.use, "entry_key": key, "error": str(error)}
-            send(lambda: emit(event))
-            setup_errors.append({"entry_key": key, "fetcher": entry.use, "error": str(error)})
-            overall_ok = False
-            collected.setdefault(entry.use, []).append(_setup_failure_record(str(error)))
-            if fetcher.is_issue_report:
-                # No invocation ran, so nothing else records it — and a cycle
-                # must not close on a run this entry was part of.
-                record_failed_entry(fetcher, run_id, run_dir, str(error), assessment)
-            return
-
-        collected.setdefault(entry.use, []).extend(_input_record(r) for r in results)
-        if fetcher.is_comparator:
-            for r in results:
-                r.inputs = _metadata_inputs(fetcher, run_id, collected)
-        # Exactly one of these applies: an issue report is never enveloped
-        # (wrap_outputs returns early on kind), and only an issue report gets
-        # a sidecar record.
-        _wrap_results(results, fetcher, run_id, run_dir, code)
-        for r in results:
-            if fetcher.is_issue_report:
-                record_issue_reports(r, fetcher, run_id, run_dir, assessment_for(r.target, assessment), code)
-            if r.exit_code != 0:
-                overall_ok = False
-            result_event = {
-                "event": "fetcher_result",
-                "fetcher": entry.use,
-                "entry_key": key,
-                "exit_code": r.exit_code,
-                "duration_sec": r.duration_sec,
-                "target": r.target,
-                "outputs": r.outputs,
-            }
-            if r.exit_code != 0:
-                # Why it failed, for a front-end to show next to the status: what
-                # the fetcher reported via $FETCHER_STATUS_FILE, else the last
-                # line it wrote to stderr (the same precedence the sidecar uses).
-                reason = r.error or _last_line(r.stderr)
-                if reason:
-                    result_event["error"] = reason
-                if r.error_code:
-                    result_event["error_code"] = r.error_code
-            send(partial(emit, result_event))
-        all_results.extend(results)
-
-    def now(fn: Callable[[], None]) -> None:
-        fn()
-
-    def run_in_order(batch) -> None:
-        for entry in batch:
-            key = keys[id(entry)]
-            reason = skip_reason(entry)
-            if reason:
-                skip(entry, key, reason)
-                continue
-            results, error, assessment = execute(entry, key, run_dir, now)
-            finish(entry, key, results, error, assessment, now)
-
-    def run_by_category(batch) -> None:
-        """Run each category's entries one after another, and up to
-        run.concurrent_categories categories at once. Categories start in the
-        order they first appear in the manifest, each as a worker frees up.
-
-        Each entry writes to its own staging dir. Its events are held until
-        every entry before it in the manifest is done, then its files are moved
-        into the run dir, so the run dir, events, notes and _run_metadata.json
-        come out as a run in manifest order leaves them. The entry at the head
-        of that order streams its events live.
-        """
-        gate = _OrderedSends()
-        group = _Running()
-        stop = threading.Event()
-        futures: Dict[int, Future] = {i: Future() for i in range(len(batch))}
-        stages: Dict[int, Path] = {}
-        lanes: Dict[str, List[int]] = {}
-        for i, entry in enumerate(batch):
-            if not skip_reason(entry):
-                lanes.setdefault(fetchers[entry.use].category or "", []).append(i)
-
-        def lane(indexes: List[int]) -> None:
-            for i in indexes:
-                future = futures[i]
-                if stop.is_set():
-                    future.cancel()
-                    continue
-                entry = batch[i]
-                try:
-                    stages[i] = entry_staging_dir(run_dir, i)
-                    future.set_result(execute(entry, keys[id(entry)], stages[i],
-                                              partial(gate.send, i), group))
-                except BaseException as e:  # noqa: BLE001 — re-raised on the run's thread, in order
-                    future.set_exception(e)
-
-        try:
-            # A worker never waits on the run's thread (held events are buffered,
-            # not blocked on), so capping the workers cannot deadlock the in-order
-            # merge. The pool starts lanes in the order they are submitted.
-            with ThreadPoolExecutor(max_workers=max(1, min(parsed.concurrent_categories, len(lanes))),
-                                    thread_name_prefix="paramify-run") as pool:
-                for indexes in lanes.values():
-                    pool.submit(lane, indexes)
-                try:
-                    for i, entry in enumerate(batch):
-                        key = keys[id(entry)]
-                        gate.advance(i)
-                        reason = skip_reason(entry)
-                        if reason:
-                            skip(entry, key, reason)
-                            continue
-                        results, error, assessment = futures[i].result()
-                        if results is not None:
-                            merge_staged_entry(results, stages[i], run_dir)
-                        finish(entry, key, results, error, assessment, partial(gate.send, i))
-                except BaseException:
-                    # Ctrl-C, a SIGTERM turned into SystemExit, or a runner bug: start
-                    # no more entries and stop every fetcher still running in any
-                    # category. Leaving the pool then waits for the lanes, whose
-                    # fetchers are now killed.
-                    stop.set()
-                    pool.shutdown(wait=False, cancel_futures=True)
-                    group.stop()
-                    raise
-        finally:
-            for stage in stages.values():
-                shutil.rmtree(stage, ignore_errors=True)
-
-    if parsed.concurrent_categories > 1:
-        def is_comparator(e) -> bool:
-            return e.use in fetchers and fetchers[e.use].is_comparator
-        # Comparators read what the fetchers wrote, so they still run last, in order.
-        run_by_category([e for e in entries if not is_comparator(e)])
-        run_in_order([e for e in entries if is_comparator(e)])
-    else:
-        run_in_order(entries)
-
-    record_skipped(run_dir, skipped_scans(every_entry, full_keys, entries, skip_reason, fetchers, platforms,
-                                          parsed.platforms, secret_vars),
-                   scans_run(all_results, setup_errors, fetchers))
-
-    completed_at = utc_now()
-    metadata: Dict[str, Any] = {
-        "run_id": run_id,
-        "manifest": _manifest_id(manifest_path, root) if manifest_path else None,
-        "started_at": started_at,
-        "completed_at": completed_at,
-        "invocations": [_invocation_record(r) for r in all_results],
-        # With the reason when it is unknown; this file is never uploaded.
-        "code": code.record(),
-        # The upload reads `every` as the frequency of each set no entry or upload.yaml sets.
-        "schedule": dict(parsed.schedule),
-        "paramify": {
-            keys[id(e)]: {"use": e.use, **manifest_loader.resolved_paramify(
-                parsed, e, pipeline=e.use in fetchers and fetchers[e.use].is_pipeline)}
-            for e in entries
-        },
-    }
-    if only_requested is not None:
-        metadata["only"] = only_requested
-    metadata_path = run_dir / "_run_metadata.json"
-    metadata_path.write_text(json.dumps(metadata, indent=2, default=str))
-
-    summary = {
-        "run_id": run_id,
-        "run_dir": str(run_dir),
-        "metadata_path": str(metadata_path),
-        "ok": overall_ok,
-        "started_at": started_at,
-        "completed_at": completed_at,
-        "invocations": metadata["invocations"],
-        "skipped": skipped,
-        "setup_errors": setup_errors,
-        "notes": notes,
-        # Issue reports go to a different endpoint, so a run that collected any is
-        # not finished after `paramify upload`. Counted here so every front-end can
-        # say so without re-reading the run dir.
-        "issue_reports": sum(
-            1 for r in all_results for name in r.outputs
-            if name.startswith(f"{ISSUE_REPORTS_DIR}/")
-        ),
-    }
-    emit({"event": "run_complete", **summary})
-    return summary
+    return run_manifest(
+        manifest_loader.parse_manifest(manifest), root, fetchers, platforms, on_event=on_event,
+        manifest_id=_manifest_id(manifest_path, root) if manifest_path else None, only=only,
+    )
 
 
 # --------------------------------------------------------------------------- #

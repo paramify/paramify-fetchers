@@ -2,9 +2,6 @@
   "complexity": {
     "framework/api.py::doctor": 17,
     "framework/api.py::paramify_status": 26,
-    "framework/api.py::run": 45,
-    "framework/api.py::run.finish": 11,
-    "framework/api.py::run.run_by_category": 13,
     "framework/api.py::validate": 35,
     "framework/api.py::validate_notes": 12,
     "framework/ask_claude.py::_ask_in": 25,
@@ -61,7 +58,7 @@
     "framework/tui/screens/welcome.py::WelcomeScreen": 450
   },
   "file": {
-    "framework/api.py": 4400,
+    "framework/api.py": 3950,
     "framework/cli.py": 3500,
     "framework/runner/executor.py": 1300,
     "framework/sync/providers/delivery.py": 1050,
@@ -72,11 +69,12 @@
     "framework/update.py": 1250
   },
   "broad": {
-    "framework/api.py": 11,
+    "framework/api.py": 10,
     "framework/cli.py": 21,
     "framework/code_stamp.py": 2,
     "framework/custom_tags.py": 2,
     "framework/runner/executor.py": 1,
+    "framework/runner/manifest_run.py": 1,
     "framework/sync/engine.py": 1,
     "framework/sync/upload.py": 2,
     "framework/tui/app.py": 7,
