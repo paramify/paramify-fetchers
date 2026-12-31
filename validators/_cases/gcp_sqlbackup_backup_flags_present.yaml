@@ -1,0 +1,25 @@
+validator: gcp_sqlbackup_backup_flags_present
+cases:
+  - name: flags_present
+    expect: PASS
+    note: >-
+      Passes on either value: this asserts that the flags were read, not what they say.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": false, "instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 0, "backup_enabled_percentage": 0, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 100, "primary_instances": 1, "read_replica_instances": 0, "total_instances": 1}}}'
+
+  - name: project_with_no_instances
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"backup_enabled_instances": 0, "backup_enabled_percentage": 0, "cloud_sql_api_readable": true, "maximum_retained_backup_count": null, "minimum_retained_backup_count": null, "point_in_time_recovery_instances": 0, "point_in_time_recovery_percentage": 0, "primary_instances": 0, "read_replica_instances": 0, "total_instances": 0}}}'
+
+  - name: ten_instances_and_no_flags
+    expect: FAIL
+    note: >-
+      A total of 10 is not a total of 0.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "db-0", "retained_backup_count": 7}, {"name": "db-1", "retained_backup_count": 7}, {"name": "db-2", "retained_backup_count": 7}, {"name": "db-3", "retained_backup_count": 7}, {"name": "db-4", "retained_backup_count": 7}, {"name": "db-5", "retained_backup_count": 7}, {"name": "db-6", "retained_backup_count": 7}, {"name": "db-7", "retained_backup_count": 7}, {"name": "db-8", "retained_backup_count": 7}, {"name": "db-9", "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 0, "backup_enabled_percentage": 0, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 0, "point_in_time_recovery_percentage": 0, "primary_instances": 0, "read_replica_instances": 10, "total_instances": 10}}}'
+
+  - name: flag_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"instance_type": "CLOUD_SQL_INSTANCE", "is_primary": true, "name": "db-one", "point_in_time_recovery_enabled": true, "renamed_flag": false, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 0, "backup_enabled_percentage": 0, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 100, "primary_instances": 1, "read_replica_instances": 0, "total_instances": 1}}}'
+
+  - name: primary_flag_renamed_upstream
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"backup_enabled": false, "instance_type": "CLOUD_SQL_INSTANCE", "name": "db-one", "point_in_time_recovery_enabled": true, "primary": true, "retained_backup_count": 7}]}, "summary": {"backup_enabled_instances": 0, "backup_enabled_percentage": 0, "cloud_sql_api_readable": true, "maximum_retained_backup_count": 7, "minimum_retained_backup_count": 7, "point_in_time_recovery_instances": 1, "point_in_time_recovery_percentage": 100, "primary_instances": 0, "read_replica_instances": 1, "total_instances": 1}}}'

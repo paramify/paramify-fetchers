@@ -1,0 +1,22 @@
+key: gcp_logging_buckets_retain_at_least_30_days
+name: Log Buckets All Retain At Least 30 Days
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No Cloud Logging bucket in the project retains logs for fewer than 30 days, so no bucket has been
+  shortened below the platform default. Does not assert that 30 days satisfies any particular
+  framework's audit-retention period (the immutable `_Required` bucket is what carries the long tail),
+  that retention is locked against later shortening, or anything about where the logs are copied. The
+  threshold is in the regex; change it there if your policy keeps logs longer.
+
+# Counts violations; gcp_logging_bucket_retention_days_present is its integrity partner.
+regex: '"retention_days":\s*(?:\d|[12]\d)(?![\d.])'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-LOGGING-CONFIG

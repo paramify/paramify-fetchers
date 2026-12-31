@@ -1,0 +1,20 @@
+key: gcp_sa_no_never_expiring_keys
+name: No Never-Expiring GCP Service Account Keys
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No service account key in the project is issued without an expiry — every key in the inventory
+  reports a validity window that ends. Does not assert that the remaining validity is short, that the
+  key is unused, or that the key ought to exist at all.
+
+# Counts violations; gcp_sa_key_expiry_flags_present is its integrity partner.
+regex: '"never_expires":\s*true'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-IAM-SA

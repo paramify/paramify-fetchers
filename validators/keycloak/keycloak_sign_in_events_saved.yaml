@@ -1,0 +1,19 @@
+key: keycloak_sign_in_events_saved
+name: Keycloak Saves Sign-In Events
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The realm is set to save successful and failed sign-ins. Does not prove that events are produced,
+  how long they are kept, or that they reach a log analysis tool. Correctly fails when event storage
+  is off or leaves out either type.
+
+regex: '"login_events_enabled":\s*true\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KEYCLOAK-REALM-SECURITY

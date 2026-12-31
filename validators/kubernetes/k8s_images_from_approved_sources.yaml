@@ -1,0 +1,23 @@
+key: k8s_images_from_approved_sources
+name: Kubernetes Images Come From Approved Sources
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one container runs, and every one runs an image from a registry and repository that the
+  fetcher setting approved_image_sources lists. Does not prove what is in the image, that it was
+  scanned, or that its signature was checked. Does not cover the excluded namespaces in the evidence.
+  Correctly fails when no approved source is set.
+
+regex: '"containers":\s*(?<containers>[1-9]\d*),\s*"containers_from_unapproved_source":\s*(?<containers_from_unapproved_source>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[2] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 2 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KUBERNETES-WORKLOAD-IMAGES

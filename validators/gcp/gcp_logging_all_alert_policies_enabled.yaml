@@ -1,0 +1,23 @@
+key: gcp_logging_all_alert_policies_enabled
+name: Cloud Logging Alert Policies Are All Enabled
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The project has at least one Cloud Monitoring alert policy and none of them are disabled, so no
+  configured alarm is silently switched off. Does not assert what the policies watch, that they have
+  notification channels attached, or that anyone reads them — an enabled policy with zero notification
+  channels still passes.
+
+regex: '"enabled_alert_policies":\s*(?<enabled_alert_policies>[1-9]\d*)[\s\S]*?"total_alert_policies":\s*(?<total_alert_policies>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }
+
+evidence_sets:
+  - EVD-GCP-LOGGING-CONFIG
