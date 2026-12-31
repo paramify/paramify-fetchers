@@ -141,10 +141,10 @@ These settings are optional. In the TUI, select the fetcher in the manifest list
 - **Sandboxed issues are not open.** SonarQube Server 2025.5 and later, from Developer Edition, can put issues that an update raises in a sandbox. They do not affect the quality gate until a person decides. `sandboxed_security_issues` counts them.
 - **No open issues does not prove that the code was checked for security.** The fetchers do not read the rules in the quality profiles. Look also at the date of the last analysis, in `sonarqube_scan_coverage`.
 - **Hotspot conditions.** A gate condition on the review of security hotspots does not count as a security condition, because newer versions have no hotspot rules.
-- **Dates in the future.** The person who starts an analysis can set its date. If one project has a future date, the ages are null, so the project cannot look recent.
+- **Dates in the future.** The date of an analysis comes from the machine that ran the scanner, so a wrong clock can give a future date. If one project has a future date, the ages are null, so the project cannot look recent.
 - **Main branch only.** Commercial editions can also analyse other branches and pull requests. The evidence does not contain them.
 - **At most 10,000 projects.** SonarQube does not list more. A larger server fails the run.
-- **Tested version.** The fetchers were tested on SonarQube Community Build 26.12. `sonarqube_security_findings` refuses a version before 10.7, and `sonarqube_access_control` uses calls that replaced older ones in version 10.4. Sandboxed issues, the group `Anyone` and dates in the future were tested only with made-up answers.
+- **Tested version.** The fetchers were tested on SonarQube Community Build 26.12. `sonarqube_security_findings` refuses a version before 10.7, and `sonarqube_access_control` uses calls that replaced older ones in version 10.4. Sandboxed issues and the group `Anyone` were tested only with made-up answers.
 
 ## Change the token
 

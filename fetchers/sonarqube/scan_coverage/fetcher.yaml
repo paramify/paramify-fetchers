@@ -55,7 +55,7 @@ evidence_set:
     - GET /api/project_analyses/search — the newest analysis, its version and CI system, and the number kept (per analysed project)
     - GET /api/projects/search — every project on the server, only if the token has Administer System
 
-    Output: sonarqube_scan_coverage.json — each visible project with its last analysis date, the version and CI system of that analysis and the number of analyses that SonarQube keeps, and each project that an administrator sees but the token cannot browse. Dates are for the main branch. The person who starts an analysis can set its date, so a date in the future is counted apart and is never recent. A repository that has no SonarQube project does not show here, and a date does not show whether the code changed since.
+    Output: sonarqube_scan_coverage.json — each visible project with its last analysis date, the version and CI system of that analysis and the number of analyses that SonarQube keeps, and each project that an administrator sees but the token cannot browse. Dates are for the main branch. The scanner sends the date, and the person who starts an analysis can set an earlier one. A date in the future, such as from a machine with a wrong clock, is counted apart and is never recent. A repository that has no SonarQube project does not show here, and a date does not show whether the code changed since.
 
     Summary fields:
 
