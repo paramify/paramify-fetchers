@@ -1,0 +1,166 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "wazuh_detection_settings",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.nodes[]",
+      "records": 1,
+      "fields": {
+        "name": 1,
+        "type": 1,
+        "needed_processes_not_running": 0,
+        "writes_json_alerts": 1,
+        "writes_text_alerts": 1,
+        "keeps_every_event": 1,
+        "lowest_alert_level": 1,
+        "hashes_daily_files": 1,
+        "vulnerability_detection": 1,
+        "email_alerts": 1,
+        "lowest_email_level": 1,
+        "integrations": 1,
+        "syslog_outputs": 1,
+        "active_responses": 1,
+        "events_received": 1,
+        "events_dropped": 1,
+        "alerts_written": 1
+      }
+    },
+    {
+      "path": "results.nodes[].integrations[]",
+      "records": 2,
+      "fields": {
+        "name": 2,
+        "level": 2,
+        "alert_format": 2
+      }
+    },
+    {
+      "path": "results.nodes[].syslog_outputs[]",
+      "records": 1,
+      "fields": {
+        "server": 1,
+        "port": 1,
+        "level": 1,
+        "format": 1
+      }
+    },
+    {
+      "path": "results.nodes[].active_responses[]",
+      "records": 1,
+      "fields": {
+        "command": 1,
+        "level": 1,
+        "rules_id": 1,
+        "location": 1,
+        "timeout": 1
+      }
+    },
+    {
+      "path": "results.custom_and_disabled_rules[]",
+      "records": 3,
+      "fields": {
+        "id": 3,
+        "level": 3,
+        "enabled": 3,
+        "file": 3,
+        "replaces_level": 0,
+        "silences_built_in_rule": 3
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "api_url": "https://localhost:18400",
+      "retrieved_at": "2026-12-31T06:46:35Z",
+      "wazuh_version": "4.14.12",
+      "limits": "These are the settings of the Wazuh server. In a cluster, only connected nodes are read. A custom rule with level 0 that depends on a built-in rule also stops alerts, and is not counted as silencing it. The path from its alert file to the Wazuh indexer, who gets a notification in the dashboard, and how long the indexer keeps alerts are not in this API. The server never deletes its own alert files, so their retention depends on the disk. An output that is set up does not show that a message arrived. Counts of events start again when the analysis process restarts.",
+      "unavailable": {},
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "nodes": 1,
+      "nodes_with_a_needed_process_stopped": 0,
+      "nodes_not_writing_json_alerts": 0,
+      "nodes_keeping_every_event": 0,
+      "nodes_not_hashing_daily_files": 0,
+      "nodes_without_vulnerability_detection": 1,
+      "events_received": 306,
+      "events_dropped": 0,
+      "alerts_written": 1,
+      "lowest_alert_level": 3,
+      "nodes_sending_alerts_nowhere": 0,
+      "nodes_sending_email": 0,
+      "integrations": 2,
+      "integrations_that_only_look_up": [],
+      "integrations_not_known": [],
+      "syslog_outputs": 1,
+      "active_responses": 1,
+      "rules_enabled": 4528,
+      "rules_disabled": 2,
+      "rules_that_can_alert": 3706,
+      "custom_rules": 1,
+      "built_in_rules_replaced": 0,
+      "built_in_rules_silenced": 0
+    },
+    "results": {
+      "nodes": [
+        {
+          "name": "node01",
+          "type": "master",
+          "needed_processes_not_running": [],
+          "writes_json_alerts": true,
+          "writes_text_alerts": true,
+          "keeps_every_event": false,
+          "lowest_alert_level": 3,
+          "hashes_daily_files": true,
+          "vulnerability_detection": false,
+          "email_alerts": false,
+          "lowest_email_level": 12,
+          "integrations": [
+            {
+              "name": "slack",
+              "level": 10,
+              "alert_format": "json"
+            }
+          ],
+          "syslog_outputs": [
+            {
+              "server": "10.0.0.1",
+              "port": 514,
+              "level": 7,
+              "format": "default"
+            }
+          ],
+          "active_responses": [
+            {
+              "command": "firewall-drop",
+              "level": 0,
+              "rules_id": "5763",
+              "location": "REMOTE_AGENT",
+              "timeout": 600
+            }
+          ],
+          "events_received": 306,
+          "events_dropped": 0,
+          "alerts_written": 1
+        }
+      ],
+      "custom_and_disabled_rules": [
+        {
+          "id": 17101,
+          "level": 9,
+          "enabled": false,
+          "file": "0215-policy_rules.xml",
+          "replaces_level": null,
+          "silences_built_in_rule": false
+        }
+      ]
+    }
+  }
+}
