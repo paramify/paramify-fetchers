@@ -1,0 +1,20 @@
+validator: vault_policies_no_wildcard_sudo
+cases:
+  - name: good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_with_sudo_on_wildcard": 0}}}'
+  - name: bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_with_sudo_on_wildcard": 1}}}'
+  - name: renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_with_sudo_on_wildcard_x": 0}}}'
+  - name: null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_with_sudo_on_wildcard": null}}}'
+  - name: scaled_good
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_with_sudo_on_wildcard": 0}}}'
+  - name: scaled_bad
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"summary": {"policies_with_sudo_on_wildcard": 1}}}'

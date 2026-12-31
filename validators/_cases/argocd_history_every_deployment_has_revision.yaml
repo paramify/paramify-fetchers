@@ -1,0 +1,37 @@
+validator: argocd_history_every_deployment_has_revision
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 4,\n\
+    \      \"deployments_retained\": 9,\n      \"automated_deployments\": 8,\n   \
+    \   \"unattributed_deployments\": 0,\n      \"deployments_without_revision\":\
+    \ 0\n    }\n  }\n}"
+- name: good_ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 40,\n\
+    \      \"deployments_retained\": 90,\n      \"automated_deployments\": 80,\n \
+    \     \"unattributed_deployments\": 0,\n      \"deployments_without_revision\"\
+    : 0\n    }\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 4,\n\
+    \      \"deployments_retained\": 9,\n      \"automated_deployments\": 8,\n   \
+    \   \"unattributed_deployments\": 0,\n      \"deployments_without_revision\":\
+    \ 1\n    }\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 4,\n\
+    \      \"deployments_retained\": 9,\n      \"automated_deployments\": 8,\n   \
+    \   \"unattributed_deployments\": 0,\n      \"deployments_without_revision\":\
+    \ null\n    }\n  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0,\n    \"status\": \"success\"\
+    \n  },\n  \"payload\": {\n    \"summary\": {\n      \"total_applications\": 4,\n\
+    \      \"deployments_retained\": 9,\n      \"automated_deployments\": 8,\n   \
+    \   \"unattributed_deployments\": 0,\n      \"renamed_deployments_without_revision\"\
+    : 0\n    }\n  }\n}"

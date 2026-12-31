@@ -1,0 +1,33 @@
+evidence_set: EVD-GCP-VPC-CONFIG
+cases:
+  - name: hardened_project
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"networks": [{"name": "net-alpha", "legacy": false, "is_default_network": false, "subnet_count": 2}], "subnets": [{"name": "subnet-one", "network": "net-alpha", "flow_logs_enabled": true, "flow_log_sampling": 1.0}, {"name": "subnet-two", "network": "net-alpha", "flow_logs_enabled": true, "flow_log_sampling": 0.5}]}, "summary": {"compute_api_readable": true, "total_networks": 1, "legacy_networks": 0, "default_network_present": false, "networks_without_subnets": [], "total_subnets": 2, "subnets_with_flow_logs": 2, "flow_log_percentage": 100}}}'
+
+  - name: default_network_present_and_subnets_unlogged
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"networks": [{"name": "default", "legacy": false, "is_default_network": true, "subnet_count": 2}, {"name": "net-alpha", "legacy": false, "is_default_network": false, "subnet_count": 1}], "subnets": [{"name": "subnet-one", "network": "net-alpha", "flow_logs_enabled": true, "flow_log_sampling": 0.5}, {"name": "default", "network": "default", "flow_logs_enabled": false, "flow_log_sampling": null}, {"name": "default", "network": "default", "flow_logs_enabled": false, "flow_log_sampling": null}]}, "summary": {"compute_api_readable": true, "total_networks": 2, "legacy_networks": 0, "default_network_present": true, "networks_without_subnets": [], "total_subnets": 3, "subnets_with_flow_logs": 1, "flow_log_percentage": 33}}}'
+
+  - name: subnet_flow_log_flags_renamed_upstream
+    expect: FAIL
+    note: >-
+      The case gcp_vpc_subnet_flow_log_flags_present exists for. Two of the three subnets are
+      unlogged, but the per-subnet key is renamed, so gcp_vpc_all_subnets_have_flow_logs counts zero
+      violations and ALONE reports PASS. Everything else here is deliberately compliant, so the
+      integrity partner is the only thing that can fail — delete it and this case goes green while
+      the evidence proves nothing, which is exactly the silent false pass.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"networks": [{"name": "net-alpha", "legacy": false, "is_default_network": false, "subnet_count": 3}], "subnets": [{"name": "subnet-one", "network": "net-alpha", "logging_enabled": true}, {"name": "subnet-two", "network": "net-alpha", "logging_enabled": false}, {"name": "subnet-three", "network": "net-alpha", "logging_enabled": false}]}, "summary": {"compute_api_readable": true, "total_networks": 1, "legacy_networks": 0, "default_network_present": false, "networks_without_subnets": [], "total_subnets": 3, "subnets_with_flow_logs": 1, "flow_log_percentage": 33}}}'
+
+  - name: compute_api_off_but_the_run_exited_zero
+    expect: FAIL
+    note: >-
+      With no network read, gcp_vpc_default_network_absent passes alone.
+      gcp_vpc_compute_api_readable fails.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"networks": [], "subnets": []}, "summary": {"compute_api_readable": false, "total_networks": 0, "default_network_present": false, "total_subnets": 0, "subnets_with_flow_logs": 0, "flow_log_percentage": 0}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      ERROR is the semantically right verdict, but the API discards disposition, so FAIL is the best
+      reachable answer today. What matters is that it does not PASS. See docs/validators_design.md.
+    artifact: '{"metadata": {"exit_code": 1, "status": "failed", "error": "PermissionDenied"}, "payload": {}}'

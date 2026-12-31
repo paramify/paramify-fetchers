@@ -67,8 +67,17 @@ SENSITIVE_PORTS = {
 }
 
 # Protocols a port number is meaningful for; `all` is handled separately. Every
-# SENSITIVE_PORTS entry is TCP, matching Prowler's tcp-only port matching.
-_PORT_PROTOCOLS = ("tcp",)
+# SENSITIVE_PORTS entry is TCP, matching Prowler's tcp-only port matching. The API
+# takes a protocol by name or by IP protocol number.
+_PORT_PROTOCOLS = ("tcp", "6")
+
+# Protocols that have ports, by name and number, for the every-port check. ICMP, ESP
+# and the rest have none, so an entry without `ports` says nothing about them.
+_PORTED_PROTOCOLS = {
+    "tcp": "tcp", "6": "tcp",
+    "udp": "udp", "17": "udp",
+    "sctp": "sctp", "132": "sctp",
+}
 
 
 # --- pure transforms ---
@@ -127,11 +136,37 @@ def rules_cover_port(rules: list[dict], port: int) -> bool:
 
 
 def rules_cover_every_port(rules: list[dict]) -> bool:
-    """True when any rule opens every port of its protocol (or every protocol)."""
-    return any(
-        str(rule.get("protocol") or "").lower() == "all" or not (rule.get("ports") or [])
-        for rule in rules
-    )
+    """True when the rules open every protocol, or ports 1-65535 of tcp, udp or sctp.
+
+    The port ranges of one protocol are read together: 1-1000 and 1001-65535 open
+    every port just as 0-65535 does.
+    """
+    ranges: dict[str, list[tuple[int, int]]] = {}
+    for rule in rules:
+        protocol = str(rule.get("protocol") or "").lower()
+        if protocol == "all":
+            return True
+        protocol = _PORTED_PROTOCOLS.get(protocol)
+        if protocol is None:
+            continue
+        specs = rule.get("ports") or []
+        if not specs:
+            return True
+        for spec in specs:
+            low, dash, high = str(spec).strip().partition("-")
+            try:
+                ranges.setdefault(protocol, []).append((int(low), int(high if dash else low)))
+            except ValueError:
+                continue  # As in port_spec_covers: an unparseable entry is no match.
+    for spans in ranges.values():
+        covered = 0
+        for low, high in sorted(spans):
+            if low > covered + 1:
+                break
+            covered = max(covered, high)
+        if covered >= 65535:
+            return True
+    return False
 
 
 def firewall_record(firewall: dict) -> dict:

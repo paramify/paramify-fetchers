@@ -1,0 +1,21 @@
+validator: kms_no_key_scheduled_for_deletion
+cases:
+  - name: none
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"kms_keys": {"object": [{"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "Enabled", "key_usage": "ENCRYPT_DECRYPT", "rotation_enabled": true, "rotation_status": "enabled", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion_status": "not_scheduled"}, {"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "Enabled", "key_usage": "SIGN_VERIFY", "rotation_enabled": false, "rotation_status": "disabled", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion_status": "not_scheduled"}]}, "summary": {"total_keys": 2, "readable_keys": 2, "unreadable_keys": 0, "rotated_keys": 1, "rotation_percentage": 0}}}}'
+
+  - name: one_scheduled
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"kms_keys": {"object": [{"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "Enabled", "key_usage": "ENCRYPT_DECRYPT", "rotation_enabled": true, "rotation_status": "enabled", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion_status": "not_scheduled"}, {"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "PendingDeletion", "key_usage": "ENCRYPT_DECRYPT", "rotation_enabled": false, "rotation_status": "disabled", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion_status": "scheduled_can_be_cancelled"}]}, "summary": {"total_keys": 2, "readable_keys": 2, "unreadable_keys": 0, "rotated_keys": 1, "rotation_percentage": 0}}}}'
+
+  - name: status_renamed
+    expect: PASS
+    note: >-
+      Counts violations. kms_deletion_status_read fails here.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"kms_keys": {"object": [{"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "PendingDeletion", "key_usage": "ENCRYPT_DECRYPT", "rotation_enabled": false, "rotation_status": "disabled", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion": "scheduled_can_be_cancelled"}]}, "summary": {"total_keys": 1, "readable_keys": 1, "unreadable_keys": 0, "rotated_keys": 0, "rotation_percentage": 0}}}}'
+
+  - name: describe_denied
+    expect: FAIL
+    note: >-
+      DescribeKey was denied on the second key. Its rotation status was read.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"kms_keys": {"object": [{"key_id": "1", "key_arn": "arn:aws:kms:us-east-1:111111111111:key/1", "key_state": "Enabled", "key_usage": "ENCRYPT_DECRYPT", "rotation_enabled": true, "rotation_status": "enabled", "key_policy": {"Policy": "{}"}, "origin": "AWS_KMS", "key_manager": "CUSTOMER", "deletion_status": "not_scheduled"}, {"key_id": "2", "key_arn": "Unknown", "key_state": "Unknown", "key_usage": "Unknown", "rotation_enabled": true, "rotation_status": "enabled", "key_policy": {"Policy": "{}"}, "origin": null, "key_manager": null, "deletion_status": null, "collection_error": "AccessDeniedException on DescribeKey"}]}, "summary": {"total_keys": 2, "readable_keys": 2, "unreadable_keys": 0, "rotated_keys": 2, "rotation_percentage": 50}}}}'

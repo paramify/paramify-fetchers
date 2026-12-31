@@ -1,0 +1,124 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "argocd_deployment_history",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.applications[]",
+      "records": 15,
+      "fields": {
+        "name": 15,
+        "namespace": 15,
+        "project": 15,
+        "history_limit": 15,
+        "history_full": 15,
+        "deployments": 10,
+        "last_operation": 11
+      }
+    },
+    {
+      "path": "results.applications[].deployments[]",
+      "records": 12,
+      "fields": {
+        "id": 12,
+        "revisions": 11,
+        "sources": 12,
+        "deployed_at": 12,
+        "duration_seconds": 12,
+        "trigger": 12,
+        "user": 5,
+        "returns_to_earlier_revision": 12
+      }
+    },
+    {
+      "path": "results.applications[].deployments[].sources[]",
+      "records": 13,
+      "fields": {
+        "repo_url": 13,
+        "target_revision": 13
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "argocd_version": "v3.6.7",
+      "retrieved_at": "2026-12-31T04:36:17Z",
+      "partial_failure": false,
+      "api_failures": [],
+      "applications_listed": 15,
+      "applications_counted_by_controller": 14
+    },
+    "results": {
+      "applications": [
+        {
+          "name": "rolled-back-by-user",
+          "namespace": "argocd",
+          "project": "open-everything",
+          "history_limit": 3,
+          "history_full": true,
+          "deployments": [
+            {
+              "id": 3,
+              "revisions": [
+                "0000000000000000000000000000000000000001"
+              ],
+              "sources": [
+                {
+                  "repo_url": "git://git.git-server.svc/apps.git",
+                  "target_revision": "v1.0.2"
+                }
+              ],
+              "deployed_at": "2026-12-31T04:21:20Z",
+              "duration_seconds": 0,
+              "trigger": "user",
+              "user": "user1",
+              "returns_to_earlier_revision": false
+            }
+          ],
+          "last_operation": {
+            "result": "Succeeded",
+            "started_at": "2026-12-31T04:21:23Z",
+            "finished_at": "2026-12-31T04:21:23Z",
+            "duration_seconds": 0,
+            "trigger": "user",
+            "user": "user1",
+            "self_heal": false,
+            "partial": false,
+            "dry_run": false,
+            "from_local_manifests": false
+          }
+        }
+      ]
+    },
+    "summary": {
+      "total_applications": 15,
+      "applications_with_history": 10,
+      "applications_with_full_history": 1,
+      "applications_keeping_no_history": 0,
+      "deployments_retained": 12,
+      "earliest_deployment_at": "2026-12-31T04:20:52Z",
+      "latest_deployment_at": "2026-12-31T04:21:23Z",
+      "automated_deployments": 7,
+      "user_deployments": 5,
+      "unattributed_deployments": 0,
+      "deploying_users": 1,
+      "deployments_without_revision": 1,
+      "deployments_returning_to_earlier_revision": 1,
+      "last_operations_by_result": {
+        "Succeeded": 10,
+        "Failed": 1,
+        "Error": 0,
+        "Running": 0,
+        "Terminating": 0
+      },
+      "last_operations_self_heal": 2,
+      "last_operations_partial": 2,
+      "last_operations_from_local_manifests": 1
+    }
+  }
+}

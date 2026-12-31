@@ -1,5 +1,5 @@
 name: gcp_firewall_rules
-version: 0.1.0
+version: 0.2.0
 description: >
   Every VPC firewall rule in the project with the fields that decide network
   exposure: direction, the allowed and denied protocol/port ranges, source and
