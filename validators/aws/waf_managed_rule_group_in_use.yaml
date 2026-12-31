@@ -1,0 +1,21 @@
+key: waf_managed_rule_group_in_use
+name: WAF Uses A Managed Rule Group
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one rule of a regional AWS WAF web ACL uses a managed rule group, which is a set of rules
+  against common attacks that AWS or a vendor maintains. Does not prove that every web ACL has one,
+  which attacks the group covers, or which load balancers and APIs the web ACL protects. Does not
+  cover CloudFront web ACLs. Correctly fails when no web ACL has a managed rule group, and when there
+  is no web ACL.
+
+regex: '"ManagedRuleGroupStatement":\s*\{'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-WAF-ALL-RULES

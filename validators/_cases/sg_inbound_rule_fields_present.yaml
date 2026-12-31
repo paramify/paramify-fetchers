@@ -1,0 +1,21 @@
+validator: sg_inbound_rule_fields_present
+cases:
+  - name: rule_present
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 22, "ToPort": 22, "CIDRs": "192.0.2.0/24", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: all_traffic_rule
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "-1", "FromPort": null, "ToPort": null, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: outbound_only
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "OUTBOUND RULES", "Protocol": "-1", "FromPort": null, "ToPort": null, "CIDRs": "0.0.0.0/0", "IPv6CIDRs": "::/0", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: direction_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Way": "in", "Protocol": "tcp", "FromPort": 22, "ToPort": 22, "CIDRs": "192.0.2.0/24", "IPv6CIDRs": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
+
+  - name: ipv6_key_missing
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": [{"GroupId": "sg-1", "Rules": [{"Direction": "INBOUND RULES", "Protocol": "tcp", "FromPort": 22, "ToPort": 22, "CIDRs": "192.0.2.0/24", "V6": "", "SecurityGroupIds": "", "PrefixListIds": ""}], "GroupName": "app", "VpcId": "vpc-1"}]}}'
