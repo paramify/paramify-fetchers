@@ -7,30 +7,22 @@ highlights:
     title: A bucket enforces TLS only if it denies every plain HTTP request
     detail: A rule for some users, some actions or only the objects no longer counts, so a bucket can now fail
     fetchers: [aws_component_ssl_enforcement_status]
-  - tag: fix
-    title: EKS clusters in standard support no longer read as past_threshold
-    detail: Every cluster did. support_status is now STANDARD_SUPPORT. Check validators that match standard-support
+  - tag: breaking
+    title: 'aws_eks_cluster_version_support: support_status has new values'
+    fix: Match STANDARD_SUPPORT or EXTENDED_SUPPORT, not standard-support. Supported clusters no longer fail
     fetchers: [aws_eks_cluster_version_support]
   - tag: fix
     title: EBS snapshots of deleted volumes, and copies, are in the evidence
     detail: Public ones too, in the new list OtherSnapshots. A validator for public snapshots can start to fail
     fetchers: [aws_ebs_snapshot_status]
-  - tag: fix
-    title: RDS TLS settings are right for Aurora, Multi-AZ clusters and MySQL
-    detail: Aurora read as not enforcing TLS. Give the role rds:DescribeDBClusterParameters first, or the run fails
+  - tag: breaking
+    title: aws_rds_tls_configuration needs one new permission
+    fix: Give the role rds:DescribeDBClusterParameters. Results for Aurora and MySQL are now right and can change
     fetchers: [aws_rds_tls_configuration]
-  - tag: security
+  - tag: breaking
     title: The AWS IAM fetchers mask external IDs
-    detail: Only the last 4 characters show. A validator that compares an exact external ID must match the masked one
+    fix: Update validators that compare an exact external ID. Only its last 4 characters show
     fetchers: [aws_iam_roles, aws_iam_role_detail, aws_iam_policies, aws_iam_users_groups]
-  - tag: fix
-    title: Azure DevOps fetchers say why they can't see a named project
-    detail: An account that sees no projects at all now fails as not_authorized, not bad_config
-    fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]
-  - tag: improved
-    title: Azure DevOps fetchers fail when the account sees no projects
-    detail: Such a run passed with empty evidence. Add the account to the Readers group of each project
-    fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]
   - tag: fix
     title: deploy/run-and-upload.sh refuses a third argument
     detail: It ignored one before. If a scheduled command has one, remove it or put the stack name in quotes
@@ -40,19 +32,100 @@ highlights:
   - tag: security
     title: The Wolfi image gets the fixed builds of its base packages
     detail: Its glibc had known vulnerabilities with a fix. If you build it, build it again with --no-cache
-  - tag: fix
-    title: IAM Identity Center instances and permission sets are reported
-    detail: The evidence always said there were none. The role needs sso:ListPermissionSets and sso:DescribePermissionSet
+  - tag: breaking
+    title: aws_iam_identity_center now reads Identity Center
+    fix: Give the role sso:ListPermissionSets and sso:DescribePermissionSet, or the run fails
     fetchers: [aws_iam_identity_center]
   - tag: fix
     title: AWS OpenSearch and CodeBuild runs fail when AWS leaves one out
     detail: A domain or project that AWS lists but does not return was dropped, and the run passed
     fetchers: [aws_opensearch_encryption_status, aws_codebuild_pipeline_config]
+  - tag: breaking
+    title: DocumentDB, Neptune and Multi-AZ clusters are no longer called Aurora
+    fix: Update validators that match the Aurora cluster type for one of these clusters
+    fetchers: [aws_database_high_availability, aws_rds_encryption_status]
   - tag: fix
-    title: AWS cache, database and resource counts are right
-    detail: ElastiCache nodes counted twice, DocumentDB and Neptune called Aurora, no Resource Explorer count
-    fetchers: [aws_elasticache_encryption_status, aws_database_high_availability, aws_rds_encryption_status, aws_resource_inventory]
-  - tag: fix
-    title: AWS resource inventory now needs resource-explorer-2:Search
-    detail: If the account has an index, a role with only SecurityAudit or ViewOnlyAccess will start to fail
+    title: ElastiCache totals count a replication group once
+    detail: The group and each of its nodes counted, so the encryption percentage can change
+    fetchers: [aws_elasticache_encryption_status]
+  - tag: breaking
+    title: aws_resource_inventory needs resource-explorer-2:Search
+    fix: Give the role that permission. SecurityAudit and ViewOnlyAccess do not have it
     fetchers: [aws_resource_inventory]
+  - tag: breaking
+    title: Azure DevOps fetchers fail when the account sees no projects
+    fix: Add the account to the Readers group of each project. Such a run passed with empty evidence
+    fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]
+  - tag: improved
+    title: 45 more fetchers get a validator when you sync validators
+    detail: collection_succeeded now covers their evidence. To choose for yourself, set validators on the entry
+  - tag: new
+    title: 333 community validators for AWS, GCP, Azure, Kubernetes and more
+    detail: An entry tracks one only when it lists it. But upload --with-validators creates all that fit the run
+  - tag: fix
+    title: GCP firewall rules and KMS keys are judged correctly
+    detail: Port ranges that cover all ports, and roles on the key ring, now count. A validator can start to fail
+    fetchers: [gcp_firewall_rules, gcp_kms_key_configuration]
+  - tag: fix
+    title: The GKE fetcher fails when Google Cloud leaves out a zone
+    detail: Clusters in that zone were missing, and the run passed. Run it again
+    fetchers: [gcp_gke_cluster_configuration]
+  - tag: fix
+    title: Keycloak session limits include remembered sessions
+    detail: A realm with a long remember-me timeout can now fail. Also shows if Forgot password is on
+    fetchers: [keycloak_realm_security]
+  - tag: fetcher
+    title: Argo CD sync, projects, deployments and access
+    detail: "If each app matches Git, what each project may deploy, what was deployed, and who can sign in"
+    try: paramify describe argocd_application_sync
+    fetchers: [argocd_access_control, argocd_application_sync, argocd_deployment_history, argocd_project_restrictions]
+  - tag: fetcher
+    title: Datadog organization settings, users, keys and Audit Trail
+    detail: "Settings against Datadog's own guide, who is privileged, and old or unused keys"
+    try: paramify describe datadog_users_roles
+    fetchers: [datadog_api_app_keys, datadog_audit_trail, datadog_org_security_settings, datadog_users_roles]
+  - tag: fetcher
+    title: Elastic log retention, silent sources, rules and access
+    detail: "When logs are deleted, which sources stopped, which rules run, and who can read or delete logs"
+    try: paramify describe elastic_index_retention
+    fetchers: [elastic_detection_rules, elastic_index_retention, elastic_log_source_freshness, elastic_role_index_access]
+  - tag: fetcher
+    title: Harbor image scans, project policy and robot accounts
+    detail: "Which images were scanned, what can be pulled, and which accounts never expire"
+    try: paramify describe harbor_scan_coverage
+    fetchers: [harbor_access_control, harbor_project_policy, harbor_robot_accounts, harbor_scan_coverage]
+  - tag: fetcher
+    title: SonarQube quality gates, scans, findings and administrators
+    detail: "The gate and last result of each project, open security issues, and who can administer"
+    try: paramify describe sonarqube_quality_gates
+    fetchers: [sonarqube_access_control, sonarqube_quality_gates, sonarqube_scan_coverage, sonarqube_security_findings]
+  - tag: fetcher
+    title: Trivy Operator scan coverage, benchmarks and findings
+    detail: "Is each running image scanned, which controls fail, and a CSV for a vulnerability assessment"
+    try: paramify describe trivy_scan_coverage
+    fetchers: [trivy_cluster_compliance, trivy_scan_coverage, trivy_vulnerability_report]
+  - tag: fetcher
+    title: HashiCorp Vault audit devices, sign-in, keys and policies
+    detail: "If requests are recorded, how machines sign in, key rotation, and policies that are too broad"
+    try: paramify describe vault_audit_devices
+    fetchers: [vault_audit_devices, vault_auth_configuration, vault_key_rotation, vault_policies]
+  - tag: fetcher
+    title: Velero backups and restore tests for Kubernetes
+    detail: "If each namespace and volume is backed up, if backups worked, and when a restore last worked"
+    try: paramify describe velero_backup_coverage
+    fetchers: [velero_backup_coverage, velero_backup_results, velero_restore_tests]
+  - tag: fetcher
+    title: Wazuh agents, endpoint checks, alerts and API users
+    detail: "Which hosts report, what is checked on them, and where alerts go. Two of the four need Wazuh 4"
+    try: paramify describe wazuh_agent_coverage
+    fetchers: [wazuh_agent_coverage, wazuh_api_access, wazuh_detection_settings, wazuh_endpoint_checks]
+  - tag: fetcher
+    title: Alerts that reach a Slack channel
+    detail: "Each alert with its time and sender. Beta: not yet run on a live workspace"
+    try: paramify describe slack_channel_alerts
+    fetchers: [slack_channel_alerts]
+  - tag: fetcher
+    title: Vendor security advisory tasks from ServiceNow
+    detail: "Reads each review task from a Scripted REST endpoint that you set up"
+    try: paramify describe servicenow_advisory_tasks
+    fetchers: [servicenow_advisory_tasks]
