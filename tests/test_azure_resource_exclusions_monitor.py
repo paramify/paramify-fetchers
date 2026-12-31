@@ -127,6 +127,8 @@ def test_alert_rules_without_patterns_adds_only_empty_exclusion_fields(monkeypat
         "enabled_rules_not_reaching_human": 0, "reaching_human_percentage": 100, "all_enabled_rules_reach_human": True,
         "log_search_rules_enabled": 0, "action_groups": 2, "deliverable_action_groups": 2,
         "action_groups_notifying_people": 2, "processing_rules": 0, "suppressing_processing_rules_active": 0,
+        "availability_alerts": 0, "availability_alerts_working": 0, "rate_limit_alerts": 0, "rate_limit_alerts_working": 0,
+        "availability_rate_limit_alerts_not_working": 0, "availability_rate_limit_alerts_not_working_list": [],
         "provider_registration_status": {"Microsoft.Insights": "registered", "Microsoft.AlertsManagement": "registered"},
         "resource_exclusion_patterns": [], "resource_exclusion_patterns_unmatched": [],
         "excluded_alert_rules": 0, "excluded_action_groups": 0, "excluded_processing_rules": 0,

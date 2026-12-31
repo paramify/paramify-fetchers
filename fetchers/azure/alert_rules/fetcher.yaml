@@ -1,5 +1,5 @@
 name: azure_alert_rules
-version: 0.5.3
+version: 0.6.0
 description: >-
   Shows every metric, log search and smart detector alert rule and whether
   each one actually reaches a person.
@@ -164,6 +164,14 @@ evidence_set:
     - enabled_rules_possibly_suppressed — Number of enabled rules whose notifications a suppression rule might switch off (it covers only part of the scope, has conditions, or has a schedule that can't be evaluated); null when the alert processing rule list could not be read
     - processing_rules — Number of alert processing rules in the subscription; null when the alert processing rule list could not be read
     - suppressing_processing_rules_active — Number of enabled suppression rules that are active now, or whose schedule can't rule it out; null when the alert processing rule list could not be read
+
+    Do the availability and rate-limit alerts work?
+    - availability_alerts — Number of availability alerts, enabled or not: metric alerts with Availability, HealthCheckStatus, OriginHealthPercentage, HealthyHostCount or UnhealthyHostCount in the metric's name, Application Insights availability test alerts, and log search rules whose query reads availabilityResults; null when an alert rule list could not be read
+    - availability_alerts_working — Number of availability alerts that work: enabled, always notifying a deliverable action group, and with no alert processing rule that suppresses them or might; null when an alert rule list, the action group list or the alert processing rule list could not be read
+    - rate_limit_alerts — Number of rate-limit alerts, enabled or not: metric alerts with WebApplicationFirewallRequestCount, AzwafCustomRule, RateLimit or Throttl in the metric's name, and log search rules whose query reads a web application firewall log or mentions a rate limit, throttling or 429; null when an alert rule list could not be read
+    - rate_limit_alerts_working — Number of rate-limit alerts that work: enabled, always notifying a deliverable action group, and with no alert processing rule that suppresses them or might; null when an alert rule list, the action group list or the alert processing rule list could not be read
+    - availability_rate_limit_alerts_not_working — Number of availability and rate-limit alerts that don't work. An alert that is both counts once here and in both totals. A log search rule that only produces metrics counts too, because it never notifies anyone; null when an alert rule list, the action group list or the alert processing rule list could not be read
+    - availability_rate_limit_alerts_not_working_list — List of the availability and rate-limit alerts that don't work, each with its name, id, what it watches (availability, rate limit or both) and every reason that applies: disabled, not routed to an enabled receiver, routing not known, suppressed, suppression not known. A disabled alert's routing is judged as if it were enabled; null when an alert rule list, the action group list or the alert processing rule list could not be read
 
     Does every enabled rule reach a person?
     - enabled_rules_reaching_human — Number of enabled rules that notify a person and aren't suppressed; null when the alert processing rule list could not be read
