@@ -10,6 +10,54 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Breaking
+
+- **Four Azure DevOps fetchers fail when the account sees no projects.** With no project named in `projects`, such a run
+  passed with empty evidence. **A run that passed before can now fail** with `not_authorized`: add the account to the
+  Readers group of each project. An organization that really has no projects fails too, because Azure DevOps gives the
+  same answer for both. When there is no project to read, the counts and lists are now `null`, not 0 or empty. That is
+  so when the account sees no projects, when it sees none of the projects that you named, and when Azure DevOps refuses
+  the list. The permission entries that were read stay in the evidence. A run that reads at least one project does not
+  change. This is in `azure_devops_permissions` 0.3.0, `azure_devops_pipelines` 0.2.0,
+  `azure_devops_service_connections` 0.2.0 and `azure_devops_work_items` 0.9.0.
+  When `projects` names one that the account can't see, the message now says how the run signed in and what to check. **If
+  the account sees no projects at all, the code is `not_authorized`, not `bad_config`.**
+- **`aws_resource_inventory` 0.2.0 counts the resources when Resource Explorer has an index.** `resource_count` was
+  `null` in every such account. The new `resource_count_complete` is `false` when there are more than the 1,000 that AWS
+  counts. **A role without `resource-explorer-2:Search` now fails the run.**
+- **A DocumentDB, Neptune or Multi-AZ DB cluster is no longer called Aurora.** `Type` in `aws_database_high_availability`
+  0.3.0 is now `DocumentDB_Cluster`, `Neptune_Cluster` or `RDS_Cluster`, and `type` in `aws_rds_encryption_status` 0.3.0
+  is `documentdb_cluster`, `neptune_cluster` or `rds_cluster`. Aurora clusters keep their values.
+  **Update validators that read `Aurora_Cluster` or `aurora_cluster` for one of these clusters.**
+- **`aws_rds_tls_configuration` 0.5.0 reads the TLS settings of Aurora, and the lowest TLS version of MySQL.** For an
+  instance in a DB cluster (Aurora or Multi-AZ), the cluster's parameter group decides. The fetcher read the instance's
+  own group, so Aurora always counted as not enforcing TLS. `tls_configuration` now has the cluster's settings, and the
+  new `cluster_parameter_groups` lists them. MySQL and MariaDB never counted in `tls_1_2_minimum_enforced`: their
+  `tls_version` is now read, and a minimum of TLS 1.3 counts too. **Before you upgrade, give the role
+  `rds:DescribeDBClusterParameters`** (in ViewOnlyAccess, SecurityAudit and ReadOnlyAccess). Without it, the run fails if
+  there is a DB cluster. **The totals change:** a validator on them can start to pass, or to fail when a cluster turns off
+  what the instance's group has on. `parameter_groups_in_sync` now looks at the cluster's group too, so an instance that
+  waits for a reboot to use it no longer counts.
+- **`aws_iam_identity_center` 0.3.0 reports Identity Center.** It looked for fields that AWS does not return, so it always
+  said that there were no instances and no permission sets, and the `Details` of each SAML and OIDC provider were `null`.
+  All three are now read. The role needs `sso:ListPermissionSets` and `sso:DescribePermissionSet` (in ReadOnlyAccess and
+  SecurityAudit); without them the run fails. One case does not fail: another account owns the instance, and AWS refuses
+  to list its permission sets. The instance stays in the evidence, `permission_sets` is `null`, and the new
+  `PermissionSetsError` of the instance gives the reason. For the permission sets of an organization, run it in the
+  management account or the delegated administrator account.
+- **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
+  that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
+  `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
+  `EXTENDED_SUPPORT` or `UNSUPPORTED`, and `support_calendar` takes either form. **A validator that matches
+  `standard-support` or `extended-support` must match `STANDARD_SUPPORT` or `EXTENDED_SUPPORT`.**
+- **The four AWS IAM fetchers with policies mask external IDs:** `aws_iam_roles` 0.5.0, `aws_iam_role_detail` 0.2.0,
+  `aws_iam_policies` 0.5.0 and `aws_iam_users_groups` 0.6.0. The evidence had the whole value of each `sts:ExternalId`
+  condition. It now has a `#` for each character and then the last 4 characters, or only `#` when the value is shorter
+  than 16 characters. This applies to trust policies and to permission policies. A `*` or `?` in the value is a wildcard
+  and stays, so the evidence still shows a condition that accepts more than one ID. A validator that finds or counts
+  external IDs gives the same result. **A validator that compares an external ID with an exact value must match the
+  masked one.** Evidence that you already uploaded does not change.
+
 ### Added
 
 - **`wiz_stig_compliance_report` 0.3.0: more columns to map in Paramify.** After the existing columns: Rule
@@ -17,24 +65,21 @@ schemas and the `paramify` CLI — not the internal code.
   Status and Native Type. The new `tag_columns` setting adds a `Tag: <name>` column for each resource tag it names.
   Evidence can quote secrets from a machine, so it stays blank unless the new `include_evidence` setting is on.
   Cloud Platform, Region, Subscription and Subscription ID are now filled on host rows. The existing headers and
-  their order are unchanged, so a preset that maps them keeps working.
+  their order are unchanged, so a preset that maps them keeps working. If Wiz refuses the extra fields, they stay blank
+  and the run still passes.
 - 14 community validators for Wazuh evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Wazuh evidence sets.
-- **The four Wazuh fetchers are 0.1.1.** When custom rule files replace a built-in rule more than once,
-  `wazuh_detection_settings` now takes the last file by name, as Wazuh does, so a rule that is silenced last is counted.
-  A rule file that holds the same id twice no longer fails the run. An API address with an `@` in it is refused, and a
-  refused address is left out of the evidence, because it can hold a password.
-- **`wazuh_agent_coverage` 0.1.0: which hosts report to Wazuh?** Each enrolled agent with its status, last sign of life
+- **`wazuh_agent_coverage` 0.1.1: which hosts report to Wazuh?** Each enrolled agent with its status, last sign of life
   and version (`EVD-WAZUH-AGENT-COVERAGE`). Wazuh knows only hosts that were enrolled; `expected_hosts` finds the others.
   `max_silent_hours` sets your limit; without it, nothing is judged. Maps to KSI-MLA-OSM.
-- **`wazuh_endpoint_checks` 0.1.0: do file integrity monitoring and configuration assessment run on each host?** The
+- **`wazuh_endpoint_checks` 0.1.1: do file integrity monitoring and configuration assessment run on each host?** The
   running settings of each active agent, its last scans, and the score and failed checks of each assessment policy
   (`EVD-WAZUH-ENDPOINT-CHECKS`). Results from before a check was switched off are not counted. Maps to KSI-SVC-VRI and
   KSI-MLA-EVC.
-- **`wazuh_detection_settings` 0.1.0: does Wazuh write alerts, and where do they go?** The processes, alert files,
+- **`wazuh_detection_settings` 0.1.1: does Wazuh write alerts, and where do they go?** The processes, alert files,
   outputs and event counts of each server node, and which rules are off, custom or replaced
   (`EVD-WAZUH-DETECTION-SETTINGS`). `built_in_rules_silenced` counts built-in rules that a custom rule stops from making
   an alert. Integrations that only look things up do not count as sending alerts. Keys and webhook addresses are not copied. Maps to KSI-MLA-OSM.
-- **`wazuh_api_access` 0.1.0: who can use the Wazuh server API?** Each API user with its roles and what they can change,
+- **`wazuh_api_access` 0.1.1: who can use the Wazuh server API?** Each API user with its roles and what they can change,
   the built-in accounts, and the sign-in rules that give rights to manage access (`EVD-WAZUH-API-ACCESS`). A user that may sign in for
   others also counts with the rights of the custom sign-in rules. Dashboard users
   are in the Wazuh indexer and are not listed. Maps to KSI-IAM-ELP.
@@ -156,7 +201,7 @@ schemas and the `paramify` CLI — not the internal code.
   - **`argocd_deployment_history` 0.1.0: what was deployed, when, and by whom?** The deployments Argo CD keeps for each
     application (10 by default, so a window and not a full log) and its last operation (`EVD-ARGOCD-DEPLOYMENT-HISTORY`). Maps
     to KSI-CMT-LMC and KSI-CMT-RMV.
-  - **`argocd_access_control` 0.1.0: who can sign in, and what can they do?** Local accounts, API key expiry, single sign-on,
+  - **`argocd_access_control` 0.1.1: who can sign in, and what can they do?** Local accounts, API key expiry, single sign-on,
     anonymous access and the RBAC policy (`EVD-ARGOCD-ACCESS-CONTROL`). The policy is not in Argo CD's API, so it also reads
     two ConfigMaps through Kubernetes; `read_configmaps: false` leaves them out and says so. Maps to KSI-IAM-ELP and
     KSI-IAM-SNU.
@@ -339,6 +384,14 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **45 more fetchers get a validator by default.** An entry in a manifest with no `validators:` line tracks each validator
+  that Paramify maintains, and `collection_succeeded` now covers the evidence sets of these fetchers: 13 for AWS, 18 for
+  GCP and 14 others. `aws_iam_roles` also gets `iam_role_no_wildcard_trust_principal` and
+  `iam_role_trust_principal_present`, so a role that trusts `*` can show a failing validator. They reach Paramify when you
+  sync validators, not when you upload evidence. To choose the validators yourself, set `validators:` on the entry.
+- **`paramify upload --with-validators` can create many more validators.** It takes every validator for the evidence sets
+  of the run, also the community ones, and does not read the manifest's list. This release adds 333 community validators.
+  To get only the ones you list, use `paramify upload` and then `paramify validators sync -m <manifest>`.
 - **`gcp_kms_key_configuration` 0.1.1 judges a key with the roles granted on its key ring.** A key inherits them, but
   administration on the ring and use on the key did not count as a violation. **`separation_of_duties_violated` on a key
   can now be true where it was false.** `kms_admin_members` and `kms_use_members` of a key now include the ring's
@@ -346,21 +399,6 @@ schemas and the `paramify` CLI — not the internal code.
 - **`gcp_gke_cluster_configuration` 0.1.2 fails when Google Cloud leaves a zone out of the cluster list.** Google Cloud
   names the zones that did not answer, and the fetcher ignored them. **A run that passed before can now fail** with
   `target_unreachable`. The clusters that were read stay in the evidence.
-- **The four AWS IAM fetchers with policies mask external IDs:** `aws_iam_roles` 0.5.0, `aws_iam_role_detail` 0.2.0,
-  `aws_iam_policies` 0.4.0 and `aws_iam_users_groups` 0.5.0. The evidence had the whole value of each `sts:ExternalId`
-  condition. It now has a `#` for each character and then the last 4 characters, or only `#` when the value is shorter
-  than 16 characters. This applies to trust policies and to permission policies. A `*` or `?` in the value is a wildcard
-  and stays, so the evidence still shows a condition that accepts more than one ID. A validator that finds or counts
-  external IDs gives the same result. **A validator that compares an external ID with an exact value must match the
-  masked one.** Evidence that you already uploaded does not change.
-- **Four Azure DevOps fetchers fail when the account sees no projects.** With no project named in `projects`, such a run
-  passed with empty evidence. **A run that passed before can now fail** with `not_authorized`: add the account to the
-  Readers group of each project. An organization that really has no projects fails too, because Azure DevOps gives the
-  same answer for both. When there is no project to read, the counts and lists are now `null`, not 0 or empty. That is
-  so when the account sees no projects, when it sees none of the projects that you named, and when Azure DevOps refuses
-  the list. The permission entries that were read stay in the evidence. A run that reads at least one project does not
-  change. This is in `azure_devops_permissions` 0.3.0, `azure_devops_pipelines` 0.2.0,
-  `azure_devops_service_connections` 0.2.0 and `azure_devops_work_items` 0.9.0.
 - **The Datadog page lists the permissions of every fetcher in one table,** with the ones the Datadog Read Only role
   doesn't have and what happens without them. It says where Datadog lists no permission for a read. Each fetcher's
   application key description now names its permissions too. No fetcher reads anything new.
@@ -370,16 +408,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
-- **Argo CD, Elastic, SonarQube and Vault: an address with an `@` or `#` in it is refused.** Before, a sign-in typed into
-  the address was not always found: with a `/` or `#` in the password, the address and a part of the password got into the
-  evidence. A refused address is not in the evidence.
-- **`argocd_access_control` 0.1.1: works with Argo CD before 3.2 when `argocd-cm` has an `installationID`.** Those
-  versions do not return the id, and the fetcher took the ConfigMap for the one of another Argo CD.
 - **`gcp_firewall_rules` 0.2.0 finds every rule that opens all ports to the internet, and only those.**
   `exposes_all_ports` was `true` only for a rule without a port list. So a rule for UDP `0-65535` was missed, and a rule
   for ICMP or ESP, which have no ports, was counted. It is now `true` for protocol `all`, and for TCP, UDP or SCTP with no
   port list or with ranges that together cover 1-65535. The fetcher also reads a protocol given by number, so TCP as `6`
-  now counts in `internet_exposed_sensitive_services`. **`rules_exposing_all_ports_to_internet` can go up or down.**
+  now counts in `internet_exposed_sensitive_services`. **`rules_exposing_all_ports_to_internet` can
+  go up or down, and `rules_exposing_sensitive_ports_to_internet` can go up.**
 - **`keycloak_realm_security` 0.2.0 counts remembered sessions and reads Forgot password.** `sso_session_idle_within_max`
   looked only at the ordinary idle timeout, so it was `true` when a remembered session could sit idle for much longer.
   While remember me is on, the remembered timeout must now be within the maximum too. **A validator on
@@ -392,31 +426,11 @@ schemas and the `paramify` CLI — not the internal code.
   single statement. **A bucket that passed before can now fail.** A policy or parameter group that could not be read is
   `null`, not "not enforced", and a denied bucket policy now fails the run. When the list of buckets or databases could
   not be read, its totals are `null`, not 0.
-- **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
-  that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
-  `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
-  `EXTENDED_SUPPORT` or `UNSUPPORTED`, and `support_calendar` takes either form. **A validator that matches
-  `standard-support` must match `STANDARD_SUPPORT`.**
-- **`aws_ebs_snapshot_status` 0.4.0 has every snapshot that the account owns.** It listed only the snapshots of volumes
+- **`aws_ebs_snapshot_status` 0.5.0 has every snapshot that the account owns.** It listed only the snapshots of volumes
   that still exist. A snapshot whose volume was deleted, or that is a copy, was left out, also when it was public. These
   are now in the new list `OtherSnapshots`, beside `results`, with the same fields as before. The volume records do not
   change. **A validator that looks for `"Public": true` or `"Encrypted": false` can now fail,** because it sees snapshots
   that were missing.
-- **`aws_rds_tls_configuration` 0.5.0 reads the TLS settings of Aurora, and the lowest TLS version of MySQL.** For an
-  instance in a DB cluster (Aurora or Multi-AZ), the cluster's parameter group decides. The fetcher read the instance's
-  own group, so Aurora always counted as not enforcing TLS. `tls_configuration` now has the cluster's settings, and the
-  new `cluster_parameter_groups` lists them. MySQL and MariaDB never counted in `tls_1_2_minimum_enforced`: their
-  `tls_version` is now read, and a minimum of TLS 1.3 counts too. **Before you upgrade, give the role
-  `rds:DescribeDBClusterParameters`** (in ViewOnlyAccess, SecurityAudit and ReadOnlyAccess). Without it, the run fails if
-  there is a DB cluster. **The totals change:** a validator on them can start to pass, or to fail when a cluster turns off
-  what the instance's group has on. `parameter_groups_in_sync` now looks at the cluster's group too, so an instance that
-  waits for a reboot to use it no longer counts.
-- **Four Azure DevOps fetchers say why they can't see a named project.** When `projects` names one that isn't in the
-  list, the run still fails, but the message no longer blames a PAT that may not exist. It says if the run signed in with
-  a PAT or Entra, if the account sees no projects at all or only not this one, and what to check: the project's Readers
-  group and a renamed project. **When the account sees no projects at all, the code is now `not_authorized`, not
-  `bad_config`.** This is in `azure_devops_permissions` 0.2.1, `azure_devops_pipelines` 0.1.1,
-  `azure_devops_service_connections` 0.1.2 and `azure_devops_work_items` 0.8.1.
 - **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
   space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
   **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
@@ -427,17 +441,10 @@ schemas and the `paramify` CLI — not the internal code.
   assessment ID beside the name. After a close that fails, the banner says so; it stayed on "Closing…".
 - **The TUI no longer shows the name of another assessment.** When an entry sets its own `assessment_id` and the
   platform sets `assessment_name`, the Fetchers and Pipelines tabs showed the platform's name. They now show the ID.
-- **`aws_iam_identity_center` 0.3.0 reports Identity Center.** It looked for fields that AWS does not return, so it always
-  said that there were no instances and no permission sets, and the `Details` of each SAML and OIDC provider were `null`.
-  All three are now read. The role needs `sso:ListPermissionSets` and `sso:DescribePermissionSet` (in ReadOnlyAccess and
-  SecurityAudit); without them the run fails. One case does not fail: another account owns the instance, and AWS refuses
-  to list its permission sets. The instance stays in the evidence, `permission_sets` is `null`, and the new
-  `PermissionSetsError` of the instance gives the reason. For the permission sets of an organization, run it in the
-  management account or the delegated administrator account.
-- **A list that an AWS fetcher could not read is `null`, not empty.** When AWS refused the main list, 15 fetchers wrote
+- **A list that 15 AWS fetchers could not read is `null`, not empty.** When AWS refused the main list, they wrote
   `[]` and totals of 0, as if the account had none. The list and its totals are now `null`: `aws_iam_users_groups` 0.6.0,
   `aws_iam_policies` 0.5.0, `aws_iam_mfa_status` 0.4.0, `aws_secrets_manager_rotation` 0.4.0, `aws_kms_key_rotation`
-  0.4.0, `aws_ec2_instance_inventory` 0.3.0, `aws_shield_dos_protection` 0.4.0, `aws_cloudformation_drift` 0.3.0,
+  0.5.0, `aws_ec2_instance_inventory` 0.3.0, `aws_shield_dos_protection` 0.4.0, `aws_cloudformation_drift` 0.3.0,
   `aws_codebuild_pipeline_config` 0.3.0, `aws_codepipeline_config` 0.3.0, `aws_opensearch_encryption_status` 0.3.0,
   `aws_network_firewall_rules` 0.4.0, `aws_s3_encryption_status` 0.4.0, `aws_eks_least_privilege` 0.3.0 and
   `aws_ebs_snapshot_status` 0.5.0. These runs already failed. A policy, pipeline, project, domain or
@@ -445,23 +452,32 @@ schemas and the `paramify` CLI — not the internal code.
 - **`aws_opensearch_encryption_status` 0.3.0 and `aws_codebuild_pipeline_config` 0.3.0 no longer drop what AWS lists but
   does not return.** Such a domain or project was not in the evidence, and the run passed. It now has a record with
   `null` settings, and **the run fails**.
-- **`aws_kms_key_rotation` 0.4.0 tells an unread Config rule from one that does not exist.** Without
+- **`aws_kms_key_rotation` 0.5.0 tells an unread Config rule from one that does not exist.** Without
   `config:DescribeComplianceByConfigRule`, `config_rule` was the same as in an account without the rule. It is now
   `null`. The permission is still optional, and the run does not fail without it.
 - **`aws_elasticache_encryption_status` 0.3.0 counts a replication group once.** The totals counted the group and each of
   its nodes, so `encryption_percentage` gave a large group more weight. **The totals can change.** Each cache cluster now
   has a `replication_group_id`. A list that could not be read is `null`, and so are the totals.
-- **A DocumentDB, Neptune or Multi-AZ DB cluster is no longer called Aurora.** `Type` in `aws_database_high_availability`
-  0.3.0 is now `DocumentDB_Cluster`, `Neptune_Cluster` or `RDS_Cluster`, and `type` in `aws_rds_encryption_status` 0.3.0
-  is `documentdb_cluster`, `neptune_cluster` or `rds_cluster`. Aurora clusters keep their values.
-- **`aws_resource_inventory` 0.2.0 counts the resources when Resource Explorer has an index.** `resource_count` was
-  `null` in every such account. The new `resource_count_complete` is `false` when there are more than the 1,000 that AWS
-  counts. **A role without `resource-explorer-2:Search` now fails the run.**
 - **`aws_kms_key_rotation` 0.5.0 finds the Config rule for key rotation in any account.** It asked for a rule by the name
   that it has in one account, so `config_rule` was empty everywhere else. It now looks for the AWS managed rule, which
   needs `config:DescribeConfigRules`. That is optional: `config_rule` is `null` when it could not be read.
 - **`aws_backup_validation` 0.5.0 lists every replication destination.** The new `ReplicationDestinations` has them all;
   `ReplicationDestination` is still the first one.
+- **`aws_transit_gateway_routes` 0.2.3 reports a list of routes that AWS cut off.** `routes_truncated` was always
+  `false`, because boto3 drops the flag that says so. **A run with a cut list now fails.** It passed before.
+- **A resource named `None` is in the evidence.** If it was the only one in a region, `aws_athena_encryption_status` 0.2.3,
+  `aws_dynamodb_encryption_status` 0.2.2, `aws_dynamodb_pitr_status` 0.2.2 and
+  `aws_kinesis_encryption_status` 0.2.2 read as if there were none. `aws_glacier_encryption_status` 0.3.1 always
+  left out a vault with that name.
+- **An empty answer from AWS about a listed resource fails the run.** `aws_acm_certificate_status` 0.2.2,
+  `aws_waf_all_rules` 0.2.3, `aws_waf_dos_rules` 0.2.3, `aws_firehose_encryption_status` 0.2.2 and the Athena fetcher left the
+  resource out, and the DynamoDB and Kinesis encryption fetchers called it not encrypted with a KMS key. The Firehose
+  fetcher also no longer reads `NOT_ENABLED` when only a later page of the list fails.
+- **A timeout in most AWS fetchers has the code `target_unreachable`.** It was `partial_failure`.
+- **Failed AWS runs name their cause better.** `aws_codecommit_repositories` 0.1.3 reports a denied KMS key as
+  `not_authorized`. `aws_emr_encryption_status` 0.2.2 counts one unread security configuration as one failure. The
+  messages in `aws_codecommit_repositories` 0.1.3, `aws_cloudwatch_detections` 0.1.3 and `aws_direct_connect_vpn` 0.1.2
+  no longer end in a space.
 
 ### Security
 
@@ -476,21 +492,6 @@ schemas and the `paramify` CLI — not the internal code.
 - **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
   November 5. The one of December 19 has Python 3.14.11 and fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd
   and shadow. **Rebuild your image to get them.**
-- **`aws_transit_gateway_routes` 0.2.3 reports a list of routes that AWS cut off.** `routes_truncated` was always
-  `false`, because boto3 drops the flag that says so. **A run with a cut list now fails.** It passed before.
-- **A resource named `None` is in the evidence.** If it was the only one in a region, `aws_athena_encryption_status` 0.2.3,
-  `aws_dynamodb_encryption_status` 0.2.2, `aws_dynamodb_pitr_status` 0.2.2 and
-  `aws_kinesis_encryption_status` 0.2.2 read as if there were none. `aws_glacier_encryption_status` 0.3.1 always
-  left out a vault with that name.
-- **An empty answer from AWS about a listed resource fails the run.** `aws_acm_certificate_status` 0.2.2,
-  `aws_waf_all_rules` 0.2.3, `aws_waf_dos_rules` 0.2.3, `aws_firehose_encryption_status` 0.2.2 and the Athena fetcher left the
-  resource out, and the DynamoDB and Kinesis encryption fetchers called it not encrypted with a KMS key. The Firehose
-  fetcher also no longer reads `NOT_ENABLED` when only a later page of the list fails.
-- **A timeout in an AWS fetcher has the code `target_unreachable`.** It was `partial_failure`.
-- **Failed AWS runs name their cause better.** `aws_codecommit_repositories` 0.1.3 reports a denied KMS key as
-  `not_authorized`. `aws_emr_encryption_status` 0.2.2 counts one unread security configuration as one failure. The
-  messages in `aws_codecommit_repositories` 0.1.3, `aws_cloudwatch_detections` 0.1.3 and `aws_direct_connect_vpn` 0.1.2
-  no longer end in a space.
 
 ## [0.12.0-beta] - 2026-12-30
 ### Breaking
