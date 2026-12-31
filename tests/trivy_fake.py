@@ -70,6 +70,12 @@ def web_pod(name="web-1", image_id=f"{HUB}@{D1}", **kw):
                labels={"pod-template-hash": "abc"}, **kw)
 
 
+def cronjob(name, uid, containers, namespace="team-a"):
+    """`containers` are (name, image)."""
+    return {"metadata": {"name": name, "namespace": namespace, "uid": uid}, "spec": {"jobTemplate": {"spec": {"template": {
+        "spec": {"containers": [{"name": n, "image": i} for n, i in containers]}}}}}}
+
+
 class ApiError(Exception):
     def __init__(self, status):
         super().__init__(f"HTTP {status}")
@@ -98,6 +104,9 @@ class Api:
 
     def list_job_for_all_namespaces(self, limit, _continue, _request_timeout):
         return self._list("jobs", _continue, _request_timeout)
+
+    def list_cron_job_for_all_namespaces(self, limit, _continue, _request_timeout):
+        return self._list("cronjobs", _continue, _request_timeout)
 
     def list_cluster_custom_object(self, group, version, plural, limit, _continue, _request_timeout):
         assert (group, version) == ("aquasecurity.github.io", "v1alpha1")

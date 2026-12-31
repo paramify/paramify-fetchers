@@ -1,4 +1,4 @@
-"""Trivy Operator's reports and the running containers they belong to, LISTed through the Kubernetes API."""
+"""Trivy Operator's reports and the containers they belong to, LISTed through the Kubernetes API."""
 
 from __future__ import annotations
 
@@ -80,6 +80,9 @@ class ClusterReader:
     def jobs(self) -> Optional[List[Dict[str, Any]]]:
         return self._pages("list jobs", "jobs.batch", POD_PAGE, self.batch.list_job_for_all_namespaces)
 
+    def cronjobs(self) -> Optional[List[Dict[str, Any]]]:
+        return self._pages("list cronjobs", "cronjobs.batch", POD_PAGE, self.batch.list_cron_job_for_all_namespaces)
+
     def reports(self, plural: str) -> Optional[List[Dict[str, Any]]]:
         return self._pages(f"list {plural}", f"{plural}.{GROUP}", REPORT_PAGE,
                            lambda **kw: self.custom.list_cluster_custom_object(GROUP, VERSION, plural, **kw))
@@ -122,7 +125,7 @@ def connect() -> ClusterReader:
     return reader
 
 
-# --- running containers ---
+# --- containers in scope ---
 
 def parse_image(ref: str) -> Tuple[str, Optional[str], Optional[str]]:
     """(registry/repository, tag, digest) of an image reference, with Docker's defaults filled in."""
@@ -173,14 +176,16 @@ def _owner(pod: Dict[str, Any], cronjobs: Dict[Any, Dict[str, Any]]) -> Tuple[st
     return str(kind), name, uid
 
 
-def running_containers(pods: List[Dict[str, Any]], jobs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """One record per container of a workload and image it runs; a workload's identical pods are one record."""
-    cronjobs = {(j.get("metadata") or {}).get("uid"): _controller(j) for j in jobs
+def containers_in_scope(pods: List[Dict[str, Any]], jobs: List[Dict[str, Any]],
+                        cronjobs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """One record per container of a workload and image it runs; a workload's identical pods are one record. A CronJob
+    counts between its runs too, from its template: `pods` is then 0, and only a pinned image has a digest."""
+    parents = {(j.get("metadata") or {}).get("uid"): _controller(j) for j in jobs
                 if _controller(j).get("kind") == "CronJob"}
     found: Dict[Tuple[Any, ...], Dict[str, Any]] = {}
     for pod in pods:
         spec, status = pod.get("spec") or {}, pod.get("status") or {}
-        kind, name, uid = _owner(pod, cronjobs)
+        kind, name, uid = _owner(pod, parents)
         for spec_key, status_key, role in CONTAINER_KINDS:
             statuses = {s.get("name"): s for s in status.get(status_key) or []}
             for c in spec.get(spec_key) or []:
@@ -196,6 +201,19 @@ def running_containers(pods: List[Dict[str, Any]], jobs: List[Dict[str, Any]]) -
                     "owner_uid": uid, "container": c.get("name"), "container_kind": role, "image": image, "tag": tag,
                     "digest": digest, "pods": 0})
                 record["pods"] += 1
+    seen = {(uid, role, name, image, tag) for uid, role, name, image, tag, _ in found}
+    for cronjob in cronjobs:
+        meta = cronjob.get("metadata") or {}
+        spec = cronjob["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+        for spec_key, _, role in CONTAINER_KINDS:
+            for c in spec.get(spec_key) or []:
+                image, tag, digest = parse_image(c.get("image") or "")
+                key = (meta.get("uid"), role, c.get("name"), image, tag)
+                if key not in seen:
+                    found[(*key, digest)] = {
+                        "namespace": meta.get("namespace"), "workload": f"CronJob/{meta.get('name')}",
+                        "owner_uid": meta.get("uid"), "container": c.get("name"), "container_kind": role, "image": image,
+                        "tag": tag, "digest": digest, "pods": 0}
     return sorted(found.values(), key=lambda r: tuple(str(r[k]) for k in ("namespace", "workload", "container", "tag",
                                                                          "digest")))
 

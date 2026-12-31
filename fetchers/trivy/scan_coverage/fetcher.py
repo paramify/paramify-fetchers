@@ -1,4 +1,4 @@
-"""Whether each running container has a current Trivy Operator vulnerability report, and each workload a config audit."""
+"""Whether each container that runs, or that a CronJob runs, has a current Trivy Operator vulnerability report, and each workload a config audit."""
 
 import logging
 import sys
@@ -117,11 +117,11 @@ def collect(reader: trivy.ClusterReader, excluded: Set[str], limit: Optional[int
         pods = trivy.in_scope(pods, excluded)
         kept = [p for p in pods if not trivy.is_trivy_scan(p)]
         scan_pods = len(pods) - len(kept)
-        jobs = reader.jobs() if trivy.needs_jobs(kept) else []
+        jobs, cronjobs = reader.jobs() if trivy.needs_jobs(kept) else [], reader.cronjobs()
         vulnerabilities = reader.reports("vulnerabilityreports")
         audits = reader.reports("configauditreports")
-        if jobs is not None:
-            containers = trivy.running_containers(kept, jobs)
+        if jobs is not None and cronjobs is not None:
+            containers = trivy.containers_in_scope(kept, jobs, trivy.in_scope(cronjobs, excluded))
             records = None if vulnerabilities is None else [
                 container_record(c, r, status, now) for c, r, status in trivy.attach(containers, vulnerabilities)]
             workloads = workload_records(containers, records, audits, now)
