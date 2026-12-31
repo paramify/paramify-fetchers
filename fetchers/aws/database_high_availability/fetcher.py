@@ -26,11 +26,12 @@ def cluster_type(engine: str) -> str:
 
 
 def collect(run: aws.Run) -> None:
-    instances = run.call("rds", "describe_db_instances") or {}
-    run.results += [{"Type": "RDS_Instance", "InstanceInfo": db} for db in instances.get("DBInstances") or []]
-    clusters = run.call("rds", "describe_db_clusters") or {}
-    run.results += [{"Type": cluster_type(cluster.get("Engine") or ""), "ClusterInfo": cluster}
-                    for cluster in clusters.get("DBClusters") or []]
+    instances = aws.listed(run.call("rds", "describe_db_instances"), "DBInstances")
+    clusters = aws.listed(run.call("rds", "describe_db_clusters"), "DBClusters")
+    run.results = aws.joined(
+        None if instances is None else [{"Type": "RDS_Instance", "InstanceInfo": db} for db in instances],
+        None if clusters is None else [{"Type": cluster_type(cluster.get("Engine") or ""), "ClusterInfo": cluster}
+                                       for cluster in clusters])
 
 
 if __name__ == "__main__":

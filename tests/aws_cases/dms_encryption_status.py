@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 INSTANCES, ENDPOINTS = ("dms", "describe_replication_instances"), ("dms", "describe_endpoints")
 ARN = "arn:aws-us-gov:dms:us-gov-west-1:111122223333:"
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"

@@ -462,6 +462,14 @@ schemas and the `paramify` CLI — not the internal code.
   needs `config:DescribeConfigRules`. That is optional: `config_rule` is `null` when it could not be read.
 - **`aws_backup_validation` 0.5.0 lists every replication destination.** The new `ReplicationDestinations` has them all;
   `ReplicationDestination` is still the first one.
+- **The AWS database fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS refused a
+  list, these 12 fetchers wrote `[]` and totals of 0, as if the account had none, or totals of half of the databases.
+  The list and its totals are now `null`: `aws_database_high_availability` 0.4.0, `aws_dms_encryption_status` 0.3.0,
+  `aws_documentdb_encryption_status` 0.3.0, `aws_dynamodb_encryption_status` 0.3.0, `aws_dynamodb_pitr_status` 0.3.0,
+  `aws_memorydb_encryption_status` 0.3.0, `aws_neptune_encryption_status` 0.3.0, `aws_rds_auto_minor_upgrade` 0.2.0,
+  `aws_rds_encryption_status` 0.4.0, `aws_rds_engine_version_history` 0.3.0, `aws_rds_pending_maintenance` 0.2.0 and
+  `aws_rds_tls_configuration` 0.6.0. These runs already failed. A list from more than one call keeps what was read. A
+  DynamoDB table whose details could not be read was left out; it now keeps its record, with `null` for what is missing.
 
 ### Security
 

@@ -40,19 +40,21 @@ def row(database: Dict[str, Any], name_key: str, kind: str) -> Dict[str, Any]:
 
 def collect(run: aws.Run) -> None:
     # One describe per resource type returns every encryption field.
-    listed = run.call("rds", "describe_db_instances", label="aws rds describe-db-instances (list) failed") or {}
-    instances = [row(i, "DBInstanceIdentifier", "rds_instance") for i in listed.get("DBInstances") or []]
-    listed = run.call("rds", "describe_db_clusters", label="aws rds describe-db-clusters (list) failed") or {}
-    clusters = [row(c, "DBClusterIdentifier", cluster_type(c.get("Engine") or "")) for c in listed.get("DBClusters") or []]
-    total = len(instances) + len(clusters)
-    encrypted = sum(database["encrypted"] is True for database in instances + clusters)
+    listed = aws.listed(run.call("rds", "describe_db_instances", label="aws rds describe-db-instances (list) failed"), "DBInstances")
+    instances = None if listed is None else [row(i, "DBInstanceIdentifier", "rds_instance") for i in listed]
+    listed = aws.listed(run.call("rds", "describe_db_clusters", label="aws rds describe-db-clusters (list) failed"), "DBClusters")
+    clusters = None if listed is None else [
+        row(c, "DBClusterIdentifier", cluster_type(c.get("Engine") or "")) for c in listed]
+    databases = [*(instances or []), *(clusters or [])]
+    total, encrypted = len(databases), sum(database["encrypted"] is True for database in databases)
+    summary = {
+        "total_storage": total,
+        "encrypted_storage": encrypted,
+        "encryption_percentage": encrypted * 100 // total if total else 0,
+    }
     run.results = {
         "storage_inventory": {"instances": instances, "clusters": clusters},
-        "summary": {
-            "total_storage": total,
-            "encrypted_storage": encrypted,
-            "encryption_percentage": encrypted * 100 // total if total else 0,
-        },
+        "summary": dict.fromkeys(summary) if instances is None or clusters is None else summary,
     }
 
 

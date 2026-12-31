@@ -1,5 +1,5 @@
 name: aws_dynamodb_encryption_status
-version: 0.2.2
+version: 0.3.0
 description: For each DynamoDB table in the region, reports server-side encryption at rest (SSE type KMS vs AWS-owned, and the KMS key ARN). Aggregates a per-region encryption-coverage percentage.
 category: aws
 
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-DYNAMODB-ENC
   name: DynamoDB Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/dynamodb_encryption_status/fetcher.py. Commands executed: aws dynamodb list-tables, aws dynamodb describe-table.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/dynamodb_encryption_status/fetcher.py. Commands executed: aws dynamodb list-tables, aws dynamodb describe-table. If the tables could not be listed, tables and each value of the summary are null. A table that could not be described keeps its record, with null for its settings, and the count and percentage of encrypted tables are then null. In both cases, the run fails.'

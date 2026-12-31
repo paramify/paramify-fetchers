@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a failed identity call fails the run, also when the service is not in use"
+SINCE_BASH = "a failed identity call fails the run, also when the service is not in use; what was not read is null, not empty"
 
 OP = ("memorydb", "describe_clusters")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"

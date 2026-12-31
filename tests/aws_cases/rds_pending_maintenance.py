@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 INSTANCES, CLUSTERS = ("rds", "describe_db_instances"), ("rds", "describe_db_clusters")
 VERSIONS, PENDING = ("rds", "describe_db_engine_versions"), ("rds", "describe_pending_maintenance_actions")
 

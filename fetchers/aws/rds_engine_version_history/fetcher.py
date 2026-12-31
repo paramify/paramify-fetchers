@@ -61,12 +61,15 @@ def collect(run: aws.Run) -> None:
     lookback = int(setting)
 
     found: List[Dict[str, Any]] = []
+    unread = False
     for snapshot_type in ("automated", "manual", "awsbackup"):
         answer = run.call("rds", "describe_db_snapshots", SnapshotType=snapshot_type,
                           label=f"aws rds describe-db-snapshots --snapshot-type {snapshot_type} failed")
+        unread = unread or answer is None
         found += snapshots(answer or {}, "instance", snapshot_type)
         answer = run.call("rds", "describe_db_cluster_snapshots", SnapshotType=snapshot_type,
                           label=f"aws rds describe-db-cluster-snapshots --snapshot-type {snapshot_type} failed")
+        unread = unread or answer is None
         found += snapshots(answer or {}, "cluster", snapshot_type)
 
     cutoff = int(run.now.timestamp()) - lookback * 86400
@@ -79,16 +82,16 @@ def collect(run: aws.Run) -> None:
         by_source.setdefault((snap["source"], snap["kind"]), []).append(snap)
     results = [history(source, by_source[source, kind]) for source, kind in sorted(by_source)]
 
+    counts = {
+        "resources": len(results),
+        "snapshots_read": sum(r["snapshots_read"] for r in results),
+        "version_changes": sum(len(r["timeline"]) - 1 for r in results),
+        "resources_with_one_version": sum(len(r["timeline"]) == 1 for r in results),
+    }
     run.evidence = {
         "metadata": {**run.metadata, "lookback_days": lookback, **run.failed_calls()},
-        "summary": {
-            "lookback_days": lookback,
-            "resources": len(results),
-            "snapshots_read": sum(r["snapshots_read"] for r in results),
-            "version_changes": sum(len(r["timeline"]) - 1 for r in results),
-            "resources_with_one_version": sum(len(r["timeline"]) == 1 for r in results),
-        },
-        "results": results,
+        "summary": {"lookback_days": lookback, **(dict.fromkeys(counts) if unread else counts)},
+        "results": None if unread and not results else results,
     }
 
 
