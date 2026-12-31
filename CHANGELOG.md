@@ -110,6 +110,7 @@ schemas and the `paramify` CLI — not the internal code.
   (`EVD-VAULT-POLICIES`), with the policies that grant every mount or give `sudo` on a wildcard path, and the auth roles
   that use each one. A policy that it cannot parse is counted as unparsed, and the counts of broad policies are then
   null. Maps to KSI-IAM-ELP.
+- 7 community validators for Trivy evidence, on 2 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 2 Trivy evidence sets.
 - **`trivy_scan_coverage` 0.1.0: is everything that runs in the cluster scanned, and recently?** One record for each
   workload (`EVD-TRIVY-SCAN-COVERAGE`), with the Trivy Operator vulnerability report of every container and the
   workload's configuration audit: their age, scanner version and counts by severity. A report counts only when it is
