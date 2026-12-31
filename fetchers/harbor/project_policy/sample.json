@@ -1,0 +1,104 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "harbor_project_policy",
+  "fetcher_version": "0.1.0",
+  "source": "live",
+  "captured_on": "2026-12-31",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "results.projects[]",
+      "records": 111,
+      "fields": {
+        "name": 111,
+        "public": 111,
+        "proxy_cache": 111,
+        "repositories": 111,
+        "scan_on_push": 111,
+        "sbom_on_push": 111,
+        "blocks_vulnerable_images": 111,
+        "blocks_from_severity": 1,
+        "requires_cosign_signature": 111,
+        "requires_notation_signature": 111,
+        "immutable_tag_rules": 111,
+        "every_tag_immutable": 111,
+        "tag_retention_rules": 3,
+        "tag_retention_scheduled": 111,
+        "cve_allowlist_used": 111,
+        "cve_allowlist": 1
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "metadata": {
+      "base_url": "example-base-url",
+      "retrieved_at": "2026-12-31T06:15:44Z",
+      "harbor_version": "v2.16.0-e69b1bfa",
+      "limits": "Harbor's signature rule checks that a signature is attached to the image. It does not check who signed it, and Harbor holds no key to check it with. The rules apply when an image is pulled, not to one that already runs.",
+      "unavailable": {},
+      "partial_failure": false,
+      "api_failures": []
+    },
+    "summary": {
+      "projects_visible": 111,
+      "project_list_complete": true,
+      "projects_hidden": 0,
+      "projects_public": 2,
+      "projects_proxy_cache": 1,
+      "projects_without_scan_on_push": 109,
+      "projects_not_blocking_vulnerable_images": 110,
+      "projects_by_blocking_severity": {
+        "critical": 0,
+        "high": 1,
+        "medium": 0,
+        "low": 0,
+        "none": 0,
+        "unknown": 0,
+        "not_blocking": 110
+      },
+      "system_cve_allowlist_entries": 0,
+      "projects_with_own_cve_allowlist": 1,
+      "cve_allowlists_without_expiry": 0,
+      "projects_not_requiring_signature": 110,
+      "projects_without_immutable_tag_rule": 110,
+      "projects_with_every_tag_immutable": 1,
+      "scheduler_paused": false,
+      "projects_with_scheduled_tag_retention": 2
+    },
+    "results": {
+      "system_cve_allowlist": {
+        "cves": [],
+        "expires": null
+      },
+      "projects": [
+        {
+          "name": "good-locked",
+          "public": false,
+          "proxy_cache": false,
+          "repositories": 2,
+          "scan_on_push": true,
+          "sbom_on_push": true,
+          "blocks_vulnerable_images": true,
+          "blocks_from_severity": "high",
+          "requires_cosign_signature": true,
+          "requires_notation_signature": false,
+          "immutable_tag_rules": 1,
+          "every_tag_immutable": true,
+          "tag_retention_rules": [
+            "latestPushedK"
+          ],
+          "tag_retention_scheduled": true,
+          "cve_allowlist_used": "project",
+          "cve_allowlist": {
+            "cves": [
+              "CVE-2020-0001",
+              "CVE-2020-0002"
+            ],
+            "expires": "2031-01-01T00:00:00Z"
+          }
+        }
+      ]
+    }
+  }
+}
