@@ -106,10 +106,15 @@ evidence_set:
 
     Which API keys have access?
     - api_keys_active — Number of API keys that are neither expired nor invalidated
-    - api_keys_active_kibana_managed — Number of active API keys that Kibana made for its own rules and tasks; they have no expiry by design and are in none of the lists below
-    - api_keys_active_without_expiry — List of active API keys with no expiry date
-    - api_keys_active_can_read_logs — List of active API keys that can read at least one log source, by their own privileges and those of their owner
-    - api_keys_active_inheriting_owner_access — List of active API keys with no privileges of their own, so they can do all that the owner could
+    - api_keys_active_without_expiry — List of active API keys with no expiry date, leaving out keys marked as managed, which are in marked_api_keys_without_expiry
+    - api_keys_active_can_read_logs — List of active API keys that can read at least one log source, by their own privileges and those of their owner, leaving out keys marked as managed, which are in marked_api_keys_can_read_logs
+    - api_keys_active_inheriting_owner_access — List of active API keys with no privileges of their own, so they can do all that the owner could, leaving out keys marked as managed, which are in marked_api_keys_inheriting_owner_access
+
+    Which API keys say that they are managed?
+    - marked_api_keys_active — Number of active API keys whose metadata says managed. Kibana marks the keys of its rules and tasks this way, but the mark is self-declared: any person who creates a key can set it. Check that each one belongs to a Kibana rule or task
+    - marked_api_keys_without_expiry — List of active API keys marked as managed that have no expiry date; the keys of Kibana rules have none by design
+    - marked_api_keys_can_read_logs — List of active API keys marked as managed that can read at least one log source
+    - marked_api_keys_inheriting_owner_access — List of active API keys marked as managed that have no privileges of their own
 
     Is access recorded?
     - anonymous_access_enabled — True if requests without a credential are accepted; false if they are refused; null if Elasticsearch does not report it

@@ -183,10 +183,11 @@ def key_row(key, sources, now):
         "owner": key.get("username"),
         "realm": key.get("realm"),
         "type": key.get("type"),
-        "kibana_managed": bool((key.get("metadata") or {}).get("managed")),
+        "marked_managed": bool((key.get("metadata") or {}).get("managed")),
         "state": state,
         "created_at": iso(key.get("creation")),
         "expires_at": iso(expires),
+        "never_expires": not expires,
         "inherits_owner_access": not own,
         "log_sources_can_read": None if read is None else len(read),
         "can_read_all_logs": None if read is None else bool(sources) and len(read) == len(sources),
@@ -209,6 +210,12 @@ def summarize(sources, users, roles, mappings, keys, security, license_type):
 
     def active(row):
         return row["state"] == "active"
+
+    def marked(row):  # the creator of a key writes this mark, so marked keys get lists of their own and are never dropped
+        return active(row) and row["marked_managed"]
+
+    def unmarked(row):
+        return active(row) and not row["marked_managed"]
 
     realms = None if security is None else sorted(t for t, r in (security.get("realms") or {}).items() if r.get("enabled"))
     return {
@@ -235,12 +242,13 @@ def summarize(sources, users, roles, mappings, keys, security, license_type):
         "role_mappings_with_unknown_roles": names(
             mappings, lambda m: on(m) and (m["uses_role_templates"] or m["roles_not_listed"])),
         "api_keys_active": count(keys, active),
-        "api_keys_active_kibana_managed": count(keys, lambda k: active(k) and k["kibana_managed"]),
-        "api_keys_active_without_expiry": names(
-            keys, lambda k: active(k) and not k["kibana_managed"] and not k["expires_at"]),
-        "api_keys_active_can_read_logs": pick(keys, lambda k: active(k) and not k["kibana_managed"], "log_sources_can_read"),
-        "api_keys_active_inheriting_owner_access": pick(
-            keys, lambda k: active(k) and not k["kibana_managed"], "inherits_owner_access"),
+        "api_keys_active_without_expiry": pick(keys, unmarked, "never_expires"),
+        "api_keys_active_can_read_logs": pick(keys, unmarked, "log_sources_can_read"),
+        "api_keys_active_inheriting_owner_access": pick(keys, unmarked, "inherits_owner_access"),
+        "marked_api_keys_active": count(keys, marked),
+        "marked_api_keys_without_expiry": pick(keys, marked, "never_expires"),
+        "marked_api_keys_can_read_logs": pick(keys, marked, "log_sources_can_read"),
+        "marked_api_keys_inheriting_owner_access": pick(keys, marked, "inherits_owner_access"),
         "anonymous_access_enabled": None if security is None else (security.get("anonymous") or {}).get("enabled"),
         "audit_logging_enabled": None if security is None else (security.get("audit") or {}).get("enabled"),
         "license_type": license_type,

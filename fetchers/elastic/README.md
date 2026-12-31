@@ -159,6 +159,8 @@ You cannot get the value of a key again. Before it expires, create a new key wit
 - **Elastic Cloud Serverless is not tested.** It has no index lifecycle or snapshot policies, so those fields are null and `metadata.not_available` says why. `elastic_role_index_access` fails there, because the users are in Elastic Cloud.
 - **OpenSearch is not supported.**
 - **Users from SAML, LDAP or another realm do not show in the user list.** Elasticsearch has no list of them. The role mappings show what they get. A role mapping or role in a file on the server does not show at all.
+- **A key can call itself managed.** Kibana marks the API keys of its rules as managed, but any person who creates a key can set the same mark. Marked keys are in their own lists, which start with `marked_api_keys`. Check that each one belongs to a Kibana rule or task.
+- **`shortest_delete_after_days` shows the policy, not a deletion.** When `ilm_operation_mode` is not `RUNNING`, ILM starts no deletion. ILM also leaves alone each index in `ilm_skipped`.
 - **A data stream is the smallest source that shows.** If one of ten hosts in a stream goes silent, the stream still looks fresh. A source that never sent an event has no stream. Indices outside a data stream are only counted.
 - **An event dated in the future hides the real newest event.** The evidence lists such a stream in `future_dated` and does not call it fresh or silent.
 - **Kibana shows only the rules of the areas that the key can read.** The run fails if detection rules or stack rules are hidden. It cannot find out if rules of another area, such as Observability or Machine Learning, are hidden. `rule_areas_read` lists the areas that it read.

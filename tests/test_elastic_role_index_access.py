@@ -43,10 +43,11 @@ def key(name, own=None, expires=None, owner=OWNER, **extra):
 
 
 KEYS = [key("inherits"), key("narrow", {"r": ROLES["narrow"]}, FUTURE), key("cut-by-owner", {"r": ROLES["broad"]}, FUTURE, [{"r": ROLES["monitor"]}]),
-        key("expired", expires=PAST), key("revoked", invalidated=True), key("Alerting: x", metadata={"managed": True})]
+        key("expired", expires=PAST), key("revoked", invalidated=True), key("Alerting: x", metadata={"managed": True}),
+        key("forged", {"r": ROLES["broad"]}, metadata={"managed": True, "kibana": {"type": "alerting_rule"}})]
 USAGE = {"security": {
     "realms": {"native": {"enabled": True, "name": ["n"], "size": [7]}, "file": {"enabled": True, "size": [0]}, "saml": {"enabled": True, "name": ["saml1"]}, "ldap": {"enabled": False}},
-    "roles": {"native": {"size": 6}}, "role_mapping": {"native": {"size": 4}}, "api_key_service": {"api_keys": {"active": 4}},
+    "roles": {"native": {"size": 6}}, "role_mapping": {"native": {"size": 4}}, "api_key_service": {"api_keys": {"active": 5}},
     "audit": {"enabled": False}, "anonymous": {"enabled": False}}}
 
 
@@ -69,7 +70,9 @@ def test_a_full_run(assert_summary_documented):
     assert s["realms_outside_user_list"] == ["file", "saml"]
     assert s["role_mappings_can_read_logs"] == ["everyone", "group"] and s["role_mappings_match_any_value"] == ["everyone"]
     assert s["role_mappings_with_unknown_roles"] == ["template"] and s["role_mappings_can_manage_security"] == []
-    assert s["api_keys_active"] == 4 and s["api_keys_active_kibana_managed"] == 1
+    assert s["api_keys_active"] == 5 and s["marked_api_keys_active"] == 2
+    assert s["marked_api_keys_without_expiry"] == s["marked_api_keys_can_read_logs"] == ["Alerting: x", "forged"]
+    assert s["marked_api_keys_inheriting_owner_access"] == ["Alerting: x"]
     assert s["api_keys_active_without_expiry"] == s["api_keys_active_inheriting_owner_access"] == ["inherits"]
     assert s["api_keys_active_can_read_logs"] == ["inherits", "narrow"]
     assert s["audit_logging_enabled"] is False and s["license_type"] == "basic"

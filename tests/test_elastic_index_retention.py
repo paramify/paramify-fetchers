@@ -48,12 +48,20 @@ SLM = {
 }
 
 
+SETTINGS = "/*/_settings/index.lifecycle.skip"
+
+
+def skip(*indices):
+    return {SETTINGS: {i: {"settings": {"index.lifecycle.skip": "true"}} for i in indices}}
+
+
 def routes(**changes):
     explained = {**{f".ds-{s['name']}-000001": {"managed": bool(s["ilm_policy"]), "policy": s["ilm_policy"]} for s in STREAMS}, **INDICES}
     return {
         "/_cluster/state/metadata": cluster([*INDICES, ".security-7"], [s["name"] for s in STREAMS], system=[".security-7"]),
         "/*/_ilm/explain": {"indices": explained},
         "/_ilm/policy": POLICIES,
+        SETTINGS: {},
         "/_ilm/status": {"operation_mode": "RUNNING"},
         "/_slm/policy": SLM,
         "/_slm/status": {"operation_mode": "RUNNING"},
@@ -96,14 +104,14 @@ def test_without_required_days_nothing_is_judged():
 
 def test_an_older_backing_index_with_a_shorter_policy_decides_the_result():
     mixed = stream("logs-mixed", policy="year", backing={"ilm_policy": "week"})
-    row = fetcher.stream_row(mixed, {}, POLICIES, 365)
+    row = fetcher.stream_row(mixed, {}, POLICIES, set(), 365)
     assert (row["delete_after_days"], row["shortest_delete_after_days"], row["required_days_result"]) == (365, 7, "shorter")
     assert row["backing_indices_with_other_rule"] == 1
 
 
 def test_a_version_without_managed_by_falls_back_to_the_lifecycle_explain():
     old = {"name": "s", "ilm_policy": "year", "indices": [{"index_name": "i"}]}
-    assert fetcher.stream_row(old, {"i": {"managed": True}}, POLICIES, None)["managed_by"] == "ilm"
+    assert fetcher.stream_row(old, {"i": {"managed": True}}, POLICIES, set(), None)["managed_by"] == "ilm"
 
 
 def test_the_failure_text_of_a_snapshot_is_not_copied():
@@ -111,13 +119,35 @@ def test_the_failure_text_of_a_snapshot_is_not_copied():
     assert rows["failing"]["last_failure_type"] == "x" and "s3://b" not in str(rows)
 
 
-@pytest.mark.parametrize("path", ["/_ilm/policy", "/*/_ilm/explain", "/_data_stream/*", "/_cluster/state/metadata"])
+@pytest.mark.parametrize("path", ["/_ilm/policy", SETTINGS, "/*/_ilm/explain", "/_data_stream/*", "/_cluster/state/metadata"])
 def test_a_refused_read_gives_null_and_a_failure(path):
     client, result = collect(required=365, **{path: REFUSED})
     summary = result["summary"]
     assert client.failures and result["log_stores"] is None
     assert all(summary[k] is None for k in ("data_streams_total", "unmanaged", "never_deleted", "kept_required_days", "with_ilm_errors"))
     assert summary["snapshot_policies_total"] == 3
+
+
+def test_an_index_ilm_skips_is_unmanaged_never_deleted_and_not_kept_by_a_rule():
+    client, result = collect(required=365, **skip("app-fixed", ".ds-logs-good-000001"))
+    summary, rows = result["summary"], {r["name"]: r for r in result["log_stores"]}
+    assert not client.failures and summary["ilm_skipped"] == ["app-fixed", "logs-good"] and summary["kept_required_days"] == 0
+    for name in summary["ilm_skipped"]:
+        assert name in summary["unmanaged"] and name in summary["never_deleted"]
+        assert (rows[name]["delete_after_days"], rows[name]["required_days_result"]) == (None, "ilm_skipped")
+    assert rows["app-fixed"]["ilm_policy"] == "fixed" and rows["logs-good"]["ilm_policy"] == "year"
+
+
+def test_an_older_backing_index_that_ilm_skips_makes_the_deletion_partial():
+    two = stream("s", policy="year")
+    two["indices"].append({**two["indices"][0], "index_name": ".ds-s-000002"})
+    row = fetcher.stream_row(two, {}, POLICIES, {".ds-s-000001"}, 365)
+    assert (row["managed_by"], row["deletion"], row["required_days_result"]) == ("ilm", "partly_skipped", "ilm_skipped")
+    assert row["ilm_skipped_indices"] == [".ds-s-000001"]
+
+
+def test_the_skip_setting_means_nothing_without_ilm():
+    assert collect(**skip("app-unmanaged", ".ds-logs-dsl-000001"))[1]["summary"]["ilm_skipped"] == []
 
 
 def test_refused_snapshot_policies_leave_the_retention_readable():
