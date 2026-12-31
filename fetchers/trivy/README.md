@@ -70,7 +70,7 @@ subjects: [{kind: ServiceAccount, name: paramify-trivy, namespace: paramify-evid
 
 | Permission | Reason |
 |---|---|
-| `pods` | To know which images run |
+| `pods` | To know which images run, and on how many nodes |
 | `jobs` | To find the CronJob that started a pod. Trivy keeps its reports on the CronJob |
 | `vulnerabilityreports`, `configauditreports` | The scan results of each workload |
 | The other three | The benchmark results, and how many nodes and control plane components Trivy examined |
@@ -148,15 +148,19 @@ These settings are for all the fetchers on this page. Set them with a command, f
 
 | Setting | What it does |
 |---|---|
-| `max_report_age_hours` | The oldest that a report can be under your policy. Without it, the evidence gives the ages but does not compare them. |
+| `max_report_age_hours` | The oldest that a vulnerability or compliance report can be under your policy. Without it, the evidence gives the ages but does not compare them. |
 | `excluded_namespaces` | Namespaces to leave out, with commas between them. The default is `kube-system,kube-public,kube-node-lease`. `trivy_cluster_compliance` ignores it. |
 | `context` | The kubeconfig context to use. Without it, the fetchers use the current context of the file. |
 
-- **No report can have two causes.** Trivy Operator deletes a report after 24 hours, unless you changed that, and then scans again. For a short time the container has no report. The evidence cannot tell this from a container that Trivy never scanned. If a container is missing in two runs, look at the operator.
+- **No report can have two causes.** Trivy Operator deletes a vulnerability report after 24 hours, unless you changed that, and then scans again. For a short time the container has no report. The evidence cannot tell this from a container that Trivy never scanned. If a container is missing in two runs, look at the operator.
+- **An old configuration audit is normal.** Trivy does not repeat an audit while the workload and the checks stay the same. It also does not repeat a node assessment. The evidence gives their age but does not compare it with your limit.
 - **An old report is not coverage.** When a workload changes its image, the report for the previous image does not count.
-- **"Without failures" does not mean "passed".** In a benchmark, Trivy counts failures. If it cannot see a component, which can happen with the control plane of a managed cluster, it counts zero. Read `control_plane_assessments` and `node_assessments` with the result.
+- **"Without failures" does not mean "passed".** In a benchmark, Trivy counts failures. If it cannot see a component, which can happen with the control plane of a managed cluster, it counts zero. Read `control_plane_assessments`, `node_assessments` and `nodes_with_pods` with the result.
+- **A benchmark counts from the configuration audits.** Without an audit, Trivy writes zero failures for each control. The evidence then gives null and not zero. If you stop the audits (`configAuditScannerEnabled: false`), Trivy keeps the old audits and counts from them. Read `oldest_config_audit_age_hours`.
 - **Manual controls are separate.** Trivy adds them to its own pass count. The evidence gives them as `controls_manual`.
-- **The operator's own settings can hide findings.** Its `trivy.severity`, `trivy.ignoreUnfixed` and `skipInitContainers` settings leave results out, and the reports do not say so.
+- **The operator's own settings can hide findings.** Its `trivy.severity`, `trivy.ignoreUnfixed` and `skipInitContainers` settings leave results out, and the reports do not say so. `trivy.severity` also removes failures from the benchmarks.
+- **Record failed checks only.** With `reportRecordFailedChecksOnly: false`, Trivy counts passed checks as failures in the benchmarks.
+- **A match by tag is weaker.** If a report or a pod has no digest, the tag decides. A tag such as `latest` can move to a new image. Read `containers_matched_by_tag_only`.
 - **A report does not show the age of the vulnerability database** that Trivy used.
 - **A multi-architecture image has one digest for all its architectures.** Trivy can scan a different architecture from the one that the node runs.
 - **Tested with containerd only.** A different container runtime can give an image digest that is not the one in Trivy's report. The container then reads as `other_image`.

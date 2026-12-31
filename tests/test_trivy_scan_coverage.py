@@ -101,19 +101,35 @@ def test_coverage_counts_every_running_container(assert_summary_documented):
     assert s["vulnerabilities_by_severity"] == {"critical": 0, "high": 2, "medium": 0, "low": 0, "unknown": 0}
     assert (s["containers_on_unsupported_os"], s["containers_no_os_and_no_findings"]) == (1, 1)
     assert (s["workloads_with_config_audit"], s["workloads_without_config_audit"]) == (2, ["unscanned/Pod/lost"])
-    assert (s["config_audits_older_than_max"], s["failed_config_checks_by_severity"]["low"]) == (1, 4)
+    assert (s["oldest_config_audit_age_hours"], s["failed_config_checks_by_severity"]["low"]) == (240.0, 4)
     assert out["results"]["workloads"][0]["containers"][0]["pods"] == 2  # replicas are one container record
     assert out["status"] == "success" and out["metadata"]["api_failures"] == []
 
 
 def test_without_an_age_limit_the_comparisons_are_null():
     s = cover(**full_cluster())["summary"]
-    assert (s["max_report_age_hours"], s["containers_report_older_than_max"], s["config_audits_older_than_max"]) == (None,) * 3
+    assert (s["max_report_age_hours"], s["containers_report_older_than_max"]) == (None, None)
 
 
 def test_a_report_without_a_time_leaves_the_oldest_age_unknown():
     s = cover(limit=48, pods=[web_pod()], vulnerabilityreports=[vuln_report("rs1", "web", updated=None)])["summary"]
     assert (s["containers_scanned"], s["oldest_report_age_hours"], s["containers_report_older_than_max"]) == (1, None, None)
+
+
+@pytest.mark.parametrize("updated, age, over", [
+    ("2026-12-28T12:00:00Z", 48.0, 0),
+    ("2026-12-28T11:58:00Z", 48.1, 1),           # two minutes over the limit
+    ("2026-12-30T12:04:00Z", 0.0, 0),            # the cluster's clock is a little ahead
+    ("2030-01-01T00:00:00Z", None, None),
+])
+def test_an_age_is_never_rounded_to_the_limit(updated, age, over):
+    s = cover(limit=48, pods=[web_pod()], vulnerabilityreports=[vuln_report("rs1", "web", updated=updated)])["summary"]
+    assert (s["oldest_report_age_hours"], s["containers_report_older_than_max"]) == (age, over)
+
+
+def test_with_nothing_scanned_no_report_is_within_the_limit():
+    s = cover(limit=48, pods=[web_pod()])["summary"]
+    assert (s["containers_scanned"], s["containers_report_older_than_max"]) == (0, None)
 
 
 def test_every_page_is_read():

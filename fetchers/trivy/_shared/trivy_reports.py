@@ -10,6 +10,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 GROUP, VERSION = "aquasecurity.github.io", "v1alpha1"
 DEFAULT_EXCLUDED = "kube-system,kube-public,kube-node-lease"
+CLOCK_SKEW = 300  # seconds the cluster may be ahead of this computer
 TIMEOUT = (10, 60)  # seconds to connect and to read; the client has no default
 POD_PAGE, REPORT_PAGE = 500, 50  # one vulnerability report can hold a megabyte
 SEVERITIES = ("critical", "high", "medium", "low", "unknown")
@@ -235,20 +236,33 @@ def attach(containers: List[Dict[str, Any]], reports: List[Dict[str, Any]]) -> L
 
 # --- values ---
 
-def hours_since(timestamp: Any, now: datetime) -> Optional[float]:
+def parse_time(timestamp: Any) -> Optional[datetime]:
     try:
         then = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00"))
     except ValueError:
         return None
-    if then.tzinfo is None or then.year < 2000:  # Go writes an unset time as year 1
+    return None if then.tzinfo is None or then.year < 2000 else then  # Go writes an unset time as year 1
+
+
+def hours_since(timestamp: Any, now: datetime) -> Optional[float]:
+    """Rounded up, so an age just over a limit stays over it; None for a time in the future, past a small clock skew."""
+    then = parse_time(timestamp)
+    if then is None or (then - now).total_seconds() > CLOCK_SKEW:
         return None
-    return round(max(0.0, (now - then).total_seconds() / 3600), 1)
+    return math.ceil(max(0.0, (now - then).total_seconds()) / 360) / 10
 
 
 def oldest(ages: List[Optional[float]]) -> Optional[float]:
     """The largest age, or None when there is none or one could not be read."""
     known = [a for a in ages if a is not None]
     return max(known) if known and len(known) == len(ages) else None
+
+
+def older_than(ages: List[Optional[float]], limit: Optional[int]) -> Optional[int]:
+    """How many ages are over the limit; None with no limit, no ages, or an unknown age."""
+    if limit is None or not ages or None in ages:
+        return None
+    return sum(1 for a in ages if a is not None and a > limit)
 
 
 def severity_counts(summary: Optional[Dict[str, Any]]) -> Dict[str, Optional[int]]:
