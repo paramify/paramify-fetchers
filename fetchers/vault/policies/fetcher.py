@@ -147,8 +147,8 @@ def is_wildcard(path):
 
 
 def covers_every_mount(path):
-    """`*`, and forms such as `+/*` that differ only in depth: no segment names anything."""
-    return path.endswith("*") and set(path[:-1].split("/")) <= {"", "+"}
+    """`*`, or a path whose first segment is `+`, such as `+/*` or `+/config`: it names no mount, so it is for all."""
+    return path == "*" or path.split("/")[0] == "+"
 
 
 def policy_row(name, text, used_by):
@@ -175,8 +175,8 @@ def policy_row(name, text, used_by):
 
 
 def users_of(methods):
-    """{policy: ["<auth path>role/<name>"]} for the role types this reads; None when any method or role is unread."""
-    if methods is None or any(m["roles"] is None or None in m["roles"].values() for m in methods):
+    """{policy: ["<auth path>role/<name>"]} for the role types this reads; None when there is no such method, or one is unread."""
+    if not any(m["roles_supported"] for m in methods or []) or any(m["roles"] is None or None in m["roles"].values() for m in methods):
         return None
     users = {}
     for m in methods:
@@ -187,7 +187,7 @@ def users_of(methods):
     return users
 
 
-def build(texts, methods):
+def build(texts, methods, enterprise=None):
     """`texts` is {policy name: text or None}, or None when the list could not be read."""
     users = users_of(methods)
     rows = custom = broad = None
@@ -198,6 +198,7 @@ def build(texts, methods):
             broad = [r for r in custom if r["grants_every_mount"] or r["sudo_on_wildcard"]]
     return {
         "summary": {
+            "one_namespace_only": None if rows is None else enterprise,
             "policies_total": None if rows is None else len(rows),
             "policies_unread": count(custom, "read", False),
             "policies_parsed": None if custom is None else sum(r["parsed"] is True for r in custom),
@@ -221,7 +222,7 @@ def collect(client, _settings):
         for name in names:
             policy = "" if name == "root" else (client.get(f"sys/policies/acl/{name}") or {}).get("policy")
             texts[name] = policy if isinstance(policy, str) else None
-    return build(texts, read_auth_methods(client))
+    return build(texts, read_auth_methods(client), client.enterprise)
 
 
 if __name__ == "__main__":

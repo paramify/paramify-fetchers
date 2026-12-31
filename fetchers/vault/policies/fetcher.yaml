@@ -84,6 +84,9 @@ evidence_set:
 
     Summary fields:
 
+    Does this cover the whole Vault?
+    - one_namespace_only — True on Vault Enterprise: every count is for the namespace in metadata only, and other namespaces, child ones too, were not read. False on Vault Community, which has no namespaces
+
     Were all policies read?
     - policies_total — Number of ACL policies, with the built-in root and default policies
     - policies_unread — Number of policies whose text could not be read, root left out
@@ -91,11 +94,11 @@ evidence_set:
     - policies_unparsed — Number of policies that this fetcher could not parse, so what they grant is unknown; null if any was unread
 
     Which policies grant too much?
-    - policies_granting_every_mount — Number of policies with a rule for * or a path that names no mount, such as +/*, with any capability other than deny
+    - policies_granting_every_mount — Number of policies with a rule for * or for a path that starts with +/ and so names no mount, such as +/* or +/config, with any capability other than deny
     - policies_with_sudo_on_wildcard — Number of policies that give sudo on a path with * or +
     - policies_with_sudo — Number of policies that give sudo on any path
     - policies_templated — Number of policies with a path filled in for each caller, such as {{identity.entity.id}}
 
     Who uses the broad ones?
-    - roles_using_broad_policies — Number of roles that hold a policy that grants every mount or gives sudo on a wildcard path; null if any role or policy is unread
+    - roles_using_broad_policies — Number of AppRole, Kubernetes, JWT and OIDC roles that hold a policy that grants every mount or gives sudo on a wildcard path; null if any role or policy is unread, or if Vault has none of these auth methods. People, tokens and other methods are not counted
     - auth_methods_roles_not_read — List of auth methods whose roles or users are not matched to policies

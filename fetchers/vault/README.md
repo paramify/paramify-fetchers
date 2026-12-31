@@ -173,8 +173,8 @@ To sign in with a Vault token and not an AppRole, use `--secret token=VAULT_TOKE
 ## Limits
 
 - **Tested on Vault 2.2.3 Community** only, also through a standby node. Vault Enterprise and HCP Vault are not tested.
-- **Namespaces are not tested**, because Vault Community has none. The setting is sent as `X-Vault-Namespace`, and the evidence shows it. Child namespaces are not read, so give each one its own target. HCP Vault may refuse to list audit devices, because HashiCorp manages them there.
-- **Keys:** only transit keys. PKI certificates and stored secrets are not read.
+- **Namespaces are not tested**, because Vault Community has none. The setting is sent as `X-Vault-Namespace`, and the evidence shows it. Child namespaces are not read, so give each one its own target. On Vault Enterprise, `one_namespace_only` is true in the evidence to show this. HCP Vault may refuse to list audit devices, because HashiCorp manages them there.
+- **Keys:** only transit keys. Vault does not show when an `hmac` or `cmac` key was made, so `keys_age_unknown` counts it and the oldest age is empty. PKI certificates and stored secrets are not read.
 - **Roles:** AppRole, Kubernetes, JWT and OIDC. For other methods, such as `userpass`, LDAP and tokens, the evidence shows that the method is on, and says that its roles or users were not read.
 - **Policies:** the evidence shows the paths and capabilities. It does not show who holds a policy through a person, a token or an identity group. If the fetcher cannot parse a policy, it counts it as unparsed, and the counts of broad policies are empty.
-- **Audit devices:** the evidence shows that they are on. It does not show that the entries arrive in your log platform.
+- **Audit devices:** the evidence shows that they are on, and how many destinations get every entry. A device with a filter is not one of them. The evidence does not show the fields that a secrets engine or auth method is set to log in clear. It does not show that the entries arrive in your log platform.

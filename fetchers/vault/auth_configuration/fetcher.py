@@ -19,6 +19,18 @@ def limits_address(cidrs):
     return bool(cidrs) and not any(c.endswith("/0") for c in cidrs)
 
 
+def any_service_account(role):
+    """Whether every service account in the cluster can sign in; None when namespace labels decide, or it is unread."""
+    names, namespaces = role.get("bound_service_account_names"), role.get("bound_service_account_namespaces")
+    if names is None:
+        return None
+    if not any(n and not n.strip("*") for n in names):
+        return False
+    if any(n and not n.strip("*") for n in namespaces or []):
+        return True
+    return None if namespaces is None or role.get("bound_service_account_namespace_selector") else False
+
+
 def token_maximum(role, method_max):
     """(seconds, what sets it) for the longest life of a role's token. Vault uses the smallest limit that is set, and
     its own system maximum, which this fetcher does not read, when none is."""
@@ -64,12 +76,18 @@ def role_row(method, name, role, method_max):
             secret_id_unlimited_uses=zero(role.get("secret_id_num_uses")),
             secret_id_bound_cidrs=(role.get("secret_id_bound_cidrs") or []) if read else None,
         )
+    if method["type"] == "kubernetes":
+        row.update(
+            service_account_names=role.get("bound_service_account_names"),
+            service_account_namespaces=role.get("bound_service_account_namespaces"),
+            any_service_account=any_service_account(role),
+        )
     return row
 
 
-def build(methods):
+def build(methods, enterprise=None):
     """`methods` comes from read_auth_methods: None when the auth methods could not be read."""
-    rows = roles = approles = None
+    rows = roles = approles = kubernetes = None
     if methods is not None:
         rows, roles = [], []
         for m in methods:
@@ -82,12 +100,14 @@ def build(methods):
                 "roles": len(m["roles"]) if m["roles_supported"] and m["roles"] is not None else None,
             })
             roles += [role_row(m, n, r, config.get("max_lease_ttl")) for n, r in sorted((m["roles"] or {}).items())]
-        if all(m["roles"] is not None for m in methods if m["type"] == "approle"):  # counts need every AppRole mount
-            approles = [r for r in roles if r["type"] == "approle"]
+        approles, kubernetes = (  # counts need every method of the type
+            [r for r in roles if r["type"] == kind] if all(m["roles"] is not None for m in methods if m["type"] == kind) else None
+            for kind in ("approle", "kubernetes"))
     complete = roles if methods is not None and all(m["roles"] is not None for m in methods) else None
     types = [r["type"] for r in rows or []]
     return {
         "summary": {
+            "one_namespace_only": None if rows is None else enterprise,
             "auth_methods_total": None if rows is None else len(rows),
             "auth_methods_by_type": tally(rows, "type"),
             "userpass_methods": None if rows is None else types.count("userpass"),
@@ -99,6 +119,7 @@ def build(methods):
             "approle_secret_id_never_expires": count(approles, "secret_id_never_expires"),
             "approle_secret_id_unlimited_uses": count(approles, "secret_id_unlimited_uses"),
             "approle_not_address_bound": count(approles, "address_bound", False),
+            "kubernetes_roles_any_service_account": count(kubernetes, "any_service_account"),
             "roles_token_limit_set_by": tally(complete, "token_life_limit_set_by"),
         },
         "auth_methods": rows,
@@ -107,7 +128,7 @@ def build(methods):
 
 
 def collect(client, _settings):
-    return build(read_auth_methods(client))
+    return build(read_auth_methods(client), client.enterprise)
 
 
 if __name__ == "__main__":

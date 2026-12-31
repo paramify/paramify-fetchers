@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from tests.vault_fake import DENIED, load, run
+from tests.vault_fake import DENIED, HEALTH, load, run
 
 fetcher = load("policies")
 READ = '{ capabilities = ["read"] }'
@@ -46,7 +46,7 @@ def test_anything_else_is_unparsed_never_safe(text):
 
 @pytest.mark.parametrize("path, every, wildcard", [
     ("*", True, True), ("+/*", True, True), ("+/+/*", True, True), ("sys/*", False, True), ("s*", False, True), ("kv/+/x", False, True),
-    ("kv/a+b", False, False), ("kv/a*b", False, False), ("+/config", False, True), ("sys/audit", False, False), ("", False, False),
+    ("kv/a+b", False, False), ("kv/a*b", False, False), ("+/config", True, True), ("+/data/*", True, True), ("+/+", True, True), ("+", True, True), ("+a/x", False, False), ("sys/audit", False, False), ("", False, False),
 ])
 def test_wildcards(path, every, wildcard):
     row = fetcher.policy_row("p", f'path "{path}" {{ capabilities = ["sudo"] }}', [])
@@ -85,6 +85,15 @@ def test_an_unparsed_policy_nulls_what_policies_grant(monkeypatch, tmp_path):
     code, evidence, _, _ = run(fetcher, {**ROUTES, "GET sys/policies/acl/narrow": {"policy": 'path "a" "b" {}'}}, monkeypatch, tmp_path)
     s = evidence["summary"]
     assert (code, s["policies_unparsed"], s["policies_granting_every_mount"], s["roles_using_broad_policies"]) == (0, 1, None, None)
+
+
+def test_no_role_is_counted_when_no_method_has_roles_that_are_read(monkeypatch, tmp_path):
+    methods = {f"{kind}/": {"type": kind, "config": {}} for kind in ("aws", "ldap", "token")}
+    routes = {**ROUTES, "GET sys/auth": methods, "GET sys/health": (200, {**HEALTH, "enterprise": True})}
+    code, evidence, _, _ = run(fetcher, routes, monkeypatch, tmp_path)
+    s = evidence["summary"]
+    assert (code, s["roles_using_broad_policies"], s["auth_methods_roles_not_read"]) == (0, None, ["aws/", "ldap/", "token/"])
+    assert evidence["policies"][0]["used_by_roles"] is None and s["one_namespace_only"] is True
 
 
 def test_unread_policies_and_roles(monkeypatch, tmp_path):

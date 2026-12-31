@@ -77,16 +77,16 @@ evidence_set:
     - GET /v1/sys/audit — every audit device with its options
     - GET /v1/sys/seal-status — seal type, key shares and storage (no permission)
 
-    Output: vault_audit_devices_<target>.json — each audit device with its path, type, destination kind and the options that decide what it records, and the seal. File paths, addresses and other options are not copied. It does not show that log entries arrived anywhere, or which request headers and fields each secrets engine is tuned to log in clear.
+    Output: vault_audit_devices_<target>.json — each audit device with its path, type, destination kind and the options that decide what it records, and the seal. File paths, addresses and other options are not copied. It does not show that log entries arrived anywhere. It also does not show the request headers and fields that Vault is set to log in clear, such as audit_non_hmac_request_keys and audit_non_hmac_response_keys on a secrets engine or auth method.
 
     Summary fields:
 
     Is every request recorded?
     - audit_devices_total — Number of audit devices that are enabled
-    - audit_devices_recording — Number of audit devices that write their entries somewhere, not to discard or /dev/null. HashiCorp advises at least two, because Vault stops answering when it cannot write to any
+    - audit_destinations_with_every_entry — Number of different files, sockets and other destinations that get every entry. Devices that write to discard or /dev/null, have a filter, or are a fallback device are left out, and devices with the same destination count once; null if it is not known whether a device is a fallback. HashiCorp advises at least two, because Vault stops answering when it cannot write to any
     - audit_devices_by_type — Number of audit devices for each type, such as file, socket or syslog
     - audit_devices_local — Number of audit devices that are local to this cluster, which replication does not copy to other clusters
-    - audit_devices_filtered — Number of audit devices with a filter, which record only the entries that match it
+    - audit_devices_filtered — Number of audit devices with a filter, which record only the entries that match it, and that can be none
     - audit_devices_excluding_fields — Number of audit devices set to leave fields out of their entries
 
     Do the entries hold secrets in clear?

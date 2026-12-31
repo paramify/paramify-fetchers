@@ -2,7 +2,9 @@
 
 from datetime import datetime, timedelta, timezone
 
-from tests.vault_fake import DENIED, EMPTY_LIST, NO_MOUNT, load, run
+import pytest
+
+from tests.vault_fake import DENIED, EMPTY_LIST, HEALTH, NO_MOUNT, load, run
 
 fetcher = load("key_rotation")
 NOW = datetime.now(timezone.utc)
@@ -65,6 +67,38 @@ def test_one_unread_key_nulls_the_counts_that_need_it(monkeypatch, tmp_path):
 def test_unreadable_mounts_leave_everything_null(monkeypatch, tmp_path):
     code, evidence, _, _ = run(fetcher, {"GET sys/mounts": DENIED}, monkeypatch, tmp_path)
     assert code == 1 and evidence["keys"] is None and set(evidence["summary"].values()) == {None}
+
+
+def one(settings, **more):
+    return {"GET sys/mounts": {"transit/": {"type": "transit"}}, "LIST transit/keys": ["k"], "GET transit/keys/k": settings, **more}
+
+
+@pytest.mark.parametrize("fields, rotates", [
+    ({"imported_key": True, "imported_key_allow_rotation": False}, False), ({"imported_key": True, "imported_key_allow_rotation": True}, True),
+    ({"imported_key": True}, None), ({"type": "managed_key"}, False), ({"latest_version_type": "managed_key"}, False), ({}, True),
+])
+def test_a_key_that_vault_skips_does_not_rotate_by_itself(monkeypatch, tmp_path, fields, rotates):
+    _, evidence, _, _ = run(fetcher, one(key(**fields)), monkeypatch, tmp_path)
+    assert evidence["keys"][0]["auto_rotation"] is rotates
+    assert evidence["summary"]["keys_with_auto_rotation"] == (None if rotates is None else int(rotates))
+
+
+def test_a_key_without_a_usable_time_is_counted_as_the_reason(monkeypatch, tmp_path):
+    hmac = key(type="hmac")
+    del hmac["keys"]
+    for odd in (hmac, key(age_days=-300)):
+        routes = one(odd, **{"LIST transit/keys": ["good", "k"], "GET transit/keys/good": key()})
+        code, evidence, _, _ = run(fetcher, routes, monkeypatch, tmp_path, VAULT_MAX_KEY_AGE_DAYS="30")
+        s = evidence["summary"]
+        assert (code, s["keys_total"], s["keys_age_unknown"]) == (0, 2, 1)
+        assert (s["keys_rotation_overdue"], s["keys_over_max_age"], s["oldest_latest_version_age_days"]) == (None, None, None)
+
+
+def test_enterprise_evidence_says_that_it_covers_one_namespace(monkeypatch, tmp_path):
+    _, evidence, _, _ = run(fetcher, one(key()), monkeypatch, tmp_path)
+    assert evidence["summary"]["one_namespace_only"] is False
+    _, evidence, _, _ = run(fetcher, one(key(), **{"GET sys/health": (200, {**HEALTH, "enterprise": True})}), monkeypatch, tmp_path)
+    assert evidence["summary"]["one_namespace_only"] is True
 
 
 def test_no_key_is_dropped(monkeypatch, tmp_path):
