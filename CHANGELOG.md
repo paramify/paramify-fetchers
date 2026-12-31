@@ -10,6 +10,158 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
+  for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
+  and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
+  setup and the password policy are always `not_readable`, because Datadog keeps them out of its API.
+  `security_settings` has MFA enforcement for password sign-ins, session limits, invitations, sharing, Audit Trail and
+  token limits, each with Datadog's own description. It also lists every organization setting, the IP allowlist, domain
+  allowlist and SAML flags, and those changed in the last `changes_days`. Three of its reads need `org_management`,
+  which can also change settings, and `read_org_management: false` skips them. That run says what it left out and why,
+  and keeps every other figure. It still needs `user_access_read` and `audit_logs_read`. When Datadog answers 404 for
+  the IP allowlist, the organization has none: the run passes, and `ip_allowlist_read` says so. Maps to KSI-CNA-IBP,
+  KSI-MLA-LET, KSI-SVC-ACM and KSI-SVC-SIN. In this fetcher and the three below, a refused read fails the run, and the
+  message starts with the permission it needs and says to check the application key's scopes.
+- **8 community validators for AWS load balancers and WAF.** Load balancers (`EVD-LB-ENC-STATUS`): every TLS policy
+  starts at TLS 1.2, every TLS policy is a FIPS policy, and HTTP listeners redirect to HTTPS. WAF (`EVD-WAF-ALL-RULES`,
+  its first): a managed rule group is in use, and no rule only counts. Each check that counts violations has a partner
+  that fails when the field was not read. A manifest tracks one only when an entry lists it. `collection_succeeded` now
+  covers the WAF set.
+- **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for each
+  API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active, disabled or
+  gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back without its owner
+  or its last use counts as unknown. It calls the list routes only, never the one that returns a key's value, and copies
+  named fields, so no value or last four characters reach the evidence. Age and unused limits come from
+  `max_key_age_days` (90) and `key_unused_days` (30). A last use older than Datadog shows is counted as unknown, not
+  unused. `approved_keys` lists the names or ids your policy allows, and the evidence then names every key that is not
+  on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP, KSI-IAM-SNU and KSI-SVC-ASM.
+- **14 community validators on 4 AWS network evidence sets, the first on each.** Security groups: no all-traffic, SSH or
+  RDP rule open to the internet over IPv4 or IPv6, also as part of a port range, and a strict check that only HTTPS is
+  open (`EVD-SECURITY-GROUPS`). VPC flow logs: on for every VPC, for accepted and rejected traffic
+  (`EVD-VPC-FLOW-LOGS`). Transit Gateway: every attachment has a route table (`EVD-AWS-TGW-ROUTES`). Network Firewall:
+  unmatched traffic is dropped, and none passes uninspected by default (`EVD-NETWORK-FIREWALL`). Each check that counts
+  violations has a partner that fails when the field was not read. A manifest tracks one only when an entry lists it.
+  `collection_succeeded` now covers the four sets.
+- **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
+  role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
+  is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
+  name. `approved_privileged_users` lists who may be privileged; without it, privileged accounts are listed and not
+  judged. A permission with no name leaves its role unknown. Maps to KSI-IAM-ELP.
+- **`datadog_audit_trail` 0.1.0: is Datadog's Audit Trail recording, and what did it record?** Sign-ins and changes to
+  access, keys, the organization and its configuration in the last `audit_lookback_days` (30), counted by event type
+  and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,
+  request or old and new values. No event never reads as "off": `audit_trail_recording` is true or null. Datadog
+  documents a 7-day retention with Audit Trail disabled, so only an older event (`event_older_than_7_days_at`) shows
+  that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
+  Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or
+  partial, gives null counts and fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
+  organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
+  monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
+  and the ones on changed settings, pipelines, exclusion filters, archives being written to and monitors also fail when
+  there are none to check.
+  Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
+  [Datadog details page](fetchers/datadog/DETAILS.md#validators) lists them by fetcher.
+- **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
+  and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
+  regex, statement and rules are unchanged.
+- **`servicenow_advisory_tasks` 0.1.0 lists the vendor security advisory review tasks in ServiceNow.** It reads every
+  task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
+  `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
+  KSI-SCR-MON.
+- **6 more community validators for Azure.** Every virtual network has a DNS policy that blocks domains, and one that
+  blocks Azure's list of malicious domains: the first checks on `EVD-AZURE-DNS-RESOLVER-POLICY`, which
+  `collection_succeeded` now covers too. AKS nodes have no public IP and only approved custom CA certificates. Every
+  Entra emergency account that the setting `emergency_accounts` names has a phishing-resistant method. No Azure role is
+  assigned at the tenant root. A manifest tracks one only when an entry lists it.
+- **A container image for each release, on the GitHub Container Registry.** You can pull
+  `ghcr.io/paramify/paramify-fetchers:<version>` and do not have to build an image. A workflow builds it from the
+  release's tag, for amd64 and arm64, with the packages for every fetcher. It runs as a user that is not root, and it has
+  no manifest, settings or secrets. Each image has a signed record of where it was built and a signed list of its
+  packages (SBOM). The tag is the version without the `v`, and there is no `latest` tag while every release is a beta.
+  Paramify builds an image one time, for its release, and does not promise to patch it. See
+  [the container guide](deploy/README.md#use-the-published-image).
+- **A community validator for change records on GitHub merges.** `github_merges_have_change_record` passes when every
+  merged pull request links a work item or fills in the template sections you name. It needs `include_change_records` on
+  in `github_pull_request_checks`. A manifest tracks it only when an entry lists it.
+
+### Changed
+
+- **The four AWS IAM fetchers with policies mask external IDs:** `aws_iam_roles` 0.5.0, `aws_iam_role_detail` 0.2.0,
+  `aws_iam_policies` 0.4.0 and `aws_iam_users_groups` 0.5.0. The evidence had the whole value of each `sts:ExternalId`
+  condition. It now has a `#` for each character and then the last 4 characters, or only `#` when the value is shorter
+  than 16 characters. This applies to trust policies and to permission policies. A `*` or `?` in the value is a wildcard
+  and stays, so the evidence still shows a condition that accepts more than one ID. A validator that finds or counts
+  external IDs gives the same result. **A validator that compares an external ID with an exact value must match the
+  masked one.** Evidence that you already uploaded does not change.
+- **Four Azure DevOps fetchers fail when the account sees no projects.** With no project named in `projects`, such a run
+  passed with empty evidence. **A run that passed before can now fail** with `not_authorized`: add the account to the
+  Readers group of each project. An organization that really has no projects fails too, because Azure DevOps gives the
+  same answer for both. When there is no project to read, the counts and lists are now `null`, not 0 or empty. That is
+  so when the account sees no projects, when it sees none of the projects that you named, and when Azure DevOps refuses
+  the list. The permission entries that were read stay in the evidence. A run that reads at least one project does not
+  change. This is in `azure_devops_permissions` 0.3.0, `azure_devops_pipelines` 0.2.0,
+  `azure_devops_service_connections` 0.2.0 and `azure_devops_work_items` 0.9.0.
+- **The Datadog page lists the permissions of every fetcher in one table,** with the ones the Datadog Read Only role
+  doesn't have and what happens without them. It says where Datadog lists no permission for a read. Each fetcher's
+  application key description now names its permissions too. No fetcher reads anything new.
+- **`datadog_log_pipelines` now maps to KSI-SVC-SIN as well, and `datadog_log_indexes` to KSI-MLA-OSM.** The first
+  shows whether a step removes an attribute from the logs, the second how long audit logs are kept. The evidence is
+  unchanged.
+
+### Fixed
+
+- **`aws_component_ssl_enforcement_status` 0.3.0 says that a bucket enforces TLS only when every plain HTTP request is
+  denied.** A rule for some users, some actions or only the objects counted before. It now counts only if it covers
+  everyone, all actions, the bucket and its objects. Valid rules that were missed now count: `BoolIfExists`, a value in a
+  list, or a policy with a single statement. **A bucket that passed before can now fail.** A policy or parameter group
+  that could not be read is `null`, not "not enforced", and a denied bucket policy now fails the run.
+- **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
+  that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
+  `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,
+  `EXTENDED_SUPPORT` or `UNSUPPORTED`, and `support_calendar` takes either form. **A validator that matches
+  `standard-support` must match `STANDARD_SUPPORT`.**
+- **`aws_ebs_snapshot_status` 0.4.0 has every snapshot that the account owns.** It listed only the snapshots of volumes
+  that still exist. A snapshot whose volume was deleted, or that is a copy, was left out, also when it was public. These
+  are now in the new list `OtherSnapshots`, beside `results`, with the same fields as before. The volume records do not
+  change. **A validator that looks for `"Public": true` or `"Encrypted": false` can now fail,** because it sees snapshots
+  that were missing.
+- **`aws_rds_tls_configuration` 0.5.0 reads the TLS settings of Aurora, and the lowest TLS version of MySQL.** For an
+  instance in a DB cluster (Aurora or Multi-AZ), the cluster's parameter group decides. The fetcher read the instance's
+  own group, so Aurora always counted as not enforcing TLS. `tls_configuration` now has the cluster's settings, and the
+  new `cluster_parameter_groups` lists them. MySQL and MariaDB never counted in `tls_1_2_minimum_enforced`: their
+  `tls_version` is now read, and a minimum of TLS 1.3 counts too. **Before you upgrade, give the role
+  `rds:DescribeDBClusterParameters`** (in ViewOnlyAccess, SecurityAudit and ReadOnlyAccess). Without it, the run fails if
+  there is a DB cluster. **The totals change:** a validator on them can start to pass, or to fail when a cluster turns off
+  what the instance's group has on. `parameter_groups_in_sync` now looks at the cluster's group too, so an instance that
+  waits for a reboot to use it no longer counts.
+- **Four Azure DevOps fetchers say why they can't see a named project.** When `projects` names one that isn't in the
+  list, the run still fails, but the message no longer blames a PAT that may not exist. It says if the run signed in with
+  a PAT or Entra, if the account sees no projects at all or only not this one, and what to check: the project's Readers
+  group and a renamed project. **When the account sees no projects at all, the code is now `not_authorized`, not
+  `bad_config`.** This is in `azure_devops_permissions` 0.2.1, `azure_devops_pipelines` 0.1.1,
+  `azure_devops_service_connections` 0.1.2 and `azure_devops_work_items` 0.8.1.
+- **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
+  space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
+  **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
+
+### Security
+
+- **The Wolfi image gets the fixed builds of its base packages.** `deploy/Dockerfile.wolfi` runs `apk upgrade`, but the
+  base image pins its packages to exact versions, so nothing was upgraded. The image kept the glibc, OpenSSL and zlib of
+  the base image's date, and that glibc has known vulnerabilities. The build now removes the pins first. **If you build
+  `Dockerfile.wolfi`, build it again with `--no-cache` to get them.**
+
+## [0.12.1-beta] - 2026-12-30
+### Security
+
+- **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
+  November 5. The one of December 19 has Python 3.14.11 and fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd
+  and shadow. **Rebuild your image to get them.**
+
+## [0.12.0-beta] - 2026-12-30
 ### Breaking
 
 - **`sentinelone_cloud_detection_rules` 0.2.0 moves to SentinelOne's Long Running Query API, and fails when that query
@@ -30,6 +182,46 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`github_org_security_settings` 0.4.0 lists outside collaborators without two-factor authentication.** The new field
+  `outside_collaborators_without_two_factor` holds their logins, and the summary has the count. GitHub shows this list
+  only to an organization owner: for any other token, and for managed user accounts, both are `null`. If the list cannot
+  be read, the run fails.
+- **The guides are now a website.** Search all the fetchers by topic, service or KSI, and open a page for each one with
+  what it collects, the credentials it needs, and the commands to run it. Each push to `main` publishes the site
+  ([how it is built](docs-site/README.md)). The "What changed" page starts with what to do before
+  you update, and each release has its own page that you can filter by service or fetcher.
+- **`web_page_text` 0.2.0 records how the page was served over TLS, and its links.** `verify_ssl` is the setting the
+  run used. `tls` describes the connection that served the final URL: protocol, cipher and the certificate's subject,
+  issuer, DNS names, serial number, validity dates, `days_until_expiry` and SHA-256 fingerprint (null for plain HTTP).
+  A validator can now check for valid HTTPS from the evidence itself, not from the run's configuration. `links` lists
+  every `<a href>` on an HTML page with its visible text, the href as written and the absolute URL, so a validator can
+  check where a link points, such as a `mailto:` contact. A failed run's file now keeps `verify_ssl` and any TLS
+  details already read.
+- **`aws_ecr_image_inventory` 0.1.0 (beta): every container image in private ECR, as Inventory records.** AWS Config does
+  not record images, so `aws_config_inventory` cannot list them. This fetcher writes one record for each image digest in
+  each repository (`EVD-AWS-ECR-IMAGE-INVENTORY`), untagged and archived images included. A multi-architecture image has
+  one record for each platform, with the tags of its index. Image indexes, attestations, signatures, SBOMs and other
+  artifacts get no record and are listed under `left_out`. The unique ID is `<account>/<region>/<repository>@<digest>`,
+  the same value as the `Asset ID` column of `aws_inspector_ecr_report` (ID scheme `aws-ecr-image`). A repository that
+  cannot be read fails the run, and no records are written. **ECR counts the read of an image index as a pull of that
+  index:** see the README if a lifecycle policy expires images by their last pull. Maps to KSI-PIY-GIV.
+- **`aws_inspector_ecr_report` 0.3.1 names its asset ID column.** Its new `pipeline:` block has the ID scheme
+  `aws-ecr-image` and the column `Asset ID`, so `paramify preset` shows it as linked to `aws_ecr_image_inventory`. The
+  CSV does not change. `paramify validate` is stricter for it: see Changed.
+- **`deploy/run-and-upload.sh --with-issues` sends scan reports too.** After the evidence and inventory, it runs
+  `paramify issues upload` on the run it just collected, so one scheduled command sends everything. A run with only scan
+  reports is not a failure. Every upload is tried, and the script exits non-zero when any step fails. It is off by
+  default because an upload with `close_cycle: after_run` closes the assessment's cycle. **If you already schedule a
+  manifest that collects scan reports,** nothing new is sent: the log now has a `WARN` that they were not sent. The API key
+  needs the pipeline permissions ([Send scan reports too](deploy/README.md#send-scan-reports-too)). An unknown option is
+  now a usage error.
+- **`wiz_vulnerability_findings` 0.5.0 can read only the findings on tagged assets.** New `finding_tag_inclusions` and
+  `finding_tag_exclusions` settings take `tag:<name>=<value>` patterns. Wiz applies the filter, so only matching
+  findings are downloaded. A pattern needs a value, takes no `*` or `?`, and must match the tag's case in Wiz. The run
+  shows the counts, and fails on a malformed pattern, an inclusion that no finding matches (unless `allow_empty` is
+  true), and a finding whose asset tags match no inclusion. `wiz_inventory`'s
+  `resource_inclusions` and `resource_exclusions` don't apply here, so a list set for all of Wiz changes nothing. With
+  neither new setting, every finding is read, as before. Also fixes `project_id`, which failed every run because it used a field that isn't in the Wiz schema.
 - **`rippling_vs_knowbe4_training` and `rippling_vs_okta_users` 0.1.0: two comparators on the Rippling roster.** The first
   compares active Rippling employees with KnowBe4 users and enrollments (`EVD-RIPPLING-VS-KNOWBE4-TRAINING`): who passed,
   who is overdue or within the grace period, who has no account, and which KnowBe4 accounts have no active employee. The
@@ -312,7 +504,7 @@ schemas and the `paramify` CLI — not the internal code.
   status and key states, each virtual interface with its type, VLAN, gateways and BGP peer state, each Direct Connect
   gateway with its associations, and each VPN connection with its routes, per-tunnel IKE and phase 1 and 2 settings,
   logging and tunnel status, plus customer gateways and a count of each. The pre-shared key, the customer gateway
-  configuration and the BGP authentication key are left out by the CLI query and again by the jq step. A failed call
+  configuration and the BGP authentication key are left out. A failed call
   reads null and the run exits 1; none configured is an empty list. A Direct Connect endpoint that cannot be reached
   is `unsupported`, not a failure, only when the public SSM region list confirms that the region does not offer
   Direct Connect; otherwise it is a failure. Cloud WAN gateway associations and VPN concentrator attachments are
@@ -320,18 +512,32 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **Two changes to scan uploads can affect a schedule.** Check them if you use `--only` or `close_cycle: after_run`:
+  - `paramify run --only` refuses a config value that refers to a secret of an entry that it leaves out, as a full run
+    does. **A run that passed before can now fail:** keep that value in a variable that no entry uses as a secret.
+  - A manifest entry whose own `assessment_id` reads a variable that is not set keeps every cycle of the run open. The
+    cycles closed before, also when the variable was left unset on purpose to use the category's value. Remove the
+    `assessment_id` reference from the entry, so that the category's value applies.
+- **The [KSI mapping page](docs/ksi_mapping.md) is easier to read.** It starts with one table of all the KSIs, groups the
+  fetchers by platform, and collapses the long lists. The links to the FedRAMP Marketplace and NIST CMVP fetchers work.
+- **80 fetchers have a clearer `description`.** Each one now says which settings or records the fetcher collects, in one or
+  two sentences, without KSI codes or notes on how the fetcher runs. What the fetchers collect is unchanged, and so are
+  their versions. An evidence set that you already have in Paramify keeps its text.
+- **`paramify validate` refuses `delivery: direct` and `no_request: direct` on `aws_inspector_ecr_report` 0.3.1.** The
+  fetcher now has a `pipeline:` block, and no pipeline fetcher can have these settings. **A manifest that passed before
+  can now fail:** remove the setting from the entry. It has no effect on a scan report.
 - **`okta_least_privilege` 0.3.3 records each admin row's status and leaves out deprovisioned accounts.** A deactivated account found from an old log event is no longer listed or counted as an admin. Admins who are locked out, suspended or resetting a password stay listed with their status.
 - **Action required: `aws_backup_recovery_high_availability` 0.3.0 needs new permissions.** Add
   `backup:ListBackupPlans`, `backup:GetBackupPlan`, `backup:ListBackupSelections`, `backup:GetBackupSelection`,
   `backup:ListBackupVaults` and `backup:ListBackupJobs` to the role before you upgrade. A role that worked with 0.2.0
   fails the run without them.
-- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher except
-  `aws_backup_recovery_high_availability`, and each one gets a patch version. The file name, every key and value, the
-  exit code and the failure code are unchanged. CI compares each fetcher with recordings of its bash version. Three
-  things differ. The error text in a failure reason is now boto3's. A target's region now wins over an `AWS_REGION` set
-  on the runner, which the AWS CLI let override it. The default install (`all`) now includes boto3, so the AWS fetchers
-  no longer need the AWS CLI or `jq`. A clone installed without extras needs `pip install -e '.[aws]'`.
-  The install also brings what boto3 needs to use a profile signed in with `aws login`.
+- **The AWS fetchers are now Python (boto3), with the same evidence.** This covers every bash AWS fetcher, and each one
+  gets a patch version. The file name, every key and value, the exit code and the failure code are unchanged. CI
+  compares each fetcher with recordings of its bash version. Three things differ. The error text in a failure reason is
+  now boto3's. A target's region now wins over an `AWS_REGION` set on the runner, which the AWS CLI let override it.
+  The default install (`all`) now includes boto3, so the AWS fetchers no longer need `jq`, and only
+  `aws_config_inventory` and `aws_discovery_beta` need the AWS CLI. A clone installed without extras needs `pip install
+  -e '.[aws]'`. The install also brings what boto3 needs to use a profile signed in with `aws login`.
 - **`paramify run` shows fetcher lines that start with `NOTICE: `.** A fetcher's own output is still hidden, except a
   stdout line it marks this way for the user to see. It goes to stderr, also with `--json` and `--print-run-dir`.
 - **`datadog_log_pipelines` 0.4.0: what each processor does.** Each pipeline lists its processors, nested ones too, with
@@ -399,24 +605,104 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
-- **`aws_component_ssl_enforcement_status` 0.3.0 says that a bucket enforces TLS only when every plain HTTP request is
-  denied.** A rule for some users, some actions or only the objects counted before. It now counts only if it covers
-  everyone, all actions, the bucket and its objects. Valid rules that were missed now count: `BoolIfExists`, a value in a
-  list, or a policy with a single statement. **A bucket that passed before can now fail.** A policy or parameter group
-  that could not be read is `null`, not "not enforced", and a denied bucket policy now fails the run.
+- **`okta_passwordless_authentication` 0.5.1 no longer claims "100% user enrollment" or a YubiKey model that it did not
+  check.** When a sign-on policy rule required a security key, `note` said that YubiKey 5 FIPS was enforced "as evidenced
+  by 100% user enrollment", even if some users had no key. It now says what was found: the rule, and how many active users
+  have a key. The other fields do not change. **Do not rely on the `note` in evidence from an earlier version.**
+- **`aws_ecr_image_inventory` 0.1.1: a repository deleted during the run is no longer in the failure reason.** When another
+  repository failed, the reason could quote the deleted one's error first. The records do not change.
+- **`paramify issues upload` no longer closes a cycle when a scan is missing from the run.** Closing marks every open
+  issue the cycle never saw as resolved. With `close_cycle: after_run`, the cycle still closed when a scan of the same
+  assessment was not discovered, passed without writing a file, was left out by `--only`, or never started because the
+  run was stopped partway. It also closed when another entry's `assessment_id` reference could not be read, and when a
+  scan could not be written to `_issue_reports.json`. The reports are now processed, the cycle stays open, and
+  `close skipped` says why. When nothing shows which assessment the scan belongs to, as after a stopped run or an
+  unreadable reference, no cycle of the run closes. Otherwise the other assessments still do. A scan that writes a report
+  with no findings still closes. **A run collected before this version doesn't close by itself:** check that every scan
+  is there, then use `paramify issues close`. `_issue_reports.json` (schema 1.2) lists the scans that did not run in
+  `skipped`. Two changes can affect a schedule: see Changed.
+- **`aws_backup_validation` 0.4.0 no longer says that a bucket setting is off when AWS refused to show it.** Versioning,
+  replication and encryption that could not be read are `null`, and the run fails; it passed. So are the summary counts,
+  and the recovery points of a vault, when they could not be read: they were `0` or an empty list.
 - **A setting that AWS refused to show is `null`, not "off" or "none", and the run fails.** This changes
   `aws_s3_encryption_status` 0.3.0 (a denied bucket counted as not encrypted), `aws_iam_users_groups` 0.4.0 (a denied
   login profile, key list, MFA list or group list read as none) and `aws_glacier_encryption_status` 0.3.0 (a denied
   policy or lock read as none). **A run that passed before can now fail:** for example, when a bucket policy denies
   `s3:GetEncryptionConfiguration`. The failure names the bucket, user or vault.
+- **`aws_iam_roles` 0.4.0 fails when the account password policy could not be read.** The run passed, and the evidence read
+  as if the account had no policy. `Policy` is still `null` in both cases, but the run now passes only when AWS says that
+  there is no policy. **A run that passed before can now fail** without `iam:GetAccountPasswordPolicy` (in ReadOnlyAccess
+  and SecurityAudit, not in ViewOnlyAccess).
+- **`aws_waf_all_rules`, `aws_waf_dos_rules` and `aws_athena_encryption_status` 0.2.2 read every page.** They read only
+  the first page: 100 web ACLs or 50 workgroups. A later page that fails now fails the run. The fix is in the shared AWS
+  library, so any other list that boto3 cannot page by itself is read whole too.
+- **`aws_ssm_compliance_summary` 0.3.0 works.** Every run failed, because AWS lists compliance items only for a resource
+  the request names. The fetcher now asks for each resource that is not compliant. A list that could not be read is
+  `null`, with its totals, where it read as empty and 0.
+- **`aws_backup_vault_encryption` 0.2.0 counts the default AWS key as AWS-managed.** The default key is listed by its ID,
+  so every vault counted as customer-managed. KMS now says who manages each key, in the new field `KeyManager`.
+  **Before you upgrade, give the role `kms:DescribeKey`** (in ReadOnlyAccess and SecurityAudit). Without it the run fails
+  and the two counts are `null`.
+- **`aws_eks_high_availability` 0.2.0 names the cluster and leaves none out.** `ClusterName` held the name of the node
+  group; it now holds the cluster, and the new `NodeGroupName` holds the node group. A cluster with no managed node group
+  (Fargate, Auto Mode or self-managed nodes) had no record and now has one. Subnets or a node group that could not be
+  read are `null`, not empty. **A validator that matches a node group name in `ClusterName` must read `NodeGroupName`.**
+- **When a run fails, its evidence no longer says "no" for what it could not read.** The value is now `null` or `UNKNOWN`:
+  the MFA of the root user (`aws_iam_mfa_status` 0.3.0), snapshots and whether they are public (`aws_ebs_snapshot_status`
+  0.3.0), `require_ssl` and the totals (`aws_redshift_encryption_status` 0.3.0), `health_status` and the counts
+  (`aws_cloudtrail_configuration` 0.3.0), the checks and lists (`aws_detect_new_aws_resource` 0.4.0), and stages, APIs
+  and domain names (`aws_apigateway_tls_enforcement` 0.3.0, which also keeps an API that has no stage). These runs
+  already failed. `aws_iam_role_detail` 0.1.3 lists a failed identity call with the other failures.
+- **Wrong values in eight AWS evidence sets are corrected.**
+  - `aws_cloudfront_distribution_security` 0.3.0: `CloudFrontDefaultCertificate` and `LoggingEnabled` say `false` when
+    they are off. They said `null`, which now means that the value was not read.
+  - `aws_rds_tls_configuration` 0.4.0: a parameter group that could not be read is `null`, not "TLS not enforced". An
+    instance with no parameter group no longer fails the run.
+  - `aws_documentdb_encryption_status` 0.2.0: `tls` is one value. For a long parameter list, it was `"None\nenabled"`.
+  - `aws_rds_engine_version_history` 0.2.0: an instance and a cluster with the same identifier have a history each. They
+    shared one, with version changes that never happened.
+  - `aws_load_balancer_high_availability` 0.3.0: target groups and attributes that could not be read are `null`, not `[]`.
+  - `aws_sqs_encryption_status` 0.3.0: the totals are `null` when a queue could not be read. It counted as not encrypted.
+  - `aws_eks_update_events` 0.1.2: the address `AWS Internal` is `aws-internal`, not `public`. A look-back of `010` is
+    10 days; it was read as octal, 8 days.
+  - `aws_eks_node_ami_currency` 0.1.3: a Bottlerocket build hash that is all digits is no longer compared as a date.
+- **A failed identity call fails the run, also when the service is not in use.** `aws_kafka_encryption_status`
+  0.2.2, `aws_memorydb_encryption_status` 0.2.2, `aws_organizations_scp` 0.3.3, `aws_resource_inventory`
+  0.1.2 and `aws_shield_dos_protection` 0.3.2 passed with evidence that named no account. `aws_resource_inventory`
+  also fails when the default view or the count was denied; a region with no index still passes.
+- **`aws_lambda_scheduled_cleanup` 0.1.2 reports a missing setting as `bad_config`,** not as a failed AWS call.
 - **`aws_guard_duty` 0.3.0 no longer calls an account with no detector healthy.** `health_status` was `HEALTHY` when
   GuardDuty was not enabled, and when the detectors could not be read. It is now `REQUIRES_ATTENTION` with the issue
   `no_detectors`, or `UNKNOWN` with the issue `detectors_not_read`. `detector_count` counts every listed detector, and is
   `null` with `detectors` when the list could not be read. **A validator that looks for `HEALTHY` can now fail on an
   account that passed before.**
+- **`aws_guard_duty_findings` 0.4.0 counts critical findings apart.** `by_severity` has a new `critical` count, for a
+  severity of 9.0 and up. They counted as `high`. **A limit on `high` alone no longer covers them.**
 - **`aws_guard_duty_findings` 0.3.0 reads every finding.** It stopped at 2,450 for each detector and did not say so. A
   look-back of `010` now covers 10 days, as the metadata said, not 8.
-- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin.
+- **`datadog_monitors_list` 0.4.0 no longer skips a monitor, or counts one twice, when the list changes during the
+  read.** It asked for the monitors by page number, so one deleted between two pages moved a live one onto a page
+  already read, and the run still passed. Each page now starts after the last id read. An answer that isn't in the order
+  of the ids fails the run. It waits up to 120 seconds for an answer, not 30, because one answer can hold every monitor.
+  `notification_targets` now leaves out people named only for a re-notification or a recovery: the first are in
+  `escalation_targets`, and `message` is still kept whole.
+- **`datadog_log_indexes` 0.5.0 counts an index that has no Standard Tier retention.** One held only in the Flex Tier
+  was left out of `indexes_below_90_days` and the audit figures. It now counts as 0 days in the Standard Tier, so **a
+  validator on those figures can start to fail**. `flex_retention_days` in `indexes_summary` shows how long the logs are
+  kept in all. An index that gives no retention at all makes the figures that need it null, and with no index,
+  `min_retention_days` and `max_retention_days` are null, not 0.
+- **Datadog fetchers: a list that Datadog leaves out no longer reads as an empty one.** `datadog_log_pipelines` 0.5.0
+  gives a pipeline that comes without its processors a null `processor_count`, not 0. `datadog_sensitive_data_scanner`
+  0.1.1 gives null for a rule's `scans_only` or `excluded_attributes` when Datadog didn't send it. Datadog defines a
+  missing setting there as the same as an empty one, so what the rule scans is not in doubt. `datadog_log_pipelines`,
+  `datadog_log_indexes` and `datadog_log_archives` also no longer lose every record when one comes with a null filter,
+  processor list or attributes.
+- **`datadog_log_sources` 0.1.1 and `datadog_log_archives` 0.4.0 say more exactly what wasn't read.** In the first,
+  hourly counts that stop short no longer add a source to the totals, and a run in which every read failed has
+  `partial_failure: false`, as in the other Datadog fetchers. The second adds `custom_destinations_read`: `read`,
+  `not_permitted` or `failed`. A refused read still fails the run, and the failure now names the permission.
+- **`okta_least_privilege` 0.3.2 counts an assigned SUPER_ADMIN role.** `GET /api/v1/users/{id}/roles` marks a user `is_super_admin` with `detection_method: assigned_role` when a role of type `SUPER_ADMIN` is active. The configured `known_super_admins` list still applies on top of that. The roles call goes through the shared client, so a 401, 403, or a second 429 is recorded as a failed read and the run fails. A 429 is retried once. Group membership and the admin-console app still do not by themselves make someone a super admin. **Before you upgrade, check your token:** its user needs the "View roles, resources, and admin assignments" permission, or a run that passed before fails.
+- **`okta_least_privilege` 0.3.4 has up to 60 minutes to run, not 10.** Since 0.3.2 it reads the roles of each active user in turn, so a run on a large Okta organization could reach the limit and leave no evidence.
 - **Every Splunk fetcher fails in under three minutes when the management port can't be reached.** A connection that
   never opened, such as a Splunk Cloud port 8089 the runner's address isn't allow-listed for, waited 120 seconds and
   was tried five times, about 10 minutes for each call. Every fetcher makes at least two calls before it can fail, so
@@ -438,7 +724,8 @@ schemas and the `paramify` CLI — not the internal code.
   manifest; findings it used to skip will otherwise appear. A config file in the collector's home directory still
   applies. In the Terraform and Kubernetes fetchers, values that contain spaces stay one argument, and `checks` and
   `skip_checks` accept spaces as well as commas between IDs.
-- **Paramify VER fetchers report closed and accepted issues again.** `GET /issues` returns only `OPEN` issues unless a
+- **Paramify VER fetchers report closed and accepted issues again.** The new versions: `paramify_accepted_vulnerabilities`,
+  `paramify_historical_ver_activity` and `paramify_vulnerability_detail_report`, each 0.1.1. `GET /issues` returns only `OPEN` issues unless a
   status is sent, and the fetchers sent none, so issues closed in the report period were missing from the Vulnerability
   Detail Report and Historical VER Activity, and issues Paramify marks `ACCEPTED` were missing from every report. They
   now ask for open and accepted issues, and for issues closed in the period, and read every page, so a program with more
@@ -487,8 +774,8 @@ schemas and the `paramify` CLI — not the internal code.
 - **39 bash fetchers no longer need `/dev/fd`, so they collect all their evidence on a runner without it, such as AWS
   Lambda.** They read lists through process substitution (`done < <(cmd)` or `jq --slurpfile x <(cmd)`), which needs
   `/dev/fd`. Without `/dev/fd`, the redirect failed with `/dev/fd/63: No such file or directory`. The loop then ran 0
-  times, the fetcher recorded no failure, and the run exited 0 with evidence that was not complete. For example,
-  `aws_cloudtrail_configuration` read no trails and reported `no_trails_logging`. The fetchers now write each list to a
+  times. An AWS fetcher could record no failure and exit 0 with evidence that was not complete: for example,
+  `aws_cloudtrail_configuration` read no trails and reported `no_trails_logging`. The k8s and KnowBe4 fetchers failed. The fetchers now write each list to a
   temp file and read the loop from that file. Where `/dev/fd` exists, the evidence is unchanged. A test now fails when a
   fetcher shell script uses process substitution. The new versions: `aws_access_analyzer_findings` 0.3.1,
   `aws_alb_waf_coverage` 0.1.1, `aws_apigateway_tls_enforcement` 0.2.1, `aws_backup_validation` 0.3.1,
@@ -520,6 +807,10 @@ schemas and the `paramify` CLI — not the internal code.
   `_issue_reports.json` are written to a new temp file and renamed into place, so an interrupted write leaves the
   previous file whole and a link at that name is replaced. An upload whose `_upload.lock` is a symlink stops and names
   the file to delete. A run directory that is itself reached through a link works as before.
+- **`sentinelone_cloud_detection_rules` 0.2.1 fails when SentinelOne leaves events out of the data source counts.** An
+  empty list of data sources still passes, but the run now prints a notice. When the query succeeds, the new
+  `data_sources_query` field shows the scope and the hour that it covered. The setup steps now name the Skylight Query
+  API view permission.
 
 ## [0.11.0-beta] - 2026-12-22
 ### Breaking
@@ -8481,7 +8772,9 @@ change before 1.0 (see [`docs/versioning.md`](https://github.com/paramify/parami
 - TUI restyled — border titles, status pills, denser controls, and hatched empty
   states.
 
-[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...HEAD
+[Unreleased]: https://github.com/paramify/paramify-fetchers/compare/v0.12.1-beta...HEAD
+[0.12.1-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.12.0-beta...v0.12.1-beta
+[0.12.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.11.0-beta...v0.12.0-beta
 [0.11.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.10.0-beta...v0.11.0-beta
 [0.10.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/paramify/paramify-fetchers/compare/v0.8.0-beta...v0.9.0-beta

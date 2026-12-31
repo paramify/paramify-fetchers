@@ -1,6 +1,6 @@
 name: aws_glacier_encryption_status
 version: 0.3.0
-description: For each S3 Glacier vault in the region, reports the vault access policy and vault lock policy (state and policy document) so reviewers can confirm data-at-rest access controls and immutability.
+description: Shows the access policy of each S3 Glacier vault, and the state and policy of its vault lock.
 category: aws
 
 supports_targets: true

@@ -1,0 +1,7 @@
+{% if page.meta.source %}
+<aside class="pf-page">
+  {% if page.meta.updated %}<span>Updated {{ page.meta.updated }}</span>{% endif %}
+  <a href="https://github.com/paramify/paramify-fetchers/edit/main/{{ page.meta.source }}">Edit this page</a>
+  <a href="https://github.com/paramify/paramify-fetchers/issues/new?title={{ ('Docs: ' ~ page.meta.source) | urlencode }}">Report a problem with this page</a>
+</aside>
+{% endif %}

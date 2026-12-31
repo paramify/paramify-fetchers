@@ -292,7 +292,13 @@ def contributor_default(namespace: str, pid: Optional[str], project: Optional[st
 
 
 def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str, Any], Dict[str, Any]]:
-    projects = list_projects(client, collector)
+    listed_projects = list_projects(client, collector)
+    projects = listed_projects or []
+
+    def seen(value):
+        """0 or an empty list says nothing when no project in scope could be listed, so it is null."""
+        return value if value or listed_projects is not None else None
+
     project_names = {str(p.get("id") or "").lower(): p.get("name") for p in projects}
     projects_by_name = {str(p.get("name") or "").lower(): str(p.get("id") or "").lower() for p in projects}
     narrowed = bool(requested_projects())
@@ -332,15 +338,15 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
             "id": ns.get("namespaceId"),
             "name": ns.get("name"),
             "acls_read": acls is not None,
-            "acls": None if acls is None else kept,
-            "entries": count,
+            "acls": None if acls is None else seen(kept),
+            "entries": seen(count),
             "actions": {a.get("name"): a.get("displayName") for a in sorted(actions, key=lambda a: a.get("bit") or 0)},
         })
 
     repos = call(collector, "git.repositories.list", SCOPE_CODE,
                  lambda: client.list("_apis/git/repositories", SECURITY_API))
-    # Under a project filter, no project list means no repository can be matched to a project.
-    git_repositories = None if repos is None or (narrowed and not projects) else sum(
+    # Without a project in scope, the repositories are hidden too, or can't be matched to the filter.
+    git_repositories = None if repos is None or not projects else sum(
         1 for r in repos if isinstance(r, dict)
         and (not narrowed or str((r.get("project") or {}).get("id") or "").lower() in project_names))
 
@@ -389,15 +395,15 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
     results = {
         "namespaces": namespace_records,
         "namespaces_not_found": None if listed is None else sorted(n for n in NAMESPACES if n.lower() not in found_names),
-        "identities": sorted(identities.values(), key=lambda i: (i["kind"], str(i["name"] or i["descriptor"]).lower())),
-        "entries": entries,
+        "identities": seen(sorted(identities.values(), key=lambda i: (i["kind"], str(i["name"] or i["descriptor"]).lower()))),
+        "entries": seen(entries),
     }
     return results, summarize(
         entries, identities, namespace_records, acls_off, results["namespaces_not_found"],
-        complete=listed is not None and all(n["acls_read"] for n in namespace_records) and bool(projects or not narrowed),
+        complete=listed is not None and all(n["acls_read"] for n in namespace_records) and bool(projects),
         git_repositories=git_repositories,
         git_read=bool(git) and all(n["acls_read"] for n in git),
-        build_read=bool(build) and all(n["acls_read"] for n in build) and bool(projects or not narrowed),
+        build_read=bool(build) and all(n["acls_read"] for n in build) and bool(projects),
     )
 
 

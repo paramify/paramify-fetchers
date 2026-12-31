@@ -1,7 +1,7 @@
 {
   "sample_schema_version": "1.0",
   "fetcher_name": "datadog_log_indexes",
-  "fetcher_version": "0.4.0",
+  "fetcher_version": "0.5.0",
   "source": "synthetic",
   "captured_on": "2026-12-28",
   "reviewed": false,
@@ -38,6 +38,7 @@
       "fields": {
         "name": 3,
         "retention_days": 3,
+        "flex_retention_days": 0,
         "filter": 3,
         "daily_limit_gb": 3,
         "is_audit_index": 3
@@ -99,6 +100,7 @@
         {
           "name": "main",
           "retention_days": 15,
+          "flex_retention_days": null,
           "filter": "*",
           "daily_limit_gb": 0.3,
           "is_audit_index": true

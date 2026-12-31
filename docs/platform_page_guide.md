@@ -22,7 +22,7 @@ After these, add a section about how to change the credential, and the known lim
 Copy this into a new page. Replace each `<…>`.
 
 ```markdown
-# <Platform>
+# Collect compliance evidence from <Platform>
 
 <What these fetchers read, and what that shows.> They only read.
 

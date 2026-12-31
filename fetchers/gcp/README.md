@@ -1,4 +1,4 @@
-# GCP
+# Collect compliance evidence from Google Cloud (GCP)
 
 These fetchers read the configuration of your Google Cloud projects: encryption, network, access, logging and backup. They only read. They sign in with a Google login, so you do not create a key file.
 

@@ -1,0 +1,24 @@
+key: datadog_log_pipelines_all_enabled
+name: "Datadog: Every Log Pipeline Is On"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  There is at least one log pipeline, and every one is on (total_pipelines equals
+  enabled_pipelines). A pipeline that doesn't say whether it is on counts as not on. Does not
+  cover a processor or nested pipeline that is off inside a pipeline that is on, or show what a
+  pipeline does to a log. Fails when a pipeline is off, there is none, or the pipelines were not
+  read. Supports KSI-MLA-LET. Does not check whether the collection run succeeded.
+
+regex: '"total_pipelines":\s*(?<total_pipelines>[1-9]\d*),\s*"enabled_pipelines":\s*(?<enabled_pipelines>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # total_pipelines = enabled_pipelines
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }
+
+evidence_sets:
+  - EVD-DD-LOG-PIPELINES

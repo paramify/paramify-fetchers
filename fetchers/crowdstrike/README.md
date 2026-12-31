@@ -1,4 +1,4 @@
-# CrowdStrike Falcon
+# Collect compliance evidence from CrowdStrike Falcon
 
 These fetchers read a CrowdStrike Falcon tenant: hosts, policies, alerts and vulnerabilities. They only read.
 

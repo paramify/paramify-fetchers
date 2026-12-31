@@ -1,11 +1,9 @@
 name: paramify_accepted_vulnerabilities
-version: 0.1.0
+version: 0.1.1
 description: >-
-  Generates the FedRAMP 20x Accepted Vulnerability Info (VER-RPT-AVI) report
-  from Paramify issues: vulnerabilities with an accepted deviation
-  (OPERATIONAL_REQUIREMENT / VENDOR_DEPENDENCY / RISK_ADJUSTMENT /
-  ACCEPTED_VULNERABILITY) or that are
-  open 192+ days past a real completed evaluation (VER-TFR-MAV).
+  Lists accepted vulnerabilities from Paramify as a FedRAMP 20x Accepted Vulnerability
+  Info report: those with an accepted deviation, or open 192 days or more after
+  evaluation.
 category: paramify
 
 supports_targets: true

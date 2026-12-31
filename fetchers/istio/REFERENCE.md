@@ -8,7 +8,7 @@ This is the full list for Istio, made from the fetchers themselves. To set up Is
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`istio_encryption_coverage`](encryption_coverage) | Checks Istio encryption and workload enrollment, recording raw findings and exact customer-supplied exceptions. | `EVD-ISTIO-ENCRYPTION-COVERAGE` | SVC-SIN |
+| [`istio_encryption_coverage`](encryption_coverage) | Shows which namespaces, workloads and gateways in an Istio mesh are configured for strict mTLS, mesh enrollment and TLS 1.3, and which gaps match an exception you supply. | `EVD-ISTIO-ENCRYPTION-COVERAGE` | SVC-SIN |
 | [`istio_mesh_security`](mesh_security) | Shows how an Istio mesh is secured: mTLS policy and weaker overrides, default-deny authorization, plaintext or weak-TLS ingress, TLS turned off by destination rules, egress policy and certificates. | `EVD-ISTIO-MESH-SECURITY` | SVC-SIN, CNA-MAT, CNA-ULN, IAM-ELP, SVC-VCM |
 
 ## Access

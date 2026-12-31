@@ -1,4 +1,2 @@
 # Recorded by the test job on main (--store-shard-durations); see ci.yml.
 tests/shard_durations.json linguist-generated=true
-# Recorded from the bash AWS fetchers by tests/aws_parity.py.
-tests/goldens/aws/*.json linguist-generated=true

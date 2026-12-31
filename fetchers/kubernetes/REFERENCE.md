@@ -8,7 +8,7 @@ This is the full list for Kubernetes (any cluster), made from the fetchers thems
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`kubernetes_keycloak_bootstrap`](keycloak_bootstrap) | Reads bootstrap wiring, rollout convergence and init image evidence for a named Keycloak StatefulSet. | `EVD-KUBERNETES-KEYCLOAK-BOOTSTRAP` | IAM-AAM |
+| [`kubernetes_keycloak_bootstrap`](keycloak_bootstrap) | Shows whether a named Keycloak StatefulSet is set up to load its realm from the expected Secret, and whether every pod runs the expected image and finished that step. | `EVD-KUBERNETES-KEYCLOAK-BOOTSTRAP` | IAM-AAM |
 | [`kubernetes_workload_images`](workload_images) | Lists every container image running in the cluster's pods, where each comes from and the digest each node pulled, and whether each image's source is on an approved list. | `EVD-KUBERNETES-WORKLOAD-IMAGES` | None |
 | [`kubernetes_workload_resilience`](workload_resilience) | Shows whether Deployments and StatefulSets can survive losing a pod, a node or a zone: replicas, disruption budgets, zone spread, health probes and where they keep data. | `EVD-KUBERNETES-WORKLOAD-RESILIENCE` | CNA-OFA |
 

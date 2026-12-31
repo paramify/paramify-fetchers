@@ -1,6 +1,6 @@
 name: okta_just_in_time_authorization
 version: 0.3.0
-description: FedRAMP KSI-IAM-JIT evidence. Collects just-in-time authorization evidence from Okta.
+description: Shows the Okta policy rules and group rules that decide access, app assignments for up to 50 apps, OAuth authorization servers, and recent access events.
 category: okta
 
 supports_targets: false

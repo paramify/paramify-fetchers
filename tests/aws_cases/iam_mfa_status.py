@@ -1,5 +1,7 @@
 from tests.aws_parity import ambient_cases, case, on
 
+SINCE_BASH = "what was not read is null or UNKNOWN"
+
 SUMMARY, VIRTUAL = ("iam", "get_account_summary"), ("iam", "list_virtual_mfa_devices")
 USERS, DEVICES = ("iam", "list_users"), ("iam", "list_mfa_devices")
 ACCOUNT = "arn:aws-us-gov:iam::111122223333"

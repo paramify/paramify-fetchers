@@ -1,14 +1,8 @@
 name: jira_incident_postmortems
 version: 0.2.1
 description: >-
-  Collects Jira incident tickets with severity, category, detected and reported
-  times (minutes to report against a reporting window and per-category
-  notification targets, or the initial report against a due-date field, with
-  next-update and final-report due times), response phase history, post-mortems
-  (linked tickets or a field on the incident) and their action items (owner,
-  due date, status), with per-incident findings such as reported late, resolved
-  without a post-mortem, post-mortem without action items, and unassigned or
-  overdue action items.
+  Shows Jira incidents with their severity, reporting times, response phases, post-mortems
+  and action items, and flags late reports, missing post-mortems and overdue actions.
 category: jira
 
 supports_targets: false

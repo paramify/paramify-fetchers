@@ -1,14 +1,9 @@
 name: cornerstone_role_based_training
 version: 0.1.0
 description: >-
-  Role-specific training for high-risk roles completion from Cornerstone Learning (Reporting API
-  vw_rpt_training and vw_rpt_transcript), for the course(s) named in config:
-  per user (Cornerstone numeric user id only) the latest registration status
-  (completed / exempt / in_progress / not_started / overdue / failed / withdrawn / not_assigned), last
-  completion date and whether it falls inside the retraining interval, plus
-  each course's version and last content change. A course name that matches
-  nothing in the catalog reports every metric as null (not 0) and
-  config_resolution names what did not resolve.
+  Shows each user's status in the role-based training courses for high-risk roles you name
+  in Cornerstone Learning, with the last completion date and whether it is within the
+  retraining interval.
 category: cornerstone
 
 supports_targets: false

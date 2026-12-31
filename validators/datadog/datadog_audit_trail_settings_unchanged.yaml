@@ -1,0 +1,25 @@
+key: datadog_audit_trail_settings_unchanged
+name: "Datadog: Audit Trail Settings Unchanged"
+type: AUTOMATED
+role: configuration
+source: community
+statement: >
+  Nobody changed Audit Trail's own settings, such as turning it on or off, in the last
+  lookback_days days (setting_changes.audit_trail is 0), and Datadog still holds events from the
+  start of that window (events_held_for_whole_window is true), without which a 0 covers only part
+  of it. Does not tell an approved change from any other: every change fails until it is older
+  than the window. Fails when a setting changed, the whole window isn't held, or the search was
+  not read to its end. Supports KSI-MLA-OSM. Does not check whether the collection run succeeded.
+
+regex: '"events_held_for_whole_window":\s*true[\s\S]*?"setting_changes":\s*\{[^}]*?"audit_trail":\s*(?<audit_trail>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }   # audit_trail
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-DD-AUDIT-TRAIL

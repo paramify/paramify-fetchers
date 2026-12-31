@@ -1,4 +1,4 @@
-# Loki
+# Collect compliance evidence from Loki
 
 This fetcher asks Grafana Loki if each log source that you expect still arrives. It only reads, and it never copies the text of a log line into the evidence.
 

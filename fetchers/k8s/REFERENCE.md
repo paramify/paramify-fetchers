@@ -9,8 +9,8 @@ This is the full list for Kubernetes, made from the fetchers themselves. To set 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
 | [`k8s_admission_policies`](admission_policies) | Lists the admission policies of each EKS cluster from ValidatingAdmissionPolicy, Kyverno (legacy and CEL) and OPA Gatekeeper, their allowed image registries, and each namespace's Pod Security Admission labels. | `EVD-K8S-ADMISSION-POLICIES` | CNA-DFP, SCR-MIT |
-| [`k8s_eks_microservice_segmentation`](eks_microservice_segmentation) | For each EKS cluster in the account/region, collects default-deny network policies, VPC CNI configuration, security group policies, worker node security groups, and pod resource limits. Evidence for microservice segmentation. | `EVD-EKS-MICROSERVICE-SEG` | CNA-ULN, CNA-MAT |
-| [`k8s_eks_pod_inventory`](eks_pod_inventory) | For each EKS cluster in the account/region, lists all pods with their namespace, node, status, and container images. Evidence for pod inventory. | `EVD-EKS-POD-INVENTORY` | PIY-GIV |
+| [`k8s_eks_microservice_segmentation`](eks_microservice_segmentation) | Shows each EKS cluster's network policies with 'deny' in their name, VPC CNI settings, security group policies, node security groups and pod resource limits. | `EVD-EKS-MICROSERVICE-SEG` | CNA-ULN, CNA-MAT |
+| [`k8s_eks_pod_inventory`](eks_pod_inventory) | Lists every pod in each EKS cluster in a region, with its namespace, node, status and container images. | `EVD-EKS-POD-INVENTORY` | PIY-GIV |
 | [`k8s_kubectl_security`](kubectl_security) | Shows the security settings of every pod and container in each EKS cluster, with what containers inherit from the pod, plus validating webhooks, network policies and least-privilege counts. | `EVD-KUBECTL-SECURITY` | CNA-DFP, CNA-MAT, CNA-ULN |
 
 ## Access

@@ -82,7 +82,7 @@ def principal(identity: Dict[str, Any]) -> Optional[str]:
 def source_type(address: Optional[str]) -> Optional[str]:
     if not address:
         return None
-    return "aws-internal" if address.endswith(".amazonaws.com") else "public"
+    return "aws-internal" if address == "AWS Internal" or address.endswith(".amazonaws.com") else "public"
 
 
 def event_row(event: Dict[str, Any]) -> Dict[str, Any]:
@@ -116,9 +116,7 @@ def collect(run: aws.Run) -> None:
                        f"got '{setting}'")
     max_pages = whole_number("EKS_EVENTS_MAX_PAGES", "40")
     wanted = [name.strip(" ") for name in os.environ.get("EKS_EVENTS_CLUSTER_NAMES", "").split(",") if name.strip(" ")]
-    # A leading 0 has always made the window octal, while lookback_days records the decimal number.
-    window = int(setting, 8) if re.fullmatch("0[0-7]+", setting) else lookback
-    start = (run.now - timedelta(days=window)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    start = (run.now - timedelta(days=lookback)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     rows: List[Dict[str, Any]] = []
     truncated = []

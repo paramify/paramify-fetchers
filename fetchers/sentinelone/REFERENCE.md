@@ -9,12 +9,12 @@ This is the full list for SentinelOne, made from the fetchers themselves. To set
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
 | [`sentinelone_activities`](activities) | Collects SentinelOne audit activities, alert status changes, and analyst verdicts, and reports alerts not yet picked up for review within the review window. | `EVD-S1-ACTIVITY` | MLA-RVL |
-| [`sentinelone_agents`](agents) | Pulls SentinelOne agent records (one per managed endpoint) and reports cluster, container, and scan-coverage metrics. | `EVD-S1-AGENT` | PIY-GIV, CNA-EIS |
-| [`sentinelone_cloud_detection_rules`](cloud_detection_rules) | Pulls SentinelOne custom cloud detection rules with last-alert/update timestamps; counts the events that each data source sent in the last hour. | `EVD-S1-CLOUD-RULE` | MLA-RVL |
+| [`sentinelone_agents`](agents) | Lists every SentinelOne agent and the endpoint it protects, with the share of agents that have a successful scan on record. | `EVD-S1-AGENT` | PIY-GIV, CNA-EIS |
+| [`sentinelone_cloud_detection_rules`](cloud_detection_rules) | Lists SentinelOne custom cloud detection rules with when each last raised an alert and was last updated, and counts the events each data source sent in the last hour. | `EVD-S1-CLOUD-RULE` | MLA-RVL |
 | [`sentinelone_policies`](policies) | Shows whether the SentinelOne policy on every group blocks and quarantines threats with its detection engines on, and whether agents upgrade automatically. | `EVD-S1-POLICY` | CNA-EIS |
 | [`sentinelone_sites`](sites) | Lists each SentinelOne site with its license, data retention settings and groups, and shows which groups inherit the site's policy. | `EVD-S1-SITE` | None |
-| [`sentinelone_user_config`](user_config) | Pulls SentinelOne user accounts with 2FA enrollment status, admin role counts, and last-login metadata. | `EVD-S1-USER` | IAM-APM, IAM-ELP |
-| [`sentinelone_xdr_assets`](xdr_assets) | Pulls SentinelOne XDR asset inventory with health and region breakdowns. | `EVD-S1-XDR-ASSET` | PIY-GIV |
+| [`sentinelone_user_config`](user_config) | Lists SentinelOne console users with their two-factor authentication status and last sign-in, and counts the administrators. | `EVD-S1-USER` | IAM-APM, IAM-ELP |
+| [`sentinelone_xdr_assets`](xdr_assets) | Lists the assets in the SentinelOne XDR inventory, and counts those that are active, those with a healthy infection status, and those in each region. | `EVD-S1-XDR-ASSET` | PIY-GIV |
 
 ## Access
 

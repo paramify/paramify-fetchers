@@ -8,14 +8,14 @@ This is the full list for Okta, made from the fetchers themselves. To set up Okt
 
 | Fetcher | What it collects | Evidence set | KSIs |
 |---|---|---|---|
-| [`okta_authenticators`](authenticators) | FedRAMP evidence. Collects Okta FIDO2 authenticator configuration, application policies, enrollment policies, and policy-simulation results. | `EVD-OKTA-AUTHENTICATORS` | IAM-APM |
-| [`okta_automated_account_management`](automated_account_management) | FedRAMP KSI-IAM-AAM evidence. Collects automated account management evidence from Okta. | `EVD-OKTA-KSI-IAM-07` | IAM-AAM |
-| [`okta_just_in_time_authorization`](just_in_time_authorization) | FedRAMP KSI-IAM-JIT evidence. Collects just-in-time authorization evidence from Okta. | `EVD-OKTA-KSI-IAM-04` | IAM-JIT |
-| [`okta_least_privilege`](least_privilege) | FedRAMP KSI-IAM-ELP evidence. Collects least privilege evidence from Okta. | `EVD-OKTA-KSI-IAM-05` | IAM-ELP |
-| [`okta_non_user_accounts_authentication`](non_user_accounts_authentication) | FedRAMP KSI-IAM-SNU evidence. Collects non-user accounts authentication evidence from Okta. | `EVD-OKTA-KSI-IAM-03` | IAM-SNU |
-| [`okta_passwordless_authentication`](passwordless_authentication) | FedRAMP KSI-IAM-APM evidence. Collects passwordless authentication evidence from Okta. | `EVD-OKTA-KSI-IAM-02` | IAM-APM |
-| [`okta_phishing_resistant_mfa`](phishing_resistant_mfa) | FedRAMP KSI-IAM-APM evidence. Collects phishing-resistant MFA evidence from Okta. | `EVD-OKTA-KSI-IAM-01` | IAM-APM |
-| [`okta_suspicious_activity_management`](suspicious_activity_management) | FedRAMP KSI-IAM-SUS evidence. Collects suspicious activity management evidence from Okta. | `EVD-OKTA-KSI-IAM-06` | IAM-SUS |
+| [`okta_authenticators`](authenticators) | Shows the settings of FIDO2 authenticators in Okta, such as user verification and attestation, the sign-in policies linked to apps, and which enrollment policies allow FIDO2. | `EVD-OKTA-AUTHENTICATORS` | IAM-APM |
+| [`okta_automated_account_management`](automated_account_management) | Shows how Okta accounts are created, changed and removed: users by status, inactive accounts, automated and manual creations and deactivations, group rules, and time to deprovision. | `EVD-OKTA-KSI-IAM-07` | IAM-AAM |
+| [`okta_just_in_time_authorization`](just_in_time_authorization) | Shows the Okta policy rules and group rules that decide access, app assignments for up to 50 apps, OAuth authorization servers, and recent access events. | `EVD-OKTA-KSI-IAM-04` | IAM-JIT |
+| [`okta_least_privilege`](least_privilege) | Lists the Okta users found to have administrator access, with super admins listed separately, and the share of active users who are admins. | `EVD-OKTA-KSI-IAM-05` | IAM-ELP |
+| [`okta_non_user_accounts_authentication`](non_user_accounts_authentication) | Lists the Okta accounts identified as service accounts and the reason for each, with API tokens, OAuth and SAML apps, and authorization servers. | `EVD-OKTA-KSI-IAM-03` | IAM-SNU |
+| [`okta_passwordless_authentication`](passwordless_authentication) | Shows Okta password, MFA enrollment and sign-on policies, the authenticators available, and which active users have a security key enrolled. | `EVD-OKTA-KSI-IAM-02` | IAM-APM |
+| [`okta_phishing_resistant_mfa`](phishing_resistant_mfa) | Shows the FIDO2 (WebAuthn) authenticators and sign-on policies set up in Okta, and how many of up to 50 sampled active users have phishing-resistant MFA. | `EVD-OKTA-KSI-IAM-01` | IAM-APM |
+| [`okta_suspicious_activity_management`](suspicious_activity_management) | Shows Okta ThreatInsight settings, behavior detection rules and suspended users, with failed sign-ins, account lockouts and security events from the last 30 days. | `EVD-OKTA-KSI-IAM-06` | IAM-SUS |
 
 ## Credentials
 

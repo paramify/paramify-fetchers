@@ -1,4 +1,4 @@
-# Wiz
+# Collect compliance evidence from Wiz
 
 These fetchers read the Wiz cloud security platform, both commercial and Wiz for Government. They only read.
 

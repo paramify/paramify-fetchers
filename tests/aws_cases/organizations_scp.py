@@ -2,6 +2,8 @@ import json
 
 from tests.aws_parity import ambient_cases, case, on
 
+SINCE_BASH = "a failed identity call fails the run, also when the service is not in use"
+
 (ORG, ROOTS, LIST, POLICY, TARGETS, PARENTS, ACCOUNTS, ACCOUNTS_UNDER, UNITS_UNDER, ATTACHED) = (("organizations", op) for op in (
     "describe_organization", "list_roots", "list_policies", "describe_policy", "list_targets_for_policy", "list_parents",
     "list_accounts", "list_accounts_for_parent", "list_organizational_units_for_parent", "list_policies_for_target"))

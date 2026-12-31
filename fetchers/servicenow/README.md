@@ -1,4 +1,4 @@
-# ServiceNow
+# Collect compliance evidence from ServiceNow
 
 These fetchers read cases, changes, reports and other records from ServiceNow. They only read.
 
@@ -14,6 +14,7 @@ New to the fetchers? Start with [Get started](../../docs/getting_started.md). Th
 | Which customer cases do we have? | `servicenow_cases` | `EVD-SERVICENOW-CASES` | None |
 | Which changes did we make? | `servicenow_changes` | `EVD-SERVICENOW-CHANGES` | None |
 | Can someone open the files on our change records? | `servicenow_change_attachments` | `EVD-SERVICENOW-CHANGE-ATTACHMENTS` | None |
+| Do we review the security advisories from our vendors? | `servicenow_advisory_tasks` | `EVD-SERVICENOW-ADVISORY-TASKS` | SCR-MIT, SCR-MON |
 | What did we learn after each incident? | `servicenow_after_action_reports` | `EVD-SERVICENOW-AFTER-ACTION-REPORTS` | INR-AAR |
 | How many items are in our CMDB, and of which types? | `servicenow_cmdb_summary` | `EVD-SERVICENOW-CMDB-SUMMARY` | PIY-GIV |
 | What are our recovery targets, and did we review and test them? | `servicenow_rro` | `EVD-SERVICENOW-RRO` | RPL-RRO, RPL-TRC |
@@ -115,13 +116,14 @@ paramify run manifests/servicenow.yaml
 
 ### The other fetchers
 
-The other six fetchers have a fixed evidence set and no targets. Add them in the same way. Put the address in `.env`:
+The other seven fetchers have a fixed evidence set and no targets. Add them in the same way. Put the address in `.env`:
 
 | Fetcher | Variable for the address |
 |---|---|
 | `servicenow_cases` | `SERVICENOW_CASES_API_URL` |
 | `servicenow_changes` | `SERVICENOW_CHANGES_API_URL` |
 | `servicenow_change_attachments` | `SERVICENOW_CHANGE_ATTACHMENTS_API_URL` |
+| `servicenow_advisory_tasks` | `SERVICENOW_ADVISORY_TASKS_API_URL` |
 | `servicenow_after_action_reports` | `SERVICENOW_AFTER_ACTION_REPORTS_API_URL` |
 | `servicenow_cmdb_summary` | `SERVICENOW_CMDB_SUMMARY_API_URL` |
 | `servicenow_rro` | `SERVICENOW_RRO_TARGETS_API_URL` and `SERVICENOW_RRO_REVIEWS_API_URL` |
@@ -144,6 +146,7 @@ To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-u
 - **`servicenow_cases` stops at 100 cases.** The run then fails and writes no evidence. Use a `servicenow_scripted_rest` target with the name `cases` and pages. It uses the same evidence set.
 - **`servicenow_change_attachments`** reads each file but does not put its text in the evidence. `include_text` adds the text, which can include personal data and passwords. Files above 100 MiB are not read.
 - **`servicenow_after_action_reports`** does not check that the answer is data. If ServiceNow returns a web page, the run passes. Open the file before you upload it.
+- **`servicenow_advisory_tasks`** gets every task. `updated_since`, `state`, `active` and `source` select fewer tasks, so the evidence is then not complete. `include_journal` adds the work notes and comments, which can include personal data.
 - **Personal data.** The fetchers save what the resource returns, without changes.
 
 ### When a run fails

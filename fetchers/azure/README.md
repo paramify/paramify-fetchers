@@ -1,4 +1,4 @@
-# Azure
+# Collect compliance evidence from Azure
 
 These fetchers read the configuration of your Azure subscriptions, Microsoft Entra ID, Microsoft Sentinel and Azure DevOps. They only read.
 

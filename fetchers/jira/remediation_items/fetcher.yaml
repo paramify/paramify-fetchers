@@ -1,10 +1,8 @@
 name: jira_remediation_items
 version: 0.2.0
 description: >-
-  Collects the Jira tickets that track findings to resolution (contingency plan
-  test findings, assessment findings, any JQL-selected remediation work) with
-  owner, due date, current status, full status history, linked issues, and
-  rollups of open, overdue, unassigned and time to close.
+  Lists the Jira tickets that track findings to closure, with the owner, due date and
+  status history of each, and counts the open, overdue and unassigned tickets.
 category: jira
 
 supports_targets: false
