@@ -117,7 +117,9 @@ def test_age_is_exact_and_the_oldest_platform_counts(harness, monkeypatch, scans
     assert (ev["summary"]["images_scanned_before_max_age"], ev["summary"]["oldest_scan_days"]) == (old, oldest)
 
 
-@pytest.mark.parametrize("date, days", [(ago(3).replace(".000Z", "+0000"), 3), ("1767000000", None), ("last week", None), (1767000000, None), (ago(-3), None)])
+@pytest.mark.parametrize("date, days", [
+    (ago(3).replace(".000Z", "+0000"), 3), ("1767000000", None), ("last week", None), (1767000000, None), (ago(-3), None)],
+    ids=["other_format", "seconds_as_text", "words", "seconds", "future"])  # a time in the name differs between test workers
 def test_a_strange_database_date_does_not_lose_the_evidence(harness, date, days):
     metadata = {"scanner": {"version": "1"}, "properties": {"harbor.scanner-adapter/vulnerability-database-updated-at": date}}
     code, ev = harness.run(fake.FakeHarbor(PROJECTS, routes(**{"/scanners/u1/metadata": metadata})))
