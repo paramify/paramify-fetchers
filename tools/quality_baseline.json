@@ -61,7 +61,7 @@
     "framework/tui/screens/welcome.py::WelcomeScreen": 450
   },
   "file": {
-    "framework/api.py": 4800,
+    "framework/api.py": 4400,
     "framework/cli.py": 3500,
     "framework/runner/executor.py": 1300,
     "framework/sync/providers/delivery.py": 1050,
