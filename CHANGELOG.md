@@ -63,6 +63,11 @@ schemas and the `paramify` CLI — not the internal code.
   that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
   Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or
   partial, gives null counts and fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **22 community validators for GCP identity and logging, the first on five sets.** API keys are restricted, inside
+  their rotation age and never open to all Cloud APIs. The project IAM policy has no public or over-broad service
+  account grant, and audit logging covers every service. Custom roles give no way to escalate privileges. Service
+  accounts have no user-managed, never-expiring or old keys. Log sinks and alert policies are on, and log buckets keep
+  30 days or more. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the five sets.
 - **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
   organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
   monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
