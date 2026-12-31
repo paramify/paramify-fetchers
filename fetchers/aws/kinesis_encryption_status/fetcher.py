@@ -24,12 +24,14 @@ def collect(run: aws.Run) -> None:
             run.results.append({"status": "not_enabled", "note": "Kinesis service not in use for this account"})
         else:
             run.fail("aws kinesis list-streams (list) failed")
+            run.results = None
         return
     for name in listed.get("StreamNames", []):
         # The list has no encryption type.
         answer = run.call("kinesis", "describe_stream_summary", StreamName=name, label=False)
         if not answer:
             run.fail(f"aws kinesis describe-stream-summary ({name}) failed")  # An empty answer says nothing about it either.
+            run.results.append({"name": name, **dict.fromkeys(("arn", "status", "encryption_type", "kms_key_id", "encrypted_at_rest"))})
             continue
         stream = answer.get("StreamDescriptionSummary", {})
         encryption = stream.get("EncryptionType", "NONE")

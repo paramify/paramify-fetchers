@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 LIST, ATTRIBUTES = ("sns", "list_topics"), ("sns", "get_topic_attributes")
 ARN = "arn:aws-us-gov:sns:us-gov-west-1:111122223333:"
 

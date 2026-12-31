@@ -23,13 +23,19 @@ ACCOUNT_INSTANCE = "not supported for account instances"
 
 def collect_providers(run: aws.Run) -> None:
     providers = run.results["iam_providers"]
-    for provider in (run.call("iam", "list_saml_providers") or {}).get("SAMLProviderList") or []:
+    listed = aws.listed(run.call("iam", "list_saml_providers"), "SAMLProviderList")
+    if listed is None:
+        providers["saml"] = None
+    for provider in listed or []:
         arn = provider["Arn"]
         details = run.call("iam", "get_saml_provider", SAMLProviderArn=arn,
                            label=f"aws iam get-saml-provider ({arn}) failed")
         providers["saml"].append({"Arn": arn, "Details": details})
 
-    for provider in (run.call("iam", "list_open_id_connect_providers") or {}).get("OpenIDConnectProviderList") or []:
+    listed = aws.listed(run.call("iam", "list_open_id_connect_providers"), "OpenIDConnectProviderList")
+    if listed is None:
+        providers["oidc"] = None
+    for provider in listed or []:
         arn = provider["Arn"]
         details = run.call("iam", "get_open_id_connect_provider", OpenIDConnectProviderArn=arn,
                            label=f"aws iam get-open-id-connect-provider ({arn}) failed")
@@ -61,9 +67,12 @@ def read_permission_sets(run: aws.Run, instance: Dict[str, Any]) -> Tuple[Option
 
 def collect_identity_center(run: aws.Run) -> None:
     center = run.results["identity_center"]
-    unread = False
     # No instance is valid evidence: Identity Center is not configured.
-    for instance in (run.call("sso-admin", "list_instances") or {}).get("Instances") or []:
+    listed = aws.listed(run.call("sso-admin", "list_instances"), "Instances")
+    unread = listed is None
+    if listed is None:
+        center["instances"] = None
+    for instance in listed or []:
         arns, reason = read_permission_sets(run, instance)
         center["instances"].append({**instance, "PermissionSetsError": reason})
         unread = unread or arns is None
@@ -71,8 +80,8 @@ def collect_identity_center(run: aws.Run) -> None:
             answer = run.call("sso-admin", "describe_permission_set", InstanceArn=instance["InstanceArn"],
                               PermissionSetArn=permission_set,
                               label=f"aws sso-admin describe-permission-set ({permission_set}) failed")
-            if answer is not None:
-                center["permission_sets"].append(answer.get("PermissionSet"))
+            center["permission_sets"].append(
+                {"PermissionSetArn": permission_set, "Name": None} if answer is None else answer.get("PermissionSet"))
     if unread:
         center["permission_sets"] = None  # not known, which is not "none"
 

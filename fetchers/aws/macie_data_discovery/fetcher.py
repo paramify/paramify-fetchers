@@ -27,14 +27,15 @@ def collect(run: aws.Run) -> None:
             session = {"status": "DISABLED"}
         else:
             run.fail(f"aws macie2 get-macie-session failed: {run.error}")
+            run.results["classification_jobs"] = None
     run.results["session"] = session or {}
     # The other calls only work while the session is enabled.
     if run.results["session"].get("status") != "ENABLED":
         return
 
     run.results["automated_discovery"] = run.call("macie2", "get_automated_discovery_configuration") or {}
-    jobs = run.call("macie2", "list_classification_jobs") or {}
-    run.results["classification_jobs"] = [{field: job.get(field) for field in JOB_FIELDS} for job in jobs.get("items") or []]
+    jobs = aws.listed(run.call("macie2", "list_classification_jobs"), "items")
+    run.results["classification_jobs"] = None if jobs is None else [{field: job.get(field) for field in JOB_FIELDS} for job in jobs]
     run.results["findings_summary"] = run.call("macie2", "get_finding_statistics", groupBy="type") or {}
 
 

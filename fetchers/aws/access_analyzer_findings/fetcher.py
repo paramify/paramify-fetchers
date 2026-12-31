@@ -72,7 +72,7 @@ def unused_access(run: aws.Run, analyzer: Dict[str, Any]) -> Dict[str, Any]:
 
 def analyzer_record(run: aws.Run, analyzer: Dict[str, Any]) -> Dict[str, Any]:
     """`findings` holds external-access findings only, so it is [] for every other
-    analyzer. findings_status says whether the analyzer's findings were read."""
+    analyzer, and null when they could not be read. findings_status says whether the analyzer's findings were read."""
     access_type = ACCESS_TYPES.get(analyzer["type"], "unknown")
     active = analyzer["status"] == "ACTIVE"
     findings: Optional[List[Dict[str, Any]]] = []
@@ -89,7 +89,7 @@ def analyzer_record(run: aws.Run, analyzer: Dict[str, Any]) -> Dict[str, Any]:
             listed = run.call("accessanalyzer", "list_findings", analyzerArn=arn, filter=ACTIVE_ONLY,
                               label=f"aws accessanalyzer list-findings ({arn}) failed")
             if listed is None:
-                status = "read_failed"
+                status, findings = "read_failed", None
             else:
                 findings = pick(listed.get("findings"), EXTERNAL_FIELDS)
     else:
@@ -100,15 +100,15 @@ def analyzer_record(run: aws.Run, analyzer: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("accessanalyzer", "list_analyzers") or {}
+    listed = run.call("accessanalyzer", "list_analyzers")
     # None tells "the analyzers could not be listed" from "no unused-access analyzer".
-    analyzers = pick(listed.get("analyzers"), ("arn", "name", "status", "type"))
+    analyzers = pick((listed or {}).get("analyzers"), ("arn", "name", "status", "type"))
     run.results = [analyzer_record(run, analyzer) for analyzer in analyzers or []]
     unused = [row for row in run.results if row["access_type"] == "unused_access"]
     known = analyzers is not None
     run.evidence = {
         "metadata": run.metadata,
-        "results": run.results,
+        "results": None if listed is None else run.results,
         "unused_access": {
             "analyzer_status": "unknown" if not known else "configured" if unused else "not_configured",
             "analyzers": len(unused) if known else None,

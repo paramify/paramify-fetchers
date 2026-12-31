@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 LIST, ONE = ("accessanalyzer", "list_analyzers"), ("accessanalyzer", "get_analyzer")
 V1, V2 = ("accessanalyzer", "list_findings"), ("accessanalyzer", "list_findings_v2")
 PREFIX = "arn:aws-us-gov:access-analyzer:us-gov-west-1:111122223333:analyzer/"

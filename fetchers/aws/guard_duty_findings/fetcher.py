@@ -19,7 +19,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -34,9 +34,9 @@ def lookback_days() -> int:
     return int(text) if re.fullmatch(r"[0-9]+", text) else DEFAULT_LOOKBACK_DAYS
 
 
-def finding_ids(run: aws.Run, detector: str, since_epoch_ms: int) -> List[str]:
-    """The ids of the detector's findings updated since then. When a page fails, the
-    failure is recorded and the pages before it are kept."""
+def finding_ids(run: aws.Run, detector: str, since_epoch_ms: int) -> Tuple[List[str], bool]:
+    """The ids of the detector's findings updated since then, and whether these are all. When a
+    page fails, the failure is recorded and the pages before it are kept."""
     idents: List[str] = []
     token: Dict[str, str] = {}
     for number in itertools.count(1):
@@ -44,12 +44,12 @@ def finding_ids(run: aws.Run, detector: str, since_epoch_ms: int) -> List[str]:
                         FindingCriteria={"Criterion": {"updatedAt": {"Gte": since_epoch_ms}}}, MaxResults=BATCH, **token,
                         label=f"aws guardduty list-findings ({detector} page {number}) failed")
         if page is None:
-            return idents
+            return idents, False
         idents += page.get("FindingIds") or []
         if not page.get("NextToken"):
             break
         token = {"NextToken": page["NextToken"]}
-    return idents
+    return idents, True
 
 
 def summarize(findings: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -76,21 +76,29 @@ def collect(run: aws.Run) -> None:
 
     # Not subscribed means not enabled, as in aws_guard_duty.
     listed = run.call("guardduty", "list_detectors", label=False)
-    if listed is None and not run.service_unavailable:
+    detectors = aws.listed(listed, "DetectorIds")
+    if listed is None and run.service_unavailable:
+        detectors = []
+    elif listed is None:
         run.fail(f"aws guardduty list-detectors failed: {run.error}")
-    detectors = (listed or {}).get("DetectorIds") or []
+    complete = detectors is not None
 
     findings: List[Dict[str, Any]] = []
-    for detector in detectors:
-        idents = finding_ids(run, detector, since_epoch_ms)
+    for detector in detectors or []:
+        idents, whole = finding_ids(run, detector, since_epoch_ms)
+        complete = complete and whole
         for offset in range(0, len(idents), BATCH):
             answer = run.call("guardduty", "get_findings", DetectorId=detector, FindingIds=idents[offset:offset + BATCH],
-                              label=f"aws guardduty get-findings ({detector} offset {offset}) failed") or {}
-            findings += answer.get("Findings") or []
+                              label=f"aws guardduty get-findings ({detector} offset {offset}) failed")
+            complete = complete and answer is not None
+            findings += (answer or {}).get("Findings") or []
 
+    summary = summarize(findings)
+    if not complete:
+        summary = {**dict.fromkeys(summary), "by_severity": dict.fromkeys(summary["by_severity"])}
     run.evidence = {
         "metadata": {**run.metadata, "lookback_days": days, "since_epoch_ms": since_epoch_ms},
-        "results": {"detectors": detectors, "findings": findings, "summary": summarize(findings)},
+        "results": {"detectors": detectors, "findings": findings if complete or findings else None, "summary": summary},
     }
 
 

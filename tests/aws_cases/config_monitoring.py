@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 STATUS, RECORDERS, CHANNELS = (("config", "describe_configuration_recorder_status"), ("config", "describe_configuration_recorders"),
                                ("config", "describe_delivery_channels"))
 TIME = "2026-01-01T00:00:00.123000+00:00"

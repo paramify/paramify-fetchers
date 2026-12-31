@@ -18,15 +18,15 @@ import aws_common as aws  # noqa: E402
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("sqs", "list_queues", label="aws sqs list-queues (list) failed") or {}
-    urls = listed.get("QueueUrls") or []
+    urls = aws.listed(run.call("sqs", "list_queues", label="aws sqs list-queues (list) failed"), "QueueUrls")
     rows = []
-    for url in urls:
+    for url in urls or []:
         name = url.split("/")[-1]
         answer = run.call("sqs", "get_queue_attributes", QueueUrl=url, label=False,
                           AttributeNames=["KmsMasterKeyId", "SqsManagedSseEnabled"])
         if answer is None:
             run.fail(f"aws sqs get-queue-attributes ({name}) failed")
+            rows.append({"name": name, "url": url, "encrypted": None, "kms_master_key_id": None, "sqs_managed_sse_enabled": None})
             continue
         attributes = answer.get("Attributes") or {}
         kms_key = attributes.get("KmsMasterKeyId", "None")
@@ -40,11 +40,12 @@ def collect(run: aws.Run) -> None:
             "sqs_managed_sse_enabled": managed,
         })
     # null when a queue was not read.
-    encrypted = sum(row["encrypted"] for row in rows) if len(rows) == len(urls) else None
-    run.results["queues"] = rows
+    known = urls is not None and all(row["encrypted"] is not None for row in rows)
+    encrypted = sum(row["encrypted"] for row in rows) if known else None
+    run.results["queues"] = None if urls is None else rows
     run.results["summary"] = {
         # Every listed queue, also one whose attributes could not be read.
-        "total_queues": len(urls),
+        "total_queues": None if urls is None else len(urls),
         "encrypted_queues": encrypted,
         "encryption_percentage": None if encrypted is None else encrypted * 100 // len(urls) if urls else 0,
     }

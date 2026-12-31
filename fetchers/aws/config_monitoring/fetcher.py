@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -26,18 +26,19 @@ def text(flag: Any) -> str:
     return "true" if flag else "false"
 
 
-def summarize(statuses: Rows, recorders: Rows, channels: Rows) -> Dict[str, Any]:
-    """AWS allows one recorder and one channel in a region: the first of each list."""
+def summarize(statuses: Optional[Rows], recorders: Optional[Rows], channels: Optional[Rows]) -> Dict[str, Any]:
+    """AWS allows one recorder and one channel in a region: the first of each list. What
+    comes from a list that was not read (None) is null."""
     status, recorder, channel = ((rows or [{}])[0] for rows in (statuses, recorders, channels))
     group = recorder.get("recordingGroup") or {}
     recording = status.get("recording") is True
-    return {
+    summary = {
         "basic_status": {
             "recording_enabled": text(recording),
-            "delivery_channels_configured": str(len(channels)),
+            "delivery_channels_configured": str(len(channels or [])),
         },
         "configuration_details": {
-            "recorder_count": str(len(recorders)),
+            "recorder_count": str(len(recorders or [])),
             "all_resources_recorded": text(group.get("allSupported")),
             "global_resources_included": text(group.get("includeGlobalResourceTypes")),
         },
@@ -55,19 +56,27 @@ def summarize(statuses: Rows, recorders: Rows, channels: Rows) -> Dict[str, Any]
             "issues": ([] if recording else ["recording_disabled"]) + ([] if channels else ["no_delivery_channel"]),
         },
     }
+    unread = [("configuration_details", recorders is None), ("status_details", statuses is None), ("delivery_details", channels is None),
+              ("health_assessment", statuses is None or channels is None)]
+    summary.update({part: dict.fromkeys(summary[part]) for part, missing in unread if missing})
+    if statuses is None:
+        summary["basic_status"]["recording_enabled"] = None
+    if channels is None:
+        summary["basic_status"]["delivery_channels_configured"] = None
+    return summary
 
 
 def collect(run: aws.Run) -> None:
     # The labels keep the CLI's name for the service.
     status = run.call("config", "describe_configuration_recorder_status",
-                      label="aws configservice describe-configuration-recorder-status failed") or {}
+                      label="aws configservice describe-configuration-recorder-status failed")
     recorder = run.call("config", "describe_configuration_recorders",
-                        label="aws configservice describe-configuration-recorders failed") or {}
+                        label="aws configservice describe-configuration-recorders failed")
     channel = run.call("config", "describe_delivery_channels",
-                       label="aws configservice describe-delivery-channels failed") or {}
-    statuses = status.get("ConfigurationRecordersStatus") or []
-    recorders = recorder.get("ConfigurationRecorders") or []
-    channels = channel.get("DeliveryChannels") or []
+                       label="aws configservice describe-delivery-channels failed")
+    statuses = aws.listed(status, "ConfigurationRecordersStatus")
+    recorders = aws.listed(recorder, "ConfigurationRecorders")
+    channels = aws.listed(channel, "DeliveryChannels")
     run.results = {
         "configuration_recorders": recorders,
         "recorder_status": statuses,

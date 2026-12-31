@@ -59,12 +59,13 @@ def collect(run: aws.Run) -> None:
     rows = [cluster_record(cluster) for cluster in (answer or {}).get("ClusterInfoList", [])]
     encrypted = sum(row["encryption_in_transit_client_broker"] == "TLS"
                     and row["encryption_at_rest_kms_key_id"] not in ("None", "") for row in rows)
-    run.results["clusters"] = rows
-    run.results["summary"] = {
+    summary = {
         "total_clusters": len(rows),
         "encrypted_clusters": encrypted,
         "encryption_percentage": encrypted * 100 // len(rows) if rows else 0,
     }
+    run.results["clusters"] = None if answer is None else rows
+    run.results["summary"] = dict.fromkeys(summary) if answer is None else summary
 
 
 if __name__ == "__main__":

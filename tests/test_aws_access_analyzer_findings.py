@@ -120,7 +120,7 @@ def test_no_analyzers_at_all_is_not_configured(tmp_path):
 def test_unlisted_analyzers_are_unknown(tmp_path):
     run = _Run(tmp_path, [on("accessanalyzer", "list_analyzers", error="AccessDeniedException")])
     assert run.exit == 1 and run.status["code"] == "not_authorized"
-    assert run.evidence["results"] == []
+    assert run.evidence["results"] is None
     assert run.evidence["unused_access"] == {"analyzer_status": "unknown", "analyzers": None, "active_analyzers": None}
 
 
@@ -143,7 +143,7 @@ def test_denied_external_findings_say_read_failed(tmp_path):
     run = _Run(tmp_path, _rules([_analyzer("ext", "ACCOUNT")]))
     assert run.exit == 1
     (row,) = run.evidence["results"]
-    assert row["findings"] == [] and row["findings_status"] == "read_failed"
+    assert row["findings"] is None and row["findings_status"] == "read_failed"
 
 
 def test_inactive_unused_analyzer_keeps_its_age_but_reads_no_findings(tmp_path):

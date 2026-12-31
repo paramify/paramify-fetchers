@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "the provider details, the instances and the permission sets are read"
+SINCE_BASH = "the provider details, the instances and the permission sets are read; what was not read is null, not empty"
 
 SAML, SAML_ONE = ("iam", "list_saml_providers"), ("iam", "get_saml_provider")
 OIDC, OIDC_ONE = ("iam", "list_open_id_connect_providers"), ("iam", "get_open_id_connect_provider")

@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 CONFIGS, CATALOG = ("glue", "get_security_configurations"), ("glue", "get_data_catalog_encryption_settings")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/"
 

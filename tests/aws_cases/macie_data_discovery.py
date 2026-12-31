@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 SESSION, AUTO, JOBS, STATS = (("macie2", "get_macie_session"), ("macie2", "get_automated_discovery_configuration"),
                               ("macie2", "list_classification_jobs"), ("macie2", "get_finding_statistics"))
 TIMES = {"createdAt": "2026-01-01T00:00:00+00:00", "updatedAt": "2026-02-01T00:00:00.123000+00:00"}

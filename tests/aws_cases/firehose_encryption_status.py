@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a later page cannot say that the service is not in use; an empty answer is a failure"
+SINCE_BASH = "a later page cannot say that the service is not in use; an empty answer is a failure; what was not read is null, not empty"
 
 LIST, DESCRIBE = ("firehose", "list_delivery_streams"), ("firehose", "describe_delivery_stream")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"

@@ -20,7 +20,11 @@ import aws_common as aws  # noqa: E402
 ENCRYPTED = ("SSE_S3", "SSE_KMS", "CSE_KMS")
 
 
-def workgroup_record(group: Dict[str, Any]) -> Dict[str, Any]:
+def workgroup_record(group: Dict[str, Any], read: bool = True) -> Dict[str, Any]:
+    """`group` is only the entry of the list when the details were not `read`."""
+    if not read:
+        return {"name": group.get("Name"), "state": group.get("State"), "enforce_workgroup_configuration": None,
+                "encryption_option": None, "encrypted": None}
     config = group.get("Configuration") or {}
     encryption = (config.get("ResultConfiguration") or {}).get("EncryptionConfiguration") or {}
     option = encryption.get("EncryptionOption", "")
@@ -34,15 +38,20 @@ def workgroup_record(group: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("athena", "list_work_groups", label="aws athena list-work-groups (list) failed") or {}
-    names = [group["Name"] for group in listed.get("WorkGroups") or [] if "Name" in group]
-    for name in names:
+    listed = run.call("athena", "list_work_groups", label="aws athena list-work-groups (list) failed")
+    if listed is None:
+        run.results = None
+    for group in aws.listed(listed, "WorkGroups") or []:
+        if "Name" not in group:
+            continue
+        name = group["Name"]
         # The list carries no configuration, so this is one call per workgroup.
         details = run.call("athena", "get_work_group", WorkGroup=name, label=False)
         if details:
             run.results.append(workgroup_record(details.get("WorkGroup") or {}))
         else:
             run.fail(f"aws athena get-work-group ({name}) failed")  # An empty answer says nothing about it either.
+            run.results.append(workgroup_record(group, read=False))
 
 
 if __name__ == "__main__":

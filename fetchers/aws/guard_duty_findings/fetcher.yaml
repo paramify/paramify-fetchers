@@ -1,5 +1,5 @@
 name: aws_guard_duty_findings
-version: 0.4.0
+version: 0.5.0
 description: >
   Lists AWS GuardDuty findings updated within a configurable lookback window
   (list-findings + get-findings per detector) for downstream vulnerability
@@ -53,4 +53,6 @@ evidence_set:
     guardduty list-findings (with a finding-criteria updatedAt >= now-lookback_days
     filter), aws guardduty get-findings (expands full finding detail: id,
     severity, type, title, description, createdAt, updatedAt, resource,
-    region, accountId, service.archived).
+    region, accountId, service.archived). If the detectors could not be listed, or the
+    findings of one could not be read, each value of the summary is null and the run
+    fails; findings then has only what was read, and is null when that is nothing.

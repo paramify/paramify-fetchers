@@ -10,6 +10,19 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The AWS security, messaging and analytics fetchers write `null` for what AWS refused to show, not an empty list or
+  0.** When AWS refused a list, these 16 fetchers wrote `[]` and totals of 0, as if the account had none. The list and
+  its totals are now `null`: `aws_access_analyzer_findings` 0.4.0, `aws_athena_encryption_status` 0.3.0,
+  `aws_cloudtrail_configuration` 0.4.0, `aws_config_monitoring` 0.2.0, `aws_firehose_encryption_status` 0.3.0,
+  `aws_glue_encryption_status` 0.3.0, `aws_guard_duty_findings` 0.5.0, `aws_iam_identity_center` 0.4.0,
+  `aws_iam_role_detail` 0.3.0, `aws_kafka_encryption_status` 0.3.0, `aws_kinesis_encryption_status` 0.3.0,
+  `aws_macie_data_discovery` 0.3.0, `aws_resource_inventory` 0.3.0, `aws_securityhub_status` 0.2.0,
+  `aws_sns_encryption_status` 0.3.0 and `aws_sqs_encryption_status` 0.4.0. These runs already failed. An Athena
+  workgroup, Firehose or Kinesis stream, SNS topic, SQS queue, permission set or Resource Explorer view whose details
+  could not be read was left out; it now keeps its record, with `null` for what is missing.
+
 ## [0.13.0-beta] - 2026-12-31
 ### Breaking
 
