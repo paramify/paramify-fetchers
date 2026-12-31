@@ -71,6 +71,11 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **6 more community validators for Azure.** Every virtual network has a DNS policy that blocks domains, and one that
+  blocks Azure's list of malicious domains: the first checks on `EVD-AZURE-DNS-RESOLVER-POLICY`, which
+  `collection_succeeded` now covers too. AKS nodes have no public IP and only approved custom CA certificates. Every
+  Entra emergency account that the setting `emergency_accounts` names has a phishing-resistant method. No Azure role is
+  assigned at the tenant root. A manifest tracks one only when an entry lists it.
 - **A community validator for KnowBe4 awareness training.** `knowbe4_awareness_training_90_percent_complete` passes when
   90% or more of the active users passed the training campaigns that `security_awareness_campaigns` names. It fails when
   a named campaign is not found. A manifest tracks it only when an entry lists it. `collection_succeeded` now covers

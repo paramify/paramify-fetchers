@@ -1,0 +1,24 @@
+key: azure_dns_policy_blocks_on_every_vnet
+name: Azure DNS Policy Blocks Domains On Every Virtual Network
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every virtual network in scope has a DNS security policy with an enabled Block rule, and no Allow or
+  Alert rule of higher priority lets all the domains of that rule through. Such a rule can still let
+  some of them through; possibly_overridden_by in the evidence names it. Does not prove which domains
+  the rule blocks, that its list is current, or that any query was blocked. Correctly
+  fails for a network that filters DNS another way, such as through a firewall. Passes when no virtual network is in scope.
+
+regex: '"virtual_networks_without_blocking_policy":\s*(?<virtual_networks_without_blocking_policy>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-AZURE-DNS-RESOLVER-POLICY
