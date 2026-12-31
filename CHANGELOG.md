@@ -24,6 +24,11 @@ schemas and the `paramify` CLI — not the internal code.
   the IP allowlist, the organization has none: the run passes, and `ip_allowlist_read` says so. Maps to KSI-CNA-IBP,
   KSI-MLA-LET, KSI-SVC-ACM and KSI-SVC-SIN. In this fetcher and the three below, a refused read fails the run, and the
   message starts with the permission it needs and says to check the application key's scopes.
+- **8 community validators for AWS load balancers and WAF.** Load balancers (`EVD-LB-ENC-STATUS`): every TLS policy
+  starts at TLS 1.2, every TLS policy is a FIPS policy, and HTTP listeners redirect to HTTPS. WAF (`EVD-WAF-ALL-RULES`,
+  its first): a managed rule group is in use, and no rule only counts. Each check that counts violations has a partner
+  that fails when the field was not read. A manifest tracks one only when an entry lists it. `collection_succeeded` now
+  covers the WAF set.
 - **`datadog_api_app_keys` 0.1.0: who owns each Datadog key, what can it do, and is it still used?** One record for each
   API key, application key and access token (`EVD-DD-API-APP-KEYS`): owner and whether that owner is active, disabled or
   gone, scopes (none means every right the owner has), age, last use and expiry. A key that comes back without its owner
