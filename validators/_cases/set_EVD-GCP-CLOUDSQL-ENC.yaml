@@ -1,0 +1,18 @@
+evidence_set: EVD-GCP-CLOUDSQL-ENC
+cases:
+  - name: every_instance_customer_managed
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "cmek": true}, {"name": "sql-beta", "cmek": true}]}, "summary": {"total_instances": 2, "cmek_instances": 2, "google_managed_instances": 0, "cmek_percentage": 100}}}'
+
+  - name: one_instance_on_google_default
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": [{"name": "sql-alpha", "cmek": true}, {"name": "sql-beta", "cmek": false}]}, "summary": {"total_instances": 2, "cmek_instances": 1, "google_managed_instances": 1, "cmek_percentage": 50}}}'
+
+  - name: project_reports_no_cloud_sql_instances
+    expect: FAIL
+    note: >-
+      Deliberate boundary, failed twice over: the fetcher rolls an empty population up to 0%, and
+      the integrity validator finds no custody flag to read. A project with no Cloud SQL has no
+      encryption posture to demonstrate, and reporting green would make an emptied payload
+      indistinguishable from a fully CMEK-protected project.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"instances": []}, "summary": {"total_instances": 0, "cmek_instances": 0, "google_managed_instances": 0, "cmek_percentage": 0}}}'

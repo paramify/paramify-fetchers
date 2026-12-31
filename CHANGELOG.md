@@ -12,6 +12,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **19 community validators for GCP storage and databases, the first on five sets.** BigQuery datasets are not public.
+  Cloud Storage buckets have versioning, public access prevention and uniform access on. Every primary Cloud SQL
+  instance has automated backups and point-in-time recovery. Cloud SQL instances are set to keep seven or more backups,
+  have a customer-managed key, have no authorized network open to the internet, and require encrypted connections. A
+  project with no datasets or no instances passes the BigQuery, Cloud SQL backup and Cloud SQL network sets if the API
+  was read. A manifest tracks one only when an entry lists it.
+  `collection_succeeded` now covers the five sets.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
