@@ -20,6 +20,7 @@ MAX_RETRIES = 3
 MAX_WAIT = 30
 TIMEOUT = 30
 PAGE = 100  # Harbor answers 422 to more
+CLOCK_DIFFERENCE = timedelta(minutes=5)
 MAX_FAILURES = 10  # a per-project loop stops here
 CODES = {401: "auth_failed", 403: "not_authorized", 429: "rate_limited"}
 
@@ -57,8 +58,10 @@ def moment(value: Optional[str]) -> Optional[datetime]:
 
 
 def age_of(value: Optional[str]) -> Optional[timedelta]:
+    """None also for a date in the future, past a small clock difference: it says nothing about the age."""
     when = moment(value)
-    return datetime.now(timezone.utc) - when if when else None
+    age = datetime.now(timezone.utc) - when if when else None
+    return None if age is None or age < -CLOCK_DIFFERENCE else max(age, timedelta(0))
 
 
 def iso(epoch: Optional[int]) -> Optional[str]:
