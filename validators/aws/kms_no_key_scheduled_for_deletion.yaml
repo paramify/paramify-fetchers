@@ -4,13 +4,15 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >-
-  No KMS key in the region waits for deletion. Data that is encrypted with a deleted key cannot be
-  recovered, and a scheduled deletion can still be cancelled. AWS Security Hub has the same check
-  (KMS.3). Does not prove who may delete a key. A deletion that is planned and approved fails too,
-  until AWS deletes the key.
+  No KMS key in the region waits for deletion, and no key has an unread deletion status. Data that
+  is encrypted with a deleted key cannot be recovered, and a scheduled deletion can still be
+  cancelled. AWS Security Hub has the same check (KMS.3). Does not prove who may delete a key. A
+  deletion that is planned and approved fails too, until AWS deletes the key. Fails when the
+  collecting role may not describe a key.
 
-# Counts violations; kms_deletion_status_read is its integrity partner.
-regex: '"deletion_status":\s*"scheduled_can_be_cancelled"'
+# The fetcher writes null when DescribeKey was denied. Counts violations;
+# kms_deletion_status_read is its integrity partner.
+regex: '"deletion_status":\s*(?:"scheduled_can_be_cancelled"|null)'
 rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

@@ -6,7 +6,9 @@ source: community
 statement: >-
   The account has at least one CloudTrail trail and every trail is logging. Does not prove which
   events the trails record, that the records reach a log analysis tool, or that anyone reviews them.
-  Correctly fails when any trail is stopped, also on purpose, and when there is no trail.
+  Correctly fails when any trail is stopped, also on purpose, and when there is no trail. Also fails
+  when two trails in different regions have the same name, because the evidence keeps one summary
+  for each name.
 
 regex: '"trail_count":\s*(?<trail_count>[1-9]\d*),\s*"enabled_trails":\s*(?<enabled_trails>\d+)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]

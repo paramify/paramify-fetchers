@@ -23,3 +23,9 @@ cases:
   - name: counts_renamed
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"summary": {"trails_total": 2, "trails_logging": 1}}}}'
+
+  - name: same_name_in_two_regions
+    expect: FAIL
+    note: >-
+      A known limit in the statement. Both trails log, but the evidence keeps one summary for each name.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"trails": [["audit", "arn:aws:cloudtrail:us-east-1:111111111111:trail/audit"], ["audit", "arn:aws:cloudtrail:us-west-2:111111111111:trail/audit"]], "summary": {"trail_count": 2, "enabled_trails": 1, "multi_region_trails": 0, "health_status": "HEALTHY", "issues": [], "trails": {"audit": {"trail_name": "audit", "trail_arn": "arn:aws:cloudtrail:us-west-2:111111111111:trail/audit", "is_logging": true, "is_multi_region": false, "log_file_validation_enabled": true, "read_write_type": "All"}}}}}}'
