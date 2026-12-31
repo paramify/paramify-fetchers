@@ -76,6 +76,10 @@ schemas and the `paramify` CLI — not the internal code.
   `collection_succeeded` now covers too. AKS nodes have no public IP and only approved custom CA certificates. Every
   Entra emergency account that the setting `emergency_accounts` names has a phishing-resistant method. No Azure role is
   assigned at the tenant root. A manifest tracks one only when an entry lists it.
+- **A community validator for KnowBe4 awareness training.** `knowbe4_awareness_training_90_percent_complete` passes when
+  90% or more of the active users passed the training campaigns that `security_awareness_campaigns` names. It fails when
+  a named campaign is not found. A manifest tracks it only when an entry lists it. `collection_succeeded` now covers
+  `EVD-SECURITY-AWARENESS-TRAINING`.
 - **A container image for each release, on the GitHub Container Registry.** You can pull
   `ghcr.io/paramify/paramify-fetchers:<version>` and do not have to build an image. A workflow builds it from the
   release's tag, for amd64 and arm64, with the packages for every fetcher. It runs as a user that is not root, and it has
