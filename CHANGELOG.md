@@ -32,6 +32,13 @@ schemas and the `paramify` CLI — not the internal code.
   `max_key_age_days` (90) and `key_unused_days` (30). A last use older than Datadog shows is counted as unknown, not
   unused. `approved_keys` lists the names or ids your policy allows, and the evidence then names every key that is not
   on it; without it, keys are listed and not judged. Maps to KSI-IAM-ELP, KSI-IAM-SNU and KSI-SVC-ASM.
+- **14 community validators on 4 AWS network evidence sets, the first on each.** Security groups: no all-traffic, SSH or
+  RDP rule open to the internet over IPv4 or IPv6, also as part of a port range, and a strict check that only HTTPS is
+  open (`EVD-SECURITY-GROUPS`). VPC flow logs: on for every VPC, for accepted and rejected traffic
+  (`EVD-VPC-FLOW-LOGS`). Transit Gateway: every attachment has a route table (`EVD-AWS-TGW-ROUTES`). Network Firewall:
+  unmatched traffic is dropped, and none passes uninspected by default (`EVD-NETWORK-FIREWALL`). Each check that counts
+  violations has a partner that fails when the field was not read. A manifest tracks one only when an entry lists it.
+  `collection_succeeded` now covers the four sets.
 - **`datadog_users_roles` 0.1.0: who can do what in a Datadog organization?** One record for each account, role and SAML
   role mapping (`EVD-DD-USERS-ROLES`): status, Datadog MFA, last sign-in, each role's permissions and members. A role
   is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
