@@ -1,0 +1,17 @@
+validator: k8s_replicas_span_zones
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_ready_pods_in_one_zone": []}}}'
+
+  - name: one_listed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_ready_pods_in_one_zone": ["app/Deployment/web"]}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_ready_pods_in_one_zone": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"workloads_ready_pods_in_one_zone_v2": []}}}'

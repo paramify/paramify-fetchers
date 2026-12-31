@@ -1,0 +1,17 @@
+validator: alertmanager_default_receiver_delivers
+cases:
+  - name: met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"default_receiver_has_integrations": true}}}'
+
+  - name: opposite
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"default_receiver_has_integrations": false}}}'
+
+  - name: not_read
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"default_receiver_has_integrations": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"default_receiver_has_integrations_v2": true}}}'

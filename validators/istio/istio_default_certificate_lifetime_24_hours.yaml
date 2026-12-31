@@ -1,0 +1,22 @@
+key: istio_default_certificate_lifetime_24_hours
+name: Istiod Default Certificate Lifetime Is 24 Hours Or Less
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  istiod's default lifetime for a workload certificate is 24 hours or less. Istio uses this default
+  only when a certificate request has no lifetime. A proxy asks for its own lifetime, SECRET_TTL, 24
+  hours by default. The evidence does not have that setting, so this does not prove how long the
+  certificates in use last, or that they renew before they expire. 24 hours is Istio's default for
+  both; the threshold is in the regex, so change it there if your policy differs. Fails when istiod
+  was not found.
+
+regex: '"workload_cert_ttl_hours":\s*(?:24(?:\.0+)?|(?:1?\d|2[0-3])(?:\.\d+)?)(?![\d.])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ISTIO-MESH-SECURITY

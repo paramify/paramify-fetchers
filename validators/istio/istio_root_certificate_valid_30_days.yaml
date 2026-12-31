@@ -1,0 +1,19 @@
+key: istio_root_certificate_valid_30_days
+name: Istio Root Certificate Is Valid For 30 Days Or More
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The mesh root certificate that expires first has 30 days or more left. The threshold is in the
+  regex; change it there if you renew earlier or later. Does not prove that workload certificates
+  renew on time, and does not cover gateway server certificates.
+
+regex: '"root_certificate_days_remaining":\s*(?:[3-9]\d|[1-9]\d{2,})\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ISTIO-MESH-SECURITY

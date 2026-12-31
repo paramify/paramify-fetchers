@@ -12,6 +12,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **19 community validators for GCP storage and databases, the first on five sets.** BigQuery datasets are not public.
+  Cloud Storage buckets have versioning, public access prevention and uniform access on. Every primary Cloud SQL
+  instance has automated backups and point-in-time recovery. Cloud SQL instances are set to keep seven or more backups,
+  have a customer-managed key, have no authorized network open to the internet, and require encrypted connections. A
+  project with no datasets or no instances passes the BigQuery, Cloud SQL backup and Cloud SQL network sets if the API
+  was read. A manifest tracks one only when an entry lists it.
+  `collection_succeeded` now covers the five sets.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
@@ -49,6 +56,12 @@ schemas and the `paramify` CLI — not the internal code.
   is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
   name. `approved_privileged_users` lists who may be privileged; without it, privileged accounts are listed and not
   judged. A permission with no name leaves its role unknown. Maps to KSI-IAM-ELP.
+- **11 community validators for AWS CloudTrail, KMS and RDS, the first on each set.** CloudTrail: every trail is logging
+  with log file validation on, one covers all regions, and one records every management event (`EVD-CLOUDTRAIL-CONFIG`).
+  KMS: encryption keys rotate, the status of every key was read, and no key waits for deletion (`EVD-KMS-ROT`). RDS:
+  every database is encrypted at rest (`EVD-RDS-ENC`). Each check that counts violations has a partner that fails when
+  the field was not read. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the three
+  sets.
 - **`datadog_audit_trail` 0.1.0: is Datadog's Audit Trail recording, and what did it record?** Sign-ins and changes to
   access, keys, the organization and its configuration in the last `audit_lookback_days` (30), counted by event type
   and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,
@@ -57,6 +70,11 @@ schemas and the `paramify` CLI — not the internal code.
   that it was enabled. `setting_changes` counts changes to the SAML setup, allowed sign-in methods, allowlists, Audit
   Trail, Sensitive Data Scanner and security rules. A search that stops early, or that Datadog marks as timed out or
   partial, gives null counts and fails the run. It needs `audit_logs_read`. Maps to KSI-MLA-LET and KSI-MLA-OSM.
+- **22 community validators for GCP identity and logging, the first on five sets.** API keys are restricted, inside
+  their rotation age and never open to all Cloud APIs. The project IAM policy has no public or over-broad service
+  account grant, and audit logging covers every service. Custom roles give no way to escalate privileges. Service
+  accounts have no user-managed, never-expiring or old keys. Log sinks and alert policies are on, and log buckets keep
+  30 days or more. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the five sets.
 - **26 community validators on 8 Datadog evidence sets,** the first checks of what those sets say. They cover the
   organization's settings, who is privileged, keys and tokens, Audit Trail, log pipelines, indexes and archives, and
   monitors. A manifest tracks one only when an entry lists it. Each one fails when a field it reads is null or absent,
@@ -64,6 +82,12 @@ schemas and the `paramify` CLI — not the internal code.
   there are none to check.
   Three need a policy setting first: `max_admin_users`, `approved_privileged_users` or `approved_keys`. The
   [Datadog details page](fetchers/datadog/DETAILS.md#validators) lists them by fetcher.
+- **22 community validators for GCP networks, the first on four sets.** Public DNS zones are signed, without NSEC or
+  RSASHA1. No VPC firewall rule opens every port, a sensitive port, or every instance to the internet. Load balancers and
+  SSL policies start at TLS 1.2 without the COMPATIBLE profile. Every subnet has flow logs, except proxy-only subnets,
+  which cannot have them. The default network is gone. The DNS, load balancer and VPC sets each have a check that fails
+  when the API is off, so a project with no zones or no load balancers passes only when the API was read. A manifest
+  tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
 - **`collection_succeeded` covers five more Datadog evidence sets:** organization security settings, users and roles, API
   and application keys, Audit Trail, and log sources. A failed or partial run of any of them now fails its set. The
   regex, statement and rules are unchanged.
@@ -71,6 +95,21 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **25 community validators for GCP compute, keys and secrets, the first on four sets.** GKE: no legacy ABAC, shielded
+  nodes, node auto-upgrade and Workload Identity. Compute Engine: OS Login and Shielded VM on every instance, no IP
+  forwarding outside GKE nodes, no default service account with full API access. Cloud KMS: no public grant,
+  administration apart from use, rotation within 90 days, primary versions enabled. Secret Manager: no public secret
+  and no overdue rotation. A project with nothing to check passes, and one check on each set fails when the API is
+  turned off. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four sets.
+- **6 more community validators for Azure.** Every virtual network has a DNS policy that blocks domains, and one that
+  blocks Azure's list of malicious domains: the first checks on `EVD-AZURE-DNS-RESOLVER-POLICY`, which
+  `collection_succeeded` now covers too. AKS nodes have no public IP and only approved custom CA certificates. Every
+  Entra emergency account that the setting `emergency_accounts` names has a phishing-resistant method. No Azure role is
+  assigned at the tenant root. A manifest tracks one only when an entry lists it.
+- **A community validator for KnowBe4 awareness training.** `knowbe4_awareness_training_90_percent_complete` passes when
+  90% or more of the active users passed the training campaigns that `security_awareness_campaigns` names. It fails when
+  a named campaign is not found. A manifest tracks it only when an entry lists it. `collection_succeeded` now covers
+  `EVD-SECURITY-AWARENESS-TRAINING`.
 - **A container image for each release, on the GitHub Container Registry.** You can pull
   `ghcr.io/paramify/paramify-fetchers:<version>` and do not have to build an image. A workflow builds it from the
   release's tag, for amd64 and arm64, with the packages for every fetcher. It runs as a user that is not root, and it has
@@ -81,6 +120,11 @@ schemas and the `paramify` CLI — not the internal code.
 - **A community validator for change records on GitHub merges.** `github_merges_have_change_record` passes when every
   merged pull request links a work item or fills in the template sections you name. It needs `include_change_records` on
   in `github_pull_request_checks`. A manifest tracks it only when an entry lists it.
+- **23 community validators for Kubernetes, Istio, Loki and Alertmanager, the first on five sets.** Kubernetes workloads
+  have probes, replicas in more than one zone and disruption budgets, and run approved images. The Istio mesh requires
+  mTLS, denies by default, limits egress in its mesh-wide setting and has a root certificate that does not expire soon.
+  Loki gets logs from every expected source, and Alertmanager delivers. A manifest tracks one only when an entry lists
+  it. `collection_succeeded` now covers the five sets.
 - **16 community validators for Keycloak, the first on its four sets.** The realm locks accounts after failed sign-ins,
   asks for a phishing-resistant authenticator at sign-in and recovery, saves sign-in and admin events, and ends idle
   sessions in time. Users have a second factor and are active. Service accounts have an owner, are for machines only and
@@ -89,6 +133,13 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Changed
 
+- **`gcp_kms_key_configuration` 0.1.1 judges a key with the roles granted on its key ring.** A key inherits them, but
+  administration on the ring and use on the key did not count as a violation. **`separation_of_duties_violated` on a key
+  can now be true where it was false.** `kms_admin_members` and `kms_use_members` of a key now include the ring's
+  members. `iam_bindings` is still the key's own policy.
+- **`gcp_gke_cluster_configuration` 0.1.2 fails when Google Cloud leaves a zone out of the cluster list.** Google Cloud
+  names the zones that did not answer, and the fetcher ignored them. **A run that passed before can now fail** with
+  `target_unreachable`. The clusters that were read stay in the evidence.
 - **The four AWS IAM fetchers with policies mask external IDs:** `aws_iam_roles` 0.5.0, `aws_iam_role_detail` 0.2.0,
   `aws_iam_policies` 0.4.0 and `aws_iam_users_groups` 0.5.0. The evidence had the whole value of each `sts:ExternalId`
   condition. It now has a `#` for each character and then the last 4 characters, or only `#` when the value is shorter
@@ -113,6 +164,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **`gcp_firewall_rules` 0.2.0 finds every rule that opens all ports to the internet, and only those.**
+  `exposes_all_ports` was `true` only for a rule without a port list. So a rule for UDP `0-65535` was missed, and a rule
+  for ICMP or ESP, which have no ports, was counted. It is now `true` for protocol `all`, and for TCP, UDP or SCTP with no
+  port list or with ranges that together cover 1-65535. The fetcher also reads a protocol given by number, so TCP as `6`
+  now counts in `internet_exposed_sensitive_services`. **`rules_exposing_all_ports_to_internet` can go up or down.**
 - **`keycloak_realm_security` 0.2.0 counts remembered sessions and reads Forgot password.** `sso_session_idle_within_max`
   looked only at the ordinary idle timeout, so it was `true` when a remembered session could sit idle for much longer.
   While remember me is on, the remembered timeout must now be within the maximum too. **A validator on
