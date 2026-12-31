@@ -1,0 +1,110 @@
+name: elastic_detection_rules
+version: 0.1.0
+status: beta
+source: community
+description: Lists Kibana detection rules and other alerting rules, whether each is enabled and running, and what it notifies.
+category: elastic
+
+supports_targets: true
+
+target_schema:
+  name:
+    type: string
+    required: true
+    env: ELASTIC_TARGET_NAME
+    description: Label for this Elastic deployment, used in the evidence filename.
+  kibana_url:
+    type: string
+    required: true
+    env: ELASTIC_KIBANA_URL
+    description: Kibana URL, such as https://kibana.example.com:5601, with the base path if Kibana has one.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: ELASTIC_VERIFY_SSL
+    description: Verify the TLS certificate. Set false only for a self-signed test instance.
+  ca_bundle:
+    type: string
+    required: false
+    env: ELASTIC_CA_BUNDLE
+    description: Path to the CA bundle for a certificate from a private CA. When set, verify_ssl is ignored.
+
+config_schema:
+  expected_spaces:
+    type: string
+    env: ELASTIC_KIBANA_SPACES
+    description: >-
+      Kibana space ids that must be read, separated by commas, such as default,security. The run fails if one is missing.
+      Set it, because Kibana does not show a space that the credential cannot open.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: elastic_detection_rules.json
+  aggregation: per_target
+
+secrets: []
+
+ksis:
+  - KSI-MLA-OSM
+  - KSI-MLA-RVL
+
+evidence_set:
+  reference_id: EVD-ELASTIC-DETECTION-RULES
+  name: Elastic Detection Rules
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/elastic/detection_rules/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/elastic/_shared/elastic_client.py — sends the requests and writes the evidence
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: Kibana read privileges in all spaces for detection rules (feature securitySolutionRulesV4 in 9.6), Stack Rules (stackAlerts), and Actions and Connectors (actions). No access to log content.
+
+    Commands Executed:
+    - GET /api/status — Kibana version
+    - GET /api/spaces/space — every space the credential can open
+    - GET /api/alerting/rule_types — which kinds of rules the credential can read (per space)
+    - GET /api/detection_engine/rules/_find — every detection rule (per space)
+    - GET /api/alerting/rules/_find — every alerting rule, with its last run and whether it is muted (per space)
+    - GET /api/actions/connectors — the name and type of every connector, never its configuration (per space)
+
+    Output: elastic_detection_rules_<target>.json — one record for each rule and one for each connector, with the space it belongs to. Queries, action messages and connector settings are not copied.
+
+    Summary fields:
+
+    What was read?
+    - spaces_read — List of Kibana spaces that were read. A rule belongs to one space. A space that the credential cannot open does not show, unless expected_spaces names it, and then the run fails
+    - rule_areas_read — List of rule areas that the credential can read, such as siem and stackAlerts. Kibana leaves out rules of any other area without an error
+
+    Which rules look for threats?
+    - detection_rules_total — Number of detection rules, enabled or not
+    - detection_rules_enabled — Number of enabled detection rules
+    - detection_rules_enabled_by_severity — Number of enabled detection rules for each severity:
+      - low (severity low)
+      - medium (severity medium)
+      - high (severity high)
+      - critical (severity critical)
+    - detection_rules_enabled_prebuilt — Number of enabled detection rules that come from Elastic
+    - tactics_covered — List of MITRE ATT&CK tactics that at least one enabled detection rule names
+    - other_rules_total — Number of alerting rules that are not detection rules, enabled or not
+    - other_rules_enabled — Number of enabled alerting rules that are not detection rules
+
+    Do the enabled rules run?
+    - enabled_rules_last_run_succeeded — Number of enabled rules whose last run succeeded
+    - enabled_rules_last_run_warning — List of enabled rules whose last run ended with a warning, such as no matching index
+    - enabled_rules_last_run_failed — List of enabled rules whose last run failed, or ended in a state this fetcher does not know
+    - enabled_rules_not_run — List of enabled rules that have not run yet
+    - enabled_rules_oldest_last_run_at — Oldest last run time among the enabled rules; null if none has run
+
+    Does anyone hear about it?
+    - enabled_rules_with_action — Number of enabled rules with at least one action. A detection rule without an action still writes its alerts to the Security app
+    - enabled_rules_with_action_outside — Number of enabled rules with an action through a connector other than an index or the server log, which only write a record. It does not show that a notification arrived
+    - enabled_rules_muted — List of enabled rules that are muted or snoozed, so their actions do not run
+    - enabled_rules_with_deleted_connector — List of enabled rules with an action whose connector does not exist
+    - connectors_total — Number of connectors
+    - connectors_missing_secrets — List of connectors that have lost their credential, so their actions fail
