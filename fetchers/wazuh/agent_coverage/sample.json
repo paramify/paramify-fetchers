@@ -29,7 +29,7 @@
     "status": "success",
     "metadata": {
       "api_url": "https://localhost:18400",
-      "retrieved_at": "2026-12-31T06:19:40Z",
+      "retrieved_at": "2026-12-31T06:46:19Z",
       "wazuh_version": "4.14.12",
       "limits": "Wazuh knows only the hosts that were enrolled. A host that never had an agent shows only when expected_hosts names it. The Wazuh server itself is not counted.",
       "unavailable": {},
@@ -47,6 +47,7 @@
       "disconnected_agents_deleted_after_minutes": 0,
       "max_silent_hours": 1,
       "agents_silent_too_long": 0,
+      "agents_version_known": 4,
       "agents_older_than_server": 0,
       "agents_version_unknown": 0,
       "active_agents_group_settings_not_synced": 0,
@@ -69,8 +70,8 @@
           "version": "4.14.12",
           "older_than_server": false,
           "group_settings_synced": true,
-          "enrolled": "2026-12-31T05:55:43+00:00",
-          "last_keepalive": "2026-12-31T06:19:31+00:00",
+          "enrolled": "2026-12-31T06:33:08+00:00",
+          "last_keepalive": "2026-12-31T06:46:17+00:00",
           "hours_since_keepalive": 0.0,
           "silent_too_long": false
         }
