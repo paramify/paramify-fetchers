@@ -1,6 +1,7 @@
 """sonarqube_security_findings, against tests/fixtures/sonarqube/fake_sonarqube.py."""
 
 import importlib.util
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -73,13 +74,48 @@ def test_a_refused_search_is_null_not_zero(harness):
     ("severities", lambda i: "impactSeverities" in i[1] and i[0] == "small"),
     ("projects", lambda i: "components" in i[1] and i[0] == "small"),
 ])
-def test_counts_that_do_not_add_up_fail(harness, part, skip):
+def test_counts_that_do_not_add_up_fail(harness, monkeypatch, part, skip):
+    monkeypatch.setenv("SONARQUBE_MAX_OPEN_DAYS", "120")
     code, ev = harness.run(fake.FakeSonarQube(routes(**{"/api/issues/search": lambda p: issue_search(p, skip)})))
     assert code == 1 and ev["summary"]["open_security_issues"] is None and ev["summary"]["open_blocker"] is None
     assert part in harness.status()["error"]
+    assert ev["summary"]["open_more_than_max_days"] is None and ev["summary"]["open_more_than_30_days"] is None
 
 
-def test_a_server_too_old_for_the_status_filter_is_refused(harness):
-    server = fake.FakeSonarQube(routes(**{"/api/system/status": {"status": "UP", "version": "9.9.8.100196"}}))
+@pytest.mark.parametrize("version", ["9.9.8.100196", "10.4.0.87286", "10.6.0.92116"])
+def test_a_server_too_old_for_the_filters_is_refused(harness, version):
+    server = fake.FakeSonarQube(routes(**{"/api/system/status": {"status": "UP", "version": version}}))
     code, _ = harness.run(server)
     assert code == 1 and harness.status()["code"] == "bad_config" and "/api/issues/search" not in server.paths()
+
+
+@pytest.mark.parametrize("permissions, complete, hidden, reason", [
+    ([], None, None, "projects can be missing"), (["admin"], False, 1, "administrator sees")])
+def test_the_evidence_says_whether_projects_are_missing(harness, permissions, complete, hidden, reason):
+    listed = routes()["/api/components/search_projects"].rows
+    server = fake.FakeSonarQube(routes(**{"/api/projects/search": fake.Paged("components", [*listed, {"key": "private-app"}])}),
+                                permissions=permissions)
+    code, ev = harness.run(server)
+    s = ev["summary"]
+    assert code == 0 and (s["project_list_complete"], s["projects_hidden_from_token"]) == (complete, hidden)
+    assert reason in s["project_list_complete_reason"] and "project_list_complete" in ev["metadata"]["limits"]
+
+
+def test_sandboxed_issues_are_counted_apart(harness, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "ISSUES", [("small", "BLOCKER", "IN_SANDBOX", 99, 40)])
+    code, ev = harness.run(fake.FakeSonarQube(routes()))
+    s = ev["summary"]
+    assert code == 0 and (s["sandboxed_security_issues"], s["open_security_issues"], s["open_blocker"]) == (40, 0, 0)
+
+
+@pytest.mark.parametrize("answer, exit_code", [
+    (fake.Response(400, {"errors": [{"msg": "Value of parameter 'issueStatuses' (IN_SANDBOX) must be one of: [OPEN, FIXED]"}]}), 0),
+    (fake.Response(400, {"errors": [{"msg": "Something else"}]}), 1),
+    (fake.refused(), 1),
+])
+def test_only_a_server_without_the_sandbox_gives_null_and_no_failure(harness, answer, exit_code):
+    server = fake.FakeSonarQube(routes(**{
+        "/api/issues/search": lambda p: answer if p["issueStatuses"] == "IN_SANDBOX" else issue_search(p)}))
+    code, ev = harness.run(server)
+    assert code == exit_code and ev["summary"]["sandboxed_security_issues"] is None and ev["summary"]["open_blocker"] == 1
+    assert ("must be one of" in str(ev["metadata"]["unavailable"])) is (exit_code == 0)

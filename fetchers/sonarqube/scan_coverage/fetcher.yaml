@@ -55,7 +55,7 @@ evidence_set:
     - GET /api/project_analyses/search — the newest analysis, its version and CI system, and the number kept (per analysed project)
     - GET /api/projects/search — every project on the server, only if the token has Administer System
 
-    Output: sonarqube_scan_coverage.json — each visible project with its last analysis date, the version and CI system of that analysis and the number of analyses that SonarQube keeps, and each project that an administrator sees but the token cannot browse. Dates are for the main branch. The person who starts an analysis can set its date. A repository that has no SonarQube project does not show here, and a date does not show whether the code changed since.
+    Output: sonarqube_scan_coverage.json — each visible project with its last analysis date, the version and CI system of that analysis and the number of analyses that SonarQube keeps, and each project that an administrator sees but the token cannot browse. Dates are for the main branch. The person who starts an analysis can set its date, so a date in the future is counted apart and is never recent. A repository that has no SonarQube project does not show here, and a date does not show whether the code changed since.
 
     Summary fields:
 
@@ -72,8 +72,9 @@ evidence_set:
     - projects_last_analysed_by_ci — Number of visible projects whose newest analysis ran in a CI system that SonarQube recognized; an analysis in a CI system that it does not recognize is not counted. Null if any project's analyses could not be read or this SonarQube version does not say
 
     How recent are the analyses?
-    - newest_analysis_age_days — Days since the most recent analysis of any visible project; null if none is analysed
-    - oldest_last_analysis_age_days — Days since the last analysis of the project that has waited longest; null if none is analysed
+    - projects_with_future_analysis_date — Number of visible projects whose last analysis has a date in the future; if it is above 0, the ages and the counts by age are null
+    - newest_analysis_age_days — Full days since the most recent analysis of any visible project; null if none is analysed
+    - oldest_last_analysis_age_days — Full days since the last analysis of the project that has waited longest; null if none is analysed
     - max_scan_age_days — The longest allowed age, from the setting; null if not set
-    - projects_analysed_within_max_age — Number of visible projects whose last analysis is max_scan_age_days old or newer; null if the setting is not set
-    - projects_analysed_before_max_age — Number of visible projects whose last analysis is older than max_scan_age_days; null if the setting is not set. Projects never analysed are only in projects_never_analysed
+    - projects_analysed_within_max_age — Number of visible projects whose last analysis is not older than max_scan_age_days, by exact time; null if the setting is not set
+    - projects_analysed_before_max_age — Number of visible projects whose last analysis is older than max_scan_age_days, by exact time; null if the setting is not set. Projects never analysed are only in projects_never_analysed

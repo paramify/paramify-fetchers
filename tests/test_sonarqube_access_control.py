@@ -133,3 +133,33 @@ def test_permissions_that_do_not_fit_together_are_not_read_as_no_administrators(
         "/api/permissions/groups": fake.Paged("groups", [group]), "/api/permissions/users": fake.Paged("users", [])}), permissions=["admin"]))
     assert code == 1 and ev["summary"]["administrators"] is None and ev["summary"]["gate_administrators"] is None
     assert words in harness.status()["error"]
+
+
+@pytest.mark.parametrize("groups", [
+    [{k: v for k, v in g.items() if k != "default"} for g in GROUPS], [{**g, "default": True} for g in GROUPS]])
+def test_a_list_without_exactly_one_default_group_fails(harness, groups):
+    code, ev = harness.run(fake.FakeSonarQube(routes(**{"/api/v2/authorizations/groups": fake.Paged("groups", groups)}), permissions=["admin"]))
+    assert code == 1 and ev["summary"]["every_account_global_permissions"] is None and ev["summary"]["anyone_global_permissions"] is None
+    assert "default group" in harness.status()["error"]
+
+
+def test_a_token_without_a_type_fails(harness):
+    code, ev = harness.run(fake.FakeSonarQube(routes(**{
+        "/api/user_tokens/search": lambda p: {"userTokens": [{"createdAt": ago(5)}] if p["login"] == "group-admin" else []}}), permissions=["admin"]))
+    assert code == 1 and ev["summary"]["administrator_tokens_without_expiry"] is None and ev["summary"]["tokens_usable"] is None
+    assert "no type" in harness.status()["error"]
+
+
+def test_a_permission_of_anyone_counts_for_every_account(harness):
+    code, ev = harness.run(fake.FakeSonarQube(routes(**{"/api/permissions/groups": fake.Paged("groups", [
+        {"name": "sonar-administrators", "permissions": ["admin"]}, {"name": "Anyone", "permissions": ["gateadmin"]}])}), permissions=["admin"]))
+    assert code == 0 and ev["summary"]["gate_administrators"] == len(USERS)
+
+
+@pytest.mark.parametrize("age, inactive", [(timedelta(days=90, hours=23), 1), (timedelta(days=90, minutes=-1), 0), (timedelta(days=-2), None)])
+def test_inactivity_is_judged_by_exact_time(harness, monkeypatch, age, inactive):
+    monkeypatch.setenv("SONARQUBE_USER_INACTIVE_DAYS", "90")
+    seen = (datetime.now(timezone.utc) - age).strftime("%Y-%m-%dT%H:%M:%S+0000")
+    code, ev = harness.run(fake.FakeSonarQube(routes(**{
+        "/api/v2/users-management/users": fake.Paged("users", [user("group-admin", seen), user("never", None)])}), permissions=["admin"]))
+    assert code == 0 and ev["summary"]["administrators_inactive"] == inactive and ev["summary"]["users_inactive"] == inactive

@@ -22,11 +22,13 @@ schemas and the `paramify` CLI — not the internal code.
   token can browse with its last analysis, and those never analysed (`EVD-SONARQUBE-SCAN-COVERAGE`).
   `max_scan_age_days` sets your limit; without it, nothing is judged. Private projects that the token cannot browse are
   missing from SonarQube's answer. Only a token with Administer System can show them; with a plain token,
-  `project_list_complete` is null. Maps to KSI-CMT-VTD and KSI-SVC-EIS.
+  `project_list_complete` is null; the gates and findings evidence says the same. An analysis dated in the future is
+  never recent. Maps to KSI-CMT-VTD and KSI-SVC-EIS.
 - **`sonarqube_security_findings` 0.1.0: how many security issues are open, and for how long?** Open security issues by
   severity, age and project, and those accepted or marked as false positives (`EVD-SONARQUBE-SECURITY-FINDINGS`). It
   reads totals, not issues, so SonarQube's limit of 10,000 results does not cut a count short. The run fails if the
-  parts do not add up. Security hotspots are not counted. It needs SonarQube 10.4 or later. Maps to KSI-SVC-EIS.
+  parts do not add up. Issues that an update put in the sandbox are counted apart. Security hotspots are not counted.
+  It needs SonarQube 10.7 or later. Maps to KSI-SVC-EIS.
 - **`sonarqube_access_control` 0.1.0: who can administer SonarQube?** Forced sign-in, global permissions and how each
   account got them, last connections, and tokens with no expiry (`EVD-SONARQUBE-ACCESS-CONTROL`). It needs a token with
   Administer System, so it is a separate fetcher that you can leave out. Names, email addresses and token names are not

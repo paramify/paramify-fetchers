@@ -106,6 +106,26 @@ def test_reading_stops_after_many_failures(harness):
     assert ev["summary"]["projects_visible"] is None and ev["metadata"]["api_failures"][-1]["type"] == "Stopped"
 
 
+@pytest.mark.parametrize("permissions, complete, hidden, reason", [
+    ([], None, None, "projects can be missing"), (["admin"], False, 1, "administrator sees")])
+def test_the_evidence_says_whether_projects_are_missing(harness, permissions, complete, hidden, reason):
+    listed = routes()["/api/components/search_projects"].rows
+    server = fake.FakeSonarQube(routes(**{"/api/projects/search": fake.Paged("components", [*listed, {"key": "private-app"}])}),
+                                permissions=permissions)
+    code, ev = harness.run(server)
+    s = ev["summary"]
+    assert code == 0 and (s["project_list_complete"], s["projects_hidden_from_token"]) == (complete, hidden)
+    assert reason in s["project_list_complete_reason"] and "project_list_complete" in ev["metadata"]["limits"]
+
+
+@pytest.mark.parametrize("metric, expected", [
+    ("new_security_hotspots_reviewed", False), ("security_review_rating", False), ("coverage", False),
+    ("new_security_rating", True), ("software_quality_security_issues", True), ("vulnerabilities", True), ("new_violations", True)])
+def test_a_condition_on_hotspot_review_is_not_a_security_condition(harness, metric, expected):
+    code, ev = harness.run(fake.FakeSonarQube(routes(**{"/api/qualitygates/show": {"conditions": [{"metric": metric, "op": "LT", "error": "1"}]}})))
+    assert code == 0 and ev["summary"]["default_gate_has_security_condition"] is expected
+
+
 # --- the shared client ---------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("change, code, words", [

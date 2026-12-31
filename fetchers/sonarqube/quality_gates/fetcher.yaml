@@ -12,7 +12,7 @@ supports_targets: false
 runtime:
   type: python
   entry: fetcher.py
-  timeout: 1800          # two calls for each project
+  timeout: 3600          # two calls for each project, up to 10,000 projects
 
 output:
   type: json
@@ -35,7 +35,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: a user token of a plain SonarQube account that can browse the projects. No administration permission. A private project that the account cannot browse is not in the evidence and is not counted; sonarqube_scan_coverage shows how to know if any are missing.
+    Access: a user token of a plain SonarQube account that can browse the projects. A private project that the account cannot browse is not in the evidence. Optional: Administer System, to find out if any are missing; without it, project_list_complete is null.
 
     Commands Executed:
     - GET /api/system/status — the server version, and whether it is up
@@ -44,10 +44,11 @@ evidence_set:
     - GET /api/qualitygates/list — every quality gate, and which one is the default
     - GET /api/qualitygates/show — the conditions (per gate)
     - GET /api/components/search_projects — every project that the token can browse, with its last analysis date
+    - GET /api/projects/search — every project on the server, to find projects missing here, only if the token has Administer System
     - GET /api/qualitygates/get_by_project — the gate that the project uses now (per project)
     - GET /api/qualitygates/project_status — the result of the last analysis and each condition that was checked (per project)
 
-    Output: sonarqube_quality_gates.json — each quality gate with its conditions, and each visible project with its gate, last result and failing conditions. A result is for the main branch at the last analysis. A project that was never analysed has the status NONE, which is not a pass. A gate result does not show that a failed gate stops a merge or a deployment, because the pipeline or the code host decides that. A condition is a security condition if its metric is about security, vulnerabilities or security hotspots, or counts every issue (violations or new_violations). The threshold of a security condition is shown and not judged.
+    Output: sonarqube_quality_gates.json — each quality gate with its conditions, and each visible project with its gate, last result and failing conditions. A result is for the main branch at the last analysis. A project that was never analysed has the status NONE, which is not a pass. A gate result does not show that a failed gate stops a merge or a deployment, because the pipeline or the code host decides that. A condition is a security condition if its metric is about security issues or vulnerabilities, or counts every issue (violations or new_violations). A condition on the review of security hotspots does not count, because it does not look at issues and newer versions have no hotspot rules. The threshold of a security condition is shown and not judged.
 
     Summary fields:
 
@@ -61,6 +62,9 @@ evidence_set:
 
     Which gate does each project use?
     - projects_visible — Number of projects that the token can browse; private projects it cannot browse are not counted
+    - projects_hidden_from_token — Number of projects on the server that the token cannot browse, such as private ones; null if the token does not have Administer System
+    - project_list_complete — True if the token can browse every project on the server; false if some are missing here; null if the token does not have Administer System, so nobody can tell from this evidence
+    - project_list_complete_reason — How project_list_complete is known, or why it is null
     - projects_on_default_gate — Number of visible projects that use the default gate
     - projects_on_gate_without_security_condition — Number of visible projects whose gate has no security condition
 

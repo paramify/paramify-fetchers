@@ -7,7 +7,7 @@ A read marked `optional` that the token may not make is kept in `unavailable` wi
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlsplit
 
@@ -20,6 +20,8 @@ TIMEOUT = 30
 PAGE = 100
 RESULT_CAP = 10000  # SonarQube's search index answers 400 past this many results
 MAX_FAILURES = 10  # a per-project or per-user loop stops here
+CLOCK_SKEW = timedelta(minutes=5)  # how far ahead a server date may be before it counts as a future date
+ALL_PROJECTS = "list all projects as an administrator"
 CLOUD_HOSTS = ("sonarcloud.io", "sonarqube.us")
 CODES = {401: "auth_failed", 403: "not_authorized", 429: "rate_limited"}
 
@@ -59,9 +61,19 @@ def parse_date(value: Optional[str]) -> Optional[datetime]:
     return datetime.strptime(value, "%Y-%m-%dT%H:%M:%S%z") if value else None
 
 
-def days_since(value: Optional[str]) -> Optional[int]:
+def age_of(value: Optional[str]) -> Optional[timedelta]:
+    """The exact time since a date; None when there is no date or it is in the future, because neither shows an age."""
     when = parse_date(value)
-    return (datetime.now(timezone.utc) - when).days if when else None
+    age = datetime.now(timezone.utc) - when if when else None
+    return None if age is None or age < -CLOCK_SKEW else max(age, timedelta(0))
+
+
+def full_days(age: Optional[timedelta]) -> Optional[int]:
+    return None if age is None else age.days
+
+
+def older_than_days(age: Optional[timedelta], limit: Optional[int]) -> Optional[bool]:
+    return age > timedelta(days=limit) if limit and age is not None else None
 
 
 def count(items: Optional[List[Any]], test: Any) -> Optional[int]:
@@ -110,9 +122,10 @@ class SonarQubeClient:
             time.sleep(min(wait, MAX_WAIT))
 
     def get(self, operation: str, path: str, params: Optional[Dict[str, Any]] = None, needs: str = "",
-            optional: bool = False, field: Optional[str] = None) -> Any:
+            optional: bool = False, field: Optional[str] = None, new_value: bool = False) -> Any:
         """The JSON body, or its `field`, or None. An answer without the field is a failure, never an empty value.
-        `needs` is the permission SonarQube checks, named when it refuses."""
+        `needs` is the permission SonarQube checks, named when it refuses. `new_value` is for a parameter value that older
+        versions do not have: they answer 400 and list the values they know."""
         response = self._request(path, params)
         if isinstance(response, Exception):
             # The type only: requests' text repeats the URL.
@@ -137,7 +150,7 @@ class SonarQubeClient:
             detail = "SonarQube answered with a redirect, which is not followed; use the final address as the base URL"
         else:
             detail = _error_text(response)
-        if optional and status in (403, 404):
+        if optional and status in (403, 404) or new_value and status == 400 and "must be one of" in detail:
             self.unavailable[operation] = f"HTTP {status}: {detail}"
             return None
         return self.fail(operation, f"HTTP {status}", detail, CODES.get(status, "partial_failure"))
@@ -240,6 +253,31 @@ def list_projects(client: SonarQubeClient) -> Optional[List[Dict[str, Any]]]:
     # Commercial editions also list applications, which are groups of projects.
     return [{"key": c["key"], "visibility": c.get("visibility"), "last_analysis": c.get("analysisDate")}
             for c in components if c.get("qualifier", "TRK") == "TRK"]
+
+
+def find_hidden(client: SonarQubeClient, projects: Optional[List[Dict[str, Any]]]) -> Optional[List[Dict[str, Any]]]:
+    """Projects on the server that the token can't browse. Only an administrator's list can show them."""
+    if "admin" not in client.token_permissions:
+        client.unavailable[ALL_PROJECTS] = "the token's account does not have Administer System, so projects can be missing here"
+        return None
+    listed = client.get_all(ALL_PROJECTS, "/api/projects/search", "components", "key", {"qualifiers": "TRK"},
+                            needs="Administer System")
+    if listed is None or projects is None:
+        return None
+    visible = {p["key"] for p in projects}
+    return [{"key": c["key"], "visibility": c.get("visibility"), "last_analysis": c.get("lastAnalysisDate")}
+            for c in listed if c["key"] not in visible]
+
+
+def completeness(client: Optional[SonarQubeClient], hidden: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """The summary fields that say whether projects are missing; all null when there is no client."""
+    if hidden is not None:
+        reason = "compared with the list of every project that an administrator sees"
+    else:
+        reason = client.unavailable.get(ALL_PROJECTS) or "a project list could not be read" if client else None
+    return {"projects_hidden_from_token": None if hidden is None else len(hidden),
+            "project_list_complete": None if hidden is None else not hidden,
+            "project_list_complete_reason": reason}
 
 
 def evidence(client: SonarQubeClient, summary: Dict[str, Any], results: Dict[str, Any]) -> Dict[str, Any]:

@@ -37,7 +37,7 @@ The access evidence contains logins. It does not contain names, email addresses 
 
 ### 2. Let the account see the projects
 
-Every account can view public projects. For each private project that must be in the evidence, open the project, go to its permissions, and give the account **Browse**. A private project without it is missing from the evidence, and the evidence cannot count it.
+Every account can view public projects. For each private project that must be in the evidence, open the project, go to its permissions, and give the account **Browse**. A private project without it is missing from the evidence. With this token, the evidence says that projects can be missing, but not how many.
 
 ### 3. Check what every account can do
 
@@ -137,10 +137,14 @@ These settings are optional. In the TUI, select the fetcher in the manifest list
 - **A gate result does not prove that a merge is blocked.** SonarQube gives a result. The pipeline or the code host decides what happens after a failed gate.
 - **`NONE` is not a pass.** A project that was never analysed has the status `NONE`.
 - **An `OK` can mean that nothing was checked.** The default gate, Sonar way, checks only new code. After the first analysis of a project there is no new code, so the result is `OK`, even if the code has security issues. `projects_ok_with_no_condition_checked` counts these projects.
-- **Hidden projects.** Only an administrator can see the full list of projects. With a plain token, `project_list_complete` is null. With an administrator's token, `sonarqube_scan_coverage` names the projects that the token cannot browse. An administrator also needs **Browse** on private projects.
+- **Hidden projects.** Only an administrator can see the full list of projects. With a plain token, `project_list_complete` is null. So the evidence, and the checks on it, cover only the projects that the token can browse. With an administrator's token, `projects_hidden_from_token` counts the missing projects, and `sonarqube_scan_coverage` names them. An administrator also needs **Browse** on private projects.
+- **Sandboxed issues are not open.** SonarQube Server 2025.5 and later, from Developer Edition, can put issues that an update raises in a sandbox. They do not affect the quality gate until a person decides. `sandboxed_security_issues` counts them.
+- **No open issues does not prove that the code was checked for security.** The fetchers do not read the rules in the quality profiles. Look also at the date of the last analysis, in `sonarqube_scan_coverage`.
+- **Hotspot conditions.** A gate condition on the review of security hotspots does not count as a security condition, because newer versions have no hotspot rules.
+- **Dates in the future.** The person who starts an analysis can set its date. If one project has a future date, the ages are null, so the project cannot look recent.
 - **Main branch only.** Commercial editions can also analyse other branches and pull requests. The evidence does not contain them.
 - **At most 10,000 projects.** SonarQube does not list more. A larger server fails the run.
-- **Tested version.** The fetchers were tested on SonarQube Community Build 26.12. `sonarqube_security_findings` refuses a version before 10.4, and `sonarqube_access_control` uses calls that replaced older ones in that version.
+- **Tested version.** The fetchers were tested on SonarQube Community Build 26.12. `sonarqube_security_findings` refuses a version before 10.7, and `sonarqube_access_control` uses calls that replaced older ones in version 10.4. Sandboxed issues, the group `Anyone` and dates in the future were tested only with made-up answers.
 
 ## Change the token
 
