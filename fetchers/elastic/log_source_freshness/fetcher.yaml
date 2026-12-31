@@ -1,0 +1,88 @@
+name: elastic_log_source_freshness
+version: 0.1.0
+status: beta
+source: community
+description: Shows when each Elasticsearch data stream received its newest event, and which streams are silent, empty or dated in the future.
+category: elastic
+
+supports_targets: true
+
+target_schema:
+  name:
+    type: string
+    required: true
+    env: ELASTIC_TARGET_NAME
+    description: Label for this Elastic deployment, used in the evidence filename.
+  base_url:
+    type: string
+    required: true
+    env: ELASTIC_BASE_URL
+    description: Elasticsearch URL, such as https://elasticsearch.example.com:9200. Not the Kibana URL.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: ELASTIC_VERIFY_SSL
+    description: Verify the TLS certificate. Set false only for a self-signed test instance.
+  ca_bundle:
+    type: string
+    required: false
+    env: ELASTIC_CA_BUNDLE
+    description: Path to the CA bundle for a certificate from a private CA. When set, verify_ssl is ignored.
+
+config_schema:
+  max_silence_minutes:
+    type: integer
+    env: ELASTIC_MAX_SILENCE_MINUTES
+    description: >-
+      Minutes without a new event after which a data stream counts as silent. While it is unset, the evidence lists the
+      newest event times and does not judge them.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: elastic_log_source_freshness.json
+  aggregation: per_target
+
+secrets: []
+
+ksis:
+  - KSI-MLA-OSM
+  - KSI-MLA-LET
+
+evidence_set:
+  reference_id: EVD-ELASTIC-LOG-SOURCE-FRESHNESS
+  name: Elastic Log Source Freshness
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/elastic/log_source_freshness/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/elastic/_shared/elastic_client.py — sends the requests, checks that the lists are complete and writes the evidence
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: Cluster privilege monitor, and index privileges monitor and view_index_metadata on all indices. No access to log content.
+
+    Commands Executed:
+    - GET / — version, and whether the deployment is serverless
+    - GET /_cluster/state/metadata — the name of every data stream, to prove that the list below is complete
+    - GET /_data_stream/*/_stats — the newest event time of every data stream
+    - GET /_data_stream/* — the names of the data streams, on a serverless deployment only
+
+    Output: elastic_log_source_freshness_<target>.json — one record for each data stream with its newest event time.
+
+    Summary fields:
+
+    Which log sources are there?
+    - data_streams_total — Number of data streams that are not hidden. Only streams that exist show here: a source that never sent an event has no stream
+    - hidden_data_streams_total — Number of hidden data streams, mostly Elastic's own; they are in the records and in no other field here
+    - indices_outside_data_streams — Number of indices outside a data stream whose name does not start with a dot. Elasticsearch reports no newest event time for them, so they are not checked; null on a serverless deployment
+
+    Are they still sending?
+    - fresh — Number of data streams whose newest event is at most max_silence_minutes old; null if max_silence_minutes is not set
+    - silent — List of data streams whose newest event is older than max_silence_minutes; null if max_silence_minutes is not set
+    - no_events — List of data streams that report no event time, because they hold no event
+    - future_dated — List of data streams whose newest event is dated more than 10 minutes in the future. That event hides when the last real one came in, so such a stream is counted neither as fresh nor as silent
+    - oldest_newest_event_at — Newest event time of the data stream that has been quiet the longest, leaving out no_events and future_dated; null if there is none
