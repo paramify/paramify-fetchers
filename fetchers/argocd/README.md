@@ -198,6 +198,7 @@ For one more Argo CD instance, make a second manifest.
 - **The history is a window.** Argo CD keeps the last 10 successful syncs of each application. It does not keep failed syncs, partial syncs or self-heal corrections. Collect often, or keep the Argo CD events in your log system.
 - **`Synced` has exceptions.** Argo CD ignores the differences that you tell it to ignore. After someone syncs files from their own computer, it compares with those files and not with Git. The evidence counts both cases.
 - **A sync window or a pause stops self-heal.** The evidence counts these applications, and does not count them as self-healing.
+- **A cluster can be hidden.** If `deny` rules hide a cluster and its applications, the fetchers do not see the count of that cluster, and do not notice it.
 - **A project can be hidden.** If a `deny` rule hides a project that no application uses, the fetcher does not notice it.
 - **The ConfigMaps are matched to Argo CD** by the accounts, the namespace, `url` and `installationID`. If your instances have the same accounts and none has a `url`, set `url` in `argocd-cm`. If not, the fetcher cannot tell them apart.
 - **ApplicationSets** are not collected. The evidence shows only the applications that they make.

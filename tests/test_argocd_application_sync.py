@@ -231,6 +231,13 @@ def test_glob_match(pattern, text, separator, matches):
     assert ac.glob_match(pattern, text, separator) is matches
 
 
+def test_a_trailing_slash_in_a_destination_does_not_hide_an_application(run):
+    bodies = answers()
+    bodies["/api/v1/applications"]["items"][0]["spec"]["destination"]["server"] = SERVER + "/"
+    code, ev, _, _ = run(bodies)
+    assert code == 0 and ev["summary"]["total_applications"] == 6
+
+
 def test_an_application_deleted_during_the_run_is_counted_again(run):
     bodies = answers()
     stale = copy.deepcopy(bodies["/api/v1/clusters"])

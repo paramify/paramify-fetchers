@@ -277,7 +277,8 @@ class ArgoClient:
             # The controller does not count an application whose project does not exist.
             if (app["spec"].get("project") or "default") in self.projects_by_name:
                 target = app["spec"].get("destination") or {}
-                server = target.get("server") or by_name.get(target.get("name"))
+                # The controller counts https://host/ under https://host.
+                server = (target.get("server") or "").rstrip("/") or by_name.get(target.get("name"))
                 listed[server] = listed.get(server, 0) + 1
         counts = [{"cluster": c.get("name") or c.get("server"), "counted": int((c.get("info") or {}).get("applicationsCount") or 0),
                    "listed": listed.get(c.get("server"), 0)} for c in clusters]
