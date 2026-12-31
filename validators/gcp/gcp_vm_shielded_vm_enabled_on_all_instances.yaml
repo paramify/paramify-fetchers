@@ -1,0 +1,22 @@
+key: gcp_vm_shielded_vm_enabled_on_all_instances
+name: GCP Compute Instances All Run As Shielded VMs
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Every Compute Engine instance in the project runs as a Shielded VM — virtual TPM plus integrity
+  monitoring, so the boot chain is measured and boot-level tampering is detectable — or the project
+  holds no instances at all. Does not assert Secure Boot, which CIS treats as a separate, optional
+  setting because it blocks unsigned kernel modules; does not assert Confidential Computing, which is
+  a specialist memory-encryption feature and not a baseline; and says nothing about the guest OS or
+  its patch level. gcp_vm_compute_api_readable tells an empty project from one that could not be read.
+
+regex: '"shielded_vm_percentage":\s*100(?![0-9])|"total_instances":\s*0(?![0-9])'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-GCP-VM-CONFIG

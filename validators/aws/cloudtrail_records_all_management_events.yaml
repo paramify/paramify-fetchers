@@ -1,0 +1,25 @@
+key: cloudtrail_records_all_management_events
+name: CloudTrail Records Every Management Event
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  At least one CloudTrail trail records both read and write management events and leaves out no
+  event source, so changes to accounts, roles and permissions are recorded in full. Does not prove
+  that this trail is logging; cloudtrail_every_trail_logging does. Does not prove that this trail
+  covers all regions: cloudtrail_multi_region_trail_present proves that some trail does, and it can
+  be another trail that records less. Does not cover data events, such as reads of S3 objects.
+  Correctly fails when every trail records only some management events, or leaves out a source such
+  as KMS or the RDS Data API.
+
+# Reads two neighbouring keys of one trail. Needs a match, so a renamed key fails without a
+# partner.
+regex: '"management_read_write_type":\s*"All",\s*"excluded_management_event_sources":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-CLOUDTRAIL-CONFIG

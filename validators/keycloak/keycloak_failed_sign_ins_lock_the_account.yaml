@@ -1,0 +1,19 @@
+key: keycloak_failed_sign_ins_lock_the_account
+name: Keycloak Locks Accounts After Failed Sign-Ins
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  Brute-force detection is on for the realm, so repeated failed sign-ins lock the account. Does not
+  prove how many failures it takes or how long the lock lasts; the evidence has both. Does not cover
+  sign-ins at an external identity provider. Correctly fails when detection is off.
+
+regex: '"brute_force_protected":\s*true\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-KEYCLOAK-REALM-SECURITY
