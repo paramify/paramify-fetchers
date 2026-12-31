@@ -1,13 +1,13 @@
 name: aws_elasticache_encryption_status
-version: 0.2.0
+version: 0.2.1
 description: For each ElastiCache cache cluster and replication group, reports at-rest and in-transit encryption status (AtRestEncryptionEnabled, TransitEncryptionEnabled, AuthTokenEnabled). Aggregates a per-account encryption-coverage percentage.
 category: aws
 
 supports_targets: true
 
 runtime:
-  type: bash
-  entry: fetcher.sh
+  type: python
+  entry: fetcher.py
 
 output:
   type: json
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-ELASTICACHE-ENC
   name: ElastiCache Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/elasticache_encryption_status/fetcher.sh. Commands executed: aws elasticache describe-cache-clusters, aws elasticache describe-replication-groups.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/elasticache_encryption_status/fetcher.py. Commands executed: aws elasticache describe-cache-clusters, aws elasticache describe-replication-groups.'

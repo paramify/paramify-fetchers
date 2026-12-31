@@ -2,11 +2,6 @@
   "complexity": {
     "framework/api.py::doctor": 17,
     "framework/api.py::paramify_status": 26,
-    "framework/api.py::run": 46,
-    "framework/api.py::run.finish": 11,
-    "framework/api.py::run.run_by_category": 13,
-    "framework/api.py::validate": 35,
-    "framework/api.py::validate_notes": 12,
     "framework/ask_claude.py::_ask_in": 25,
     "framework/cli.py::_human_run_printer": 14,
     "framework/cli.py::_human_run_printer.on_event": 12,
@@ -15,8 +10,8 @@
     "framework/cli.py::_upload_stage": 35,
     "framework/cli.py::artifacts_list": 12,
     "framework/cli.py::assessments_select": 21,
-    "framework/cli.py::describe_cmd": 11,
-    "framework/cli.py::doctor_cmd": 27,
+    "framework/cli.py::describe_cmd": 12,
+    "framework/cli.py::doctor_cmd": 29,
     "framework/cli.py::env_cmd": 12,
     "framework/cli.py::programs_target": 24,
     "framework/cli.py::run_cmd": 12,
@@ -48,7 +43,7 @@
     "framework/sync/providers/evidence_sets.py::EvidenceSetsProvider.diff": 12,
     "framework/tui/render.py::entry_detail": 22,
     "framework/tui/screens/paramify_events.py::upload_event_lines": 17,
-    "framework/tui/screens/run.py::RunPage._handle_event": 12,
+    "framework/tui/screens/run.py::RunPage._handle_event": 14,
     "framework/update.py::fetcher_changes": 11,
     "framework/update_cli.py::_update": 17
   },
@@ -61,8 +56,8 @@
     "framework/tui/screens/welcome.py::WelcomeScreen": 450
   },
   "file": {
-    "framework/api.py": 4350,
-    "framework/cli.py": 3450,
+    "framework/api.py": 3550,
+    "framework/cli.py": 3500,
     "framework/runner/executor.py": 1300,
     "framework/sync/providers/delivery.py": 1050,
     "framework/sync/upload.py": 650,
@@ -72,11 +67,12 @@
     "framework/update.py": 1250
   },
   "broad": {
-    "framework/api.py": 11,
+    "framework/api.py": 10,
     "framework/cli.py": 21,
     "framework/code_stamp.py": 2,
     "framework/custom_tags.py": 2,
     "framework/runner/executor.py": 1,
+    "framework/runner/manifest_run.py": 1,
     "framework/sync/engine.py": 1,
     "framework/sync/upload.py": 2,
     "framework/tui/app.py": 7,

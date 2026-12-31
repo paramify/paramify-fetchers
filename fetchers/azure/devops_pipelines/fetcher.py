@@ -21,6 +21,7 @@ from devops_rest import (  # noqa: E402
     DevOpsError,
     iso,
     list_projects,
+    nothing_read,
     parse_time,
     run_org,
 )
@@ -824,11 +825,13 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
     days = lookback_days()
     until = datetime.now(timezone.utc)
     since = until - timedelta(days=days)
+    listed = list_projects(client, collector)
     projects = [collector.guard(f"collect({p.get('name')})", lambda p=p: collect_project(client, collector, p, since, until))
-                for p in list_projects(client, collector)]
+                for p in listed or []]
     projects = [p for p in projects if p]
     results = {"window": {"start": iso(since), "end": iso(until), "lookback_days": days}, "projects": projects}
-    return results, summarize(projects, days)
+    summary = summarize(projects, days)
+    return nothing_read(results, summary) if listed is None else (results, summary)
 
 
 if __name__ == "__main__":

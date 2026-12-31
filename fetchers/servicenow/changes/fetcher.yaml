@@ -1,6 +1,6 @@
 name: servicenow_changes
 version: 0.2.0
-description: Pulls ITSM change records from the ServiceNow Paramify ITSM API and writes the JSON response as evidence.
+description: Lists the ITSM change records in ServiceNow, as the Paramify ITSM app's API returns them, for change management evidence.
 category: servicenow
 
 supports_targets: false

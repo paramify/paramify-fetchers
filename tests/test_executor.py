@@ -33,6 +33,7 @@ from framework.contract import (
     Secret,
     TargetField,
     TargetInstance,
+    config_hint,
 )
 from framework.runner.executor import (
     _apply_config,
@@ -43,6 +44,7 @@ from framework.runner.executor import (
     run_entry,
 )
 from framework.runner import manifest_loader
+from framework.runner.manifest_run import _wrap_results
 from framework.secret_resolver import SecretResolutionError, UnsetSecretError
 
 # --------------------------------------------------------------------------- #
@@ -359,7 +361,7 @@ def test_validate_names_the_entry_an_error_is_about(tmp_path):
     m = {"run": {"fetchers": [{"use": "t_fetcher", "config": {"hosts": "h"}}, {"use": "t_fetcher"}]}}
     errors = api.validate(m, REPO_ROOT, {"t_fetcher": fetcher}, {})
     assert [e for e in errors if "'hosts'" in e] == [
-        f"t_fetcher#1: required config 'hosts' not set ({api.config_hint(fetcher, 'hosts')})"]
+        f"t_fetcher#1: required config 'hosts' not set ({config_hint(fetcher, 'hosts')})"]
 
 
 LEAK_PROBE = "leak-probe-aaaaaaaa"
@@ -1158,6 +1160,11 @@ def test_a_second_entry_that_overwrites_the_first_entrys_file_fails(tmp_path):
     assert "error" not in results[0]
     assert results[1]["error"] == _CLOBBER_MESSAGE
     assert results[1]["error_code"] == "output_overwritten"
+    # Every event names its entry, so a front-end can keep the two apart.
+    assert events[0]["entry_keys"] == ["demo_hello", "demo_hello#1"]
+    per_entry = [e for e in events if "fetcher" in e]
+    assert {e["event"] for e in per_entry} == {"fetcher_start", "fetcher_result"}
+    assert {e["entry_key"] for e in per_entry} == {"demo_hello", "demo_hello#1"}
 
 
 def _target_fetcher(tmp_path, file_name_expr):
@@ -1207,7 +1214,7 @@ def test_a_file_a_later_target_overwrote_is_left_unwrapped(tmp_path):
     out = tmp_path / "out"
     results = run_entry(fetcher, _two_regions(), out)
 
-    api._wrap_results(results, fetcher, "RID", out)
+    _wrap_results(results, fetcher, "RID", out)
 
     assert not is_enveloped(json.loads((out / "out.json").read_text()))
 
@@ -1217,7 +1224,7 @@ def test_files_of_a_clean_fan_out_are_wrapped(tmp_path):
     out = tmp_path / "out"
     results = run_entry(fetcher, _two_regions(), out)
 
-    api._wrap_results(results, fetcher, "RID", out)
+    _wrap_results(results, fetcher, "RID", out)
 
     for region in ("a", "b"):
         doc = json.loads((out / f"out_{region}.json").read_text())

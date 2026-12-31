@@ -1,6 +1,6 @@
 name: knowbe4_developer_specific_training
 version: 0.1.2
-description: Validates completion of the developer-specific training campaign(s) named in config for members of the developer groups named in config. Reports per-user training status with summary metrics. Names are matched exactly; when one matches nothing in the tenant, every compliance metric is reported as null (not 0) and results.config_resolution names what did not resolve.
+description: Shows whether each active member of the developer groups you name completed their KnowBe4 developer training campaigns, with completion and past-due counts.
 category: knowbe4
 
 supports_targets: false

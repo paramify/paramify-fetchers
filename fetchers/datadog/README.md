@@ -1,293 +1,288 @@
-# Datadog
+# Collect compliance evidence from Datadog
 
-Datadog fetchers pull security monitoring, logging, infrastructure, APM, and incident evidence from the Datadog API. The fetchers in this category cover Cloud SIEM detection rules and signals, SIEM operational configuration, log sources, pipelines, indexes, and archives, infrastructure host and container inventory, agent check results, APM service catalog, and incident records with timelines — providing broad coverage across KSIs for monitoring/logging, infrastructure, incident response, and availability.
+These fetchers read monitoring, logging, security and incident data from Datadog. They also show how your Datadog organization itself is secured. They only read.
 
-## Environment variables
+New to the fetchers? Start with [Get started](../../docs/getting_started.md). This page covers only what is specific to Datadog.
 
-| Variable | Required | Description |
+**On this page:** [What you get](#what-you-get) · [Before you start](#before-you-start) · [Create access](#create-access) · [Test the keys](#test-the-keys) · [Add it and run it](#add-it-and-run-it) · [Settings and limits](#settings-and-limits) · [Change the keys](#change-the-keys)
+
+## What you get
+
+| Question | Fetcher | Evidence set | KSI |
+|---|---|---|---|
+| Which security detection rules did we make, and are they on? | `datadog_siem_detection_rules` | `EVD-DD-SIEM-RULES` | MLA-OSM, MLA-RVL |
+| Which security signals did Datadog raise, and did someone look at them? | `datadog_siem_signals` | `EVD-DD-SIEM-SIGNALS` | MLA-RVL |
+| Is Cloud SIEM active, and who gets its notifications? | `datadog_siem_configuration` | `EVD-DD-SIEM-CONFIG` | MLA-OSM |
+| Which monitors send alerts, and who gets them? | `datadog_monitors_list` | `EVD-DD-MONITORS` | MLA-RVL |
+| Which sources send logs, and did one of them stop? | `datadog_log_sources` | `EVD-DD-LOG-SOURCES` | MLA-LET, MLA-OSM |
+| How does Datadog process our logs, and what does it remove from them? | `datadog_log_pipelines` | `EVD-DD-LOG-PIPELINES` | MLA-LET, SVC-SIN |
+| How long does Datadog keep our logs, and which logs does it leave out? | `datadog_log_indexes` | `EVD-DD-LOG-INDEXES` | MLA-LET, MLA-OSM |
+| Do we keep a long-term copy of our logs, and is it encrypted? | `datadog_log_archives` | `EVD-DD-LOG-ARCHIVES` | MLA-OSM, SVC-SIN |
+| Does Datadog find and hide sensitive data? | `datadog_sensitive_data_scanner` | `EVD-DD-SENSITIVE-DATA-SCANNER` | SVC-SIN |
+| Which hosts does Datadog see? | `datadog_agent_hosts` | `EVD-DD-AGENT-HOSTS` | PIY-GIV |
+| Do the Datadog Agent checks pass on each host? | `datadog_infra_agent_checks` | `EVD-DD-INFRA-CHECKS` | MLA-EVC |
+| Which containers does Datadog see? | `datadog_containers` | `EVD-DD-CONTAINERS` | PIY-GIV |
+| Which services do we have, and who owns them? | `datadog_apm_services` | `EVD-DD-APM-SERVICES` | PIY-GIV |
+| Which incidents did we have, and how were they resolved? | `datadog_incidents_list` | `EVD-DD-INCIDENTS-LIST` | INR-RPI |
+| What happened during each incident? | `datadog_incident_timelines` | `EVD-DD-INCIDENT-TIMELINES` | INR-AAR |
+| Is our Datadog organization set up as Datadog recommends? | `datadog_org_security_settings` | `EVD-DD-ORG-SECURITY-SETTINGS` | CNA-IBP, MLA-LET, SVC-ACM, SVC-SIN |
+| Who can use Datadog, and who has privileged access? | `datadog_users_roles` | `EVD-DD-USERS-ROLES` | IAM-ELP |
+| Who owns each Datadog key, what can it do, and is it still used? | `datadog_api_app_keys` | `EVD-DD-API-APP-KEYS` | IAM-ELP, IAM-SNU, SVC-ASM |
+| Does Datadog record who signed in and who changed something? | `datadog_audit_trail` | `EVD-DD-AUDIT-TRAIL` | MLA-LET, MLA-OSM |
+
+You do not need all of them. Choose the fetchers for the Datadog products that you use.
+
+For every fetcher and setting, see the [full list](REFERENCE.md).
+
+## Before you start
+
+- **A Datadog administrator** to create the access. This is often not you, so the next section is written for that person.
+- **Your IP allowlist**, if you use the one in Datadog. Add the address of the computer that runs the fetchers. If you do not, Datadog refuses every read.
+- **Your Datadog site.** Look at the address where you sign in. The fetchers use **US1-FED** (Datadog for Government) if you do not set another site.
+- **Network access** from the computer that runs the fetchers to the API address of your site, on port 443:
+
+| You sign in at | Site | `DATADOG_BASE_URL` |
 |---|---|---|
-| `DATADOG_API_KEY` | Yes | Datadog API key (identifies the organization) |
-| `DATADOG_APP_KEY` | Yes | Datadog application key (identifies the service account) |
-| `DATADOG_BASE_URL` | No | API base URL (default: `https://api.ddog-gov.com`; use `https://api.datadoghq.com` for commercial) |
-| `DATADOG_SIGNALS_LOOKBACK_DAYS` | No | Lookback window for SIEM signals (default: `30`) |
-| `DATADOG_INCIDENTS_LOOKBACK_DAYS` | No | Lookback window for incident records (default: `90`) |
-| `DATADOG_AUDIT_INDEXES` | No | `datadog_log_indexes` config `audit_indexes`: the log indexes that hold audit logs, comma- or space-separated (default: every index) |
-| `DATADOG_LOG_SOURCES_LOOKBACK_DAYS` | No | `datadog_log_sources` config `lookback_days`: days of logs to count, 1 to 90 (default: `7`) |
-| `DATADOG_LOG_SOURCES_QUIET_HOURS` | No | `datadog_log_sources` config `quiet_hours`: hours without a log after which a source is quiet (default: `24`) |
-| `DATADOG_EXPECTED_LOG_SOURCES` | No | `datadog_log_sources` config `expected_sources`: sources that should be sending, comma- or space-separated (default: none, so none is judged missing) |
+| `app.ddog-gov.com` | US1-FED | `https://api.ddog-gov.com` (default) |
+| `us2.ddog-gov.com` | US2-FED | `https://api.us2.ddog-gov.com` |
+| `app.datadoghq.com` | US1 | `https://api.datadoghq.com` |
+| `us3.datadoghq.com` | US3 | `https://api.us3.datadoghq.com` |
+| `us5.datadoghq.com` | US5 | `https://api.us5.datadoghq.com` |
+| `app.datadoghq.eu` | EU1 | `https://api.datadoghq.eu` |
+| `ap1.datadoghq.com` | AP1 | `https://api.ap1.datadoghq.com` |
+| `ap2.datadoghq.com` | AP2 | `https://api.ap2.datadoghq.com` |
+| `uk1.datadoghq.com` | UK1 | `https://api.uk1.datadoghq.com` |
 
-## Creating a service account and API credentials
+If your company has its own address, your site is at the top of **My Preferences** in Datadog.
 
-Datadog requires two separate credentials: an **API Key** (identifies the organization) and an **Application Key** (identifies the user or service account making the request). Use a dedicated service account — not a personal account — so credentials survive personnel changes.
+## Create access
+
+> **For the Datadog administrator.** Someone in your organization wants to collect compliance evidence with [Paramify Fetchers](../../README.md). They need an API key and an application key for a service account that can only read. The fetchers do not change anything in Datadog.
+
+### Required permissions
+
+Find the row of each fetcher that you use. The names and roles are from Datadog's [API reference](https://docs.datadoghq.com/api/latest/) and [list of permissions](https://docs.datadoghq.com/account_management/rbac/permissions/#permissions-list).
+
+| Fetcher | Permissions that it needs | Not in the Datadog Read Only Role | Without them |
+|---|---|---|---|
+| `datadog_siem_detection_rules` | `security_monitoring_rules_read`, `security_monitoring_filters_read` | None, the role is enough | The run fails. |
+| `datadog_siem_signals` | `security_monitoring_signals_read`, `security_monitoring_filters_read` | None, the role is enough | The run fails. |
+| `datadog_siem_configuration` | `security_monitoring_rules_read`, `security_monitoring_filters_read`, `security_monitoring_suppressions_read`, `security_monitoring_notification_profiles_read`. Also `integrations_read`, only if your detection rules notify a webhook | `integrations_read` | The run fails. |
+| `datadog_monitors_list` | `monitors_read`. Optional: `monitors_downtime` | `monitors_downtime` | Without `monitors_read`, the run fails. Without `monitors_downtime`, the run passes, but it does not show which monitors are muted. |
+| `datadog_log_sources` | `logs_read_data`, `logs_read_index_data`, `logs_read_config`, `integrations_read`. The last one is not confirmed: Datadog lists no permission for the list of integrations | `integrations_read` | The run fails. For `integrations_read`, only if Datadog refuses the list. |
+| `datadog_log_pipelines` | `logs_read_config` | None, the role is enough | The run fails. |
+| `datadog_log_indexes` | `logs_read_config` | None, the role is enough | The run fails. |
+| `datadog_log_archives` | `logs_read_archives`, and `logs_read_config` or `logs_read_data` | None, the role is enough | The run fails. |
+| `datadog_sensitive_data_scanner` | `data_scanner_read` | `data_scanner_read` | The run fails. |
+| `datadog_agent_hosts` | `hosts_read` | None, the role is enough | The run fails. |
+| `datadog_infra_agent_checks` | `hosts_read` | None, the role is enough | The run fails. |
+| `datadog_containers` | Datadog lists no permission for the containers | None that Datadog lists | If Datadog refuses the read, the run fails. |
+| `datadog_apm_services` | `apm_service_catalog_read` | None, the role is enough | The run fails. |
+| `datadog_incidents_list` | `incident_read` | None, the role is enough | The run fails. |
+| `datadog_incident_timelines` | `incident_read`. Datadog lists no permission for the timelines, because it does not document their address | None that Datadog lists | The run fails. |
+| `datadog_org_security_settings` | `user_access_read`, `audit_logs_read`. Optional: `org_management`. Datadog lists no permission for the list of organization settings (`/api/v2/org_configs`) | `audit_logs_read`, `org_management`. Maybe `user_access_read`: Datadog does not say which role has it | The run fails. To run it without `org_management`, [change a setting](#organization-settings). |
+| `datadog_users_roles` | `user_access_read` | Maybe `user_access_read`: Datadog does not say which role has it | The run fails. |
+| `datadog_api_app_keys` | `api_keys_read`, `org_app_keys_read`, `user_access_read` | `api_keys_read`, `org_app_keys_read`. Maybe `user_access_read`: Datadog does not say which role has it | The run fails. |
+| `datadog_audit_trail` | `audit_logs_read` | `audit_logs_read` | The run fails. |
+
+Only the permissions marked as optional can be left out. If you cannot give one of the others, do not use that fetcher. When Datadog refuses a read, the run fails on purpose. If it passed, the missing data could look like a good result.
+
+> **Caution:** three of these permissions let the account do more than the fetchers do.
+>
+> - `monitors_downtime` also lets the account mute monitors. Leave it out if the account must only read.
+> - `org_management` also lets the account change organization settings. Datadog has no read-only permission for them. Leave it out if the account must only read, and [change the setting](#organization-settings).
+> - `api_keys_read` also lets the account see the value of an API key. Datadog has no permission that only lists the keys. The fetcher reads only the lists, which do not contain the values. Leave it out if you do not use `datadog_api_app_keys`.
 
 ### 1. Create a service account
 
-1. Log in to the Datadog console.
-2. Navigate to **Organization Settings → Service Accounts**.
-3. Click **New Service Account**.
-4. Name it `paramify-evidence-fetchers`.
-5. Assign the **Datadog Read Only** role — all fetchers are read-only. Some fetchers need one more read permission ([below](#required-permissions)).
-6. Click **Create**.
+1. In Datadog, go to **Organization Settings → Service Accounts** and select **New Service Account**.
+2. Name it `paramify-evidence`, and enter an email address.
+3. In **Assign Roles**, select **Datadog Read Only Role**. Select **Create Service Account**.
 
-### 2. Generate an application key
+If the [table](#required-permissions) names a permission that this role does not have, make a custom role with only the permissions that you need, and add it to the account. Do not give the account a higher standard role.
 
-1. On the service account page, click **New Key**.
-2. Name it `paramify-evidence-fetchers-appkey`.
-3. Copy the application key value immediately — it is only shown once.
-4. Store it in your secrets manager as `DATADOG_APP_KEY`.
+### 2. Create the two keys
 
-### 3. Generate an API key
+1. Select the new service account. Under its application keys, select **New Key**. Name it `paramify-evidence`, and select **Create Key**. Copy the key now, because you cannot see it again.
+2. Go to **Organization Settings → API Keys** and select **New Key**. Name it `paramify-evidence`, and select **Create API key**. Copy the key.
 
-1. Navigate to **Organization Settings → API Keys**.
-2. Click **New Key**.
-3. Name it `paramify-evidence-fetchers-apikey`.
-4. Copy the API key value.
-5. Store it in your secrets manager as `DATADOG_API_KEY`.
+The API key identifies your organization. The application key has the permissions of the service account.
 
-## Required permissions
+If you give the application key scopes, it can do only what the scopes name, also when the role permits more. Then add a scope for each permission in the [table](#required-permissions) that your fetchers need. Where the table says that Datadog lists no permission, Datadog does not say which scope to add. If it refuses one of those reads, use a key without scopes. The role still limits the key.
 
-The service account role must include read access to:
+Datadog docs: [Service accounts](https://docs.datadoghq.com/account_management/org_settings/service_accounts/), [API and application keys](https://docs.datadoghq.com/account_management/api-app-keys/)
 
-| Datadog Product | Required Permission |
+### 3. Send back three things
+
+- **The API key and the application key.** Share them through your password manager, not by email or chat.
+- **The site**, from [the list of sites](#before-you-start). This is not a secret.
+
+## Test the keys
+
+Do this on the computer that runs the fetchers. Run these two commands, one at a time:
+
+```bash
+read -rs DD_TEST_API_KEY
+```
+
+```bash
+read -rs DD_TEST_APP_KEY
+```
+
+Each one waits. Paste the key and press `enter`. The key does not show on the screen. Then run this command. If your site is not US1-FED, change the address.
+
+```bash
+curl -sS -w " %{http_code}\n" -H "DD-API-KEY: $DD_TEST_API_KEY" -H "DD-APPLICATION-KEY: $DD_TEST_APP_KEY" \
+  "https://api.ddog-gov.com/api/v2/validate_keys"
+```
+
+| Result | Cause and fix |
 |---|---|
-| Cloud SIEM | `security_monitoring_rules_read`, `security_monitoring_signals_read`, `security_monitoring_filters_read` (or `logs_read_index_data`) for the Cloud SIEM state check |
-| Cloud SIEM configuration (`datadog_siem_configuration`) | `security_monitoring_suppressions_read`, `security_monitoring_notification_profiles_read`, `integrations_read` |
-| Log Management | `logs_read_config`, `logs_read_data`, `logs_read_index_data`, `logs_read_archives` |
-| Log sources (`datadog_log_sources`) | `logs_read_data`, `logs_read_index_data`, `logs_read_config`, `integrations_read` |
-| Sensitive Data Scanner (`datadog_sensitive_data_scanner`) | `data_scanner_read` |
-| Infrastructure | `metrics_read`, `hosts_read` |
-| APM | `apm_read` |
-| Monitors | `monitors_read` |
-| Incidents | `incident_read` *(only if using Datadog Incident Management)* |
+| `200` | Both keys work on this site. |
+| `401` or `403` | One of the keys is wrong, or the keys are for another site. |
+| `Could not resolve host` | The address is wrong. |
 
-The built-in **Datadog Read Only** role covers these, except the ones below. Datadog's [permission reference](https://docs.datadoghq.com/account_management/rbac/permissions/) places each of them in a higher built-in role. Don't assign that role: create a custom role that holds only the permissions your fetchers need, and give it to the service account next to Datadog Read Only.
+This test does not check the permissions or the scopes. A fetcher that does not have a permission fails with `403`.
 
-| Permission | Lowest built-in role that has it | Fetchers |
+## Add it and run it
+
+**In the TUI**
+
+1. Open `paramify tui` and open your manifest.
+2. Press `/`, type `datadog`, press `enter`, and select a fetcher. Press `a` to add it. Do this again for each one.
+3. Press `E`, then `enter`, to add the variable names to `.env`. Close the TUI and [enter the values](../../docs/getting_started.md#5-enter-the-credentials). If you do not use US1-FED, also remove the `#` before `DATADOG_BASE_URL` and enter the address of [your site](#before-you-start):
+
+   ```text
+   DATADOG_API_KEY=your-api-key
+   DATADOG_APP_KEY=your-application-key
+   DATADOG_BASE_URL=https://api.datadoghq.com
+   ```
+4. Open the TUI again. Press `2`, then `ctrl+r` to run.
+
+**With commands**
+
+```bash
+paramify manifest new monitoring     # skip this if you have the manifest
+paramify manifest add datadog_monitors_list -f monitoring
+paramify manifest set-secret datadog_monitors_list api_key DATADOG_API_KEY -f monitoring
+paramify manifest set-secret datadog_monitors_list app_key DATADOG_APP_KEY -f monitoring
+paramify manifest set-secret datadog_monitors_list base_url DATADOG_BASE_URL -f monitoring     # not for US1-FED
+paramify env -m manifests/monitoring.yaml --write     # then enter the values in .env
+paramify run manifests/monitoring.yaml
+```
+
+For another fetcher, use the same `manifest` commands with its name.
+
+> **Important:** if your site is not US1-FED, do the `base_url` command for each fetcher. Without it, a value in your environment or secret manager has no effect, and the fetcher sends your keys to the US1-FED address. Then remove the `#` before `DATADOG_BASE_URL` in `.env` and enter the address. If your site is US1-FED, do not do this command. `paramify doctor` reports a connected variable that has no value.
+
+To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
+
+## Settings and limits
+
+### The number of days to read
+
+| Fetcher | Variable | Default |
 |---|---|---|
-| `integrations_read` | Datadog Standard | `datadog_log_sources`, `datadog_siem_configuration` |
-| `data_scanner_read` | Datadog Admin | `datadog_sensitive_data_scanner` |
-| `monitors_downtime` *(optional)* | Datadog Standard | `datadog_monitors_list`, to say which monitors are muted. It also lets the account mute monitors, so it is more than read access. Without it the run succeeds, the mute figures are `null`, and `metadata.not_readable` names the permission. |
+| `datadog_siem_signals` | `DATADOG_SIGNALS_LOOKBACK_DAYS` | 30 |
+| `datadog_incidents_list`, `datadog_incident_timelines` | `DATADOG_INCIDENTS_LOOKBACK_DAYS` | 90 |
 
-Verify in **Organization Settings → Roles** that the service account's roles include these permissions before running fetchers.
-
-## Wiring into a manifest
-
-All Datadog fetchers share the same three secrets (`api_key`, `app_key`, `base_url`). Two fetchers also take a lookback config secret.
-
-**SIEM**
+The TUI connects these variables to the fetchers. With commands, connect each one that you change. If you do not, the fetcher uses the default and shows no message:
 
 ```bash
-paramify manifest add datadog_siem_detection_rules
-paramify manifest set-secret datadog_siem_detection_rules api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_siem_detection_rules app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_siem_detection_rules base_url DATADOG_BASE_URL
-
-paramify manifest add datadog_siem_signals
-paramify manifest set-secret datadog_siem_signals api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_siem_signals app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_siem_signals base_url DATADOG_BASE_URL
-paramify manifest set-secret datadog_siem_signals signals_lookback_days DATADOG_SIGNALS_LOOKBACK_DAYS
-
-paramify manifest add datadog_siem_configuration
-paramify manifest set-secret datadog_siem_configuration api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_siem_configuration app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_siem_configuration base_url DATADOG_BASE_URL
+paramify manifest set-secret datadog_siem_signals signals_lookback_days DATADOG_SIGNALS_LOOKBACK_DAYS -f monitoring
+paramify manifest set-secret datadog_incidents_list incidents_lookback_days DATADOG_INCIDENTS_LOOKBACK_DAYS -f monitoring
+paramify manifest set-secret datadog_incident_timelines incidents_lookback_days DATADOG_INCIDENTS_LOOKBACK_DAYS -f monitoring
 ```
 
-**Logging**
+Then set the variable in `.env` or in your secret manager, for example `DATADOG_SIGNALS_LOOKBACK_DAYS=90`.
+
+`datadog_audit_trail` reads the events of the last 30 days. This number is a setting in the manifest, from 1 to 90:
 
 ```bash
-paramify manifest add datadog_log_pipelines
-paramify manifest set-secret datadog_log_pipelines api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_log_pipelines app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_log_pipelines base_url DATADOG_BASE_URL
-
-paramify manifest add datadog_log_indexes
-paramify manifest set-secret datadog_log_indexes api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_log_indexes app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_log_indexes base_url DATADOG_BASE_URL
-# Optional: name the indexes that hold audit logs (see "Audit indexes" below)
-paramify manifest set-config datadog_log_indexes audit_indexes="audit,security"
-
-paramify manifest add datadog_log_archives
-paramify manifest set-secret datadog_log_archives api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_log_archives app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_log_archives base_url DATADOG_BASE_URL
+paramify manifest set-config datadog_audit_trail audit_lookback_days=90 -f monitoring
 ```
 
-**Log sources**
+### Log sources
+
+`datadog_log_sources` counts the logs of the last 7 days, and shows a source as quiet after 24 hours without a log. Give it the names of the sources that must send logs. Then the evidence shows which ones are missing:
 
 ```bash
-paramify manifest add datadog_log_sources
-paramify manifest set-secret datadog_log_sources api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_log_sources app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_log_sources base_url DATADOG_BASE_URL
-# Optional: a longer window, and the sources that should be sending (see "Log sources" below)
-paramify manifest set-config datadog_log_sources lookback_days=14 expected_sources="cloudtrail,nginx"
+paramify manifest set-config datadog_log_sources expected_sources="cloudtrail,nginx" -f monitoring
 ```
 
-**Sensitive Data Scanner**
+It counts only the logs that the account can see in the indexes. Datadog gives no message when a restriction hides some logs, so give the account access to all logs. To change the number of days, set `lookback_days` in the same way, from 1 to 90. For the other limits, see [Log sources](DETAILS.md#log-sources).
+
+### Organization settings
+
+`datadog_org_security_settings` uses the `org_management` permission for three things: the SAML and widget sharing settings, the IP allowlist and the domain allowlist. To run it without this permission, do this command:
 
 ```bash
-paramify manifest add datadog_sensitive_data_scanner
-paramify manifest set-secret datadog_sensitive_data_scanner api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_sensitive_data_scanner app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_sensitive_data_scanner base_url DATADOG_BASE_URL
+paramify manifest set-config datadog_org_security_settings read_org_management=false -f monitoring
 ```
 
-**Infrastructure**
+Then the run passes, and the evidence says what it left out. The SAML, widget sharing and IP allowlist values are `null`. The domain allowlist is still there, because Datadog also gives it in another list. If you do not do this command and the permission is missing, the run fails.
+
+The fetcher always needs `user_access_read` and `audit_logs_read`. The Datadog Read Only Role does not have `audit_logs_read`, so this command alone is not sufficient for an account with only that role.
+
+Datadog has the two allowlists only on some plans:
+
+- **IP allowlist:** if your organization has none, Datadog answers `404`. The run passes, `ip_allowlist_read` is `none_for_this_organization`, and the other IP allowlist values are `null`. This is not the same as an allowlist that is turned off.
+- **Domain allowlist:** Datadog does not document what it answers if your organization has none. If the run fails on it, the same command skips it.
+
+### Settings that hold your own policy
+
+Datadog does not know what your policy allows. Give your policy in these settings, so that each run uses the same one:
+
+| Setting | Fetcher | What to enter | If you do not set it |
+|---|---|---|---|
+| `max_admin_users` | `datadog_org_security_settings` | The largest number of users that can have the Datadog Admin Role | The evidence gives the number and does not judge it. |
+| `approved_privileged_users` | `datadog_users_roles` | The people and service accounts that can have privileged access | The evidence lists these accounts and does not judge them. |
+| `approved_keys` | `datadog_api_app_keys` | The names or IDs of the keys that you allow | The evidence lists the keys and does not judge them. |
+| `max_key_age_days` | `datadog_api_app_keys` | The number of days after which you change a key | 90 days |
 
 ```bash
-paramify manifest add datadog_monitors_list
-paramify manifest set-secret datadog_monitors_list api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_monitors_list app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_monitors_list base_url DATADOG_BASE_URL
-
-paramify manifest add datadog_agent_hosts
-paramify manifest set-secret datadog_agent_hosts api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_agent_hosts app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_agent_hosts base_url DATADOG_BASE_URL
-
-paramify manifest add datadog_containers
-paramify manifest set-secret datadog_containers api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_containers app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_containers base_url DATADOG_BASE_URL
-
-paramify manifest add datadog_infra_agent_checks
-paramify manifest set-secret datadog_infra_agent_checks api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_infra_agent_checks app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_infra_agent_checks base_url DATADOG_BASE_URL
+paramify manifest set-config datadog_org_security_settings max_admin_users=5 -f monitoring
+paramify manifest set-config datadog_users_roles approved_privileged_users="admin1@example.com,admin2@example.com" -f monitoring
+paramify manifest set-config datadog_api_app_keys approved_keys="ci-deploy,agents-prod" -f monitoring
+paramify manifest set-config datadog_api_app_keys max_key_age_days=180 -f monitoring
 ```
 
-**APM**
+> **Important:** never enter the value of a key in `approved_keys`. If an entry looks like one, the run stops before it reads from Datadog.
 
-```bash
-paramify manifest add datadog_apm_services
-paramify manifest set-secret datadog_apm_services api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_apm_services app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_apm_services base_url DATADOG_BASE_URL
-```
+A key name approves every key that has this name. To approve only one of them, use its ID. To keep the names out of the manifest, see [Keep identifying values out of the manifest](../../docs/config_injection_guide.md#6-keep-identifying-values-out-of-the-manifest). For the permissions that count as privileged, see [Users and roles](DETAILS.md#users-and-roles).
 
-**Incidents**
+### Limits
 
-```bash
-paramify manifest add datadog_incidents_list
-paramify manifest set-secret datadog_incidents_list api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_incidents_list app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_incidents_list base_url DATADOG_BASE_URL
-paramify manifest set-secret datadog_incidents_list incidents_lookback_days DATADOG_INCIDENTS_LOOKBACK_DAYS
+- **Log retention for audit logs.** Datadog does not mark which log indexes hold audit logs. So `datadog_log_indexes` includes all indexes in the retention numbers. To count only some of them, name them:
 
-paramify manifest add datadog_incident_timelines
-paramify manifest set-secret datadog_incident_timelines api_key DATADOG_API_KEY
-paramify manifest set-secret datadog_incident_timelines app_key DATADOG_APP_KEY
-paramify manifest set-secret datadog_incident_timelines base_url DATADOG_BASE_URL
-paramify manifest set-secret datadog_incident_timelines incidents_lookback_days DATADOG_INCIDENTS_LOOKBACK_DAYS
-```
+  ```bash
+  paramify manifest set-config datadog_log_indexes audit_indexes="audit,security" -f monitoring
+  ```
+- **Archives:** Datadog leaves out an archive that is restricted to other roles, and gives no message. Give the account a role that can read all of them.
+- **Detection rules:** the evidence contains only the rules that your organization made, not Datadog's default rules.
+- **Hosts:** Datadog lists the hosts that it saw in the last three hours.
+- **Cloud SIEM:** if it is not active, the evidence says so and the run passes. If the fetcher cannot check this, the run fails.
+- **MFA:** `datadog_users_roles` shows only Datadog's own MFA. It is `false` for a person who signs in only through SSO, because the identity provider has the MFA. So `false` alone is not a problem.
+- **SSO setup and password policy:** Datadog's API does not give them. The evidence says `not_readable`.
+- **Audit Trail:** Datadog keeps the events for 3 to 90 days, as your organization chose. The evidence contains only the events that Datadog still has.
+- **Validators:** there are 26 for Datadog, and none is on until you choose it. Three of them need a [policy setting](#settings-that-hold-your-own-policy). For the list, see [Validators](DETAILS.md#validators).
+- **`datadog_incident_timelines`** uses an address that Datadog does not document. If it fails with `404` or `403`, use `datadog_incidents_list`.
+- **Sensitive text.** Monitor messages, detection rules and incident timelines contain text that people wrote. Read it before you upload it.
 
-Use `paramify catalog` to see all available Datadog fetchers.
+### When a run fails
 
-## Smoke test
+| Message contains | Cause and fix |
+|---|---|
+| `401 Client Error` | A key is wrong, or the site is wrong. Look at the address in the message. If it is `api.ddog-gov.com` and that is not your site, do the [`base_url` command](#add-it-and-run-it). If the address is correct, [test the keys](#test-the-keys). |
+| `403 Client Error` | The role does not have a permission, the application key has [scopes](#2-create-the-two-keys) that do not name it, or your organization does not have that product. Some messages start with the name of the permission. For the others, see [Required permissions](#required-permissions). |
+| `partial_failure` | Some data is missing. The summary numbers are `null`. Run it again. |
+| An upload fails with `403` | A firewall can refuse text such as `<script`. Look for it in the monitor messages, rules or timelines. |
 
-```bash
-curl -s \
-  -H "DD-API-KEY: $DATADOG_API_KEY" \
-  -H "DD-APPLICATION-KEY: $DATADOG_APP_KEY" \
-  "$DATADOG_BASE_URL/api/v1/validate" | python3 -m json.tool
-```
+## Change the keys
 
-Expected response:
+1. Create a second key of the same type: [the two keys](#2-create-the-two-keys). Do not revoke the old one yet.
+2. Change it in `.env` or in your secret manager.
+3. [Test the new keys](#test-the-keys).
+4. Revoke the old key in Datadog.
 
-```json
-{"valid": true}
-```
-
-If `valid` is `false` or you receive a 403, the credentials are invalid or the service account role is missing required permissions.
-
-## Rotating credentials
-
-### Application key rotation
-
-1. Navigate to **Organization Settings → Service Accounts → paramify-evidence-fetchers**.
-2. Click the existing key and select **Revoke**.
-3. Click **New Key** and name it with today's date for traceability.
-4. Copy the new value and update `DATADOG_APP_KEY` in your secrets manager.
-5. Run the smoke test to confirm.
-
-### API key rotation
-
-1. Navigate to **Organization Settings → API Keys**.
-2. Locate `paramify-evidence-fetchers-apikey` and click **Revoke**.
-3. Click **New Key** and name it with today's date.
-4. Copy the new value and update `DATADOG_API_KEY` in your secrets manager.
-5. Run the smoke test to confirm.
-
-## Fetcher reference
-
-| Fetcher | What it collects | Evidence set ID |
-|---|---|---|
-| `datadog_siem_detection_rules` | Custom SIEM detection rules — enabled state, type, severity, detection method, queries and cases, last updated | `EVD-DD-SIEM-RULES` |
-| `datadog_siem_signals` | Security signals generated by detection rules within the lookback window — severity, triage state, rule | `EVD-DD-SIEM-SIGNALS` |
-| `datadog_siem_configuration` | Whether Cloud SIEM is active, suppression rules, signal notification rules and detection rule notification targets, and the webhooks those targets name (domains only) | `EVD-DD-SIEM-CONFIG` |
-| `datadog_log_sources` | Installed integrations, and each log source's log count and last log in a window | `EVD-DD-LOG-SOURCES` |
-| `datadog_sensitive_data_scanner` | Sensitive Data Scanner groups and rules for logs, APM, RUM and events — on or off, products scanned, and whether a match is redacted, hashed, masked or left readable | `EVD-DD-SENSITIVE-DATA-SCANNER` |
-| `datadog_log_pipelines` | Log processing pipelines, their filter queries, and each processor (nested ones too), with the ones that remove or overwrite values | `EVD-DD-LOG-PIPELINES` |
-| `datadog_log_indexes` | Log index retention settings, per-index filter queries and exclusion filters, with audit-index retention | `EVD-DD-LOG-INDEXES` |
-| `datadog_log_archives` | Long-term log archives (S3, Azure, GCS) with state, encryption, sign-in and rehydration limit; custom destinations logs are forwarded to; the Datadog site | `EVD-DD-LOG-ARCHIVES` |
-| `datadog_monitors_list` | Monitors — type, query, status, thresholds, who each one alerts, which are drafts, muted or alert nobody; notification rules and policies | `EVD-DD-MONITORS` |
-| `datadog_agent_hosts` | Real-time host inventory — platform, cloud provider, agent version, mute state | `EVD-DD-AGENT-HOSTS` |
-| `datadog_containers` | Real-time container inventory — image digest, state, namespace, environment | `EVD-DD-CONTAINERS` |
-| `datadog_infra_agent_checks` | Agent check results across the host fleet — status per check per host | `EVD-DD-INFRA-CHECKS` |
-| `datadog_apm_services` | APM service catalog — language, team, ownership, contact types | `EVD-DD-APM-SERVICES` |
-| `datadog_incidents_list` | Incident records within the lookback window — severity, state, commander, resolution time | `EVD-DD-INCIDENTS-LIST` |
-| `datadog_incident_timelines` | Per-incident timeline entries — cell type, timestamps, author, content | `EVD-DD-INCIDENT-TIMELINES` |
-
-## Audit indexes
-
-Datadog has no field that marks a log index as an audit index. So
-`datadog_log_indexes` does not guess from the filter query. Every index
-appears in `summary.indexes_summary` with its retention. The audit figures
-(`min_retention_days_audit_indexes`, `audit_indexes_below_90_days`) cover:
-
-- every index, when you do not set `audit_indexes` (`audit_index_selection: all_indexes`).
-- only the named indexes, when you set it (`audit_index_selection: configured`).
-  A name with no matching index goes in `audit_indexes_not_found`.
-
-Each index record has an `is_audit_index` flag, so the evidence shows which
-indexes the figures count.
-
-## Log sources
-
-`datadog_log_sources` counts indexed logs by their `source`, over the last `lookback_days` days. Read its figures with these limits in mind:
-
-- It counts what the indexes hold in the Standard Tier. Logs that an exclusion filter dropped, logs that go only to an archive and logs held only in the Flex Tier are not counted. An index that keeps logs for less than the window is named in `indexes_not_fully_counted`.
-- An organization that doesn't use Log Management is a normal answer: the run succeeds with `log_management_state: no_logs_in_window`, and the message says that the evidence shows no log coverage.
-- Datadog leaves out logs that a [restriction query](https://docs.datadoghq.com/logs/guide/logs-rbac-permissions/) hides from the service account, without saying so. Give the account unrestricted read access to logs, or the counts are too low.
-- A query that timed out, came back with a warning, or listed 1,000 sources (the most Datadog pages) is a failed read: the counts are `null` and the run exits 1. So is one whose pages repeat a source.
-- The totals and the hourly counts are two requests, because Datadog refuses both in one. If only the hourly read fails, the totals stand, the last-log and quiet figures are `null`, and the run exits 1. If it works but a source's hourly counts are missing, fall short of its total or can't be shown to be an hour apart, those figures are `null` and the run succeeds. Logs that arrive between the two requests can put the hourly counts above the total; that is normal.
-- An integration that is `able_to_collect_logs` is one that Datadog's catalog labels that way. It doesn't show that log collection is on: look for the source in the log sources.
-
-## Shared code
-
-Code more than one Datadog fetcher runs lives in `_shared/`; each module's docstring says what it does and how to import it.
-
-- `datadog_client.py`: the base URL and API keys (`get_base_url`, `get_dd_headers`). `agent_hosts`, `containers`, `log_archives`, `log_indexes`, `log_pipelines`, `log_sources`, `monitors_list` and `sensitive_data_scanner` use it; the other fetchers still carry their own copies, to move when they are next changed.
-- `datadog_paging.py`: paging, 429 retries, and what a failed page means (see the paging note below).
-- `datadog_records.py`: reads records one by one, so that one that can't be read fails the run without losing the others. `log_archives`, `log_indexes`, `log_pipelines`, `log_sources`, `monitors_list` and `sensitive_data_scanner` use it.
-- `datadog_incidents.py`, `datadog_siem_state.py`: helpers for the incident and SIEM fetchers.
-
-`agent_hosts`, `containers`, `log_archives`, `log_indexes`, `log_pipelines`, `log_sources`, `monitors_list` and `sensitive_data_scanner` also finish through `fetchers/_lib/fetcher_run.py`, which writes the evidence file and sets the exit code by `fetchers/_lib/failure_rules.py`. Each of those fetchers lists its shared code in its evidence set's instructions (`Shared code:`).
-
-When you change a Datadog fetcher or this shared code, show what the change does to the evidence with
-`python tools/evidence_diff.py --base origin/main datadog/<name>`. A refactor should print no change; see
-`CONTRIBUTING.md` for how to read the output.
-
-## Notes
-
-- Datadog GovCloud (`ddog-gov.com`) and commercial (`datadoghq.com`) are separate tenants with separate credentials. The fetchers default to GovCloud. Set `DATADOG_BASE_URL=https://api.datadoghq.com` for commercial tenants.
-- Application keys are scoped to the creating service account. If the service account is deleted, the application key is invalidated immediately. Always use a dedicated service account, not a personal account.
-- Datadog does not enforce API or application key expiration by default. Establish a rotation schedule (90 days is a common baseline) and track it outside the platform.
-- The SIEM fetchers (`datadog_siem_configuration`, `datadog_siem_detection_rules` and `datadog_siem_signals`) report Cloud SIEM as not active only when Datadog says so: the content pack states endpoint (in preview) returns `onboarding` content packs. A 403 or 404 alone is never read as "not active", because a missing permission answers the same way. In `datadog_siem_detection_rules` and `datadog_siem_signals`, a 403 or 404 on the first page triggers that check. If the check does not report `onboarding`, the run fails. `datadog_siem_configuration` always runs the check. If it fails, `siem_enabled` is `null` and the run continues, and a 403 or 404 on any other read fails the run. All three need `security_monitoring_filters_read` (or `logs_read_index_data`) for the check. `datadog_siem_configuration` also needs `security_monitoring_suppressions_read`, `security_monitoring_notification_profiles_read` and `integrations_read`.
-- The `incident_timelines` and `incidents_list` fetchers require Datadog Incident Management to be enabled on the tenant. A failed incidents read (for example a 403 or 404) fails the run. It is never read as "no incidents". The incidents date filter that the fetchers send is not documented, so they also drop each incident created before the lookback window.
-- Every fetcher that pages writes `metadata.partial_failure` and `metadata.api_failures`. If a later page or a per-item read fails, the status is `partial_failure` and the run exits 1. So does a host list that ends with fewer hosts than the `total_matching` count the hosts API reports (`datadog_agent_hosts`, `datadog_infra_agent_checks`). So does a later page whose record list (`data`, `host_list`, or the monitors body) is missing or null; on the first page that fails the run. Only an empty list reads as none found. `datadog_log_indexes` and `datadog_log_pipelines` make one read each, `datadog_log_archives` two, and they follow the same rule: a response without its list (`data`, `indexes`, or the pipelines body) fails the run, and their evidence carries `metadata.api_failures` too. If `datadog_log_archives` can't read the custom destinations, only their figures are `null`; the archive figures stay, and the run exits 1. Both hosts fetchers read the hosts sorted by name, so the order holds between pages, and keep a host read twice only once (by `id`, or `aws_id` for an EC2 host, or else its `name`) before they compare the count: a repeat can't hide a host the walk skipped. A list still longer than the count after that means hosts joined during the walk, and reads as complete. The records read stay in `data`, but the summary figures counted from them are `null`, because they are only a lower bound. A 429 is retried up to three times, after the wait in the `X-RateLimit-Reset` header (at most 60 seconds).
-- `datadog_monitors_list` reads the active downtimes, notification rules and policies beside the monitors. If one of those reads fails, the figures that depend on it are `null`, the monitor figures stay, and the run exits 1. A refused (403) downtime read is the one exception: it is a named gap, and the run succeeds. A downtime or notification rule list that takes more than one page is read again until two reads agree (at most three), because a list that changes between two pages skips a record without a sign.
-- Some evidence keeps text that users write in Datadog: monitor `query` and `message` (`datadog_monitors_list`), timeline cell `content` (`datadog_incident_timelines`), and rule queries (`datadog_siem_detection_rules`). The fetchers do not change this text. Some upload firewalls refuse a file that contains strings such as `<script`, `../` or `/bin/sh`, often with a bare 403. If an upload of this evidence fails with a 403, look for such strings in that text.
+Datadog keys do not expire, so decide how often you change them. If someone disables the service account, its application key can stop working.

@@ -41,7 +41,7 @@ from datadog_paging import (  # noqa: E402
     request_json,
     with_paging_status,
 )
-from datadog_records import read_each, switch, text, texts  # noqa: E402
+from datadog_records import first_present, read_each, switch, text, texts  # noqa: E402
 from fetcher_run import run_fetcher  # noqa: E402
 from fetcher_status import error_text  # noqa: E402
 
@@ -70,17 +70,10 @@ SITE_LOCATIONS = {
 }
 GOVERNMENT_SITES = frozenset({"ddog-gov.com", "us2.ddog-gov.com"})
 CUSTOM_DESTINATIONS_READ = "Datadog list custom log destinations"
+CUSTOM_DESTINATIONS_PERMISSION = "logs_read_config or logs_read_data"
 CLOUD_ENCRYPTED = ("azure", "gcs")  # Datadog has no encryption setting for these
 ENCRYPTION_TYPES = ("SSE_KMS", "SSE_S3", "NO_OVERRIDE", "not_stated", "set_in_the_cloud_provider")
 ACCESS_TYPES = ("aws_role", "aws_access_key", "azure_app", "gcp_service_account", "unknown")
-
-
-def _first_present(mapping: Dict[str, Any], *keys: str) -> Any:
-    """The value of the first key that is present, so a real False is kept."""
-    for key in keys:
-        if key in mapping:
-            return mapping[key]
-    return None
 
 
 def host_of(address: Any) -> Optional[str]:
@@ -118,7 +111,7 @@ PROTECTION_FIELDS = ("encryption_type", "encryption_key", "access_type", "storag
 
 
 def protection_fields(archive: Dict[str, Any]) -> Dict[str, Any]:
-    attrs = archive.get("attributes", archive)
+    attrs = archive.get("attributes") or archive
     destination = attrs.get("destination") or {}
     encryption = destination.get("encryption") or {}
     limit = attrs.get("rehydration_max_scan_size_in_gb")
@@ -164,9 +157,9 @@ def summarize_destinations(destinations: Optional[List[Dict[str, Any]]]) -> Dict
 
 
 def extract_archive_fields(archive: Dict[str, Any]) -> Dict[str, Any]:
-    attrs = archive.get("attributes", archive)
+    attrs = archive.get("attributes") or archive
     destination = attrs.get("destination") or {}
-    dest_type = destination.get("type", "unknown")
+    dest_type = destination.get("type") or "unknown"
 
     # Extract storage location without leaking full paths. S3 and GCS archives
     # name a bucket; Azure archives name a container (required) in a storage
@@ -189,7 +182,7 @@ def extract_archive_fields(archive: Dict[str, Any]) -> Dict[str, Any]:
         "destination_path": destination.get("path"),
         # The API field is include_tags; the camelCase key is kept for existing
         # validators.
-        "includeTags": _first_present(attrs, "include_tags", "includeTags"),
+        "includeTags": first_present(attrs, "include_tags", "includeTags"),
         "query": attrs.get("query"),
     }
 
@@ -222,6 +215,7 @@ def get_log_archives() -> Dict[str, Any]:
 
     destinations: Optional[List[Dict[str, Any]]] = None
     destinations_whole = False
+    destinations_read = "failed"
     failures: List[Dict[str, Any]] = []
     try:
         listed = records_at(request_json("GET", f"{base_url}{CUSTOM_DESTINATIONS_PATH}", headers), "data")
@@ -229,8 +223,13 @@ def get_log_archives() -> Dict[str, Any]:
         destinations_whole = None not in records
         readable = [r for r in records if r is not None]
         destinations = readable if destinations_whole else readable or None
+        destinations_read = "read" if destinations_whole else "failed"
     except (requests.exceptions.RequestException, ValueError) as e:
-        failures.append(request_failure(CUSTOM_DESTINATIONS_READ, e))
+        failure = request_failure(CUSTOM_DESTINATIONS_READ, e)
+        if failure["status_code"] == 403:
+            destinations_read = "not_permitted"
+            failure["permission"] = CUSTOM_DESTINATIONS_PERMISSION
+        failures.append(failure)
 
     try:
         extracted = [extract_archive_fields(a) for a in archives_raw]
@@ -272,6 +271,7 @@ def get_log_archives() -> Dict[str, Any]:
             "archives_without_rehydration_limit": (
                 [a["name"] for a in extracted if not a["rehydration_limit_set"]]
                 if all(a["rehydration_limit_set"] is not None for a in extracted) else None),
+            "custom_destinations_read": destinations_read,
             **summarize_destinations(destinations if destinations_whole else None),
             **datadog_site(base_url),
         }

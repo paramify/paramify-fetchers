@@ -14,10 +14,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-import pytest
-
-# boto3 is in the optional "aws" extra, which the CI test job does not install.
-pytest.importorskip("boto3")
+import botocore.exceptions as botocore_exceptions
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
@@ -26,7 +23,6 @@ spec = importlib.util.spec_from_file_location(
 fetcher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fetcher)
 
-botocore_exceptions = pytest.importorskip("botocore.exceptions")
 ClientError = botocore_exceptions.ClientError
 BotoCoreError = botocore_exceptions.BotoCoreError
 EndpointConnectionError = botocore_exceptions.EndpointConnectionError

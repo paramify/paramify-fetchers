@@ -48,8 +48,9 @@ example) is the fetcher's call to make, on the first page only. It reads
 Pagination schemes, as the Datadog API reference documents them:
 
 - `paginate_page_number`: `page[size]` + `page[number]` (service definitions,
-  security rules) and `page_size` + `page` (monitors). Pages are counted from 0.
-  The walk stops on an empty page or a page shorter than the page size.
+  security rules). Pages are counted from 0. The walk stops on an empty page or
+  a page shorter than the page size. The monitors fetcher has its own fetch
+  step, by the last id read.
 - `paginate_offset`: `page[size]` + `page[offset]` (incidents) and
   `count` + `start` (hosts). The offset moves by the number of records
   returned. The walk stops on an empty or short page; with `total_key`, it

@@ -238,7 +238,7 @@ def with_items(fake, extra, updates=None, comments=None):
 
 def test_fetcher_yaml_follows_the_shape():
     spec_ = yaml.safe_load((FETCHER_DIR / "fetcher.yaml").read_text())
-    assert spec_["name"] == mod.NAME and spec_["version"] == "0.8.0" and spec_["category"] == "azure"
+    assert spec_["name"] == mod.NAME and spec_["version"] == "0.9.0" and spec_["category"] == "azure"
     assert spec_["ksis"] == ["KSI-CMT-LMC", "KSI-PIY-RES", "KSI-CMT-RVP", "KSI-PIY-RSD"]
     assert spec_["evidence_set"]["reference_id"] == "EVD-AZURE-DEVOPS-WORK-ITEMS"
     config = spec_["config_schema"]
@@ -572,6 +572,30 @@ def test_an_unlisted_project_leaves_every_count_unknown(tmp_path, route):
     s = evidence["summary"]
     assert code == 1 and status["code"] == "not_authorized"
     assert s["work_items_total"] is None and s["tagged_items_overdue"] is None and s["change_items"] is None
+    assert s["approval_history_collected"] is False
+
+
+@pytest.mark.parametrize("projects,named,code_", [
+    (Resp(body={"value": []}), None, "not_authorized"),
+    (Resp(body={"value": []}), "Web", "not_authorized"),
+    (err(403, "VS403403: denied"), None, "not_authorized"),
+    (err(403, "VS403403: denied"), "Web", "not_authorized"),
+    (Resp(body={"value": [{"id": "p-other", "name": "Other"}]}), "Web", "bad_config")])
+def test_without_a_project_in_scope_the_run_fails_and_every_figure_is_null(tmp_path, monkeypatch, projects, named, code_):
+    if named:
+        monkeypatch.setenv("AZURE_DEVOPS_PROJECTS", named)
+    fake = FakeADO()
+    fake.routes[("GET", "/contoso/_apis/projects")] = projects
+    code, evidence, status, _, _ = run(tmp_path, fake)
+    assert code == 1 and status["code"] == code_ and len(evidence["metadata"]["api_failures"]) == 1
+    r, s = evidence["results"], evidence["summary"]
+    assert [r[k] for k in ("projects", "work_items", "changesets", "excluded")] == [None] * 4
+    assert r["selection"]["work_item_types"] == s["work_item_types"] == ["Change Request"]
+    # What stays is a setting, or says that the history wasn't collected.
+    assert {k for k, v in s.items() if v is not None} == {
+        "lookback_days", "work_item_types", "work_item_tags", "approval_types", "approval_mentions", "approval_source",
+        "emergency_types", "changeset_inclusion_patterns", "approval_history_collected", "code_review_states",
+        "code_review_types", "security_types", "security_area_paths", "security_iteration_paths", "not_collected"}
     assert s["approval_history_collected"] is False
 
 

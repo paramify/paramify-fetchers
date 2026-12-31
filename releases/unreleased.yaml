@@ -3,68 +3,36 @@
 # something or is worth announcing. Format and rules: releases/README.md.
 version: unreleased
 highlights:
-  - tag: fetcher
-    title: GitLab merge request SAST results
-    detail: Which scan ran on each merged merge request, whether it finished first, and what it found
-    try: paramify describe gitlab_merge_request_sast_results
-    fetchers: [gitlab_merge_request_sast_results]
-  - tag: fetcher
-    title: Kubernetes admission policies from VAP, Kyverno and Gatekeeper
-    detail: Policies, bindings, exceptions, allowed registries and Pod Security Admission labels per EKS cluster
-    try: paramify describe k8s_admission_policies
-    fetchers: [k8s_admission_policies]
-  - tag: fetcher
-    title: Qualys web app findings as the CSV you download by hand
-    detail: Same columns as the Detections list, so an existing intake preset reads it
-    try: paramify describe qualys_was_findings_csv
-    fetchers: [qualys_was_findings_csv]
   - tag: fix
-    title: Bash fetchers collect all evidence on runners without /dev/fd
-    detail: On AWS Lambda, 39 AWS, k8s and KnowBe4 fetchers read empty lists and still exited 0
-    fetchers: [aws_access_analyzer_findings, aws_alb_waf_coverage, aws_apigateway_tls_enforcement,
-               aws_backup_validation, aws_cloudformation_drift, aws_cloudfront_distribution_security,
-               aws_cloudtrail_configuration, aws_cloudwatch_detections, aws_codebuild_pipeline_config,
-               aws_codecommit_repositories,
-               aws_dlm_lifecycle_policies, aws_ec2_instance_inventory, aws_efs_high_availability,
-               aws_eks_addon_currency, aws_eks_cluster_version_support, aws_eks_high_availability,
-               aws_eks_least_privilege, aws_eks_node_ami_currency, aws_guard_duty, aws_guard_duty_findings,
-               aws_iam_role_detail, aws_iam_users_groups, aws_load_balancer_encryption_status,
-               aws_load_balancer_high_availability, aws_opensearch_encryption_status, aws_organizations_scp,
-               aws_rds_pending_maintenance, aws_redshift_encryption_status, aws_route53_dnssec,
-               aws_route53_high_availability, aws_s3_public_access_block, aws_transit_gateway_routes,
-               k8s_eks_microservice_segmentation, k8s_eks_pod_inventory, k8s_kubectl_security,
-               knowbe4_developer_specific_training, knowbe4_high_risk_training,
-               knowbe4_module_based_summary, knowbe4_security_awareness_training]
-  - tag: fetcher
-    title: GitLab access tickets and incidents
-    detail: Access approvals before close, and incident reviews, corrective actions and sections
-    try: paramify describe gitlab_access_tickets
-    fetchers: [gitlab_access_tickets, gitlab_incidents]
-  - tag: fetcher
-    title: GitLab project settings, protected branches and approval rules
-    detail: Merge checks, environments and CI/CD variable flags, never values. Needs Maintainer
-    try: paramify describe gitlab_project_settings
-    fetchers: [gitlab_project_settings]
-  - tag: fetcher
-    title: AWS CloudHSM clusters, HSMs per Availability Zone and backups
-    detail: Cluster state, FIPS mode, network and backup settings, and the newest backups
-    try: paramify describe aws_cloudhsm_clusters
-    fetchers: [aws_cloudhsm_clusters]
-  - tag: fetcher
-    title: AWS Direct Connect and site-to-site VPN encryption settings
-    detail: MACsec on connections and LAGs, VPN tunnel IKE settings, never the keys
-    try: paramify describe aws_direct_connect_vpn
-    fetchers: [aws_direct_connect_vpn]
+    title: EKS clusters in standard support no longer read as past_threshold
+    detail: Every cluster did. support_status is now STANDARD_SUPPORT. Check validators that match standard-support
+    fetchers: [aws_eks_cluster_version_support]
+  - tag: fix
+    title: EBS snapshots of deleted volumes, and copies, are in the evidence
+    detail: Public ones too, in the new list OtherSnapshots. A validator for public snapshots can start to fail
+    fetchers: [aws_ebs_snapshot_status]
+  - tag: fix
+    title: RDS TLS settings are right for Aurora, Multi-AZ clusters and MySQL
+    detail: Aurora read as not enforcing TLS. Give the role rds:DescribeDBClusterParameters first, or the run fails
+    fetchers: [aws_rds_tls_configuration]
+  - tag: security
+    title: The AWS IAM fetchers mask external IDs
+    detail: Only the last 4 characters show. A validator that compares an exact external ID must match the masked one
+    fetchers: [aws_iam_roles, aws_iam_role_detail, aws_iam_policies, aws_iam_users_groups]
+  - tag: fix
+    title: Azure DevOps fetchers say why they can't see a named project
+    detail: An account that sees no projects at all now fails as not_authorized, not bad_config
+    fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]
+  - tag: improved
+    title: Azure DevOps fetchers fail when the account sees no projects
+    detail: Such a run passed with empty evidence. Add the account to the Readers group of each project
+    fetchers: [azure_devops_permissions, azure_devops_pipelines, azure_devops_service_connections, azure_devops_work_items]
+  - tag: fix
+    title: deploy/run-and-upload.sh refuses a third argument
+    detail: It ignored one before. If a scheduled command has one, remove it or put the stack name in quotes
   - tag: new
-    title: Evidence records which code collected it
-    detail: Run paramify update once more after this one to write the first code stamp
-    try: paramify update
-  - tag: fetcher
-    title: SES identities, DKIM and sending posture
-    detail: Verification, DKIM and custom MAIL FROM per identity, plus account sending and suppression settings
-    try: paramify describe aws_ses_email_identities
-    fetchers: [aws_ses_email_identities]
-  - tag: breaking
-    title: datadog_log_archives also reads custom log destinations
-    fix: Give an account with a custom role logs_read_config or logs_read_data
-    fetchers: [datadog_log_archives]
+    title: A container image for each release
+    detail: Pull it from ghcr.io/paramify/paramify-fetchers and mount your manifests. See deploy/README.md
+  - tag: security
+    title: The Wolfi image gets the fixed builds of its base packages
+    detail: Its glibc had known vulnerabilities with a fix. If you build it, build it again with --no-cache

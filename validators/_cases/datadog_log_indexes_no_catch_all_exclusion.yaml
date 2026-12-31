@@ -1,0 +1,58 @@
+validator: datadog_log_indexes_no_catch_all_exclusion
+cases:
+  - name: compliant
+    expect: PASS
+    artifact: |-
+      {
+        "metadata": {
+          "exit_code": 0,
+          "status": "success"
+        },
+        "payload": {
+          "data": [
+            {
+              "name": "example-0",
+              "numRetentionDays": 90
+            },
+            {
+              "name": "example-1",
+              "numRetentionDays": 90
+            }
+          ],
+          "summary": {
+            "total_indexes": 2,
+            "audit_indexes_below_90_days": 0,
+            "total_exclusion_filters": 3,
+            "active_filters_dropping_every_match": 0,
+            "indexes_with_catch_all_exclusion": []
+          }
+        }
+      }
+
+  - name: compliant_compact_json
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"data":[{"name":"example-0","numRetentionDays":90},{"name":"example-1","numRetentionDays":90}],"summary":{"total_indexes":2,"audit_indexes_below_90_days":0,"total_exclusion_filters":3,"active_filters_dropping_every_match":0,"indexes_with_catch_all_exclusion":[]}}}'
+
+  - name: compliant_ten_times_larger
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "numRetentionDays": 90}, {"name": "example-1", "numRetentionDays": 90}, {"name": "example-2", "numRetentionDays": 90}, {"name": "example-3", "numRetentionDays": 90}, {"name": "example-4", "numRetentionDays": 90}, {"name": "example-5", "numRetentionDays": 90}, {"name": "example-6", "numRetentionDays": 90}, {"name": "example-7", "numRetentionDays": 90}, {"name": "example-8", "numRetentionDays": 90}, {"name": "example-9", "numRetentionDays": 90}, {"name": "example-10", "numRetentionDays": 90}, {"name": "example-11", "numRetentionDays": 90}, {"name": "example-12", "numRetentionDays": 90}, {"name": "example-13", "numRetentionDays": 90}, {"name": "example-14", "numRetentionDays": 90}, {"name": "example-15", "numRetentionDays": 90}, {"name": "example-16", "numRetentionDays": 90}, {"name": "example-17", "numRetentionDays": 90}, {"name": "example-18", "numRetentionDays": 90}, {"name": "example-19", "numRetentionDays": 90}], "summary": {"total_indexes": 20, "audit_indexes_below_90_days": 0, "total_exclusion_filters": 30, "active_filters_dropping_every_match": 0, "indexes_with_catch_all_exclusion": []}}}'
+
+  - name: non_compliant
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "numRetentionDays": 90}, {"name": "example-1", "numRetentionDays": 90}], "summary": {"total_indexes": 2, "audit_indexes_below_90_days": 0, "total_exclusion_filters": 3, "active_filters_dropping_every_match": 0, "indexes_with_catch_all_exclusion": ["example-0"]}}}'
+
+  - name: one_non_compliant_at_ten_times
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "numRetentionDays": 90}, {"name": "example-1", "numRetentionDays": 90}, {"name": "example-2", "numRetentionDays": 90}, {"name": "example-3", "numRetentionDays": 90}, {"name": "example-4", "numRetentionDays": 90}, {"name": "example-5", "numRetentionDays": 90}, {"name": "example-6", "numRetentionDays": 90}, {"name": "example-7", "numRetentionDays": 90}, {"name": "example-8", "numRetentionDays": 90}, {"name": "example-9", "numRetentionDays": 90}, {"name": "example-10", "numRetentionDays": 90}, {"name": "example-11", "numRetentionDays": 90}, {"name": "example-12", "numRetentionDays": 90}, {"name": "example-13", "numRetentionDays": 90}, {"name": "example-14", "numRetentionDays": 90}, {"name": "example-15", "numRetentionDays": 90}, {"name": "example-16", "numRetentionDays": 90}, {"name": "example-17", "numRetentionDays": 90}, {"name": "example-18", "numRetentionDays": 90}, {"name": "example-19", "numRetentionDays": 90}], "summary": {"total_indexes": 20, "audit_indexes_below_90_days": 0, "total_exclusion_filters": 30, "active_filters_dropping_every_match": 0, "indexes_with_catch_all_exclusion": ["example-0"]}}}'
+
+  - name: field_null
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "numRetentionDays": 90}, {"name": "example-1", "numRetentionDays": 90}], "summary": {"total_indexes": 2, "audit_indexes_below_90_days": 0, "total_exclusion_filters": 3, "active_filters_dropping_every_match": 0, "indexes_with_catch_all_exclusion": null}}}'
+
+  - name: field_renamed
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "numRetentionDays": 90}, {"name": "example-1", "numRetentionDays": 90}], "summary": {"total_indexes": 2, "audit_indexes_below_90_days": 0, "total_exclusion_filters": 3, "active_filters_dropping_every_match": 0, "renamed_indexes_with_catch_all_exclusion": []}}}'
+
+  - name: no_indexes
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"data": [{"name": "example-0", "numRetentionDays": 90}, {"name": "example-1", "numRetentionDays": 90}], "summary": {"total_indexes": 0, "audit_indexes_below_90_days": 0, "total_exclusion_filters": 3, "active_filters_dropping_every_match": 0, "indexes_with_catch_all_exclusion": []}}}'

@@ -12,15 +12,15 @@ Proves a scheduled Lambda-based inactive-user cleanup job exists and is wired to
 |-----|---------|
 | `AWS_PROFILE` | AWS named profile (optional; falls back to ambient identity) |
 | `AWS_DEFAULT_REGION` | AWS region (optional; falls back to ambient region) |
-| `LAMBDA_CLEANUP_RULE_NAME` | EventBridge rule name (default: `TTGS-DisableAccount60Days`) |
-| `LAMBDA_CLEANUP_FUNCTION_NAME` | Lambda function name (default: `TTGS-DisableAccount60Day`) |
+| `LAMBDA_CLEANUP_RULE_NAME` | EventBridge rule name (required) |
+| `LAMBDA_CLEANUP_FUNCTION_NAME` | Lambda function name (required) |
 | `EVIDENCE_DIR` | Output directory (defaults to `./evidence`) |
 
 ## How to run
 
 ```bash
 # From repo root, with env vars set:
-bash fetchers/aws/lambda_scheduled_cleanup/fetcher.sh
+python fetchers/aws/lambda_scheduled_cleanup/fetcher.py
 ```
 
 ## Output
@@ -29,5 +29,5 @@ Writes `aws_lambda_scheduled_cleanup_<profile>-<region>.json` to `EVIDENCE_DIR` 
 
 ## Known v0.x interim behavior
 
-- Rule name and function name are configurable via env vars; defaults target the TTGS cleanup job.
+- The rule name and the function name have no default. Without them the run fails and writes no evidence.
 - Reads `EVIDENCE_DIR` from env (replaced by the runner passing an output path later).

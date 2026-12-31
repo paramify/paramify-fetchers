@@ -2,7 +2,7 @@
 
 FakeGitHub stands in for requests.Session and serves one small organization
 whose responses copy shapes measured against a live org and public
-repositories (fetchers/github/README.md, "What the client guards against").
+repositories (fetchers/github/DETAILS.md, "What the client guards against").
 Shape tests hold every fetcher to the category's pattern; client tests pin
 paging, rate limiting and the 403/404 states that are not failures; fetcher
 tests pin each verdict.

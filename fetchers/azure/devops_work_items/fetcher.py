@@ -1114,7 +1114,7 @@ def summarize(items: List[Dict[str, Any]], projects: List[Dict[str, Any]], liste
         "emergency_types": list(selection.emergency_types),
         "emergency_approval_days": selection.emergency_days,
         "changeset_inclusion_patterns": list(selection.changeset_inclusions),
-        "projects_collected": sum(1 for p in projects if p["work_items"] is not None),
+        "projects_collected": sum(1 for p in projects if p["work_items"] is not None) if listed else None,
         "work_item_types_missing": known(sorted({t for p in projects for t in p["work_item_types_missing"] or []})),
         "work_items_total": known(len(items)),
         "work_items_by_type": known(sorted_counts(Counter(str(i["type"] or "unknown") for i in items))),
@@ -1237,11 +1237,11 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
         return {}, {}
     now = datetime.now(timezone.utc)
     listed_projects = list_projects(client, collector)
-    listed = not any(f["operation"] == "core.projects.list" for f in collector.failures)
+    listed = listed_projects is not None
     projects: List[Dict[str, Any]] = []
     items: List[Dict[str, Any]] = []
     ranks: Dict[str, Dict[str, Any]] = {}
-    for project in listed_projects:
+    for project in listed_projects or []:
         done = collector.guard(f"collect({project.get('name')})",
                                partial(collect_project, client, collector, project, selection, days, now, ranks))
         if done is None:
@@ -1297,12 +1297,12 @@ def collect(client: DevOpsClient, collector: DevOpsCollector) -> Tuple[Dict[str,
                       "security_sla_field": selection.sla_field if selection.sla_days else None,
                       "security_sla_days": dict(selection.sla_days) or None,
                       "security_stale_days": selection.stale_days},
-        "projects": projects,
-        "work_items": items,
-        "changesets": [c for _, c in sorted(changesets.items()) if c],
+        "projects": projects if listed else None,
+        "work_items": items if listed else None,
+        "changesets": [c for _, c in sorted(changesets.items()) if c] if listed else None,
         "changeset_inclusion_checks": checks,
         "changeset_inclusion_recheck": recheck,
-        "excluded": excluded,
+        "excluded": excluded if listed else None,
     }
     return results, summarize(items, projects, listed, selection, days, changesets, left_out, recheck is not None)
 

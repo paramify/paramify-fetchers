@@ -14,7 +14,7 @@ The fetcher collects facts and counts. It does not give a pass or a fail. A vali
 ## Fanout
 
 The fetcher runs once for each project. Each target is one project, as for the other GitLab fetchers. See
-[`../README.md`](../README.md#wiring-into-a-manifest).
+[`../README.md`](../README.md#add-it-and-run-it).
 
 ```bash
 paramify manifest add gitlab_project_settings

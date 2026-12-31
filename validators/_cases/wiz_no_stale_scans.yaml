@@ -1,0 +1,29 @@
+validator: wiz_no_stale_scans
+cases:
+  - name: none_stale
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"analysis":{"stale_scan_threshold_days":3,"stale_scan_count":0}}}'
+
+  - name: one_stale
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"analysis":{"stale_scan_threshold_days":3,"stale_scan_count":1}}}'
+
+  - name: all_stale
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"analysis":{"stale_scan_threshold_days":3,"stale_scan_count":3}}}'
+
+  - name: count_null
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"analysis":{"stale_scan_threshold_days":3,"stale_scan_count":null}}}'
+
+  - name: count_key_renamed
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"analysis":{"stale_scan_threshold_days":3,"stale_count":0}}}'
+
+  - name: scaled_counts_none_stale
+    expect: PASS
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"analysis":{"cloud_account_count":40,"stale_scan_threshold_days":3,"stale_scan_count":0,"never_scanned_count":0}}}'
+
+  - name: scaled_counts_one_stale
+    expect: FAIL
+    artifact: '{"metadata":{"exit_code":0,"status":"success"},"payload":{"analysis":{"cloud_account_count":40,"stale_scan_threshold_days":3,"stale_scan_count":1,"never_scanned_count":0}}}'

@@ -8,7 +8,7 @@ name: CI
 #               soon as a runner is free. A pull request that only touches
 #               fetchers, their tests and docs runs `tui` on the latest textual
 #               only, and the azure / oci side of `sdk` only if that side changed.
-#               Every push to main runs everything.
+#               Every push to main that this workflow runs for runs everything.
 #   test      — every fetcher.yaml / category file validates against its JSON Schema,
 #               and the rest of the non-TUI suite. A pull request runs the deployed
 #               Python in three shards and the oldest in two; a push to main runs
@@ -45,10 +45,14 @@ name: CI
 # Fetchers can't be integration-tested here (no live tenants); that signal comes
 # from recorded fixtures + the scheduled dogfood run (SEC-38).
 
+# A change to Markdown files alone does not start this workflow: ci-docs.yml
+# checks it in two short jobs, and reports ci-ok in its place.
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md"]
   pull_request:
+    paths-ignore: ["**.md"]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -539,24 +543,9 @@ jobs:
           bash < install.sh
           cd "$PARAMIFY_DIR"
           "$HOME/.local/bin/paramify" run examples/demo.yaml
-      # The OSS binary, not the marketplace action (which requires an org
-      # license). `gitleaks git` scans the full commit history and exits 1 on
-      # any finding.
-      - name: Install gitleaks
-        if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          VERSION=8.30.1
-          # From gitleaks_${VERSION}_checksums.txt on the release. Change both together.
-          SHA256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" -o gitleaks.tar.gz
-          echo "${SHA256}  gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf gitleaks.tar.gz gitleaks
-          sudo install gitleaks /usr/local/bin/gitleaks
-          gitleaks version
       - name: gitleaks (full history)
         if: ${{ !cancelled() }}
-        run: gitleaks git --verbose --redact
+        uses: ./.github/actions/gitleaks
 
   release-check:
     name: release-check (release PR)

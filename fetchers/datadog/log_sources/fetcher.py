@@ -169,12 +169,14 @@ def source_record(total: Dict[str, Any], hourly: Optional[Dict[str, Any]], end: 
     }
 
 
-def source_records(totals: List[Dict[str, Any]], hourly: List[Dict[str, Any]], end: datetime,
+def source_records(totals: List[Dict[str, Any]], hourly: List[Dict[str, Any]], hourly_whole: bool, end: datetime,
                    quiet_hours: int) -> List[Dict[str, Any]]:
-    """Every source in either answer. One whose first log arrived between the two reads is counted from its hourly counts."""
+    """Every source in the totals, and one whose first log arrived after them, counted from its hourly counts.
+
+    Hourly counts that stopped short add no source: they could name some of the late ones and not others."""
     by_hour = {h["source"]: h for h in hourly} if counted_by_hour(hourly) else {}
     counted = {t["source"] for t in totals}
-    late = [h for h in hourly if h["source"] not in counted and h["log_events"]]
+    late = [h for h in hourly if hourly_whole and h["source"] not in counted and h["log_events"]]
     return [source_record(t, by_hour.get(t["source"]), end, quiet_hours) for t in [*totals, *late]]
 
 
@@ -268,9 +270,9 @@ def get_log_sources() -> Dict[str, Any]:
 
     installed = None if catalog is None else [
         {k: v for k, v in i.items() if k != "installed"} for i in catalog if i["installed"]]
-    sources = None if totals is None else source_records(totals, hourly or [], end, quiet_hours)
     counted = totals is not None and totals.error is None and not odd_totals
     counted_hourly = hourly is not None and hourly.error is None and not odd_hourly
+    sources = None if totals is None else source_records(totals, hourly or [], counted_hourly, end, quiet_hours)
     known = sources if counted else None
     total_events = None if known is None else sum(s["log_events"] for s in known)
     named = None if known is None else [s for s in known if s["source"] != NO_SOURCE]
@@ -322,6 +324,7 @@ def get_log_sources() -> Dict[str, Any]:
     )
     if totals is None and len(failed) == 3:
         result.update(status="error", error_code=failed[-1].code or failed[0].code)
+        result["metadata"]["partial_failure"] = False  # nothing was read, as in datadog_paging.failure_result
     return result
 
 

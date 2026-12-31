@@ -1,13 +1,9 @@
 name: jira_change_requests
 version: 0.3.0
 description: >-
-  Collects the Jira tickets a change control board works from (change requests,
-  internal connection requests and configuration or traffic-policy exceptions):
-  CCB approver and approval time, change type and risk, deployment time, test and
-  security review results, watchers and comment counts, status history, and for
-  exceptions the expiry and last review date, with per-ticket findings such as
-  deployed without approval, approved after deployment, deployed with failed
-  tests, and exceptions open past expiry or overdue for review.
+  Shows Jira change requests and exceptions with their approval, deployment, test and
+  security review records, and flags changes deployed without approval and exceptions past
+  expiry.
 category: jira
 
 supports_targets: false

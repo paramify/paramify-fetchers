@@ -1,0 +1,215 @@
+{
+  "sample_schema_version": "1.0",
+  "fetcher_name": "datadog_org_security_settings",
+  "fetcher_version": "0.1.0",
+  "source": "synthetic",
+  "captured_on": "2026-12-28",
+  "reviewed": false,
+  "collections": [
+    {
+      "path": "data.recommendations[]",
+      "records": 9,
+      "fields": {
+        "id": 9,
+        "guide_says": 9,
+        "setting": 9,
+        "value": 4,
+        "result": 9,
+        "reason": 9
+      }
+    },
+    {
+      "path": "data.security_settings[]",
+      "records": 14,
+      "fields": {
+        "name": 14,
+        "value": 14,
+        "description": 14,
+        "modified_at": 0,
+        "shows": 14,
+        "unknown_because": 0
+      }
+    },
+    {
+      "path": "data.org_configs[]",
+      "records": 19,
+      "fields": {
+        "name": 19,
+        "description": 19,
+        "value_type": 19,
+        "value": 19,
+        "modified_at": 2
+      }
+    },
+    {
+      "path": "data.organizations[]",
+      "records": 1,
+      "fields": {
+        "public_id": 1,
+        "name": 1,
+        "created": 1,
+        "saml_enabled": 1,
+        "saml_required_for_all_users": 1,
+        "saml_idp_initiated_login": 1,
+        "saml_user_autocreation": 1,
+        "saml_user_autocreation_domains": 1,
+        "saml_user_autocreation_role": 1,
+        "saml_idp_metadata_uploaded": 1,
+        "widget_sharing_outside_datadog": 1
+      }
+    },
+    {
+      "path": "data.ip_allowlist.entries[]",
+      "records": 2,
+      "fields": {
+        "cidr_block": 2,
+        "note": 2,
+        "created_at": 2,
+        "modified_at": 2,
+        "changed_recently": 2
+      }
+    }
+  ],
+  "payload": {
+    "status": "success",
+    "api_endpoint": "https://api.example.invalid/api/v2/org_configs",
+    "api_endpoints_additional": [
+      "https://api.example.invalid/api/v1/org",
+      "https://api.example.invalid/api/v2/ip_allowlist",
+      "https://api.example.invalid/api/v2/domain_allowlist"
+    ],
+    "data": {
+      "guide": {
+        "name": "Datadog Recommended Secure Configuration",
+        "url": "https://docs.datadoghq.com/account_management/guide/secure-configuration/",
+        "read_on": "2026-12-28"
+      },
+      "recommendations": [
+        {
+          "id": "enable_audit_trail",
+          "guide_says": "Enable Audit Trail to monitor Datadog Admin Role activity",
+          "setting": "audit_trail_enabled, the newest audit event in the last 24 hours, and the oldest from 8 to 90 days ago",
+          "value": {
+            "audit_trail_enabled": true,
+            "latest_event_at": "2026-12-28T17:23:30.000Z",
+            "event_older_than_7_days_at": "2026-10-09T19:47:30.000Z"
+          },
+          "result": "meets",
+          "reason": "audit_trail_enabled is true, and Audit Trail recorded an event in the last 24 hours"
+        }
+      ],
+      "security_settings": [
+        {
+          "name": "mfa_enforcement",
+          "value": true,
+          "description": "Allows the admin to set whether all users are required to have MFA enabled for password logins",
+          "modified_at": null,
+          "shows": "false: MFA is not required for sign-ins with an email and password. true: the policy may only be available to set, so it doesn't show that MFA is required. Neither says anything about people who sign in through SSO, whose MFA the identity provider holds",
+          "unknown_because": null
+        }
+      ],
+      "org_configs": [
+        {
+          "name": "monitor_timezone",
+          "description": "Time zone",
+          "value_type": "string",
+          "value": "UTC",
+          "modified_at": "2025-11-23T19:47:30.000Z"
+        }
+      ],
+      "organizations": [
+        {
+          "public_id": "abc123",
+          "name": "Example Org",
+          "created": "2020-01-01 00:00:00",
+          "saml_enabled": true,
+          "saml_required_for_all_users": false,
+          "saml_idp_initiated_login": false,
+          "saml_user_autocreation": true,
+          "saml_user_autocreation_domains": [
+            "example.com"
+          ],
+          "saml_user_autocreation_role": "ro",
+          "saml_idp_metadata_uploaded": true,
+          "widget_sharing_outside_datadog": false
+        }
+      ],
+      "ip_allowlist": {
+        "enabled": true,
+        "entries": [
+          {
+            "cidr_block": "10.0.0.1/24",
+            "note": "Office",
+            "created_at": "2026-06-11T19:47:30.000Z",
+            "modified_at": "2026-12-26T19:47:30.000Z",
+            "changed_recently": true
+          }
+        ]
+      },
+      "domain_allowlist": {
+        "enabled": true,
+        "domains": [
+          "@example-1.com"
+        ],
+        "read_from": "/api/v2/domain_allowlist"
+      },
+      "settings_not_read": []
+    },
+    "summary": {
+      "recommendations_total": 9,
+      "recommendations_by_result": {
+        "meets": 2,
+        "differs": 0,
+        "not_judged": 2,
+        "not_readable": 5
+      },
+      "recommendations_that_differ": [],
+      "admin_role_users": 3,
+      "max_admin_users": 5,
+      "custom_roles_with_users": 1,
+      "latest_audit_event_at": "2026-12-28T17:23:30.000Z",
+      "audit_event_older_than_7_days_at": "2026-10-09T19:47:30.000Z",
+      "ip_allowlist_read": "read",
+      "ip_allowlist_enabled": true,
+      "ip_allowlist_entries": 2,
+      "ip_allowlist_allows_any_address": false,
+      "domain_allowlist_enabled": true,
+      "domain_allowlist_domains": 1,
+      "domain_allowlist_read_from": "/api/v2/domain_allowlist",
+      "security_settings": {
+        "mfa_enforcement": true,
+        "max_session_duration": 43200,
+        "idle_session_timeout": true,
+        "admin_only_invites": true,
+        "30d_invite_expiration": false,
+        "is_open_shared_dashboards_enabled": false,
+        "is_invite_shared_dashboards_enabled": true,
+        "is_embed_shared_dashboards_enabled": false,
+        "embedded_graphs_enabled": false,
+        "widget_copy_paste_public_urls": "private",
+        "restrict_export_to_csv": true,
+        "audit_trail_enabled": true,
+        "personal_access_token_max_ttl_seconds": 7776000,
+        "otr_app_keys_enabled": true
+      },
+      "security_contacts_total": 1,
+      "organizations_total": 1,
+      "organizations_with_saml_enabled": 1,
+      "organizations_requiring_saml": 0,
+      "organizations_sharing_widgets": 0,
+      "org_configs_total": 19,
+      "changes_days": 30,
+      "org_configs_changed_recently": [
+        "example_setting"
+      ],
+      "ip_allowlist_entries_changed_recently": 1,
+      "read_org_management": true,
+      "settings_not_read": []
+    },
+    "retrieved_at": "2026-12-28T19:47:30Z",
+    "metadata": {
+      "partial_failure": false,
+      "api_failures": []
+    }
+  }
+}

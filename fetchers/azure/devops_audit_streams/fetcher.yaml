@@ -43,12 +43,12 @@ secrets:
     required: false
     description: >
       Read-only personal access token with the Read Audit Log scope
-      (vso.auditlog, which Microsoft's REST reference gives for listing streams;
-      vso.auditstreams_manage is only for changing them), from a user with the
-      View audit log and Manage audit
-      streams permissions; listing streams needs Manage audit streams, as no
-      read-only permission exists, and without it the stream fields are null
-      and the run is not_authorized. A scoped
+      (vso.auditlog), from a user with the View audit log and Manage audit
+      streams permissions. Microsoft's REST reference gives vso.auditlog for
+      listing streams; vso.auditstreams_manage is only for changing them.
+      Listing streams needs Manage audit streams, as no read-only permission
+      exists, and without it the stream fields are null and the run is
+      not_authorized. A scoped
       PAT cannot read the Log Audit Events policy (401 with vso.auditlog and
       every other scope tried), so auditing is judged from the audit log (its
       newest change to that policy, else its newest event) and the run notes

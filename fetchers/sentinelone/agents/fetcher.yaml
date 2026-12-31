@@ -1,6 +1,6 @@
 name: sentinelone_agents
 version: 0.1.1
-description: Pulls SentinelOne agent records (one per managed endpoint) and reports cluster, container, and scan-coverage metrics.
+description: Lists every SentinelOne agent and the endpoint it protects, with the share of agents that have a successful scan on record.
 category: sentinelone
 
 supports_targets: false

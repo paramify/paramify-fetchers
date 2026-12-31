@@ -1,0 +1,19 @@
+key: vpc_flow_log_flags_read
+name: VPC Flow Log Flags Were Read
+type: AUTOMATED
+role: integrity
+source: community
+statement: >-
+  At least one VPC's flow log flag is in the evidence, so a zero count of VPCs without flow logs
+  reflects the network and not an unreadable payload. Does not prove that every VPC was read. Fails
+  for a region with no VPC.
+
+regex: '"FlowLogsEnabled":\s*(?:true|false)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-VPC-FLOW-LOGS
