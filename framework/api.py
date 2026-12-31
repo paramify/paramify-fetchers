@@ -17,7 +17,6 @@ the same shape as the on-disk YAML and the manifest schema. Manifest is only
 materialized internally (parse_manifest) for semantic validation and execution.
 """
 
-import difflib
 import functools
 import importlib.util
 import json
@@ -33,7 +32,6 @@ from typing import (
     Any,
     Callable,
     Dict,
-    FrozenSet,
     Iterable,
     List,
     Mapping,
@@ -58,8 +56,6 @@ from framework.contract import (
     PlatformConfig,
     Secret,
     TargetField,
-    TargetInstance,
-    config_hint,
     effective_secrets,
     pipeline_dict,
     platform_category,
@@ -74,12 +70,18 @@ from framework.issue_reports import (
     CLOSE_CYCLE_FIELD,
     CLOSE_CYCLE_VALUES,
     ISSUE_REPORTS_DIR,
-    assessment_for,
     target_label,
 )
 from framework.issue_reports import read_index as read_issue_report_index
 
 # Re-exported: the front-ends call these as api.<name>.
+from framework.manifest_check import (  # noqa: F401
+    UNKNOWN_CONFIG_KEYS_ARE_ERRORS,
+    _did_you_mean,
+    unknown_config_keys,
+    validate,
+    validate_notes,
+)
 from framework.manifest_edit import (  # noqa: F401
     _entries,
     _find_entry,
@@ -128,24 +130,19 @@ from framework.paramify_auth import (
 )
 from framework.probe import probe_categories
 from framework.run_files import is_evidence_file
-from framework.runner import dependency_graph, manifest_loader
+from framework.runner import manifest_loader
 from framework.runner.manifest_run import run_manifest
 from framework.secret_resolver import (
-    env_var_name,
-    is_credential_env_name,
     is_env_ref_attempt,
     is_partial_env_ref,
     view_runtime_value,
 )
 from framework.sync import upload as _sync_upload
 from framework.sync.model import Plan
-from framework.sync.providers.delivery_routing import PIPELINE_DIRECT
 from framework.sync.providers.desired import override_evidence_set
 from framework.targets import (
     entry_evidence_sets,
-    resolved_target,
     set_label,
-    target_collisions,
 )
 
 # --------------------------------------------------------------------------- #
@@ -948,400 +945,6 @@ def dump_manifest(manifest: dict, path: Path, root: Path) -> None:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     _atomic_write(p, yaml.safe_dump(manifest, sort_keys=False, default_flow_style=False))
-
-
-# --------------------------------------------------------------------------- #
-# Validation — schema + semantic, returns readable error strings (never raises
-# on a merely-incomplete manifest)
-# --------------------------------------------------------------------------- #
-
-#: A config key no fetcher or category declares is a validate error; False makes it a validate_notes() line instead.
-UNKNOWN_CONFIG_KEYS_ARE_ERRORS = True
-
-
-def _did_you_mean(name: str, names) -> str:
-    close = difflib.get_close_matches(name, sorted(names), n=1, cutoff=0.75)
-    return f" (did you mean {close[0]!r}?)" if close else ""
-
-
-def unknown_config_keys(parsed, fetchers: Mapping, platforms: Mapping) -> List[str]:
-    """Config keys the runner would carry but no fetcher reads: a platform key no fetcher of that category (nor its
-    category file) declares, a platform block for no category, and an entry key its fetcher doesn't declare."""
-    from framework.runner.executor import UNDECLARED_KEYS  # lazy: import cycle
-
-    by_category: Dict[str, set] = {cat: set(spec.config_schema) for cat, spec in platforms.items()}
-    comparator_keys: Dict[str, set] = {}
-    for f in fetchers.values():
-        category = platform_category(f)
-        if category:
-            by_category.setdefault(category, set()).update(f.config_schema)
-        elif f.category:
-            comparator_keys.setdefault(f.category, set()).update(f.config_schema)
-    out = []
-    for cat, block in parsed.platforms.items():
-        if cat not in by_category:
-            out.append(f"platforms.{cat}: no fetcher category is named {cat}{_did_you_mean(cat, by_category)}")
-            continue
-        for key in block.config:
-            if key in by_category[cat] or key in UNDECLARED_KEYS:
-                continue
-            why = (" (a comparator takes it, but only on its own entry)" if key in comparator_keys.get(cat, ())
-                   else _did_you_mean(key, by_category[cat]))
-            out.append(f"platforms.{cat}.config: no {cat} fetcher takes {key!r}{why}")
-    for entry in parsed.entries:
-        f = fetchers.get(entry.use)
-        if f is None:
-            continue
-        spec = platform_for(f, platforms)
-        declared = set(f.config_schema) | set(spec.config_schema if spec else ())
-        out += [f"{entry.use}: config {key!r} is not a setting of this fetcher{_did_you_mean(key, declared)}"
-                for key in entry.config if key not in declared and key not in UNDECLARED_KEYS]
-    return out
-
-
-def validate_notes(manifest: dict, root: Path, fetchers=None, platforms=None, *, structure: bool = False) -> List[str]:
-    """What a reader of a valid manifest should still know: which entries take each category-wide pattern list, and
-    the unknown config keys when UNKNOWN_CONFIG_KEYS_ARE_ERRORS is False. `structure` (see validate) reads no
-    ${env:} reference's variable."""
-    if manifest_loader.schema_errors(manifest, root):
-        return []
-    fetchers = discover_fetchers(root) if fetchers is None else fetchers
-    platforms = discover_platforms(root) if platforms is None else platforms
-    parsed = manifest_loader.parse_manifest(manifest)
-    from framework.runner.executor import secret_env_vars  # lazy: import cycle
-
-    # The set validate and the run refuse, so a note never reads a secret's variable (see _held_patterns).
-    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
-    notes = []
-    for cat, block in parsed.platforms.items():
-        entries = [(e, fetchers[e.use]) for e in parsed.entries
-                   if e.use in fetchers and platform_category(fetchers[e.use]) == cat]
-        schemas = {e.use: {**(platforms[cat].config_schema if cat in platforms else {}), **f.config_schema}
-                   for e, f in entries}
-        for key, value in block.config.items():
-            if not any(key in sc and sc[key].type == patterns.TYPE for sc in schemas.values()):
-                continue
-            taking = [e.use for e, _ in entries if key in schemas[e.use] and key not in e.config]
-            own = [e.use for e, _ in entries if key in schemas[e.use] and key in e.config]
-            ignoring = [e.use for e, _ in entries if key not in schemas[e.use]]
-            note = (f"platforms.{cat}.config.{key} ({_held_patterns(value, secret_vars, not structure)}) applies to "
-                    f"{len(taking)} of "
-                    f"{len(entries)} {cat} entries: {', '.join(taking) or 'none'}")
-            if own:
-                note += f"; replaced by their own list in {', '.join(own)}"
-            if ignoring:
-                note += f"; not a setting of {', '.join(ignoring)}"
-            notes.append(note)
-    for entry, key in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries)):
-        f = fetchers.get(entry.use)
-        schema = {**(platforms[platform_category(f)].config_schema if f and platform_category(f) in platforms else {}),
-                  **(f.config_schema if f else {})}
-        notes += [f"{key}: config.{name} ({_held_patterns(value, secret_vars, not structure)})"
-                  for name, value in entry.config.items()
-                  if name in schema and schema[name].type == patterns.TYPE and patterns.is_reference(value)]
-    notes += _target_reference_notes(parsed, fetchers, platforms, structure)
-    if not UNKNOWN_CONFIG_KEYS_ARE_ERRORS:
-        notes += unknown_config_keys(parsed, fetchers, platforms)
-    notes += _duplicate_entry_notes(parsed, fetchers)
-    notes += _unused_concurrency_notes(parsed, fetchers)
-    notes += _unused_concurrent_categories_notes(parsed, fetchers)
-    for entry, key in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries)):
-        f = fetchers.get(entry.use)
-        if f is None or not f.is_pipeline:
-            continue
-        if manifest_loader.resolved_paramify(parsed, entry, pipeline=True).get("approval") == "MANUAL":
-            notes.append(f"{key}: approval MANUAL on a pipeline fetcher; "
-                         f"the pipeline waits for someone to approve each batch")
-        notes += [f"{key}: ignores run.paramify {setting}: direct; pipeline files always go in a batch"
-                  for setting in manifest_loader.ignored_run_direct(parsed, entry)]
-    return notes
-
-
-def _held_patterns(value: Any, secret_vars: FrozenSet[str] = frozenset(), read: bool = True) -> str:
-    """What a pattern list holds, for a note: its patterns, or what the ${env:VAR} it reads holds now (with `read`). A
-    variable validate refuses as a secret's (in `secret_vars`, or a credential-like name) is never read: its error says
-    why."""
-    var = patterns.reference(value)
-    if var is None:
-        if patterns.reference_problem(value):
-            return "a ${env:} reference that isn't read"
-        n = patterns.count(value)
-        return f"{n} pattern{'' if n == 1 else 's'}"
-    if var in secret_vars or is_credential_env_name(var):
-        return f"${{env:{var}}}, a secret's variable, not read"
-    if not read:
-        return f"${{env:{var}}}, not read"
-    held = patterns.read(var)
-    state = patterns.held_state(held)
-    if state != "patterns":
-        return f"no patterns: ${{env:{var}}} is {state}"
-    n = len(patterns.parse(held)[0])
-    return f"{n} pattern{'' if n == 1 else 's'} from ${{env:{var}}}"
-
-
-def _target_reference_notes(parsed, fetchers, platforms, structure: bool = False) -> List[str]:
-    """One line naming the variables target values are read from, and how many targets read each. Only references
-    validate accepts count: one it refuses is its error, not a value. `structure` reads no variable."""
-    from framework.runner.executor import secret_env_vars  # lazy: import cycle
-
-    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
-    counts: Dict[str, int] = {}
-    for e in parsed.entries:
-        f = fetchers.get(e.use)
-        if f is None:
-            continue
-        spec = platform_for(f, platforms)
-        entry_secret_vars = secret_env_vars([f], [spec] if spec else [], [e]) | secret_vars
-        for t in e.targets:
-            read = resolved_target(f, t, entry_secret_vars, _stand_ins(e.targets) if structure else None)[0].values
-            accepted = {env_var_name(v) for k, v in t.values.items() if read[k] != v}
-            for var in {name for name in accepted if name}:
-                counts[var] = counts.get(var, 0) + 1
-    if not counts:
-        return []
-    listed = ", ".join(f"{var} in {n} target{'' if n == 1 else 's'}" for var, n in sorted(counts.items()))
-    return [f"target values from ${{env:}}: {listed}"]
-
-
-def _stand_ins(targets: Iterable[TargetInstance]) -> Dict[str, str]:
-    """An environment in which every variable the targets reference is set, so they are checked without a value."""
-    return {var: "set" for t in targets for var in map(env_var_name, t.values.values()) if var}
-
-
-def _duplicate_entry_notes(parsed, fetchers) -> List[str]:
-    """Entries that run one fetcher with no targets: each writes the same file names,
-    so the runner fails every entry after the first (see executor._clobbered)."""
-    keys: Dict[str, List[str]] = {}
-    for e, key in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries)):
-        if e.use in fetchers and not fetchers[e.use].supports_targets:
-            keys.setdefault(e.use, []).append(key)
-    notes = []
-    for same in keys.values():
-        if len(same) < 2:
-            continue
-        names = f"{', '.join(same[:-1])} and {same[-1]}"
-        later = "the second entry's run fails" if len(same) == 2 else "every entry after the first fails"
-        notes.append(f"entries {names} run the same fetcher with no targets; they write the same files, so {later}.")
-    return notes
-
-
-def _unused_concurrency_notes(parsed, fetchers) -> List[str]:
-    """Entries whose `concurrency` the runner ignores: only a fan-out of two or more targets runs at once."""
-    notes = []
-    for e, key in zip(parsed.entries, manifest_loader.entry_keys(parsed.entries)):
-        if e.concurrency <= 1 or e.use not in fetchers:
-            continue
-        if not fetchers[e.use].supports_targets:
-            notes.append(f"{key}: concurrency {e.concurrency} has no effect; the fetcher takes no targets")
-        elif len(e.targets) < 2:
-            notes.append(f"{key}: concurrency {e.concurrency} has no effect with fewer than two targets")
-    return notes
-
-
-def _unused_concurrent_categories_notes(parsed, fetchers) -> List[str]:
-    """`run.concurrent_categories` with fewer than two categories to run at once."""
-    if parsed.concurrent_categories <= 1:
-        return []
-    categories = {fetchers[e.use].category for e in parsed.entries
-                  if e.use in fetchers and not fetchers[e.use].is_comparator}
-    if len(categories) >= 2:
-        return []
-    n = parsed.concurrent_categories
-    return [f"concurrent_categories {n} has no effect; every fetcher entry is in one category"
-            if categories else f"concurrent_categories {n} has no effect; the manifest has no fetcher entries"]
-
-
-def validate(manifest: dict, root: Path, fetchers=None, platforms=None, *, structure: bool = False) -> List[str]:
-    """Validate a manifest dict against the schema and the discovered fetchers.
-
-    Returns a list of human-readable error strings (empty == valid+runnable).
-    Mirrors the checks the runner enforces before executing. `fetchers`/`platforms`
-    may be passed pre-discovered (e.g. when validating many manifests in a loop)
-    to avoid re-scanning the fetcher tree each call. A ${env:} reference is read from
-    os.environ as the run reads it: call refresh_env first for a value kept in .env.
-
-    `structure` checks everything but what the references' variables hold, for a
-    manifest shared without its values: no variable is read, so an unset target,
-    pattern-list or config reference is no error, while a malformed or partial
-    reference, a list mixing patterns and a reference, and a secret's or
-    credential-like variable still are.
-    """
-    from framework.runner.executor import (  # lazy: import cycle
-        merged_config,
-        secret_env_vars,
-    )
-
-    errors = manifest_loader.schema_errors(manifest, root)
-    if errors:
-        return errors  # can't do semantic checks on a structurally-broken manifest
-
-    if fetchers is None:
-        fetchers = discover_fetchers(root)
-    if platforms is None:
-        platforms = discover_platforms(root)
-    parsed = manifest_loader.parse_manifest(manifest)
-    in_manifest = {e.use for e in parsed.entries}
-    problems = dependency_graph.problems(fetchers)
-    secret_vars = secret_env_vars(fetchers.values(), platforms.values(), parsed.entries)
-    if UNKNOWN_CONFIG_KEYS_ARE_ERRORS:
-        errors += unknown_config_keys(parsed, fetchers, platforms)
-    # A bad category-wide pattern list is one mistake, reported once with the entries it reaches.
-    shared: Dict[Tuple[Optional[str], str], List[str]] = {}
-
-    from framework.validators import (
-        discover_validators,
-        manifest_reference_ids,
-        pipeline_conflicts,
-        select_validators,
-    )
-
-    # Each message names its entry by key (`x`, `x#1`), so a front-end can tell
-    # which of two entries of one fetcher it is about.
-    for i, (entry, key) in enumerate(zip(parsed.entries, manifest_loader.entry_keys(parsed.entries))):
-        if entry.use not in fetchers:
-            errors.append(f"entry[{i}] uses unknown fetcher: {entry.use}")
-            continue
-        fetcher = fetchers[entry.use]
-
-        if entry.use in problems:
-            errors.append(f"{key}: {problems[entry.use]}")
-        else:
-            # Same run only: an input the manifest doesn't run is reported missing.
-            errors.extend(
-                f"{key}: reads {dep}, which is not in the manifest (fix: paramify manifest add {dep})"
-                for dep in fetcher.depends_on if dep not in in_manifest
-            )
-
-        if fetcher.supports_targets and not entry.targets:
-            # No targets[] is valid when every target field is optional — the runner
-            # does one ambient run ("collect where deployed"). Only an error if a
-            # target field is actually required.
-            if any(f.required for f in fetcher.target_schema.values()):
-                errors.append(
-                    f"{key}: supports_targets but no targets[] in manifest "
-                    f"(a required target field has no value)"
-                )
-        if not fetcher.supports_targets and entry.targets:
-            errors.append(f"{key}: does not support targets but manifest has targets[]")
-
-        spec = platform_for(fetcher, platforms)
-        platform_cfg = platform_for(fetcher, parsed.platforms)
-        combined = {}
-        if spec:
-            combined.update(spec.config_schema)
-        combined.update(fetcher.config_schema)
-        for name, fdef in combined.items():
-            if not fdef.required or fdef.default is not None:
-                continue
-            in_platform = platform_cfg and name in platform_cfg.config
-            in_entry = name in entry.config
-            if not (in_platform or in_entry):
-                errors.append(f"{key}: required config '{name}' not set ({config_hint(fetcher, name)})")
-
-        # The references the runner would refuse, so a hand edit fails here rather than at run time.
-        merged = merged_config(fetcher, spec, platform_cfg, entry, secret_vars, {} if structure else None)
-        for name, problem in merged.errors.items():
-            fdef = merged.schema.get(name)
-            if merged.sources.get(name) == "platform" and fdef is not None and fdef.type == patterns.TYPE:
-                shared.setdefault((platform_category(fetcher), problem), []).append(entry.use)
-            else:
-                errors.append(f"{key}: {problem}")
-        target_secret_vars = secret_env_vars([fetcher], [spec] if spec else [], [entry]) | secret_vars
-        stand_ins = _stand_ins(entry.targets) if structure else None
-        for j, t in enumerate(entry.targets):
-            errors += [f"{key} target[{j}]: {p}" for p in resolved_target(fetcher, t, target_secret_vars, stand_ins)[1]]
-
-        # An issue report with no assessment collects fine but can never be
-        # intaken, so the gap is reported here rather than at upload time — after
-        # someone has already paid for a scan. It is deliberately NOT a required
-        # config field: making it one would block collecting without a Paramify
-        # connection, which the framework is supposed to allow (docs/architecture_guide.md, step 3).
-        if fetcher.is_issue_report:
-            values = merged.values
-            # A reference unset in this shell may well be set where the run happens, so it is named, not "not set".
-            first_unset = {name: var for name, var in reversed(merged.unset)}
-            unset = {name for name in (ASSESSMENT_ID_FIELD, CLOSE_CYCLE_FIELD)
-                     if values.get(name) is None and name in first_unset}
-            errors += [f"{key}: {name} reads ${{env:{first_unset[name]}}}, a reference unset in this environment"
-                       for name in sorted(unset) if not structure]
-            # One check for the entry, or one for each target once any target sets its own.
-            per_target = any(t.values.get(n) for t in entry.targets for n in ASSESSMENT_FIELDS)
-            policies: Dict[str, Dict[str, List[str]]] = {}
-            for where, target, option in (
-                [(f"{key} target[{j}]", t.values, f" --target {target_label(t.values)}")
-                 for j, t in enumerate(entry.targets)] if per_target else [(key, None, "")]
-            ):
-                dest = assessment_for(target, values)
-                aid, close_cycle = dest[ASSESSMENT_ID_FIELD], dest[CLOSE_CYCLE_FIELD]
-                if not aid and ASSESSMENT_ID_FIELD not in unset:
-                    errors.append(
-                        f"{where}: no {ASSESSMENT_ID_FIELD} set, so its report cannot be "
-                        f"sent to Paramify (fix: paramify assessments select {entry.use}{option})"
-                    )
-                # Same reasoning as assessment_id: not a required field (collecting
-                # needs no Paramify decision), but the uploader will not guess it.
-                if close_cycle is None:
-                    if CLOSE_CYCLE_FIELD not in unset:
-                        errors.append(
-                            f"{where}: no {CLOSE_CYCLE_FIELD} set — say whether the "
-                            f"assessment's cycle closes after each run "
-                            f"({' or '.join(CLOSE_CYCLE_VALUES)}; fix: paramify assessments "
-                            f"select {entry.use}{option} --close-cycle after_run|never)"
-                        )
-                elif is_env_ref_attempt(close_cycle):
-                    pass  # a target's reference, read at run time; resolved_target reports an unset one
-                elif close_cycle not in CLOSE_CYCLE_VALUES:
-                    errors.append(
-                        f"{where}: {CLOSE_CYCLE_FIELD} is {close_cycle!r}; expected "
-                        f"{' or '.join(CLOSE_CYCLE_VALUES)}"
-                    )
-                elif per_target and aid:
-                    policies.setdefault(aid, {}).setdefault(close_cycle, []).append(where)
-            errors += [f"{key}: targets that share assessment {aid} set different {CLOSE_CYCLE_FIELD} values "
-                       f"({'; '.join(f'{p}: ' + ', '.join(w) for p, w in by.items())})"
-                       for aid, by in policies.items() if len(by) > 1]
-
-        # effective_secrets, and skip the optional ones: the runner resolves a
-        # category-declared credential exactly like a fetcher-declared one, and it
-        # skips an optional secret the manifest omits. Demanding one here failed a
-        # manifest that runs perfectly well -- which is every manifest using a
-        # fetcher that declares the ambient-identity key pair.
-        for secret in effective_secrets(fetcher, spec):
-            if not secret.required:
-                continue
-            if secret.per_target:
-                for j, t in enumerate(entry.targets):
-                    if secret.name not in t.secrets:
-                        errors.append(
-                            f"{key} target[{j}] missing per_target secret '{secret.name}'"
-                        )
-            else:
-                if secret.name not in entry.secrets:
-                    errors.append(f"{key}: missing secret '{secret.name}'")
-
-        # A pipeline file never goes direct (the upload engine refuses it too; this catches it before a run).
-        # A `direct` inherited from run.paramify is ignored (validate_notes says so); the entry's own is an error.
-        if fetcher.is_pipeline:
-            paramify = manifest_loader.resolved_paramify(parsed, entry, pipeline=True)
-            errors += [f"{key}: {setting}: direct is not allowed on a pipeline fetcher; {PIPELINE_DIRECT}"
-                       for setting in ("delivery", "no_request") if paramify.get(setting) == "direct"]
-
-    # Read with no environment for `structure`, so a target named by a reference is not compared.
-    collisions = target_collisions(zip(manifest_loader.entry_keys(parsed.entries), parsed.entries), fetchers,
-                                   secret_vars, {} if structure else None)
-    errors += [f"{key} target[{j}]: {problem}" for (key, j), problem in collisions.items()]
-    errors += [f"platforms.{cat}.config: {problem} (for {', '.join(uses)})" for (cat, problem), uses in shared.items()]
-    # A registry validator is not associated with a pipeline set. A validator already
-    # attached in the app does not refuse the upload. Only manifests with a pipeline
-    # entry pay for loading the registry.
-    if any(e.use in fetchers and fetchers[e.use].is_pipeline for e in parsed.entries):
-        try:
-            scoped = select_validators(discover_validators(root).values(),
-                                       manifest_reference_ids(manifest, fetchers, include_pipeline=True))
-            errors += pipeline_conflicts(scoped, fetchers, manifest)
-        except ValueError as e:
-            errors.append(f"validator registry: {e}")
-    return errors
 
 
 # --------------------------------------------------------------------------- #

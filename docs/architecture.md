@@ -96,6 +96,7 @@ The runner owns the `metadata` envelope, and the fetcher owns `payload`. The `ev
 ```
 framework/                      # shared code (facade, runner, contract, schemas)
   api.py                        # the facade: every front-end calls only this
+  manifest_check.py             # what is wrong with a manifest, before a run
   manifest_edit.py              # changes to a manifest: entries, targets, secrets, stack
   schemas/                      # fetcher / manifest / category JSON Schemas
   cli.py                        # the `paramify` CLI: one command, steers every front-end
