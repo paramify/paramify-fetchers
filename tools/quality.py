@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -145,8 +146,18 @@ def summary(metrics: Metrics) -> dict[str, int]:
     }
 
 
+def _git(ref: str, *args: str) -> bytes:
+    """What a git command that reads `ref` prints. A shallow clone may not have the ref, or its history."""
+    done = subprocess.run(["git", *args], cwd=REPO, capture_output=True)
+    if done.returncode:
+        why = (done.stderr.decode(errors="replace").strip() or "git failed").splitlines()[0]
+        raise SystemExit(f"Can't read {ref} ({why}). Fetch it with its history first: git fetch origin, "
+                         "and in a shallow clone git fetch --unshallow.")
+    return done.stdout
+
+
 def _measure_ref(ref: str) -> Metrics:
-    tar = subprocess.run(["git", "archive", ref, SCOPE], cwd=REPO, capture_output=True, check=True).stdout
+    tar = _git(ref, "archive", ref, SCOPE)
     with tempfile.TemporaryDirectory() as tmp:
         with tarfile.open(fileobj=io.BytesIO(tar)) as archive:
             archive.extractall(tmp, filter="data")
@@ -160,24 +171,60 @@ def compare(ref: str) -> str:
 
 
 # Uploads, manifest writes, credentials and running fetchers: a mistake here sends the wrong
-# thing somewhere, or loses it. The names match framework/tui/README.md.
-RISKY = re.compile(
-    r"framework/(sync/|paramify/|runner/|api\.py|issue|secret_resolver|common/env|manifest_edit"
-    r"|tui/(manifest_forms|paramify_plans)|tui/screens/(upload|pipelines|paramify))")
+# thing somewhere, or loses it. The names match framework/tui/README.md. A path that ends in
+# "/" is a whole directory. A test fails when a path is gone: put the code's new place here.
+RISKY = (
+    # The front doors: each of these does all four.
+    "framework/api.py", "framework/cli.py",
+    # Credentials, and the address that uploads go to.
+    "framework/ask_claude.py", "framework/envgen.py", "framework/paramify_auth.py", "framework/probe.py",
+    "framework/secret_resolver.py",
+    # Uploads: what is sent, where, and what counts as sent.
+    "framework/custom_tags.py", "framework/inventory.py", "framework/issue_reports.py", "framework/paramify/",
+    "framework/paramify_responses.py", "framework/run_files.py", "framework/sync/", "framework/upload_config.py",
+    "framework/validators.py", "uploaders/",
+    # Manifest writes.
+    "framework/manifest_edit.py",
+    # Running fetchers: which ones, with which values, and what is kept.
+    "framework/config_loader.py", "framework/contract.py", "framework/envelope.py", "framework/manifest_check.py",
+    "framework/patterns.py", "framework/runner/", "framework/targets.py",
+    # The pages that start any of these.
+    "framework/tui/app.py", "framework/tui/manifest_forms.py", "framework/tui/paramify_plans.py",
+    "framework/tui/screens/manifest.py", "framework/tui/screens/paramify.py",
+    "framework/tui/screens/paramify_events.py", "framework/tui/screens/pipelines.py",
+    "framework/tui/screens/run.py", "framework/tui/screens/validators.py", "framework/tui/screens/welcome.py",
+)
+REVIEWED = (f"{SCOPE}/", "uploaders/")
+# Tests, documents, pictures and layout. All other files that `review` does not count are code it did not look at.
+NOT_CODE = re.compile(r"(tests|docs|releases)/|.*\.(md|png|gif|svg|tcss)$")
 MAX_CHANGED = 400
 
 
 def review_advice(numstat: str) -> str:
-    """How to review a change, from `git diff --numstat`: its size and the risky files in it."""
+    """How to review a change, from `git diff --numstat`: its size, the risky files in it, and
+    the code that this did not look at."""
     rows = [line.split("\t") for line in numstat.splitlines()]
+    if not rows:
+        return "Nothing changed."
     changed = {path: int(added) + int(gone) for added, gone, path in rows
-               if path.startswith(f"{SCOPE}/") and path.endswith(".py")}
-    size, risky = sum(changed.values()), sorted(p for p in changed if RISKY.match(p))
-    lines = [f"{size} changed lines of Python in {SCOPE}/."]
+               if path.startswith(REVIEWED) and path.endswith(".py")}
+    unseen = Counter(path if path.startswith(REVIEWED) or "/" not in path else path.split("/")[0] + "/"
+                     for _, _, path in rows if path not in changed and not NOT_CODE.match(path))
+    size, risky = sum(changed.values()), sorted(p for p in changed if p.startswith(RISKY))
+    where = " and ".join(REVIEWED)
+    lines = [f"{size} changed lines of Python in {where}."]
     if size > MAX_CHANGED:
         lines.append(f"Over {MAX_CHANGED}: split it, or say how you know that nothing changed.")
-    lines += ["Read these line by line:", *(f"  {p} ({changed[p]})" for p in risky)] if risky else [
-        "No risky files: the tests and the snapshot difference are enough."]
+    if risky:
+        lines += ["Read these line by line:", *(f"  {p} ({changed[p]})" for p in risky)]
+    elif changed:
+        lines.append(f"No risky files in {where}." if unseen else
+                     "No risky files: the tests and the snapshot difference are enough.")
+    elif not unseen:
+        lines.append("Only tests and documents changed.")
+    if unseen:
+        lines += ["Not looked at. This does not say how much review these need:",
+                  *(f"  {top} ({n} file{'s' if n > 1 else ''})" for top, n in sorted(unseen.items()))]
     return "\n".join(lines)
 
 
@@ -204,8 +251,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "review":
-        print(review_advice(subprocess.run(["git", "diff", "--numstat", "--no-renames", f"{args.ref}...HEAD"], cwd=REPO,
-                                           capture_output=True, text=True, check=True).stdout))
+        print(review_advice(_git(args.ref, "diff", "--numstat", "--no-renames", f"{args.ref}...HEAD").decode()))
         return 0
 
     metrics = measure(REPO)
