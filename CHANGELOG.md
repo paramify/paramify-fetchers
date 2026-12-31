@@ -12,6 +12,21 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **Elastic, a new platform with four fetchers, one Elasticsearch or Kibana deployment per target.** They send only GET
+  requests, with an API key that cannot read log content. A list that Elasticsearch or Kibana shortens because of a
+  missing privilege fails the run. Tested on 9.6.0 with the free Basic license; paid features, Elastic Cloud and
+  Serverless are not tested. See the [Elastic page](fetchers/elastic/README.md).
+  - `elastic_index_retention` 0.1.0 (`EVD-ELASTIC-INDEX-RETENTION`): when each data stream and index is deleted, by index
+    lifecycle management or a data stream lifecycle, which ones nothing manages, lifecycle errors, and snapshot policies
+    with their last success and failure. `required_days` is optional; without it nothing is judged. KSI-MLA-OSM.
+  - `elastic_log_source_freshness` 0.1.0 (`EVD-ELASTIC-LOG-SOURCE-FRESHNESS`): the newest event time of each data stream
+    against an optional `max_silence_minutes`. A stream with an event dated in the future counts neither as fresh nor as
+    silent. KSI-MLA-OSM and KSI-MLA-LET.
+  - `elastic_detection_rules` 0.1.0 (`EVD-ELASTIC-DETECTION-RULES`): detection rules and other alerting rules in every
+    Kibana space the key can open, with severity, last run, mutes and connector types. `expected_spaces` fails the run
+    when a space is hidden. KSI-MLA-OSM and KSI-MLA-RVL.
+  - `elastic_role_index_access` 0.1.0 (`EVD-ELASTIC-ROLE-INDEX-ACCESS`): which users, roles, role mappings and API keys can
+    read or delete logs, API keys without an expiry, and whether audit logging is on. KSI-MLA-ALA.
 - **`datadog_org_security_settings` 0.1.0: is a Datadog organization set up the way Datadog recommends?** One record
   for each recommendation in Datadog's secure configuration guide (`EVD-DD-ORG-SECURITY-SETTINGS`), with the value read
   and a result: `meets`, `differs`, `not_judged` (the guide gives no figure to compare it with) or `not_readable`. SSO
