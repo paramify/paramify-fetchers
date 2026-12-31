@@ -2,7 +2,8 @@
 """AWS component TLS enforcement: S3 buckets and RDS instances.
 
 An S3 bucket enforces TLS when its policy denies every plain HTTP request: from
-everyone, for every action, on the bucket and on all its objects. An RDS instance
+everyone, for every action, on the bucket and on all its objects. The rule may
+leave out AWS's own services, as AWS advises. An RDS instance
 enforces it when one of its parameter groups sets rds.force_ssl=1 or
 require_secure_transport on. What could not be read is null.
 
@@ -27,16 +28,21 @@ def listed(value: Any) -> List[Any]:
 
 
 def denies_http(statement: Dict[str, Any]) -> bool:
-    """The statement denies every action to everyone over plain HTTP, with no other
-    condition: a second one would let some plain HTTP requests through."""
+    """The statement denies every action to everyone over plain HTTP. The one other
+    condition that may stand beside it leaves out AWS's own services. Any other would
+    let more plain HTTP requests through.
+
+    An anonymous request has no aws:PrincipalIsAWSService, so with Bool that condition
+    leaves it out too. With BoolIfExists it is still denied."""
     principal = statement.get("Principal")
     principals = listed(principal.get("AWS") if isinstance(principal, dict) else principal)
     conditions = [(operator, key.lower(), [str(v).lower() for v in listed(value)])
                   for operator, keys in (statement.get("Condition") or {}).items() for key, value in keys.items()]
     return (statement.get("Effect") == "Deny" and "*" in principals
             and any(str(action).lower() in ("*", "s3:*") for action in listed(statement.get("Action")))
-            and len(conditions) == 1 and conditions[0] in (
-                ("Bool", "aws:securetransport", ["false"]), ("BoolIfExists", "aws:securetransport", ["false"])))
+            and all(operator in ("Bool", "BoolIfExists") and value == ["false"] for operator, _, value in conditions)
+            and {key for _, key, _ in conditions} in (
+                {"aws:securetransport"}, {"aws:securetransport", "aws:principalisawsservice"}))
 
 
 def bucket_record(run: aws.Run, name: str) -> Dict[str, Any]:
@@ -82,29 +88,30 @@ def database_records(run: aws.Run, instances: List[Dict[str, Any]]) -> List[Dict
     return rows
 
 
-def count_enforced(rows: List[Dict[str, Any]]) -> Optional[int]:
+def totals(listing: Any, rows: List[Dict[str, Any]]) -> List[Optional[int]]:
+    """How many there are and how many enforce TLS. Null is a number that was not read."""
     flags = [row["ssl_enforced"] for row in rows]
-    return None if None in flags else sum(flags)
+    return [None, None] if listing is None else [len(rows), None if None in flags else sum(flags)]
 
 
 def collect(run: aws.Run) -> None:
     run.evidence = {"metadata": run.metadata, "results": {"s3": [], "rds": []}, "summary": {}}
-    answer = run.call("s3", "list_buckets", label="aws s3api list-buckets failed") or {}
-    s3 = [bucket_record(run, b["Name"]) for b in answer.get("Buckets") or []]
-    answer = run.call("rds", "describe_db_instances") or {}
-    rds = database_records(run, answer.get("DBInstances") or [])
+    buckets = run.call("s3", "list_buckets", label="aws s3api list-buckets failed")
+    s3 = [bucket_record(run, b["Name"]) for b in (buckets or {}).get("Buckets") or []]
+    instances = run.call("rds", "describe_db_instances")
+    rds = database_records(run, (instances or {}).get("DBInstances") or [])
 
-    s3_enforced, rds_enforced = count_enforced(s3), count_enforced(rds)
-    shown = ["unknown" if count is None else count for count in (s3_enforced, rds_enforced)]
-    text = (f"S3 Buckets: {len(s3)}, SSL Enforced: {shown[0]}\n"
-            f"RDS Instances: {len(rds)}, SSL Enforced: {shown[1]}\n")
+    counts = totals(buckets, s3) + totals(instances, rds)
+    shown = ["unknown" if count is None else count for count in counts]
+    text = (f"S3 Buckets: {shown[0]}, SSL Enforced: {shown[1]}\n"
+            f"RDS Instances: {shown[2]}, SSL Enforced: {shown[3]}\n")
     run.logger.info(text)
     run.evidence["results"] = {"s3": s3, "rds": rds}
     run.evidence["summary"] = {
-        "s3_total": len(s3),
-        "s3_ssl_enforced": s3_enforced,
-        "rds_total": len(rds),
-        "rds_ssl_enforced": rds_enforced,
+        "s3_total": counts[0],
+        "s3_ssl_enforced": counts[1],
+        "rds_total": counts[2],
+        "rds_ssl_enforced": counts[3],
         "formatted_summary": text,
     }
 

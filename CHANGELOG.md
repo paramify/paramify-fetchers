@@ -115,9 +115,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 - **`aws_component_ssl_enforcement_status` 0.3.0 says that a bucket enforces TLS only when every plain HTTP request is
   denied.** A rule for some users, some actions or only the objects counted before. It now counts only if it covers
-  everyone, all actions, the bucket and its objects. Valid rules that were missed now count: `BoolIfExists`, a value in a
-  list, or a policy with a single statement. **A bucket that passed before can now fail.** A policy or parameter group
-  that could not be read is `null`, not "not enforced", and a denied bucket policy now fails the run.
+  everyone, all actions, the bucket and its objects. It can leave out AWS services with `aws:PrincipalIsAWSService`
+  `false`, as AWS advises. Valid rules that were missed now count: `BoolIfExists`, a value in a list, or a policy with a
+  single statement. **A bucket that passed before can now fail.** A policy or parameter group that could not be read is
+  `null`, not "not enforced", and a denied bucket policy now fails the run. When the list of buckets or databases could
+  not be read, its totals are `null`, not 0.
 - **`aws_eks_cluster_version_support` 0.2.0 no longer calls every supported cluster `past_threshold`.** It read a status
   that AWS writes as `standard-support` and looked for `STANDARD_SUPPORT`. So no version counted as supported, and
   `latest_available`, `available_since` and `days_behind` were always `null`. `support_status` is now `STANDARD_SUPPORT`,

@@ -18,6 +18,11 @@ ENFORCED = {
     "any_action": {**RULE, "Action": ["*"]},
     "if_exists": {**RULE, "Condition": {"BoolIfExists": {"aws:SecureTransport": "false"}}},
     "value_forms": {**RULE, "Condition": {"Bool": {"AWS:securetransport": [False]}}},
+    "not_aws_services": {**RULE, "Condition": {"Bool": {"aws:SecureTransport": "false", "aws:PrincipalIsAWSService": "false"}}},
+    "not_aws_services_if_exists": {**RULE, "Condition": {
+        "Bool": {"aws:SecureTransport": "false"}, "BoolIfExists": {"aws:PrincipalIsAWSService": "false"}}},
+    "not_aws_services_value_forms": {**RULE, "Condition": {
+        "BoolIfExists": {"AWS:principalisawsservice": [False], "AWS:securetransport": False}}},
     "two_halves": [{**RULE, "Resource": ARN}, {**RULE, "Resource": ARN + "/*"}],
 }
 NOT_ENFORCED = {
@@ -28,6 +33,11 @@ NOT_ENFORCED = {
     "bucket_only": {**RULE, "Resource": ARN},
     "one_folder": {**RULE, "Resource": [ARN, ARN + "/logs/*"]},
     "second_condition": {**RULE, "Condition": {**RULE["Condition"], "StringEquals": {"aws:PrincipalAccount": "111122223333"}}},
+    "only_aws_services": {**RULE, "Condition": {"Bool": {"aws:SecureTransport": "false", "aws:PrincipalIsAWSService": "true"}}},
+    "not_aws_services_other_operator": {**RULE, "Condition": {**RULE["Condition"], "Null": {"aws:PrincipalIsAWSService": "false"}}},
+    "not_aws_services_over_https_too": {**RULE, "Condition": {"Bool": {"aws:PrincipalIsAWSService": "false"}}},
+    "third_condition": {**RULE, "Condition": {
+        "Bool": {"aws:SecureTransport": "false", "aws:PrincipalIsAWSService": "false", "aws:ViaAWSService": "false"}}},
     "denies_https": {**RULE, "Condition": {"Bool": {"aws:SecureTransport": "true"}}},
     "allow": {**RULE, "Effect": "Allow"},
 }
@@ -43,3 +53,17 @@ def test_only_a_rule_for_every_request_enforces_tls(tmp_path, name):
     assert run["exit"] == 0, run["stderr"]
     assert evidence["results"]["s3"][0]["ssl_enforced"] is (name in ENFORCED)
     assert evidence["summary"]["s3_ssl_enforced"] == int(name in ENFORCED)
+
+
+@pytest.mark.parametrize("denied, read", [("s3", "rds"), ("rds", "s3")])
+def test_a_denied_list_has_no_totals(tmp_path, denied, read):
+    calls = {"s3": ("list_buckets", {"Buckets": []}), "rds": ("describe_db_instances", {"DBInstances": []})}
+    run = aws_parity.run_python("component_ssl_enforcement_status", aws_parity.case(
+        *(on(service, call, error="AccessDenied") if service == denied else on(service, call, answer)
+          for service, (call, answer) in calls.items())), tmp_path)
+    (evidence,) = run["files"].values()
+    summary = evidence["summary"]
+    assert run["exit"] == 1
+    assert (summary[f"{denied}_total"], summary[f"{denied}_ssl_enforced"]) == (None, None)
+    assert (summary[f"{read}_total"], summary[f"{read}_ssl_enforced"]) == (0, 0)
+    assert summary["formatted_summary"].count("unknown") == 2
