@@ -37,6 +37,12 @@ schemas and the `paramify` CLI — not the internal code.
   is privileged when it holds a permission on a stated list (`privileged_permissions` replaces it), never because of its
   name. `approved_privileged_users` lists who may be privileged; without it, privileged accounts are listed and not
   judged. A permission with no name leaves its role unknown. Maps to KSI-IAM-ELP.
+- **11 community validators for AWS CloudTrail, KMS and RDS, the first on each set.** CloudTrail: every trail is logging
+  with log file validation on, one covers all regions, and one records every management event (`EVD-CLOUDTRAIL-CONFIG`).
+  KMS: encryption keys rotate, the status of every key was read, and no key waits for deletion (`EVD-KMS-ROT`). RDS:
+  every database is encrypted at rest (`EVD-RDS-ENC`). Each check that counts violations has a partner that fails when
+  the field was not read. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the three
+  sets.
 - **`datadog_audit_trail` 0.1.0: is Datadog's Audit Trail recording, and what did it record?** Sign-ins and changes to
   access, keys, the organization and its configuration in the last `audit_lookback_days` (30), counted by event type
   and listed newest first (`EVD-DD-AUDIT-TRAIL`). It keeps who, what, when and which action, never the message, URL,

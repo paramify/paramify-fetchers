@@ -1,0 +1,22 @@
+key: cloudtrail_every_trail_logging
+name: CloudTrail Has Every Trail Logging
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  The account has at least one CloudTrail trail and every trail is logging. Does not prove which
+  events the trails record, that the records reach a log analysis tool, or that anyone reviews them.
+  Correctly fails when any trail is stopped, also on purpose, and when there is no trail.
+
+regex: '"trail_count":\s*(?<trail_count>[1-9]\d*),\s*"enabled_trails":\s*(?<enabled_trails>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+  - regexOperation: { type: MATCH_GROUP, groupNumber: 1 }
+    criteria: EQUALS
+    value: { type: MATCH_GROUP, groupNumber: 2 }
+
+evidence_sets:
+  - EVD-CLOUDTRAIL-CONFIG
