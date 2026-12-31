@@ -42,9 +42,27 @@ def complement(regex):
     return regex[2:-1]
 
 
+def intersected(regex):
+    """The expressions that "&" joins outside brackets. A name must match all; the built-in kibana_system role uses it."""
+    parts, depth, start, bare_or = [], 0, 0, False
+    for token in re.finditer(r"\\.|\[(?:\\.|[^\]\\])*\]|[()&|]", regex):
+        depth += (token[0] == "(") - (token[0] == ")")
+        bare_or |= depth == 0 and token[0] == "|"
+        if depth == 0 and token[0] == "&":
+            parts.append(regex[start:token.start()])
+            start = token.end()
+    if parts and bare_or:
+        raise NotEvaluated(regex)
+    return [*parts, regex[start:]]
+
+
 def matcher(pattern):
     if len(pattern) > 1 and pattern.startswith("/") and pattern.endswith("/"):
         regex = pattern[1:-1]
+        parts = intersected(regex)
+        if len(parts) > 1:
+            tests = [matcher(f"/{part}/") for part in parts]
+            return lambda name: all(t(name) for t in tests)
         excluded = complement(regex)
         wanted = regex if excluded is None else excluded
         if LUCENE_ONLY & set(wanted):
