@@ -42,7 +42,7 @@ def scan_of(image: Dict[str, Any]) -> Dict[str, Any]:
     status = newest.get("scan_status")
     if status == "Success":
         # For a multi-platform image Harbor says Success when any one platform was scanned; only the percentage shows the rest.
-        state = "scanned" if newest.get("complete_percent", 100) == 100 else "incomplete"
+        state = "scanned" if newest.get("complete_percent") == 100 else "incomplete"
     else:
         state = "running" if status in RUNNING else "failed"
     done, scanner = status == "Success", newest.get("scanner") or {}

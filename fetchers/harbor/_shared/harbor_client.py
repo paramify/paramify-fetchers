@@ -6,6 +6,7 @@ A read marked `optional` that the account may not make is kept in `unavailable` 
 
 import logging
 import os
+import re
 import time
 from datetime import datetime, timezone
 from http.cookiejar import DefaultCookiePolicy
@@ -46,7 +47,9 @@ def int_setting(name: str) -> Optional[int]:
 def days_since(value: Optional[str]) -> Optional[int]:
     if not value:
         return None
-    return (datetime.now(timezone.utc) - datetime.fromisoformat(value.replace("Z", "+00:00"))).days
+    # Python before 3.11 cannot read the nanoseconds that some scanners write.
+    whole = re.sub(r"\.\d+", "", value).replace("Z", "+00:00")
+    return (datetime.now(timezone.utc) - datetime.fromisoformat(whole)).days
 
 
 def iso(epoch: Optional[int]) -> Optional[str]:

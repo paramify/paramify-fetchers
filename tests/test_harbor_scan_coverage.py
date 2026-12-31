@@ -42,7 +42,7 @@ def routes(**changes):
     return {"/projects/1/artifacts": fake.Paged(FIRST), "/projects/2/artifacts": fake.Paged(MANY), "/projects/3/artifacts": fake.Paged([]),
             "/scanners": fake.Paged([SCANNER, {"uuid": "u2", "name": "Old", "disabled": True}]),
             "/scanners/u1/metadata": {"scanner": {"name": "Trivy", "version": "v0.76.1"},
-                                      "properties": {"harbor.scanner-adapter/vulnerability-database-updated-at": ago(3)}},
+                                      "properties": {"harbor.scanner-adapter/vulnerability-database-updated-at": ago(3).replace(".000Z", ".123456789Z")}},
             "/system/scanAll/schedule": fake.empty(), **changes}
 
 
@@ -75,6 +75,13 @@ def test_the_newest_of_two_reports_is_used(harness):
     both = {**artifact(1), "scan_overview": {"old": scan(9), REPORT: scan(1, status="Error")}}
     _, ev = harness.run(fake.FakeHarbor(PROJECTS[:1], routes(**{"/projects/1/artifacts": fake.Paged([both])})))
     assert ev["results"]["artifacts"][0]["scan_state"] == "failed"
+
+
+def test_a_success_without_a_percentage_is_not_called_scanned(harness):
+    # Harbor leaves a percentage of 0 out of the answer.
+    bare = {k: v for k, v in scan().items() if k != "complete_percent"}
+    _, ev = harness.run(fake.FakeHarbor(PROJECTS[:1], routes(**{"/projects/1/artifacts": fake.Paged([artifact(1, bare)])})))
+    assert ev["summary"]["images_scan_incomplete"] == 1 and ev["summary"]["images_scanned"] == 0
 
 
 def test_a_rescan_schedule_is_read(harness):
