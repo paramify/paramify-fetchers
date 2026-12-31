@@ -90,7 +90,7 @@ SCHEMA = {
 class FakeWiz:
     def __init__(self):
         self.schema: Any = {k: dict(v) for k, v in SCHEMA.items()}
-        self.refuse = ""  # a field this service account may not read
+        self.refuse: List[str] = []  # fields this service account may not read
         self.refuse_after_probe = ""  # one that only fails on real pages
         self.refuse_on_rows = ""  # one Wiz leaves out of some rows, answering with data and errors
         self.frameworks = [FW, OTHER_FW]
@@ -116,7 +116,7 @@ class FakeWiz:
             fields = self.schema.get(q.split('"')[1])
             return Resp(200, {"data": {"__type": fields and {"fields": [
                 {"name": n, "type": {"kind": "OBJECT", "name": t}} for n, t in fields.items()]}}})
-        if (self.refuse and self.refuse in q) or (
+        if any(field in q for field in self.refuse) or (
                 self.refuse_after_probe and self.refuse_after_probe in q and v.get("first") != 1):
             return Resp(200, {"data": None, "errors": [{"message": "Resource access denied"}]})
         if self.refuse_on_rows and self.refuse_on_rows in q and v.get("first") != 1:
@@ -147,7 +147,13 @@ class FakeWiz:
         if root == "hostConfigurationRuleAssessments":
             want = v["filterBy"]["result"]
             assert isinstance(want, str)
-            return page(root, [[n for n in self.host if n["result"] == want]], v)
+            nodes = [{**n, "resource": dict(n["resource"])} for n in self.host if n["result"] == want]
+            for n in nodes:  # Wiz returns only what was asked for
+                if "projects {" not in q:
+                    n["resource"].pop("projects", None)
+                if "ovalAssessment" not in q:
+                    n.pop("evidence", None)
+            return page(root, [nodes], v)
         ids = v["filterBy"]["id"]
         nodes = [{"id": i, "securitySubCategories": self.host_rules[i], "remediationInstructions": f"Fix {i}",
                   "description": f"About {i}"}
@@ -499,7 +505,7 @@ def test_descriptive_fields_never_cost_the_results(fake, tmp_path, breakage):
     if breakage == "no_schema":
         fake.schema = None
     elif breakage == "refused":
-        fake.refuse = "isAccessibleFromInternet"
+        fake.refuse = ["isAccessibleFromInternet"]
     elif breakage == "refused_on_pages":
         fake.refuse_after_probe = "isAccessibleFromInternet"
     else:
@@ -508,11 +514,11 @@ def test_descriptive_fields_never_cost_the_results(fake, tmp_path, breakage):
     assert {(r["Record ID"], r["Result"]) for r in rows(tmp_path)} == {("cf-1:V-1", "PASS"), ("h1:V-9", "FAIL")}
 
 
-@pytest.mark.parametrize("how", ["refuse", "refuse_on_rows"])
-def test_unreadable_rule_description_is_blank(fake, tmp_path, how):
+@pytest.mark.parametrize("how, field", [("refuse", ["description"]), ("refuse_on_rows", "description")])
+def test_unreadable_rule_description_is_blank(fake, tmp_path, how, field):
     detailed_host(fake)
     fake.schema["CloudRule"] = {}
-    setattr(fake, how, "description")
+    setattr(fake, how, field)
     assert fetcher.main() == 0
     r = host_row(tmp_path)
     assert (r["Rule Description"], r["Remediation"], r["Provider ID"]) == ("", "Fix hr1", "vm-uid")
@@ -526,10 +532,29 @@ def test_refused_rows_in_the_plain_read_still_fail_the_run(fake, tmp_path):
     assert not out(tmp_path).exists()
 
 
-def test_unreadable_projects_cost_only_the_project_columns(fake, tmp_path):
+@pytest.mark.parametrize("refused, blank", [
+    (["projects {"], {"Business Impact", "Wiz Projects"}),
+    (["ovalAssessment"], {"Evidence"}),
+    (["projects {", "ovalAssessment"], {"Business Impact", "Wiz Projects", "Evidence"}),
+])
+def test_a_refused_object_costs_only_its_own_columns(fake, tmp_path, refused, blank):
     detailed_host(fake)
-    fake.refuse = "projects {"
+    fake.refuse = refused
     assert fetcher.main() == 0
-    assert host_row(tmp_path)["Provider ID"] == "vm-uid"
+    r = host_row(tmp_path)
+    assert {c for c in NEW_COLUMNS if not r[c]} == blank
+    # The probe settles it: no page is asked for the refused fields.
     real = [c for c in fake.calls if "hostConfigurationRuleAssessments" in c["query"] and c["variables"]["first"] != 1]
-    assert real and not any("projects {" in c["query"] for c in real)
+    assert real and not any(field in c["query"] for c in real for field in refused)
+
+
+def test_null_entries_in_lists_are_skipped(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("WIZ_STIG_TAG_COLUMNS", "Tier")
+    detailed_host(fake)
+    resource = fake.host[0]["resource"]
+    resource["tags"].insert(0, None)
+    resource["projects"].insert(0, None)
+    fake.host[0]["evidence"]["ovalAssessment"]["subAssessments"].insert(0, None)
+    assert fetcher.main() == 0
+    r = host_row(tmp_path)
+    assert (r["Tag: Tier"], r["Business Impact"]) == ("N5", "HBI") and "Guest is off" in r["Evidence"]

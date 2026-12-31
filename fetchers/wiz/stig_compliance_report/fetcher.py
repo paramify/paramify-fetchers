@@ -271,8 +271,11 @@ def with_detail(query: str, selection: str) -> str:
     return query.replace("nodes {", f"nodes {{ {selection}", 1) if selection else query
 
 
-def without_projects(spec: Sequence[Any]) -> List[Any]:
-    return [(name, [f for f in fields if f is not _PROJECTS]) for name, fields in spec]
+def without(spec: Sequence[Any], *dropped: str) -> List[Any]:
+    """`spec` less the named object fields, on the node itself or one level down."""
+    def keep(field: Any) -> bool:
+        return isinstance(field, str) or field[0] not in dropped
+    return [(name, [f for f in fields if keep(f)]) for name, fields in filter(keep, spec)]
 
 
 def detail_selection(client: WizClient, schema: Schema, type_name: str, spec: Sequence[Any], operation: str,
@@ -280,14 +283,15 @@ def detail_selection(client: WizClient, schema: Schema, type_name: str, spec: Se
     """The part of `spec` this tenant accepts on `query`, or "" for none of it.
 
     The schema says which fields exist. A one-row probe then catches a field that exists
-    but that this service account cannot read; projects are the likely one, so they are
-    dropped first. Without the probe, every page would fail and be retried at smaller sizes.
+    but that this service account cannot read, or a selection Wiz finds too deep. Projects
+    and evidence are the likely ones, so each is dropped alone, then both, before giving up
+    on the rest. Without the probe, every page would fail and be retried at smaller sizes.
     """
     if schema.fields(type_name) is None:
         logger.warning("Wiz did not describe %s; the descriptive columns will be blank", type_name)
         return ""
-    for label, wanted in (("", spec), (" without projects", without_projects(spec))):
-        selection, missing = schema.selection(type_name, wanted)
+    for dropped in ((), ("projects",), ("evidence",), ("projects", "evidence")):
+        selection, missing = schema.selection(type_name, without(spec, *dropped))
         before = len(client.api_failures)
         client.graphql(operation, with_detail(query, selection), {**variables, "first": 1, "after": None})
         failures = client.api_failures[before:]
@@ -295,9 +299,11 @@ def detail_selection(client: WizClient, schema: Schema, type_name: str, spec: Se
         if not failures:
             if missing:
                 logger.warning("%s has no %s; those columns will be blank", type_name, ", ".join(missing))
+            if dropped:
+                logger.warning("%s is read without %s; those columns will be blank", operation, " and ".join(dropped))
             return selection
-        logger.warning("Wiz refused the descriptive fields on %s%s: %s", operation, label,
-                       failures[0].get("message"))
+        logger.warning("Wiz refused the descriptive fields on %s%s: %s", operation,
+                       f" without {' and '.join(dropped)}" if dropped else "", failures[0].get("message"))
     return ""
 
 
@@ -370,6 +376,8 @@ def detail_values(node: Dict[str, Any], description: Any) -> Dict[str, Any]:
     impacts = {(p.get("riskProfile") or {}).get("businessImpact") for p in projects}
     tags: Dict[str, set] = {}
     for tag in res.get("tags") or []:
+        if not tag:
+            continue
         tags.setdefault(str(tag.get("key") or "").strip().lower(), set()).add(str(tag.get("value") or "").strip())
     values = {
         "Rule Description": description,
