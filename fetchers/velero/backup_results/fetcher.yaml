@@ -1,0 +1,75 @@
+name: velero_backup_results
+version: 0.1.0
+description: >-
+  Shows the result of every Velero backup on record, which failures have no later success, and whether the storage that holds the backups can be reached.
+category: velero
+source: community
+status: beta
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: velero_backup_results.json
+
+secrets: []          # credentials come from the kubeconfig or the in-cluster service account (fetchers/_categories/velero.yaml)
+
+ksis:
+  - KSI-RPL-ABO
+
+evidence_set:
+  reference_id: EVD-VELERO-BACKUP-RESULTS
+  name: Velero Backup Results and Storage
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/velero/backup_results/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/velero/_shared/velero_records.py — reads Velero's records page by page
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A Kubernetes identity with a Role in Velero's namespace allowing list on the backups and backupstoragelocations of velero.io. It reads no secrets and no backup contents, and writes nothing.
+
+    Commands Executed:
+    - GET backupstoragelocations — where backups are kept, and whether Velero could reach each place at its last check
+    - GET backups — each backup's result, times, errors, warnings, snapshots and expiration
+
+    Output: velero_backup_results.json — one record per storage location and one per backup. Velero deletes a backup's record when the backup expires or is deleted, so the evidence covers the backups on record, not every backup that ever ran. The messages of single errors and warnings are in Velero's logs in the backup storage, which this fetcher does not read.
+
+    Summary fields:
+
+    What happened to the backups?
+    - backups — Number of backups on record; null if backups could not be read, as are the fields below unless noted
+    - backups_by_result — Number of backups for each result:
+      - completed (Velero's Completed: it ran without errors)
+      - partially_failed (Velero's PartiallyFailed: it ended, with at least one error)
+      - failed (Velero's Failed: it stopped on an error)
+      - refused (Velero's FailedValidation: it never ran)
+      - deleting (Velero is deleting it)
+      - unfinished (waiting or running, in any other phase)
+    - backups_copied_from_storage — Number of backups whose record Velero copied from storage, so another cluster, or this one before it was rebuilt, can have taken them
+    - backups_with_current_failure — List of partially failed, failed or refused backups with no later completed backup of the same schedule; a backup without a schedule stays here until its record is gone
+    - backups_completed_with_warnings — Number of completed backups with at least one warning
+    - backups_with_missing_snapshots — List of finished backups that completed fewer volume snapshots than they attempted
+    - longest_completed_backup_minutes — Minutes the slowest completed backup took; null if there is none
+    - longest_unfinished_hours — Hours since the oldest unfinished backup started or was requested; null if there is none
+
+    Are expired backups removed?
+    - backups_past_expiration — Number of backups on record that are past their expiration; Velero removes them about once an hour
+    - longest_past_expiration_hours — Hours since the oldest of those expired; null if there is none
+
+    Can Velero reach the backup storage?
+    - storage_locations — Number of backup storage locations; null if they could not be read, as are the fields below
+    - storage_locations_not_available — List of storage locations whose phase is not Available at Velero's last check
+    - storage_locations_read_only — List of storage locations set to read-only, which take no new backups
+    - oldest_location_check_hours — Hours since the last check of the storage location checked longest ago. Velero checks about once a minute unless changed, so a high value can mean that Velero does not run and the phase is old; null if one was never checked
+    - completed_backups_out_of_reach — Number of completed backups in a storage location that is not Available; null if backups could not be read
+
+    How does Velero's configuration protect the storage?
+    - storage_locations_with_encryption_setting — Number of storage locations where Velero's own configuration asks for encryption (the AWS and Google Cloud plugins have such settings). A location without one can still be encrypted by the storage service, which these records do not show; neither do they show object lock
+    - storage_locations_without_verified_tls — List of storage locations whose S3 address in Velero is plain HTTP, or where Velero is set to skip the TLS certificate check
