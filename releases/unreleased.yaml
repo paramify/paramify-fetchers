@@ -30,6 +30,9 @@ highlights:
   - tag: fix
     title: deploy/run-and-upload.sh refuses a third argument
     detail: It ignored one before. If a scheduled command has one, remove it or put the stack name in quotes
+  - tag: security
+    title: The container image is built on a newer Python image
+    detail: It fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd and shadow. Rebuild your image
   - tag: fix
     title: AWS cache, database and resource counts are right
     detail: ElastiCache nodes counted twice, DocumentDB and Neptune called Aurora, no Resource Explorer count
