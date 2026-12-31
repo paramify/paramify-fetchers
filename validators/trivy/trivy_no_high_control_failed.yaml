@@ -1,0 +1,25 @@
+key: trivy_no_high_control_failed
+name: 'Trivy: No High Compliance Control Failed'
+type: AUTOMATED
+role: configuration
+source: community
+statement: No control that its benchmark rates high has a failed resource. Supports KSI-MLA-EVC. The limits are
+  those of the critical check.
+regex: '"controls_failed_by_severity":\s*\{\s*"critical":\s*\d+,\s*"high":\s*(?<high>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-TRIVY-CLUSTER-COMPLIANCE

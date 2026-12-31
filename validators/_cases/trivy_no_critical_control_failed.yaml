@@ -1,0 +1,32 @@
+validator: trivy_no_critical_control_failed
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": 0,\n        \"high\": 3\n\
+    \      }\n    },\n    \"results\": {}\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": 1,\n        \"high\": 0\n\
+    \      }\n    },\n    \"results\": {}\n  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity_v2\": {\n        \"critical\": 0,\n        \"high\"\
+    : 3\n      }\n    },\n    \"results\": {}\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": null,\n        \"high\"\
+    : null\n      }\n    },\n    \"results\": {}\n  }\n}"
+- name: ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": 0,\n        \"high\": 30\n\
+    \      }\n    },\n    \"results\": {}\n  }\n}"
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"controls_failed_by_severity\": {\n        \"critical\": 1,\n        \"high\": 0\n\
+    \      }\n    },\n    \"results\": {}\n  }\n}"
