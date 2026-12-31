@@ -59,6 +59,11 @@ schemas and the `paramify` CLI — not the internal code.
   task from a Scripted REST endpoint and fails if the number of tasks does not match the total that the endpoint reports.
   `include_journal` adds the work notes and comments. It is off by default. The evidence maps to KSI-SCR-MIT and
   KSI-SCR-MON.
+- **15 community validators for Keycloak, the first on its four sets.** The realm locks accounts after failed sign-ins,
+  asks for a phishing-resistant authenticator at sign-in and recovery, saves sign-in and admin events, and ends idle
+  sessions in time. Users have a second factor and are active. Service accounts have an owner, are for machines only and
+  are not realm admins. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the four
+  sets.
 
 ### Changed
 
