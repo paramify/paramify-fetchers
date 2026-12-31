@@ -1,0 +1,18 @@
+key: istio_gateways_no_plaintext
+name: Istio Gateways Take No Plain Text
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No Istio Gateway server takes HTTP or TCP without TLS, except to redirect to HTTPS. Does not cover
+  ingress that does not use an Istio Gateway. Passes when there is no Gateway.
+
+regex: '"gateway_servers_plaintext":\s*\[\s*\]'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: NOT_EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-ISTIO-MESH-SECURITY

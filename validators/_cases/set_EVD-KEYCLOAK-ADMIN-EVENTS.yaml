@@ -1,0 +1,21 @@
+evidence_set: EVD-KEYCLOAK-ADMIN-EVENTS
+cases:
+  - name: all_met
+    expect: PASS
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"newest_login_event": "2026-01-15T10:00:00Z"}}}'
+
+  - name: no_sign_ins
+    expect: FAIL
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"newest_login_event": null}}}'
+
+  - name: nothing_read
+    expect: FAIL
+    note: >-
+      No check passes on values that were not read.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {}, "summary": {"newest_login_event": null}}}'
+
+  - name: collection_failed
+    expect: FAIL
+    note: >-
+      Only collection_succeeded fails.
+    artifact: '{"metadata": {"exit_code": 1}, "payload": {"results": {}, "summary": {"newest_login_event": "2026-01-15T10:00:00Z"}}}'

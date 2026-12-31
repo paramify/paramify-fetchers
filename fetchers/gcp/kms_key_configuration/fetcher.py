@@ -59,7 +59,8 @@ _HSM_PROTECTION_LEVELS = frozenset({"HSM"})
 _EXTERNAL_PROTECTION_LEVELS = frozenset({"EXTERNAL", "EXTERNAL_VPC"})
 
 # Prowler's iam_role_kms_enforce_separation_of_duties role split, evaluated per
-# key: whoever administers a key should not also be able to use it.
+# key, with the roles it inherits from its ring: whoever administers a key should
+# not also be able to use it.
 _KMS_ADMIN_ROLES = frozenset({"roles/cloudkms.admin"})
 _KMS_USE_ROLES = frozenset(
     {
@@ -141,19 +142,24 @@ def resource_segment(resource_name: str | None, key: str) -> str | None:
     return None
 
 
-def iam_summary(bindings: list[dict] | None) -> dict:
-    """Public exposure and separation of duties for one key or key ring policy."""
+def iam_summary(bindings: list[dict] | None, inherited: list[dict] | None = None) -> dict:
+    """Public exposure and separation of duties for one key or key ring policy.
+
+    `inherited` is the ring's policy when judging a key: it counts for the admin and
+    use roles, while `iam_bindings` and the public fields stay the key's own.
+    """
     bindings = bindings or []
+    effective = bindings + (inherited or [])
     members = {m for b in bindings for m in (b.get("members") or [])}
     admins = {
         m
-        for b in bindings
+        for b in effective
         if b.get("role") in _KMS_ADMIN_ROLES
         for m in (b.get("members") or [])
     }
     users = {
         m
-        for b in bindings
+        for b in effective
         if b.get("role") in _KMS_USE_ROLES
         for m in (b.get("members") or [])
     }
@@ -176,7 +182,12 @@ def iam_summary(bindings: list[dict] | None) -> dict:
     }
 
 
-def crypto_key_record(key: dict, bindings: list[dict] | None, now: datetime) -> dict:
+def crypto_key_record(
+    key: dict,
+    bindings: list[dict] | None,
+    now: datetime,
+    ring_bindings: list[dict] | None = None,
+) -> dict:
     """Normalize one crypto key into an evidence record."""
     name = dig_any(key, "name")
     purpose = dig_any(key, "purpose") or None
@@ -227,7 +238,7 @@ def crypto_key_record(key: dict, bindings: list[dict] | None, now: datetime) -> 
         "import_only": bool(dig_any(key, "import_only")),
         "crypto_key_backend": dig_any(key, "crypto_key_backend") or None,
     }
-    record.update(iam_summary(bindings))
+    record.update(iam_summary(bindings, ring_bindings))
     return record
 
 
@@ -417,7 +428,7 @@ def collect_key_rings(
                 key_bindings = collector.guard(
                     f"cloudkms.cryptoKeys.getIamPolicy ({key_name})", _key_policy, default=[]
                 )
-                ring_keys.append(crypto_key_record(raw_key, key_bindings, now))
+                ring_keys.append(crypto_key_record(raw_key, key_bindings, now, ring_bindings))
 
             key_records += ring_keys
             ring_records.append(key_ring_record(ring, ring_keys, ring_bindings))
