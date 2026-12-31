@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  Every project scans a new image when it arrives. Does not show that the scans finish or that old images are scanned again. Supports KSI-SCR-MIT.
+  Every project is set to scan a new image when it arrives. Harbor scans nothing if it has no scanner. Does not show that the scans finish or that old images are scanned again. Supports KSI-SCR-MIT.
   Does not pass if a project is hidden from the account. Does not check whether the collection run succeeded.
 
 regex: '"projects_visible":\s*[1-9]\d*,\s*"project_list_complete":\s*true,[\s\S]*?"projects_without_scan_on_push":\s*(?<n>\d+)'

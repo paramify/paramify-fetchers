@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  No active robot account can push images to all projects, by covering all or by naming each one. Supports KSI-IAM-SNU.
+  No active robot account can push or copy images to all projects, by covering all or by naming each one. Supports KSI-IAM-SNU.
   Does not pass if a project is hidden from the account. Does not check whether the collection run succeeded.
 
 regex: '"project_list_complete":\s*true,[\s\S]*?"robots_active":\s*[1-9]\d*,[\s\S]*?"active_can_push_to_every_project":\s*(?<n>\d+)'

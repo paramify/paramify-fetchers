@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  Only administrators can create a project. As installed, Harbor lets every account do it, also a robot account that can only read. Supports KSI-IAM-ELP.
+  Only administrators can create a project, and system robot accounts with the permission to create one. As installed, Harbor lets every account do it, also a robot account that can only read. Supports KSI-IAM-ELP.
   Does not check whether the collection run succeeded.
 
 regex: '"who_can_create_projects":\s*"(?<value>[a-z]+)"'

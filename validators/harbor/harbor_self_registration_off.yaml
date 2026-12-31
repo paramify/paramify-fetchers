@@ -4,7 +4,7 @@ type: AUTOMATED
 role: configuration
 source: community
 statement: >
-  People cannot make their own Harbor account. Does not show how strong the sign-in is. Supports KSI-IAM-ELP.
+  People cannot make their own account in Harbor. This is about accounts that Harbor keeps: with LDAP or OIDC, Harbor makes an account at the first sign-in. Does not show how strong the sign-in is. Supports KSI-IAM-ELP.
   Does not check whether the collection run succeeded.
 
 regex: '"self_registration":\s*(?<self_registration>true|false)'
