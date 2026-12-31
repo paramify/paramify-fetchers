@@ -369,3 +369,15 @@ def test_only_the_external_id_of_a_policy_is_masked(aws):
             {"Sid": "two", "Action": "sts:AssumeRole"}]},
         "PermissionsBoundary": None}
     assert json.dumps(policy) == before, "the policy that was passed in does not change"
+
+
+def test_a_list_that_was_not_read_is_not_an_empty_one(aws):
+    assert aws.listed({"Vpcs": [1]}, "Vpcs") == [1]
+    assert aws.listed({}, "Vpcs") == []
+    assert aws.listed(None, "Vpcs") is None
+
+
+@pytest.mark.parametrize("lists, expected", [
+    (([1], [2]), [1, 2]), (([], []), []), (([1], None), [1]), (([], None), None), ((None, None), None)])
+def test_a_list_from_two_calls_is_null_when_nothing_was_read_and_one_failed(aws, lists, expected):
+    assert aws.joined(*lists) == expected
