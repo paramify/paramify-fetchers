@@ -1,0 +1,23 @@
+validator: harbor_no_robot_pushes_everywhere
+cases:
+- name: compliant
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"robots_active": 12, "between": null, "active_can_push_to_every_project": 0, "after": 7}}}'
+- name: non_compliant
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"robots_active": 12, "between": null, "active_can_push_to_every_project": 3, "after": 7}}}'
+- name: field_null
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"robots_active": 12, "between": null, "active_can_push_to_every_project": null, "after": 7}}}'
+- name: field_renamed
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"robots_active": 12, "between": null, "renamed_active_can_push_to_every_project": 0, "after": 7}}}'
+- name: ten_times_larger
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"robots_active": 120, "between": null, "active_can_push_to_every_project": 0, "after": 7}}}'
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"robots_active": 120, "between": null, "active_can_push_to_every_project": 1, "after": 7}}}'
+- name: nothing_to_check
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"robots_active": 0, "between": null, "active_can_push_to_every_project": 0, "after": 7}}}'

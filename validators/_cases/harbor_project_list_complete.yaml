@@ -1,0 +1,14 @@
+validator: harbor_project_list_complete
+cases:
+- name: compliant
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"project_list_complete": true, "after": 7}}}'
+- name: non_compliant
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"project_list_complete": false, "after": 7}}}'
+- name: field_null
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"project_list_complete": null, "after": 7}}}'
+- name: field_renamed
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"renamed_project_list_complete": true, "after": 7}}}'

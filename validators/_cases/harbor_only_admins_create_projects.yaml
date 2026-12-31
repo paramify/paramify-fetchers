@@ -1,0 +1,14 @@
+validator: harbor_only_admins_create_projects
+cases:
+- name: compliant
+  expect: PASS
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"who_can_create_projects": "adminonly", "after": 7}}}'
+- name: non_compliant
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"who_can_create_projects": "everyone", "after": 7}}}'
+- name: field_null
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"who_can_create_projects": null, "after": 7}}}'
+- name: field_renamed
+  expect: FAIL
+  artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"summary": {"renamed_who_can_create_projects": "adminonly", "after": 7}}}'
