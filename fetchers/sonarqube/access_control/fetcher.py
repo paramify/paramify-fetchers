@@ -12,12 +12,14 @@ sys.path.insert(0, str(SCRIPT_DIR.parent / "_shared"))
 from fetcher_run import run_fetcher  # noqa: E402
 from sonarqube_client import (  # noqa: E402
     SonarQubeClient,
+    age_of,
     collect_with,
     connect,
     count,
-    days_since,
     evidence,
+    full_days,
     int_setting,
+    older_than_days,
 )
 
 logger = logging.getLogger("sonarqube_access_control")
@@ -27,7 +29,7 @@ ADMIN = "Administer System"
 FORCE_AUTH = "sonar.forceAuthentication"
 PROVIDERS = {f"sonar.auth.{name}.enabled": name for name in ("saml", "github", "gitlab", "bitbucket")}
 LAST_SEEN = "sonarQubeLastConnectionDate"
-ANYONE = "Anyone"  # people who are not signed in
+ANYONE = "Anyone"  # every account, and people who are not signed in; removed in 2026.6
 LIMITS = ("Permissions on single projects, and accounts allowed to edit one quality gate only, are not read. SonarQube gives no creation date for an account, so one that never "
           "connected can be new. Connection dates are up to an hour behind. A sign-in provider set in sonar.properties, such "
           "as LDAP, shows only through the accounts that came from it.")
@@ -56,6 +58,10 @@ def read_groups(client: SonarQubeClient) -> Optional[List[Dict[str, Any]]]:
     if unmatched:
         return client.fail("list groups", "Mismatch", f"no group list entry for {', '.join(sorted(unmatched))}, which holds a global "
                            "permission", "partial_failure")
+    defaults = sum(1 for g in groups if g.get("default") is True)
+    if defaults != 1:
+        return client.fail("find the default group", "Mismatch", f"SonarQube marks {defaults} groups as the default group, not 1",
+                           "partial_failure")
     records = []
     for group in groups:
         held = permissions.get(group["name"], [])
@@ -75,19 +81,21 @@ def read_user(client: SonarQubeClient, user: Dict[str, Any], groups: Optional[Li
               direct: Optional[Dict[str, List[str]]], inactive_days: Optional[int]) -> Dict[str, Any]:
     login = user["login"]
     tokens = client.get(f"list the tokens of {login}", "/api/user_tokens/search", {"login": login}, needs=ADMIN, field="userTokens")
+    if any(not t.get("type") for t in tokens or []):
+        tokens = client.fail(f"list the tokens of {login}", "ValueError", "a token has no type", "partial_failure")
     via: Optional[Dict[str, List[str]]] = None
     if groups is not None and direct is not None and all(g["member_ids"] is not None for g in groups):
         via = {}
         for source, held in [("direct grant", direct.get(login, []))] + [
-                (f"group {g['name']}", g["global_permissions"]) for g in groups if user["id"] in g["member_ids"]]:
+                (f"group {g['name']}", g["global_permissions"]) for g in groups if g["name"] == ANYONE or user["id"] in g["member_ids"]]:
             for permission in held:
                 via.setdefault(permission, []).append(source)
     seen = [d for d in (user[LAST_SEEN], user.get("sonarLintLastConnectionDate")) if d]
     last = max(seen, default=None)
     return {
         "login": login, "local": user.get("local"), "managed": user.get("managed"), "identity_provider": user.get("externalProvider"),
-        "last_connection": last, "days_since_last_connection": days_since(last),
-        "inactive": days_since(last) > inactive_days if inactive_days and last else None,
+        "last_connection": last, "days_since_last_connection": full_days(age_of(last)),
+        "inactive": older_than_days(age_of(last), inactive_days),
         "global_permissions": via,
         "administrator": None if via is None else "admin" in via,
         "gate_administrator": None if via is None else "gateadmin" in via,
@@ -103,6 +111,9 @@ def summarize(settings: Dict[str, Any], groups: Optional[List[Dict[str, Any]]], 
     tokens = None if users is None or any(u["tokens"] is None for u in users) else [
         {**t, "administrator": u["administrator"]} for u in users for t in u["tokens"]]
     usable = None if tokens is None else [t for t in tokens if not t["expired"]]
+
+    def inactive(user: Dict[str, Any]) -> Optional[bool]:
+        return False if user["last_connection"] is None else user["inactive"]
 
     def held_by(test: Any) -> Optional[List[str]]:
         return None if groups is None else sorted({p for g in groups if test(g) for p in g["global_permissions"]})
@@ -123,8 +134,8 @@ def summarize(settings: Dict[str, Any], groups: Optional[List[Dict[str, Any]]], 
         "user_inactive_days": inactive_days,
         "users_never_connected": count(users, lambda u: u["last_connection"] is None),
         "administrators_never_connected": count(admins, lambda u: u["last_connection"] is None),
-        "users_inactive": count(users, lambda u: bool(u["inactive"])) if inactive_days else None,
-        "administrators_inactive": count(admins, lambda u: bool(u["inactive"])) if inactive_days else None,
+        "users_inactive": count(users, inactive) if inactive_days else None,
+        "administrators_inactive": count(admins, inactive) if inactive_days else None,
         "tokens_usable": count(usable, lambda t: True),
         "tokens_usable_without_expiry": count(usable, lambda t: t["expires"] is None),
         "administrator_tokens_without_expiry": count(

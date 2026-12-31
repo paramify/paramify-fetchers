@@ -75,14 +75,14 @@ evidence_set:
     - gate_administrators — Number of active accounts with the global permission Administer Quality Gates, directly or through a group. An administrator without it is not counted, but can give it to themselves
     - users_with_direct_global_permission — Number of active accounts with a global permission given to the account and not through a group
     - every_account_global_permissions — List of the global permissions of the default group, which every account has; as installed, these are provisioning (create projects) and scan (send analyses)
-    - anyone_global_permissions — List of the global permissions of people who are not signed in; empty if there are none or this SonarQube version does not allow it
+    - anyone_global_permissions — List of the global permissions of the group Anyone, which every account and people who are not signed in have; empty if there are none or this SonarQube version does not have the group
 
     Are accounts in use?
     - user_inactive_days — Days without a connection that make an account inactive, from the setting; null if not set
     - users_never_connected — Number of active accounts with no connection; SonarQube does not say when an account was made, so some can be new
     - administrators_never_connected — Number of administrators with no connection
-    - users_inactive — Number of active accounts whose last connection is more than user_inactive_days ago, not counting those that never connected; null if the setting is not set
-    - administrators_inactive — Number of administrators whose last connection is more than user_inactive_days ago, not counting those that never connected; null if the setting is not set
+    - users_inactive — Number of active accounts whose last connection is more than user_inactive_days ago, by exact time, not counting those that never connected; null if the setting is not set or a connection date is in the future
+    - administrators_inactive — Number of administrators whose last connection is more than user_inactive_days ago, by exact time, not counting those that never connected; null if the setting is not set or a connection date is in the future
 
     Do tokens expire?
     - tokens_usable — Number of tokens of active accounts that are not expired

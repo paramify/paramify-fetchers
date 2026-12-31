@@ -28,5 +28,5 @@ secrets:
   - name: token
     env: SONARQUBE_TOKEN
     description: >-
-      A SonarQube user token (squ_...). A plain account is enough for sonarqube_quality_gates and
-      sonarqube_scan_coverage. sonarqube_access_control needs the token of an account with Administer System.
+      A SonarQube user token (squ_...). A plain account is enough for every fetcher except one:
+      sonarqube_access_control needs the token of an account with Administer System.

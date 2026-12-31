@@ -16,7 +16,7 @@ def ago(days):
     return (datetime.now(timezone.utc) - timedelta(days=days, hours=1)).strftime("%Y-%m-%dT%H:%M:%S+0000")
 
 
-AGES = {"edge": 90, "fresh": 2, "stale": 91, **{f"never-{i:03d}": None for i in range(120)}}
+AGES = {"edge": 89, "fresh": 2, "stale": 91, **{f"never-{i:03d}": None for i in range(120)}}
 CI = {"edge": "Gitlab CI", "fresh": "undetected", "stale": "undetected"}
 
 
@@ -91,3 +91,19 @@ def test_a_bad_age_setting_fails_before_any_call(harness, monkeypatch, value):
     server = fake.FakeSonarQube(routes())
     code, _ = harness.run(server)
     assert code == 1 and not server.calls and harness.status()["code"] == "bad_config"
+
+
+@pytest.mark.parametrize("age, within, before, future, oldest", [
+    (timedelta(days=90, hours=23), 0, 1, 0, 90),
+    (timedelta(days=90, minutes=-1), 1, 0, 0, 89),
+    (timedelta(minutes=-1), 1, 0, 0, 0),  # the two clocks differ a little
+    (timedelta(days=-730), None, None, 1, None),
+])
+def test_age_is_judged_by_exact_time_and_a_future_date_is_never_recent(harness, monkeypatch, age, within, before, future, oldest):
+    monkeypatch.setenv("SONARQUBE_MAX_SCAN_AGE_DAYS", "90")
+    date = (datetime.now(timezone.utc) - age).strftime("%Y-%m-%dT%H:%M:%S+0000")
+    code, ev = harness.run(fake.FakeSonarQube(routes(**{
+        "/api/components/search_projects": fake.Paged("components", [{"key": "edge", "analysisDate": date}])})))
+    s = ev["summary"]
+    assert code == 0 and (s["projects_analysed_within_max_age"], s["projects_analysed_before_max_age"]) == (within, before)
+    assert (s["projects_with_future_analysis_date"], s["oldest_last_analysis_age_days"]) == (future, oldest)

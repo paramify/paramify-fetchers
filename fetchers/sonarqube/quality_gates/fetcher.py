@@ -13,9 +13,11 @@ from fetcher_run import run_fetcher  # noqa: E402
 from sonarqube_client import (  # noqa: E402
     SonarQubeClient,
     collect_with,
+    completeness,
     connect,
     count,
     evidence,
+    find_hidden,
     list_projects,
 )
 
@@ -24,10 +26,14 @@ logger = logging.getLogger("sonarqube_quality_gates")
 # Counts of every open issue, which includes vulnerabilities. The built-in Sonar way gate relies on new_violations.
 ALL_ISSUES = frozenset({"violations", "new_violations"})
 LIMITS = ("A gate result does not show that a failed gate stops a merge or a deployment: that is set in the pipeline or "
-          "the code host. Results are for each project's main branch, at its last analysis.")
+          "the code host. Results are for each project's main branch, at its last analysis. "
+          "Projects that the token cannot browse are missing here; project_list_complete says whether there are any.")
 
 
 def is_security_metric(metric: str) -> bool:
+    # A condition on reviewing security hotspots does not look at issues, and newer versions have no hotspot rules.
+    if "hotspots" in metric or "security_review" in metric:
+        return False
     return "security" in metric or "vulnerabilities" in metric or metric in ALL_ISSUES
 
 
@@ -78,7 +84,7 @@ def read_result(client: SonarQubeClient, project: Dict[str, Any], gates: Optiona
     }
 
 
-def summarize(gates: Optional[List[Dict[str, Any]]], projects: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+def summarize(gates: Optional[List[Dict[str, Any]]], projects: Optional[List[Dict[str, Any]]], listed: Dict[str, Any]) -> Dict[str, Any]:
     def status_is(*wanted: str) -> Optional[int]:
         return count(projects, lambda p: p["status"] in wanted if p["status"] else None)
 
@@ -97,6 +103,7 @@ def summarize(gates: Optional[List[Dict[str, Any]]], projects: Optional[List[Dic
         "default_gate": default["name"] if default else None,
         "default_gate_has_security_condition": bool(default["security_conditions"]) if default else None,
         "projects_visible": count(projects, lambda p: True),
+        **listed,
         "projects_on_default_gate": count(projects, lambda p: p["uses_default_gate"]),
         "projects_on_gate_without_security_condition": count(
             projects, lambda p: None if p["gate_has_security_condition"] is None else not p["gate_has_security_condition"]),
@@ -115,14 +122,16 @@ def summarize(gates: Optional[List[Dict[str, Any]]], projects: Optional[List[Dic
 def read() -> Dict[str, Any]:
     client = connect()
     gates = read_gates(client)
-    projects = client.each("projects", list_projects(client), lambda p: read_result(client, p, gates))
-    result = evidence(client, summarize(gates, projects), {"quality_gates": gates, "projects": projects})
+    found = list_projects(client)
+    listed = completeness(client, find_hidden(client, found))
+    projects = client.each("projects", found, lambda p: read_result(client, p, gates))
+    result = evidence(client, summarize(gates, projects, listed), {"quality_gates": gates, "projects": projects})
     result["metadata"]["limits"] = LIMITS
     return result
 
 
 def collect() -> Dict[str, Any]:
-    return collect_with(read, summarize(None, None))
+    return collect_with(read, summarize(None, None, completeness(None, None)))
 
 
 if __name__ == "__main__":

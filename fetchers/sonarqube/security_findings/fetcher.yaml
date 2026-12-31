@@ -44,22 +44,26 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: a user token of a plain SonarQube account that can browse the projects. No administration permission. SonarQube 10.4 or later: an older server ignores the status filter, so the run fails instead of counting closed issues.
+    Access: a user token of a plain SonarQube account that can browse the projects. A private project that the account cannot browse is not in the evidence. Optional: Administer System, to find out if any are missing; without it, project_list_complete is null. SonarQube 10.7 or later: an older server has no severity Blocker or Info, or ignores the status filter, so the run fails.
 
     Commands Executed:
     - GET /api/system/status — the server version, and whether it is up
     - GET /api/users/current — whether the token works, and its global permissions
     - GET /api/navigation/global — the SonarQube edition
     - GET /api/components/search_projects — every project that the token can browse, with its last analysis date
+    - GET /api/projects/search — every project on the server, to find projects missing here, only if the token has Administer System
     - GET /api/issues/search — the number of security issues that match, never the issues themselves (per analysed project, severity, age and status)
     - GET /api/rules/search — the number of rules that make security hotspots
 
-    Output: sonarqube_security_findings.json — the number of open security issues for each visible project, and the totals. A security issue is one that SonarQube marks as affecting security, on the main branch. Open means the status Open or Confirmed. A project never analysed has null, not 0. The run fails if the severities or the projects do not add up to the total. The date of an issue is the one that SonarQube gives it, which can be the date of the code change. Security hotspots, which older versions list apart from issues, are not counted.
+    Output: sonarqube_security_findings.json — the number of open security issues for each visible project, and the totals. A security issue is one that SonarQube marks as affecting security, on the main branch. Open means the status Open or Confirmed. SonarQube Server 2025.5 and later, from Developer Edition, can put issues that an update raises in a sandbox: they are not open and do not affect the quality gate until a person decides, so they are counted apart. A project never analysed has null, not 0. The run fails if the severities or the projects do not add up to the total. The date of an issue is the one that SonarQube gives it, which can be the date of the code change. No open issues does not show that security rules ran, because quality profiles are not read, or that the analysis is recent. Security hotspots, which older versions list apart from issues, are not counted.
 
     Summary fields:
 
     What was looked at?
     - projects_visible — Number of projects that the token can browse; private projects it cannot browse are not counted
+    - projects_hidden_from_token — Number of projects on the server that the token cannot browse, such as private ones; null if the token does not have Administer System
+    - project_list_complete — True if the token can browse every project on the server; false if some are missing here; null if the token does not have Administer System, so nobody can tell from this evidence
+    - project_list_complete_reason — How project_list_complete is known, or why it is null
     - projects_analysed — Number of visible projects with an analysis; the counts below are for these projects only
     - security_hotspot_rules — Number of rules on this server that make security hotspots; if it is above 0, SonarQube can hold hotspots that this evidence does not count
 
@@ -77,7 +81,10 @@ evidence_set:
     - open_more_than_90_days — Number of open security issues dated more than 90 days ago
     - open_more_than_180_days — Number of open security issues dated more than 180 days ago
     - max_open_days — The longest time an issue may stay open, from the setting; null if not set
-    - open_more_than_max_days — Number of open security issues dated more than max_open_days ago; null if the setting is not set
+    - open_more_than_max_days — Number of open security issues dated more than max_open_days ago; null if the setting is not set. An issue with a date in the future is not counted
+
+    Which wait for a decision?
+    - sandboxed_security_issues — Number of security issues in the sandbox, of any severity and age, which are in the code but not in the open counts above; null if this SonarQube version has no sandbox
 
     Which were closed by a decision and not by a fix?
     - accepted_security_issues — Number of security issues that a person accepted, so they stay in the code

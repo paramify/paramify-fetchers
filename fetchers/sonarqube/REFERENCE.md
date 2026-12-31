@@ -20,9 +20,9 @@ The permissions that each fetcher needs. The most common ones are first.
 | Access | Fetchers |
 |---|---|
 | a user token of an account with the global permission Administer System. SonarQube has no read-only form of this permission, so the token can also change the server; this fetcher only reads. A token without it fails the run as not_authorized, and only the sign-in settings are read. The user and group calls use the v2 web API, because SonarQube deprecated the older calls in version 10.4. | `sonarqube_access_control` |
-| a user token of a plain SonarQube account that can browse the projects. No administration permission. A private project that the account cannot browse is not in the evidence and is not counted; sonarqube_scan_coverage shows how to know if any are missing. | `sonarqube_quality_gates` |
+| a user token of a plain SonarQube account that can browse the projects. A private project that the account cannot browse is not in the evidence. Optional: Administer System, to find out if any are missing; without it, project_list_complete is null. | `sonarqube_quality_gates` |
 | a user token of a plain SonarQube account that can browse the projects. Optional: Administer System, to compare the list with every project on the server; without it, projects_on_server, projects_hidden_from_token and project_list_complete are null. | `sonarqube_scan_coverage` |
-| a user token of a plain SonarQube account that can browse the projects. No administration permission. SonarQube 10.4 or later: an older server ignores the status filter, so the run fails instead of counting closed issues. | `sonarqube_security_findings` |
+| a user token of a plain SonarQube account that can browse the projects. A private project that the account cannot browse is not in the evidence. Optional: Administer System, to find out if any are missing; without it, project_list_complete is null. SonarQube 10.7 or later: an older server has no severity Blocker or Info, or ignores the status filter, so the run fails. | `sonarqube_security_findings` |
 
 ## Credentials
 
@@ -30,7 +30,7 @@ Put the values in `.env` or in your secret manager, not in the manifest.
 
 | Variable | Used by | Description |
 |---|---|---|
-| `SONARQUBE_TOKEN` | All | A SonarQube user token (squ_...). A plain account is enough for sonarqube_quality_gates and sonarqube_scan_coverage. sonarqube_access_control needs the token of an account with Administer System. |
+| `SONARQUBE_TOKEN` | All | A SonarQube user token (squ_...). A plain account is enough for every fetcher except one: sonarqube_access_control needs the token of an account with Administer System. |
 
 ## Settings
 
