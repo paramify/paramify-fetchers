@@ -148,6 +148,8 @@ def test_an_unexpected_response_still_leaves_evidence_and_a_reason(run):
     ({"ELASTIC_BASE_URL": ""}, "ELASTIC_BASE_URL"),
     ({"ELASTIC_API_KEY": ""}, "set ELASTIC_API_KEY"),
     ({"ELASTIC_BASE_URL": "https://user:pw@elastic.example.com"}, "must not hold a credential"),
+    ({"ELASTIC_BASE_URL": "https://user:1/pw@elastic.example.com"}, "must not hold a credential"),
+    ({"ELASTIC_BASE_URL": "https://user:1#pw@elastic.example.com"}, "must not hold a credential"),
     ({"ELASTIC_BASE_URL": "elastic.example.com"}, "https://"),
     ({"ELASTIC_LIMIT": "soon"}, "ELASTIC_LIMIT"),
     ({"ELASTIC_LIMIT": "0"}, "ELASTIC_LIMIT")])

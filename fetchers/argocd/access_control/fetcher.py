@@ -157,7 +157,8 @@ def other_instance(cm: Dict[str, str], namespace: str, accounts: List[Dict[str, 
     named = {k.split(".")[1] for k in cm if k.startswith("accounts.") and k.count(".") < 3}
     pairs = {"accounts": (named | {"admin"}, {a["name"] for a in accounts}),
              "url": (cm.get("url") or "", settings.get("url") or ""),
-             "installationID": (cm.get("installationID") or "", settings.get("installationID") or ""),
+             # Argo CD before 3.2 does not return it.
+             "installationID": (cm.get("installationID") or "", settings.get("installationID") or cm.get("installationID") or ""),
              "namespace": (namespace, settings.get("controllerNamespace") or namespace)}
     return [name for name, (ours, theirs) in pairs.items() if ours != theirs]
 

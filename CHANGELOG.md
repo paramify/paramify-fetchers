@@ -318,6 +318,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **Argo CD, Elastic, SonarQube and Vault: an address with an `@` or `#` in it is refused.** Before, a sign-in typed into
+  the address was not always found: with a `/` or `#` in the password, the address and a part of the password got into the
+  evidence. A refused address is not in the evidence.
+- **`argocd_access_control` 0.1.1: works with Argo CD before 3.2 when `argocd-cm` has an `installationID`.** Those
+  versions do not return the id, and the fetcher took the ConfigMap for the one of another Argo CD.
 - **`gcp_firewall_rules` 0.2.0 finds every rule that opens all ports to the internet, and only those.**
   `exposes_all_ports` was `true` only for a rule without a port list. So a rule for UDP `0-65535` was missed, and a rule
   for ICMP or ESP, which have no ports, was counted. It is now `true` for protocol `all`, and for TCP, UDP or SCTP with no

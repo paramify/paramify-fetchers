@@ -289,7 +289,8 @@ def _client_from_env(url_env: str) -> Tuple[str, ElasticClient]:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError(f"{url_env} must start with https:// and name a host")
-    if parts.username or parts.password or parts.query:
+    # urlsplit does not find a password with a / or # in it, so any @ or # is refused.
+    if set(url) & set("@?#"):
         raise ValueError(f"{url_env} must not hold a credential or a query; use the secrets instead")
     api_key, user, password = _env("ELASTIC_API_KEY"), _env("ELASTIC_USERNAME"), os.environ.get("ELASTIC_PASSWORD", "")
     if not api_key and not (user and password):
