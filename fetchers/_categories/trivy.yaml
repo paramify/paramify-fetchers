@@ -29,8 +29,9 @@ config_schema:
     required: false
     env: TRIVY_MAX_REPORT_AGE_HOURS
     description: >-
-      The oldest a Trivy report may be under your policy, in hours. Unset, the evidence gives each report's age and
-      every field that compares it with a limit is null.
+      The oldest a Trivy vulnerability or compliance report may be under your policy, in hours. Unset, the evidence
+      gives each report's age and every field that compares it with a limit is null. Configuration audits are not
+      compared: Trivy keeps one until the workload or the checks change.
 
 # No secrets: credentials come from the kubeconfig or the in-cluster service account. The AZURE_ variables are for an
 # AKS kubeconfig that signs in through kubelogin.

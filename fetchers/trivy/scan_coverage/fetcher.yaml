@@ -42,7 +42,7 @@ evidence_set:
     - GET /apis/aquasecurity.github.io/v1alpha1/vulnerabilityreports — each container's vulnerability report: the image it is for, its time, the Trivy version and the counts by severity
     - GET /apis/aquasecurity.github.io/v1alpha1/configauditreports — each workload's configuration audit: its time, the scanner version and the failed checks by severity
 
-    Output: trivy_scan_coverage.json — one record per workload outside the excluded namespaces, with its containers, the report found for each, and its configuration audit. A container is each distinct init, app or running ephemeral container of a workload with the image it runs, so identical replicas count once. A workload is one controller, so a Deployment in the middle of a rollout counts twice. Pods that finished are left out. Trivy Operator deletes a report when its lifetime ends (24 hours unless changed) and then scans again, so a container without a report was either never scanned or is waiting for its next scan; the evidence cannot tell which. A report shows that Trivy scanned the image, not that its vulnerability database was current. Trivy can be set to leave out severities, so a severity that reads 0 can be one it does not report.
+    Output: trivy_scan_coverage.json — one record per workload outside the excluded namespaces, with its containers, the report found for each, and its configuration audit. A container is each distinct init, app or running ephemeral container of a workload with the image it runs, so identical replicas count once. A workload is one controller, so a Deployment in the middle of a rollout counts twice. Pods that finished are left out. Trivy Operator deletes a vulnerability report when its lifetime ends (24 hours unless changed) and then scans again, so a container without a report was either never scanned or is waiting for its next scan; the evidence cannot tell which. It keeps a configuration audit until the workload or the checks change, so an old audit is normal and its age is given, not judged. A report shows that Trivy scanned the image, not that its vulnerability database was current. Trivy can be set to leave out severities, so a severity that reads 0 can be one it does not report. A container matched by tag only can run a different image from the one scanned, if the tag moved, as latest does.
 
     Summary fields:
 
@@ -62,9 +62,9 @@ evidence_set:
     - namespaces_without_reports — List of namespaces in scope where no container has a vulnerability report, such as one the operator is set to skip
 
     Are the scans recent?
-    - max_report_age_hours — Hours a report may be old, from the max_report_age_hours setting; null if unset
-    - oldest_report_age_hours — Hours since the oldest report among the scanned containers was updated; null if none is scanned or a report has no time
-    - containers_report_older_than_max — Number of scanned containers whose report is older than max_report_age_hours; null if that is unset or a report has no time
+    - max_report_age_hours — Hours a vulnerability report may be old, from the max_report_age_hours setting; null if unset
+    - oldest_report_age_hours — Hours since the oldest report among the scanned containers was updated, rounded up; null if none is scanned, or a report has no time or one in the future
+    - containers_report_older_than_max — Number of scanned containers whose report is older than max_report_age_hours; null if that is unset or oldest_report_age_hours is null
     - scanner_versions — List of the Trivy versions that wrote those reports
 
     What did the scans find?
@@ -80,8 +80,7 @@ evidence_set:
     Is every workload's configuration audited?
     - workloads_with_config_audit — Number of workloads with a configuration audit report; null if configuration audits could not be read, as are the fields below
     - workloads_without_config_audit — List of workloads with no configuration audit report, as namespace/kind/name
-    - oldest_config_audit_age_hours — Hours since the oldest of those audits was updated; null if there is none or an audit has no time
-    - config_audits_older_than_max — Number of workloads whose audit is older than max_report_age_hours; null if that is unset or an audit has no time
+    - oldest_config_audit_age_hours — Hours since the oldest of those audits was updated, rounded up; null if there is none, or an audit has no time or one in the future
     - failed_config_checks_by_severity — Number of failed configuration checks for each severity, null if there is no audit:
       - critical (Trivy's CRITICAL)
       - high (Trivy's HIGH)

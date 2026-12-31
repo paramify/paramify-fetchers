@@ -17,7 +17,8 @@ schemas and the `paramify` CLI — not the internal code.
   workload (`EVD-TRIVY-SCAN-COVERAGE`), with the Trivy Operator vulnerability report of every container and the
   workload's configuration audit: their age, scanner version and counts by severity. A report counts only when it is
   for the image digest that runs now, so the report from before an update is not coverage. `max_report_age_hours` sets
-  the age limit; without it, ages are given and not judged. Maps to KSI-SCR-MON and KSI-MLA-EVC. New category `trivy`:
+  the age limit for vulnerability reports; without it, ages are given and not judged. The age of an audit is never
+  judged, because Trivy keeps one until the workload or the checks change. Maps to KSI-SCR-MON and KSI-MLA-EVC. New category `trivy`:
   a kubeconfig or the in-cluster service account that can only list pods, jobs and Trivy's reports. A refused read
   leaves its fields null and fails the run.
 - **`trivy_cluster_compliance` 0.1.0: which NSA, CIS and Pod Security controls does the cluster fail?** One record for
@@ -25,7 +26,9 @@ schemas and the `paramify` CLI — not the internal code.
   severity. Trivy counts manual controls as passes; here they are separate. A control with no failure is not called
   passed, because Trivy also counts zero for a part it cannot see, which can be the
   control plane of a managed cluster. The evidence gives
-  how many nodes and control plane components it did assess. Maps to KSI-MLA-EVC.
+  how many nodes and control plane components it did assess, and the number and age of the configuration audits that
+  the benchmarks count from. With no audit, no report or a control not evaluated, the failure figures are null, not
+  zero. Maps to KSI-MLA-EVC.
 - **`trivy_vulnerability_report` 0.1.0: Trivy Operator's findings as a CSV for a vulnerability assessment.** One row for
   each vulnerable package in each running container, with image digest, fixed version, severity and CVSS score. It
   writes no file when a read fails or a running container has no current report, because Paramify would resolve the

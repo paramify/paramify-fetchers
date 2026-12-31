@@ -81,9 +81,6 @@ def summarize(workloads: Optional[List[Dict[str, Any]]], vulnerabilities_read: b
     def names(selected: List[Dict[str, Any]]) -> List[str]:
         return sorted({f"{w['namespace']}/{w['workload']}" for w in selected})
 
-    def over(values: List[Optional[float]]) -> Optional[int]:
-        return None if limit is None or None in values else sum(1 for v in values if v is not None and v > limit)
-
     return {
         "namespaces": len(namespaces) if read else None,
         "workloads": len(items) if read else None,
@@ -99,7 +96,7 @@ def summarize(workloads: Optional[List[Dict[str, Any]]], vulnerabilities_read: b
         "namespaces_without_reports": sorted(namespaces - covered) if vuln else None,
         "max_report_age_hours": limit,
         "oldest_report_age_hours": trivy.oldest(ages) if vuln else None,
-        "containers_report_older_than_max": over(ages) if vuln else None,
+        "containers_report_older_than_max": trivy.older_than(ages, limit) if vuln else None,
         "scanner_versions": sorted({str(r["scanner_version"]) for r in scanned}) if vuln else None,
         "vulnerabilities_by_severity": trivy.add_counts([r["vulnerabilities"] for r in scanned]) if vuln else None,
         "containers_on_unsupported_os": sum(1 for r in scanned if r["os_end_of_support"]) if vuln else None,
@@ -108,7 +105,6 @@ def summarize(workloads: Optional[List[Dict[str, Any]]], vulnerabilities_read: b
         "workloads_with_config_audit": len(audits) if audit else None,
         "workloads_without_config_audit": names([w for w in items if not w["has_config_audit"]]) if audit else None,
         "oldest_config_audit_age_hours": trivy.oldest(audit_ages) if audit else None,
-        "config_audits_older_than_max": over(audit_ages) if audit else None,
         "failed_config_checks_by_severity": trivy.add_counts([a["failed_checks"] for a in audits],
                                                              AUDIT_SEVERITIES) if audit else None,
     }
