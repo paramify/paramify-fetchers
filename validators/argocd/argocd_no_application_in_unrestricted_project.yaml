@@ -1,0 +1,19 @@
+key: argocd_no_application_in_unrestricted_project
+name: 'Argo CD Projects: No Application Is in an Unrestricted Project'
+type: AUTOMATED
+role: configuration
+source: community
+statement: No application belongs to a project that allows any repository and any destination, as the default project
+  does when Argo CD is installed. An unused open project does not fail this. Does not say that the other projects
+  are narrow enough. Supports KSI-IAM-ELP.
+regex: '"applications_in_unrestricted_projects":\s*(?<applications_in_unrestricted_projects>0)\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-ARGOCD-PROJECT-RESTRICTIONS

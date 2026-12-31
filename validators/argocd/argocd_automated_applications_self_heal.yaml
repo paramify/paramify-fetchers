@@ -1,0 +1,26 @@
+key: argocd_automated_applications_self_heal
+name: 'Argo CD Sync: Every Automated Application Self-Heals'
+type: AUTOMATED
+role: configuration
+source: community
+statement: Every application that Argo CD syncs automatically also has self-heal on, so a change made directly in
+  the cluster is reverted. Says nothing about manual applications, which can be deliberate. Fails when one automated
+  application lacks self-heal or none is automated. Supports KSI-CNA-EIS.
+regex: '"automated_sync_applications":\s*(?<automated>[1-9]\d*),\s*"self_heal_applications":\s*(?<self_heal>\d+)'
+rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS MATCH_GROUP[2]
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+- regexOperation:
+    type: MATCH_GROUP
+    groupNumber: 1
+  criteria: EQUALS
+  value:
+    type: MATCH_GROUP
+    groupNumber: 2
+evidence_sets:
+- EVD-ARGOCD-APPLICATION-SYNC

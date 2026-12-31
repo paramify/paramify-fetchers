@@ -1,0 +1,19 @@
+key: argocd_default_role_not_admin
+name: 'Argo CD Access: The Default Role Is Not an Administrator'
+type: AUTOMATED
+role: configuration
+source: community
+statement: 'The role every signed-in person has by default does not reach role:admin or an allow-everything rule.
+  It can still grant other rights: default_role names it. Fails also when the ConfigMaps were not read. Supports
+  KSI-IAM-ELP.'
+regex: '"default_role_is_admin":\s*(?<default_role_is_admin>false)\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-ARGOCD-ACCESS-CONTROL

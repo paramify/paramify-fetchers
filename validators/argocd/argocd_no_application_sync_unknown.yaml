@@ -1,0 +1,18 @@
+key: argocd_no_application_sync_unknown
+name: 'Argo CD Sync: Every Application Could Be Compared'
+type: AUTOMATED
+role: configuration
+source: community
+statement: Argo CD could compare every application with its source. An Unknown status is not a match. Fails on one
+  Unknown application, such as one whose repository or project is missing. Supports KSI-SVC-ACM.
+regex: '"OutOfSync":\s*\d+,\s*"Unknown":\s*(?<sync_unknown>0)\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-ARGOCD-APPLICATION-SYNC

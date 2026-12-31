@@ -12,6 +12,7 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- 18 community validators for Argo CD evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Argo CD evidence sets.
 - **Argo CD is a new platform, with four fetchers (beta).** They read Argo CD's REST API with GET only. Argo CD leaves
   applications an account may not see out of its list without an error, so each fetcher that lists applications checks its
   permission and compares the list with the controller's own count. If any are hidden, the run fails and the figures are null.

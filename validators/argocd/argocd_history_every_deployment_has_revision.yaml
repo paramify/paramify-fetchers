@@ -1,0 +1,18 @@
+key: argocd_history_every_deployment_has_revision
+name: 'Argo CD History: Every Deployment Has a Source Revision'
+type: AUTOMATED
+role: configuration
+source: community
+statement: Every retained deployment records the source revision it came from. One without a revision came from
+  manifests that a person uploaded. Does not show that the revision was reviewed. Supports KSI-CMT-RMV.
+regex: '"deployments_without_revision":\s*(?<deployments_without_revision>0)\b'
+rules_summary: MATCH_COUNT NOT_EQUALS 0
+validation_rules:
+- regexOperation:
+    type: MATCH_COUNT
+  criteria: NOT_EQUALS
+  value:
+    type: CUSTOM_TEXT
+    customText: '0'
+evidence_sets:
+- EVD-ARGOCD-DEPLOYMENT-HISTORY
