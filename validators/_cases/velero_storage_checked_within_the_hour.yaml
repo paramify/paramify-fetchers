@@ -1,0 +1,44 @@
+validator: velero_storage_checked_within_the_hour
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"oldest_location_check_hours\": 0.1,\n      \"completed_backups_out_of_reach\":\
+    \ 0\n    },\n    \"results\": {}\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"oldest_location_check_hours\": 10.5,\n      \"completed_backups_out_of_reach\"\
+    : 0\n    },\n    \"results\": {}\n  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"oldest_location_check_hours_v2\": 0.1,\n      \"completed_backups_out_of_reach\"\
+    : 0\n    },\n    \"results\": {}\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"oldest_location_check_hours\": null,\n      \"completed_backups_out_of_reach\"\
+    : 0\n    },\n    \"results\": {}\n  }\n}"
+- name: ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"oldest_location_check_hours\": 0.1,\n      \"completed_backups_out_of_reach\":\
+    \ 0\n    },\n    \"results\": {}\n  }\n}"
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"oldest_location_check_hours\": 10.5,\n      \"completed_backups_out_of_reach\"\
+    : 0\n    },\n    \"results\": {}\n  }\n}"
+- name: check_time_in_the_future
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"backups\": 0,\n      \"backups_by_result\": {\n        \"completed\": 0,\n    \
+    \    \"partially_failed\": 0,\n        \"failed\": 0,\n        \"refused\": 0,\n        \"deleting\": 0,\n \
+    \       \"unfinished\": 0\n      },\n      \"backups_copied_from_storage\": 0,\n      \"backups_with_current_failure\"\
+    : [],\n      \"backups_completed_with_warnings\": 0,\n      \"backups_with_missing_snapshots\": [],\n      \"\
+    longest_completed_backup_minutes\": null,\n      \"longest_unfinished_hours\": null,\n      \"backups_past_expiration\"\
+    : 0,\n      \"longest_past_expiration_hours\": null,\n      \"storage_locations\": 1,\n      \"storage_locations_not_available\"\
+    : [],\n      \"storage_locations_read_only\": [],\n      \"oldest_location_check_hours\": null,\n      \"completed_backups_out_of_reach\"\
+    : 0,\n      \"storage_locations_with_encryption_setting\": 0,\n      \"storage_locations_without_verified_tls\"\
+    : []\n    },\n    \"results\": {}\n  }\n}"

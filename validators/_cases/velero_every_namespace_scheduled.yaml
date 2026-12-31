@@ -1,0 +1,54 @@
+validator: velero_every_namespace_scheduled
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 7,\n      \"namespaces_scheduled\": 7,\n      \"namespaces_scheduled_with_filters_only\"\
+    : [],\n      \"namespaces_not_scheduled\": []\n    },\n    \"results\": {}\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 7,\n      \"namespaces_scheduled\": 6,\n      \"namespaces_scheduled_with_filters_only\"\
+    : [],\n      \"namespaces_not_scheduled\": [\n        \"team-c\"\n      ]\n    },\n    \"results\": {}\n  }\n\
+    }"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 7,\n      \"namespaces_scheduled_v2\": 7,\n      \"namespaces_scheduled_with_filters_only\"\
+    : [],\n      \"namespaces_not_scheduled\": []\n    },\n    \"results\": {}\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 7,\n      \"namespaces_scheduled\": null,\n      \"namespaces_scheduled_with_filters_only\"\
+    : [],\n      \"namespaces_not_scheduled\": null\n    },\n    \"results\": {}\n  }\n}"
+- name: ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 70,\n      \"namespaces_scheduled\": 70,\n      \"namespaces_scheduled_with_filters_only\"\
+    : [],\n      \"namespaces_not_scheduled\": []\n    },\n    \"results\": {}\n  }\n}"
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 70,\n      \"namespaces_scheduled\": 69,\n      \"namespaces_scheduled_with_filters_only\"\
+    : [],\n      \"namespaces_not_scheduled\": [\n        \"team-c\"\n      ]\n    },\n    \"results\": {}\n  }\n\
+    }"
+- name: namespace_excluded_by_label
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"schedules\": 1,\n      \"schedules_running\": 1,\n      \"schedules_paused\": [],\n\
+    \      \"schedules_running_with_filters\": [],\n      \"schedules_refused\": [],\n      \"shortest_retention_hours\"\
+    : 720.0,\n      \"namespaces\": 2,\n      \"namespaces_excluded_by_label\": [\n        \"team-x\"\n      ],\n\
+    \      \"namespaces_scheduled\": 1,\n      \"namespaces_scheduled_with_filters_only\": [],\n      \"namespaces_not_scheduled\"\
+    : [\n        \"team-x\"\n      ],\n      \"schedules_without_completed_backup\": [],\n      \"namespaces_without_completed_backup\"\
+    : [],\n      \"namespaces_with_filtered_backups_only\": [],\n      \"backups_from_storage_not_counted\": 0,\n\
+    \      \"max_backup_age_hours\": 26,\n      \"schedules_over_max_age\": [],\n      \"namespaces_over_max_age\"\
+    : [],\n      \"volumes\": 1,\n      \"volumes_with_data_copy\": 1,\n      \"volumes_data_copy_unknown\": 0,\n\
+    \      \"volumes_without_data_copy\": [],\n      \"volumes_copy_over_max_age\": []\n    },\n    \"results\"\
+    : {}\n  }\n}"
+- name: only_a_schedule_with_a_label_selector
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"namespaces\": 7,\n      \"namespaces_scheduled\": 0,\n      \"namespaces_scheduled_with_filters_only\"\
+    : [\n        \"team-a\",\n        \"team-b\",\n        \"team-c\",\n        \"team-d\",\n        \"team-e\"\
+    ,\n        \"team-f\",\n        \"team-g\"\n      ],\n      \"namespaces_not_scheduled\": []\n    },\n    \"\
+    results\": {}\n  }\n}"

@@ -169,6 +169,7 @@ schemas and the `paramify` CLI — not the internal code.
   fails when there is nothing to judge, so a subscription with no function apps or a report with no vulnerabilities
   does not pass. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the attack
   simulation and vulnerability detail report sets.
+- 11 community validators for Velero evidence, on 3 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 3 Velero evidence sets.
 - **`velero_backup_coverage` 0.1.0: is every Kubernetes namespace and volume backed up, on any cloud?** One record for
   each Velero schedule, namespace and volume claim (`EVD-VELERO-BACKUP-COVERAGE`): paused and refused schedules,
   retention, the newest completed backup and its age, and whether a backup copied the volume's data. A backup with a

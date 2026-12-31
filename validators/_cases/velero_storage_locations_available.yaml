@@ -1,0 +1,32 @@
+validator: velero_storage_locations_available
+cases:
+- name: good
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"storage_locations\": 2,\n      \"storage_locations_not_available\": []\n    },\n\
+    \    \"results\": {}\n  }\n}"
+- name: bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"storage_locations\": 2,\n      \"storage_locations_not_available\": [\n       \
+    \ \"offsite\"\n      ]\n    },\n    \"results\": {}\n  }\n}"
+- name: renamed
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"storage_locations\": 2,\n      \"storage_locations_not_available_v2\": []\n   \
+    \ },\n    \"results\": {}\n  }\n}"
+- name: 'null'
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"storage_locations\": 2,\n      \"storage_locations_not_available\": null\n    },\n\
+    \    \"results\": {}\n  }\n}"
+- name: ten_times_larger
+  expect: PASS
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"storage_locations\": 20,\n      \"storage_locations_not_available\": []\n    },\n\
+    \    \"results\": {}\n  }\n}"
+- name: ten_times_larger_one_bad
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"storage_locations\": 20,\n      \"storage_locations_not_available\": [\n      \
+    \  \"offsite\"\n      ]\n    },\n    \"results\": {}\n  }\n}"
