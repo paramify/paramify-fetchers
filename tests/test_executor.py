@@ -43,6 +43,7 @@ from framework.runner.executor import (
     run_entry,
 )
 from framework.runner import manifest_loader
+from framework.runner.manifest_run import _wrap_results
 from framework.secret_resolver import SecretResolutionError, UnsetSecretError
 
 # --------------------------------------------------------------------------- #
@@ -1212,7 +1213,7 @@ def test_a_file_a_later_target_overwrote_is_left_unwrapped(tmp_path):
     out = tmp_path / "out"
     results = run_entry(fetcher, _two_regions(), out)
 
-    api._wrap_results(results, fetcher, "RID", out)
+    _wrap_results(results, fetcher, "RID", out)
 
     assert not is_enveloped(json.loads((out / "out.json").read_text()))
 
@@ -1222,7 +1223,7 @@ def test_files_of_a_clean_fan_out_are_wrapped(tmp_path):
     out = tmp_path / "out"
     results = run_entry(fetcher, _two_regions(), out)
 
-    api._wrap_results(results, fetcher, "RID", out)
+    _wrap_results(results, fetcher, "RID", out)
 
     for region in ("a", "b"):
         doc = json.loads((out / f"out_{region}.json").read_text())
