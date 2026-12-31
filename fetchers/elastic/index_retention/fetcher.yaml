@@ -1,0 +1,107 @@
+name: elastic_index_retention
+version: 0.1.0
+status: beta
+source: community
+description: Shows when Elasticsearch deletes each data stream and index, and whether scheduled snapshots of them succeed.
+category: elastic
+
+supports_targets: true
+
+target_schema:
+  name:
+    type: string
+    required: true
+    env: ELASTIC_TARGET_NAME
+    description: Label for this Elastic deployment, used in the evidence filename.
+  base_url:
+    type: string
+    required: true
+    env: ELASTIC_BASE_URL
+    description: Elasticsearch URL, such as https://elasticsearch.example.com:9200. Not the Kibana URL.
+  verify_ssl:
+    type: boolean
+    required: false
+    default: true
+    env: ELASTIC_VERIFY_SSL
+    description: Verify the TLS certificate. Set false only for a self-signed test instance.
+  ca_bundle:
+    type: string
+    required: false
+    env: ELASTIC_CA_BUNDLE
+    description: Path to the CA bundle for a certificate from a private CA. When set, verify_ssl is ignored.
+
+config_schema:
+  required_days:
+    type: integer
+    env: ELASTIC_REQUIRED_RETENTION_DAYS
+    description: >-
+      Days your policy says logs must be kept. While it is unset, the evidence lists the retention and does not judge it.
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: elastic_index_retention.json
+  aggregation: per_target
+
+secrets: []
+
+ksis:
+  - KSI-MLA-OSM
+
+evidence_set:
+  reference_id: EVD-ELASTIC-INDEX-RETENTION
+  name: Elastic Index Retention
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/elastic/index_retention/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/elastic/_shared/elastic_client.py — sends the requests, checks that the lists are complete and writes the evidence
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: Cluster privileges monitor, read_ilm and read_slm, and index privileges monitor and view_index_metadata on all indices. No access to log content.
+
+    Commands Executed:
+    - GET / — version, and whether the deployment is serverless
+    - GET /_cluster/state/metadata — the name of every index and data stream, to prove that the lists below are complete
+    - GET /_data_stream/* — every data stream, its backing indices and what manages each one
+    - GET /*/_ilm/explain — the index lifecycle policy and any lifecycle error of every index
+    - GET /_ilm/policy — when each policy deletes
+    - GET /_ilm/status — whether index lifecycle management is running
+    - GET /_slm/policy — each snapshot policy with its last success and last failure
+    - GET /_slm/status — whether snapshot lifecycle management is running
+
+    Output: elastic_index_retention_<target>.json — one record for each data stream and each index outside a data stream, and one for each snapshot policy.
+
+    Summary fields:
+
+    What holds data?
+    - data_streams_total — Number of data streams that are not hidden
+    - standalone_indices_total — Number of indices outside a data stream whose name does not start with a dot
+    - hidden_total — Number of hidden data streams and indices, mostly Elastic's own; they are listed in the records and left out of every other field here except the snapshot fields
+
+    What deletes the data, and when?
+    - managed_by_ilm — Number of data streams and indices with an index lifecycle management (ILM) policy
+    - managed_by_data_stream_lifecycle — Number of data streams managed by a data stream lifecycle, a mechanism separate from ILM
+    - unmanaged — List of data streams and indices that neither mechanism manages; their data stays until a person or a script deletes it
+    - never_deleted — List of data streams and indices that no rule deletes: unmanaged, or managed by a rule without a delete action or retention
+    - deletion_unknown — List of data streams and indices whose ILM policy does not exist
+    - shortest_delete_after_days — Shortest age in days at which a rule deletes data, over all data streams and indices; null if no rule deletes. In the records, age_counted_from says whether the age starts at rollover, after the last event was written, or at index creation, which can be before it
+
+    Is data kept for the required time?
+    - kept_required_days — Number of data streams and indices whose shortest deletion age is at least required_days; null if required_days is not set
+    - deleted_before_required_days — List of data streams and indices that a rule deletes before required_days; null if required_days is not set. One that no rule deletes is in never_deleted, not here
+
+    Are the lifecycle rules working?
+    - ilm_operation_mode — Whether ILM is running: RUNNING, STOPPING or STOPPED; nothing is deleted by ILM while it is stopped
+    - with_ilm_errors — List of data streams and indices with an index that is in a failed ILM step, or that Elasticsearch is retrying
+
+    Is there a second copy?
+    - slm_operation_mode — Whether snapshot lifecycle management (SLM) is running: RUNNING, STOPPING or STOPPED
+    - snapshot_policies_total — Number of SLM policies; snapshots taken by hand or by another tool do not show here
+    - snapshot_policies_last_run_succeeded — Number of SLM policies whose latest run succeeded
+    - snapshot_policies_last_run_failed — List of SLM policies whose latest run failed
+    - snapshot_policies_never_run — List of SLM policies that have neither succeeded nor failed yet
+    - latest_snapshot_success_at — Time of the latest successful run of any SLM policy; null if there is none
