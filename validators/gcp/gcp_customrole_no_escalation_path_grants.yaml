@@ -12,7 +12,9 @@ statement: >-
   `deployment_pivot`, and a deployer role that cannot also attach an identity is not an escalation);
   does not assert that a role is least-privileged within the permissions it keeps, nor anything about
   how many permissions or services it spans; and does not cover organization-level custom roles when
-  the collector could not read them; the evidence says so in organization_roles_readable.
+  the collector could not read them; the evidence says so in organization_roles_readable. A role in
+  stage DISABLED fails like any other if it has such a permission: it grants nothing now, but its
+  permissions apply again as soon as it is enabled.
 
 # Counts violations; gcp_customrole_escalation_categories_present is its integrity partner.
 regex: '"privilege_escalation_categories":\s*\[[^\]]*"(?:act_as_service_account|role_management|service_account_key_creation|set_iam_policy)"'

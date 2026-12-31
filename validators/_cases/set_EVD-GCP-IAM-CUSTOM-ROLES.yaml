@@ -23,16 +23,17 @@ cases:
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"custom_roles": [{"role_id": "evidenceReader", "scope": "project", "escalation_categories": [], "read_only": true}, {"role_id": "escalator", "scope": "project", "escalation_categories": ["set_iam_policy"], "read_only": false}]}, "summary": {"total_custom_roles": 2, "organization_scope": "organizations/123456789012", "organization_roles_readable": true, "organization_scoped_roles": 0, "roles_granting_set_iam_policy": 0, "roles_granting_role_management": 0}}}'
 
   - name: no_custom_roles_defined
+    expect: PASS
+    note: >-
+      The project's roles and the organization's roles were both read, and there are none.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"custom_roles": []}, "summary": {"no_privilege_escalation_percentage": 0, "organization_roles_readable": true, "organization_scope": "organizations/123456789012", "organization_scoped_roles": 0, "privilege_escalation_category_counts": {"set_iam_policy": 0}, "role_stages": {}, "roles_granting_role_management": 0, "roles_granting_set_iam_policy": 0, "total_custom_roles": 0}}}'
+
+  - name: no_custom_roles_and_organization_not_readable
     expect: FAIL
     note: >-
-      The boundary, recorded rather than hidden. Both rollups read 0 correctly and pass, but
-      gcp_customrole_escalation_categories_present has no per-role classification to prove and
-      fails, so an empty project fails this set. That is deliberate: with no custom roles the
-      evidence has nothing to say about custom-role least privilege, and it should not read as a
-      compliance verdict over an empty list. It is also why the rollups anchor on role COUNTS rather
-      than no_privilege_escalation_percentage, which the fetcher computes as 0 — not 100 — for an
-      empty denominator.
-    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"custom_roles": []}, "summary": {"total_custom_roles": 0, "no_privilege_escalation_percentage": 0, "organization_scope": "organizations/123456789012", "organization_roles_readable": true, "organization_scoped_roles": 0, "roles_granting_set_iam_policy": 0, "roles_granting_role_management": 0}}}'
+      The fetcher tolerates a refused organization read and exits 0 with the same total of 0, so
+      this zero can hide organization roles that are bindable in the project.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"custom_roles": []}, "summary": {"no_privilege_escalation_percentage": 0, "organization_roles_readable": false, "organization_scope": "organizations/123456789012", "organization_scoped_roles": 0, "privilege_escalation_category_counts": {"set_iam_policy": 0}, "role_stages": {}, "roles_granting_role_management": 0, "roles_granting_set_iam_policy": 0, "total_custom_roles": 0}}}'
 
   - name: collection_failed
     expect: FAIL

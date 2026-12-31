@@ -7,12 +7,11 @@ statement: >-
   At least one custom role definition in the evidence carries its escalation classification, so a zero
   count of escalating roles reflects what the roles actually grant rather than an unreadable payload.
   Does not assert what any classification contains, nor that the roles listed are every role bindable
-  in the project. It also requires at least one custom role to be present: a project that defines no
-  custom roles at all fails this validator rather than passing on an empty population, which is
-  deliberate — this evidence set has nothing to say about custom-role least privilege when there are
-  none.
+  in the project. A project with no custom roles passes only when the organization's roles were read
+  too and there are none. If the organization could not be read, or the project is in no organization,
+  a count of zero does not prove that no custom role can be bound in the project, and this fails.
 
-regex: '"privilege_escalation_categories":\s*\['
+regex: '"privilege_escalation_categories":\s*\[|"organization_roles_readable":\s*true[\s\S]*?"total_custom_roles":\s*0(?![0-9])'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

@@ -7,9 +7,11 @@ statement: >-
   No API key names the cloudapis.googleapis.com wildcard as an API target. That target is a
   restriction in form only — a key holding it can still call every Cloud API — so it fails wherever it
   appears: on the per-key flag, on the raw per-target record, or in the project rollup. Does not
-  assert which services a key may call, only that it is not the everything wildcard.
+  assert which services a key may call, only that it is not the everything wildcard. A project
+  with no keys passes; gcp_apikey_api_readable tells it from one that could not be read.
 
 # Counts violations; gcp_apikey_wildcard_target_flags_present is its integrity partner.
+# Both pass when the API Keys API is off; gcp_apikey_api_readable is what fails then.
 regex: '"targets_all_cloud_apis":\s*true|"keys_targeting_all_cloud_apis":\s*[1-9][0-9]*|"wildcard_service":\s*true'
 rules_summary: MATCH_COUNT EQUALS 0
 validation_rules:

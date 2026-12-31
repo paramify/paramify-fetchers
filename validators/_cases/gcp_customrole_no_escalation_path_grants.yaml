@@ -14,6 +14,12 @@ cases:
     expect: FAIL
     artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"custom_roles": [{"role_id": "keyMinter", "privilege_escalation_categories": ["service_account_key_creation"]}]}}}'
 
+  - name: a_disabled_role_still_counts
+    expect: FAIL
+    note: >-
+      Deliberate, and in the statement: a disabled role can be enabled again.
+    artifact: '{"metadata": {"exit_code": 0}, "payload": {"results": {"custom_roles": [{"disabled": true, "privilege_escalation_categories": ["set_iam_policy"], "role_id": "escalator", "stage": "DISABLED"}]}}}'
+
   - name: deployment_permissions_alone_are_not_a_finding
     expect: PASS
     note: >-

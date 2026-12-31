@@ -4,6 +4,13 @@ cases:
     expect: PASS
     artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"audit_configs": [{"service": "allServices", "log_types": ["ADMIN_READ", "DATA_READ", "DATA_WRITE"], "exempted_members": [], "exempted_member_count": 0}]}, "summary": {"audit_logging_configured": true, "audit_all_services_configured": true, "audit_full_log_types_on_all_services": true, "audit_exempted_member_count": 0}}}'
 
+  - name: a_member_is_exempted_from_the_logging
+    expect: PASS
+    note: >-
+      The limit that the statement names. This validator reads the log types, not the exemptions;
+      audit_exempted_member_count shows them.
+    artifact: '{"metadata": {"exit_code": 0, "status": "success"}, "payload": {"results": {"audit_configs": [{"service": "allServices", "log_types": ["ADMIN_READ", "DATA_READ", "DATA_WRITE"], "exempted_members": ["user:someone@example.com"], "exempted_member_count": 1}]}, "summary": {"audit_logging_configured": true, "audit_all_services_configured": true, "audit_full_log_types_on_all_services": true, "audit_exempted_member_count": 1}}}'
+
   - name: admin_reads_only
     expect: FAIL
     note: >-

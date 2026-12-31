@@ -6,9 +6,10 @@ source: community
 statement: >-
   The project IAM policy carries a Cloud Audit Logging config on "allServices" that enables the full
   set of log types (ADMIN_READ, DATA_READ, DATA_WRITE), so administrative and data-plane access to
-  every service is recorded rather than only the always-on admin activity log. Does not assert that
-  any member is exempt from that logging, that the resulting logs are retained, exported or monitored,
-  or that a sink exists to receive them.
+  every service is recorded for each member that is not exempted, rather than only the always-on admin
+  activity log. A policy that exempts a member still passes, even from all three log types;
+  audit_exempted_member_count in the evidence shows how many there are. Does not assert that the
+  resulting logs are retained, exported or monitored, or that a sink exists to receive them.
 
 regex: '"audit_full_log_types_on_all_services":\s*(?<audit_full_log_types_on_all_services>true|false)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0; MATCH_GROUP[1] EQUALS true
