@@ -12,6 +12,12 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Added
 
+- **`wiz_stig_compliance_report` 0.3.0: more columns to map in Paramify.** After the existing columns: Rule
+  Description, Evidence, Internet Accessible, Business Impact, Wiz Projects, Provider ID, Resource Group, Resource
+  Status and Native Type. The new `tag_columns` setting adds a `Tag: <name>` column for each resource tag it names.
+  Evidence can quote secrets from a machine, so it stays blank unless the new `include_evidence` setting is on.
+  Cloud Platform, Region, Subscription and Subscription ID are now filled on host rows. The existing headers and
+  their order are unchanged, so a preset that maps them keeps working.
 - **`wazuh_agent_coverage` 0.1.0: which hosts report to Wazuh?** Each enrolled agent with its status, last sign of life
   and version (`EVD-WAZUH-AGENT-COVERAGE`). Wazuh knows only hosts that were enrolled; `expected_hosts` finds the others.
   `max_silent_hours` sets your limit; without it, nothing is judged. Maps to KSI-MLA-OSM.
