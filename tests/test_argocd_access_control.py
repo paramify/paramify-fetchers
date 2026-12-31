@@ -32,9 +32,13 @@ not a rule
 """, "policy.extra.csv": "g, example-org:leads, role:lead"}
 
 
+RESOURCES = ("applications", "applicationsets", "clusters", "projects", "repositories", "accounts", "certificates", "gpgkeys")
+SIGNED_OUT = "without a token"
+
+
 def answers():
     return {
-        "/api/v1/account/can-i/accounts/get/*": {"value": "yes"}, "/api/version": {"Version": "v3.6.7"},
+        SIGNED_OUT: 401, "/api/v1/account/can-i/accounts/get/*": {"value": "yes"}, "/api/version": {"Version": "v3.6.7"},
         "/api/v1/account": {"items": [
             {"name": "admin", "enabled": True, "capabilities": ["login"]},
             {"name": "ci", "enabled": True, "capabilities": ["apiKey"], "tokens": [
@@ -60,8 +64,9 @@ def run(monkeypatch, tmp_path):
     def go(bodies=None, cm=CM, rbac=RBAC, kube_error=None, load_error=None, **env):
         bodies, reads = bodies or answers(), []
 
-        def get(self, url, **_):
-            body = bodies.get(unquote(urlsplit(url).path), 404)
+        def get(self, url, auth=None, **_):
+            path = unquote(urlsplit(url).path)
+            body = bodies.get(SIGNED_OUT if auth else path, 404)
             response = requests.Response()
             response.status_code = body if isinstance(body, int) else 200
             response._content = json.dumps(body).encode()
@@ -159,7 +164,72 @@ def test_unread_accounts_are_null_not_zero(run, path, answer):
     assert all(ev["summary"][k] is None for k in ("admin_account_enabled", "api_keys", "api_keys_without_expiry", "rbac_rules"))
 
 
+def test_a_hidden_admin_account_makes_the_accounts_null(run):
+    bodies = answers()
+    bodies["/api/v1/account"]["items"].pop(0)
+    code, ev, status, _ = run(bodies, ARGOCD_READ_CONFIGMAPS="false")
+    assert (code, status["code"]) == (1, "not_authorized") and "deny rule" in status["error"]
+    assert ev["results"]["accounts"] is None and ev["summary"]["admin_account_enabled"] is None
+
+
+def test_without_configmaps_the_account_list_is_not_proven(run):
+    assert "not proven complete" in run(ARGOCD_READ_CONFIGMAPS="false")[1]["results"]["not_collected"][0]
+
+
+@pytest.mark.parametrize("ours,theirs,kube_namespace", [
+    ({"url": "https://staging.example.com"}, {"url": "https://argocd.example.com"}, "argocd"), ({}, {"url": "https://argocd.example.com"}, "argocd"),
+    ({"installationID": "a"}, {"installationID": "b"}, "argocd"), ({}, {"controllerNamespace": "argocd"}, "argocd-2")])
+def test_configmaps_of_another_instance_with_the_same_accounts(run, ours, theirs, kube_namespace):
+    bodies = answers()
+    bodies["/api/v1/settings"].update(theirs)
+    code, ev, status, _ = run(bodies, cm={**CM, **ours}, ARGOCD_NAMESPACE=kube_namespace)
+    assert (code, status["code"]) == (1, "bad_config") and all(ev["summary"][k] is None for k in BY_CONFIGMAP)
+
+
+def test_the_right_instance_and_a_key_for_admin(run):
+    bodies = answers()
+    same = {"url": "https://argocd.example.com", "installationID": "a"}
+    bodies["/api/v1/settings"].update(same, controllerNamespace="argocd")
+    code, ev, _, _ = run(bodies, cm={**CM, **same, "accounts.admin": "apiKey"})
+    assert code == 0 and ev["summary"]["configmaps_read"] is True
+
+
+@pytest.mark.parametrize("rbac,admin", [
+    ({"policy.matchMode": "regex", "policy.csv": "p, role:x, .*, .*, .*, allow"}, True),
+    ({"policy.csv": "p, role:x, **, **, **, allow"}, True),
+    ({"policy.csv": "\n".join(f"p, role:x, {r}, *, *, allow" for r in RESOURCES)}, True),
+    ({"policy.csv": "g, role:x, role:y\n" + "\n".join(f"p, role:{'xy'[i % 2]}, {r}, *, */*, allow" for i, r in enumerate(RESOURCES))}, True),
+    ({"policy.csv": "\n".join(f"p, role:x, {r}, *, *, allow" for r in RESOURCES[1:])}, False),
+    ({"policy.csv": "p, role:x, *, get, *, allow"}, False), ({"policy.csv": "p, role:x, *, *, team/*, allow"}, False),
+    ({"policy.csv": "p, role:x, *, *, *, deny"}, False), ({"policy.matchMode": "regex", "policy.csv": "p, role:x, applications, .*, .*, allow"}, False)])
+def test_a_default_role_with_the_rights_of_an_administrator(run, rbac, admin):
+    assert run(rbac={"policy.default": "role:x", **rbac})[1]["summary"]["default_role_is_admin"] is admin
+
+
+@pytest.mark.parametrize("answer,required,exit_code", [(401, True, 0), ({}, False, 0), ({"items": []}, False, 0), (302, None, 1), (403, None, 1)])
+def test_a_request_without_a_token_shows_if_sign_in_is_required(run, answer, required, exit_code):
+    code, ev, _, _ = run({**answers(), SIGNED_OUT: answer}, cm={k: v for k, v in CM.items() if "anonymous" not in k})
+    assert (code, ev["summary"]["sign_in_required"], ev["summary"]["anonymous_access_enabled"]) == (exit_code, required, False)
+
+
+def test_a_key_just_over_the_maximum_age_counts(run):
+    bodies = answers()
+    bodies["/api/v1/account"]["items"][1]["tokens"] = [{"id": "a", "issuedAt": int(NOW - 90.04 * DAY), "expiresAt": NOW + 9}]
+    assert run(bodies, ARGOCD_MAX_API_KEY_AGE_DAYS="90")[1]["summary"]["api_keys_over_max_age"] == 1
+
+
+def test_a_secret_of_digits_is_a_plain_secret(run):
+    assert run(cm={**CM, "oidc.config": "clientSecret: 12345678\n"})[1]["summary"]["sso_secret_in_configmap"] is True
+
+
+@pytest.mark.parametrize("url", ["", "https://argocd.example.com"])
+def test_dex_is_off_without_a_url(run, url):
+    settings = {"url": url, "dexConfig": {"connectors": [{"name": "g", "type": "github"}]}}
+    ev = run({**answers(), "/api/v1/settings": settings}, cm={**CM, "url": url})[1]
+    assert ev["summary"]["sso_configured"] is bool(url)
+
+
 def test_no_sso_is_false_and_unread_settings_are_null(run):
-    assert run({**answers(), "/api/v1/settings": {"url": "x"}})[1]["summary"]["sso_configured"] is False
+    assert run({**answers(), "/api/v1/settings": {}})[1]["summary"]["sso_configured"] is False
     code, ev, _, _ = run({**answers(), "/api/v1/settings": 500})
     assert code == 1 and ev["summary"]["sso_configured"] is None

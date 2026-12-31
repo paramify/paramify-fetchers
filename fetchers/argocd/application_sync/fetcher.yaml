@@ -44,12 +44,13 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: An Argo CD account with only the apiKey capability and get on every object of applications, projects, clusters and repositories. Argo CD leaves applications out of its list without an error when the account may not see them, so the fetcher checks its own permission first, then compares the list with the number of applications the controller counts for each cluster. If any are missing, the run fails and the figures are null. The controller does not count an application whose project does not exist, so a hidden application of that kind is not noticed.
+    Access: An Argo CD account with only the apiKey capability and get on every object of applications, projects, clusters and repositories. Argo CD leaves applications out of its list without an error when the account may not see them, so the fetcher checks its own permission first, then compares the list with the number of applications the controller counts for each cluster. If any are missing, the run fails and the figures are null. It also fails if the controller has not reported a count for a cluster in the last 10 minutes. The controller does not count an application whose project or destination cluster does not exist, so a hidden application of that kind is not noticed.
 
     Commands Executed:
     - GET /api/v1/account/can-i/applications/get/*/* — confirms the account may see every application; the same for clusters and projects
     - GET /api/v1/applications — each application's sources, sync policy, sync status, health and last sync
-    - GET /api/v1/projects — which projects exist, for the count comparison
+    - GET /api/v1/projects — which projects exist, for the count comparison, and their sync windows
+    - GET /api/v1/projects/{name}/globalprojects (per project in use) — sync windows that the project inherits from global projects
     - GET /api/v1/clusters — the controller's count of applications for each cluster
     - GET /api/v1/repositories/{repository}/refs (per repository) — whether a target revision is a branch or a tag
     - GET /api/v1/settings — differences that Argo CD ignores for every application
@@ -65,6 +66,7 @@ evidence_set:
       - Synced (the live resources match the source, apart from ignored differences)
       - OutOfSync (drift: the live resources differ from the source)
       - Unknown (Argo CD could not compare them, so this is not in sync)
+    - applications_not_compared_in_24_hours — Number of applications that Argo CD last compared more than 24 hours ago, or never; their status can be out of date. Argo CD compares every few minutes by default
     - applications_compared_with_local_manifests — Number of applications whose last sync used manifests uploaded by a person; until the next sync, Argo CD compares these with the upload, so Synced does not mean that they match Git
     - out_of_sync_automated_applications — Number of OutOfSync applications that Argo CD syncs automatically
     - out_of_sync_manual_applications — Number of OutOfSync applications that wait for a person to sync them
@@ -85,8 +87,10 @@ evidence_set:
 
     How are changes applied?
     - automated_sync_applications — Number of applications that Argo CD syncs by itself when the source changes
-    - self_heal_applications — Number of automated applications where Argo CD also reverts changes made directly in the cluster
+    - self_heal_applications — Number of automated applications where Argo CD also reverts changes made directly in the cluster at all times: self-heal is on, the application is not paused and no sync window applies to it; null if the sync windows could not be read
     - prune_applications — Number of automated applications where Argo CD also deletes resources that were removed from the source
+    - reconcile_paused_applications — Number of applications, automated or manual, with the skip-reconcile annotation; Argo CD does not compare, sync or correct them
+    - applications_with_sync_windows — Number of applications that a sync window of their project applies to. Argo CD does not sync or self-heal them during a deny window, or outside an allow window; null if the sync windows could not be read
     - manual_sync_applications — Number of applications that change only when a person or a pipeline starts a sync; this can be a deliberate choice, so it is reported and not judged
     - automation_switched_off_applications — Number of manual applications whose automated policy is present but set to enabled: false
     - last_sync_failed_applications — Number of applications whose last sync ended as Failed or Error

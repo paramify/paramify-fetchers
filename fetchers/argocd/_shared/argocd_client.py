@@ -43,8 +43,40 @@ class _Bearer(requests.auth.AuthBase):
 
 
 def clean_url(url: Optional[str]) -> Optional[str]:
-    """The URL without user, password or query string."""
-    return re.sub(r"(://)[^/]*@", r"\1", url).split("?", 1)[0] if url else url
+    """The URL without user, password or query string. A password can hold a plain "/", so everything up to the last "@" goes."""
+    return re.sub(r"(://).*@", r"\1", url).split("?", 1)[0] if url else url
+
+
+def glob_match(pattern: Optional[str], text: str, separator: str = "") -> bool:
+    """Argo CD's glob match: `*` stops at the separator, `**` does not, and a pattern that is not valid matches nothing."""
+    one = f"[^{separator}]" if separator else "."
+    out, depth, i = "", 0, 0
+    pattern = pattern or ""
+    while i < len(pattern):
+        c = pattern[i]
+        end = pattern.find("]", i + 2)
+        if pattern.startswith("**", i):
+            out, i = out + ".*", i + 1
+        elif c in "*?":
+            out += one + ("*" if c == "*" else "")
+        elif c == "[" and end > 0:
+            inside = pattern[i + 1:end]
+            out += f"[^{inside[1:]}]" if inside[0] == "!" else f"[{inside}]"
+            i = end
+        elif c == "{":
+            out, depth = out + "(?:", depth + 1
+        elif c == "}" and depth:
+            out, depth = out + ")", depth - 1
+        elif c == "," and depth:
+            out += "|"
+        else:
+            i += c == "\\"
+            out += re.escape(pattern[i:i + 1])
+        i += 1
+    try:
+        return re.fullmatch(out, text, re.DOTALL) is not None
+    except re.error:
+        return False
 
 
 def utc(epoch: Any) -> Optional[str]:
@@ -92,6 +124,7 @@ class ArgoClient:
         self.api_failures: List[Dict[str, str]] = []
         self.failure_codes: List[str] = []
         self.visibility: Dict[str, Any] = {}
+        self.projects_by_name: Dict[str, Dict[str, Any]] = {}
         self._stopped = False
         self._refs: Dict[str, Optional[Dict[str, List[str]]]] = {}
 
@@ -113,15 +146,12 @@ class ArgoClient:
         self.failure_codes.append(code)
         logger.error("%s failed: %s", operation, kind)
 
-    def get(self, operation: str, path: str, permission: str = "", tolerate: tuple = ()) -> Any:
-        """The JSON object at `path`, or None and a recorded failure. A status in `tolerate` answers {} instead. After a
-        refused token or an unreachable server every later call would fail the same way, so none is sent."""
-        if self._stopped:
-            return None
+    def _send(self, operation: str, path: str, tolerate: tuple = (), auth: Any = None) -> Optional[requests.Response]:
+        """The response, after retries, or None and a recorded failure when the server cannot be reached."""
         for attempt in range(MAX_RETRIES + 1):
             try:
                 # Argo CD refuses requests without a JSON content type.
-                response = self.session.get(self.base_url + path, timeout=TIMEOUT, allow_redirects=False, verify=self.verify,
+                response = self.session.get(self.base_url + path, timeout=TIMEOUT, allow_redirects=False, verify=self.verify, auth=auth,
                                             headers={"Content-Type": "application/json", "Accept": "application/json"})
             except requests.RequestException as exc:
                 if attempt == MAX_RETRIES or isinstance(exc, requests.exceptions.SSLError):
@@ -131,6 +161,26 @@ class ArgoClient:
                 if response.status_code in tolerate or response.status_code not in RETRY_STATUS or attempt == MAX_RETRIES:
                     break
             time.sleep(2 ** attempt)
+        return response
+
+    def sign_in_required(self) -> Optional[bool]:
+        """Whether Argo CD refuses a request without a token. Call it first: Argo CD can answer a token with a session cookie."""
+        operation = "read accounts without a token"
+        # A callable that adds nothing keeps out both the session's token and a ~/.netrc entry.
+        response = self._send(operation, "/api/v1/account", auth=lambda request: request)
+        if response is None:
+            return None
+        if response.status_code in (200, 401):
+            return response.status_code == 401
+        return self.fail(operation, f"HTTP {response.status_code}", f"Argo CD answered {response.status_code}, which does not show "
+                         "whether sign-in is required")
+
+    def get(self, operation: str, path: str, permission: str = "", tolerate: tuple = ()) -> Any:
+        """The JSON object at `path`, or None and a recorded failure. A status in `tolerate` answers {} instead. After a
+        refused token or an unreachable server every later call would fail the same way, so none is sent."""
+        response = None if self._stopped else self._send(operation, path, tolerate)
+        if response is None:
+            return None
         status = response.status_code
         if status in tolerate:
             return {}
@@ -175,11 +225,17 @@ class ArgoClient:
         allowed = self.may_get("projects")
         return self.items("list projects", "/api/v1/projects", "projects, get") if allowed else None
 
+    def global_projects(self, name: str) -> Optional[List[Dict[str, Any]]]:
+        """The global projects whose restrictions and sync windows this project inherits."""
+        body = self.get(f"read global projects of {name}", f"/api/v1/projects/{quote(name, safe='')}/globalprojects", "projects, get")
+        return None if body is None else body.get("items") or []
+
     def applications(self) -> Optional[List[Dict[str, Any]]]:
         """Every application, or None when some are hidden.
 
         Two checks: the account may get applications in every project, and no cluster has more applications by the
-        controller's own count than the list shows. The second catches deny rules, which the first cannot see."""
+        controller's own count than the list shows. The second catches deny rules, which the first cannot see. Argo CD drops
+        the count 10 minutes after the controller's last report and then shows 0, so a missing count is a failure."""
         if not (self.may_get("applications", "*/*") and self.may_get("clusters")):
             return None
         for recount in (False, True):
@@ -188,23 +244,38 @@ class ArgoClient:
             clusters = self.items("list clusters", "/api/v1/clusters", "clusters, get")
             if apps is None or projects is None or clusters is None:
                 return None
-            short = self._short_clusters(apps, projects, clusters)
-            if not short:
+            self.projects_by_name = {p["metadata"]["name"]: p for p in projects}
+            uncounted = [c.get("name") or c.get("server") for c in clusters if not self._counted(c)]
+            short = self._short_clusters(apps, clusters)
+            if not short and not uncounted:
                 return apps
             if not recount:
                 time.sleep(RECOUNT_WAIT)
+        if uncounted:
+            self.visibility["applications_counted_by_controller"] = None
+            return self.fail("list applications", "NoControllerCount", "the application controller has not reported on "
+                             + ", ".join(uncounted) + " in the last 10 minutes, so the list cannot be checked and the statuses can be "
+                             "old. Look if the controller runs, and if the cluster has the skip-reconcile annotation")
         self.fail("list applications", "IncompleteList", "Argo CD manages more applications than this account can see: "
                   + ", ".join(f"{s['cluster']} has {s['counted']}, the list shows {s['listed']}" for s in short)
                   + ". Look for a deny rule in the RBAC policy", "not_authorized")
         return None
 
-    def _short_clusters(self, apps, projects, clusters) -> List[Dict[str, Any]]:
-        names = {p["metadata"]["name"] for p in projects}
+    @staticmethod
+    def _counted(cluster: Dict[str, Any]) -> bool:
+        """Whether the cluster's info comes from the controller. The API server writes one without a count or a sync time
+        when someone changes the cluster."""
+        info = cluster.get("info") or {}
+        state = info.get("connectionState") or {}
+        synced = (info.get("cacheInfo") or {}).get("lastCacheSyncTime")
+        return bool(state.get("attemptedAt")) and (state.get("status") != "Successful" or bool(synced))
+
+    def _short_clusters(self, apps, clusters) -> List[Dict[str, Any]]:
         by_name = {c.get("name"): c.get("server") for c in clusters}
         listed: Dict[Optional[str], int] = {}
         for app in apps:
             # The controller does not count an application whose project does not exist.
-            if (app["spec"].get("project") or "default") in names:
+            if (app["spec"].get("project") or "default") in self.projects_by_name:
                 target = app["spec"].get("destination") or {}
                 server = target.get("server") or by_name.get(target.get("name"))
                 listed[server] = listed.get(server, 0) + 1

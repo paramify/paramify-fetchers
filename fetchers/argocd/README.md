@@ -123,11 +123,14 @@ A run shows a short message. The cause is also in the evidence file, in `metadat
 | `Argo CD refused the token` | The key is wrong, too old or deleted. Create a new one. |
 | `the account needs applications, get on every object` | The policy does not have the line, or limits it to a project. Do step 2. |
 | `Argo CD manages more applications than this account can see` | A `deny` rule hides some applications. Remove it for this account. |
+| `the application controller has not reported on` | The controller does not run, or the cluster has the annotation `argocd.argoproj.io/skip-reconcile`. Without a recent count, the fetchers cannot check the list. |
+| `the built-in admin account is not in the list` | A `deny` rule hides some accounts. Remove it for this account. |
+| `does not show whether sign-in is required` | A proxy in front of Argo CD answered. Use an address that goes directly to Argo CD. |
 | `SSLError` | The certificate is from a private authority. Set `ca_bundle`. |
 | `answered with a redirect` | The address is wrong. Use the address that the browser shows, with `https`. |
 | `no usable Kubernetes credentials were found` | Set `KUBECONFIG` to the kubeconfig file, and check `kubernetes_context`. |
 | `the identity needs get on both ConfigMaps` | Do step 4. |
-| `the accounts in argocd-cm are not the accounts of this Argo CD` | The kubeconfig is for a different cluster. Set `kubernetes_context`. |
+| `argocd-cm does not match this Argo CD` | The kubeconfig is for a different cluster or namespace. Set `kubernetes_context` or `namespace`. If only `accounts` is different, a `deny` rule can also hide an account. |
 
 ## Add it and run it
 
@@ -166,7 +169,7 @@ For each other fetcher, repeat the `add` line and the `set-secret` line with its
 paramify manifest set-config argocd_access_control read_configmaps=false -f argocd
 ```
 
-The evidence then says that the access policy was not collected.
+The evidence then says that the access policy was not collected, and that the list of accounts is not proven complete.
 
 To upload the result, see [Upload to Paramify](../../docs/getting_started.md#7-upload-to-paramify).
 
@@ -194,4 +197,11 @@ For one more Argo CD instance, make a second manifest.
 
 - **The history is a window.** Argo CD keeps the last 10 successful syncs of each application. It does not keep failed syncs, partial syncs or self-heal corrections. Collect often, or keep the Argo CD events in your log system.
 - **`Synced` has exceptions.** Argo CD ignores the differences that you tell it to ignore. After someone syncs files from their own computer, it compares with those files and not with Git. The evidence counts both cases.
+- **A sync window or a pause stops self-heal.** The evidence counts these applications, and does not count them as self-healing.
+- **A project can be hidden.** If a `deny` rule hides a project that no application uses, the fetcher does not notice it.
+- **The ConfigMaps are matched to Argo CD** by the accounts, the namespace, `url` and `installationID`. If your instances have the same accounts and none has a `url`, set `url` in `argocd-cm`. If not, the fetcher cannot tell them apart.
+- **ApplicationSets** are not collected. The evidence shows only the applications that they make.
+- **Repositories that skip the TLS or SSH host check** (`insecure`) are not collected.
+- **The setting `oidc.tls.insecure.skip.verify`**, which turns off the certificate check for single sign-on, is not collected.
+- **Resource exclusions** (`resource.exclusions`) are not collected. Argo CD ignores these resource kinds, so it shows no drift for them.
 - **Resources outside Argo CD** are not in this evidence.
