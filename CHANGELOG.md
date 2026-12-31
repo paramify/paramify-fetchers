@@ -28,6 +28,7 @@ schemas and the `paramify` CLI — not the internal code.
   page of messages can't be read, the counts are null and the run fails. Maps to KSI-MLA-OSM. `collection_succeeded`
   covers the set, and the community validator `slack_channel_alert_received` checks that at least one alert arrived. It
   has not run against a live workspace yet.
+- 21 community validators for Elastic evidence, on 4 evidence sets. A manifest tracks one only when an entry lists it. `collection_succeeded` now covers the 4 Elastic evidence sets.
 - **Elastic, a new platform with four fetchers, one Elasticsearch or Kibana deployment per target.** They send only GET
   requests, with an API key that cannot read log content. A list that Elasticsearch shortens because of a missing
   privilege fails the run. Kibana hides a space without a sign, so there the run fails only if `expected_spaces` names
