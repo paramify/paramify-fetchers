@@ -58,6 +58,7 @@ def test_refused_audit_read_keeps_the_seal_and_nulls_the_rest(monkeypatch, tmp_p
 
 @pytest.mark.parametrize("routes, env, code, words", [
     ({"POST auth/approle/login": (400, {"errors": ["invalid role or secret ID"]})}, {}, "auth_failed", "refused the AppRole"),
+    ({"POST auth/approle/login": DENIED}, {}, "bad_config", "check approle_mount"),
     ({"POST auth/approle/login": (200, {"auth": {"client_token": "", "mfa_requirement": {}}})}, {}, "auth_failed", "MFA"),
     ({"GET sys/audit": BAD_TOKEN}, {"VAULT_ROLE_ID": None, "VAULT_SECRET_ID": None, "VAULT_TOKEN": "token-value"}, "auth_failed", "refused the token"),
     ({"GET sys/audit": (307, "")}, {}, "bad_config", "active node"),

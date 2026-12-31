@@ -115,7 +115,8 @@ printf '{"role_id":"%s","secret_id":"%s"}' "ROLE_ID" "$VAULT_SECRET_ID" | curl -
 
 | Message | Cause and fix |
 |---|---|
-| `Vault refused the AppRole role ID or secret ID` | One of them is wrong, or the secret ID expired or has no uses left. [Change the secret ID](#change-the-secret-id). |
+| `Vault refused the AppRole role ID or secret ID` | One of them is wrong, or the secret ID expired or has no uses left. [Change the secret ID](#change-the-secret-id). If the AppRole has bound CIDRs, make sure that they include this computer. |
+| `Vault has no AppRole login at …` | Set `approle_mount` to the path of the AppRole method. |
 | `Vault refused the token` | The token is wrong, expired or revoked. |
 | `permission denied; the policy must allow …` | The text names the missing path. Do step 2 again. If every call is refused, the token can also be wrong. |
 | `this Vault is sealed` | The administrator must unseal Vault. |

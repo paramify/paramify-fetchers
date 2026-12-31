@@ -167,7 +167,9 @@ class VaultClient:
         path = f"auth/{mount}/login"
         resp = self._send("POST", path, body={"role_id": role_id, "secret_id": secret_id})
         if resp.status_code == 400:
-            raise VaultError("HTTP 400", "Vault refused the AppRole role ID or secret ID", "auth_failed")
+            raise VaultError("HTTP 400", "Vault refused the AppRole role ID or secret ID, or the address they came from", "auth_failed")
+        if resp.status_code in (403, 404):
+            raise VaultError(f"HTTP {resp.status_code}", f"Vault has no AppRole login at {path}; check approle_mount and namespace", "bad_config")
         token = (self._json(resp, f"update on {path}").get("auth") or {}).get("client_token")
         if not token:
             raise VaultError("InvalidResponse", "the login gave no token, for example because it needs MFA", "auth_failed")
