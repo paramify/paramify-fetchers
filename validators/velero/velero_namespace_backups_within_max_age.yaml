@@ -3,9 +3,9 @@ name: 'Velero: Every Namespace Backup Is Within The Age Limit'
 type: AUTOMATED
 role: configuration
 source: community
-statement: Every namespace in scope has a completed Velero backup no older than the max_backup_age_hours setting,
-  which is the organization's recovery point objective; the check cannot pass while that is unset. Supports KSI-RPL-ABO.
-  It does not check volume data.
+statement: Every namespace in scope has a completed Velero backup without a filter, no older than the max_backup_age_hours
+  setting, which is the organization's recovery point objective; the check cannot pass while that is unset. Supports
+  KSI-RPL-ABO. A backup limited by labels or resource types does not count. It does not check volume data.
 regex: '"namespaces":\s*[1-9]\d*,[\s\S]*?"namespaces_over_max_age":\s*\[\s*\]'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:

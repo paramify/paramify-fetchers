@@ -30,3 +30,16 @@ cases:
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
     \    \"summary\": {\n      \"volumes_with_data_copy\": 60,\n      \"volumes_copy_over_max_age\": [\n       \
     \ \"team-a/data\"\n      ]\n    },\n    \"results\": {}\n  }\n}"
+- name: minutes_over_the_limit
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"schedules\": 1,\n      \"schedules_running\": 1,\n      \"schedules_paused\": [],\n\
+    \      \"schedules_running_with_filters\": [],\n      \"schedules_refused\": [],\n      \"shortest_retention_hours\"\
+    : 720.0,\n      \"namespaces\": 1,\n      \"namespaces_excluded_by_label\": [],\n      \"namespaces_scheduled\"\
+    : 1,\n      \"namespaces_scheduled_with_filters_only\": [],\n      \"namespaces_not_scheduled\": [],\n     \
+    \ \"schedules_without_completed_backup\": [],\n      \"namespaces_without_completed_backup\": [],\n      \"\
+    namespaces_with_filtered_backups_only\": [],\n      \"backups_from_storage_not_counted\": 0,\n      \"max_backup_age_hours\"\
+    : 26,\n      \"schedules_over_max_age\": [\n        \"daily\"\n      ],\n      \"namespaces_over_max_age\":\
+    \ [\n        \"team-a\"\n      ],\n      \"volumes\": 1,\n      \"volumes_with_data_copy\": 1,\n      \"volumes_data_copy_unknown\"\
+    : 0,\n      \"volumes_without_data_copy\": [],\n      \"volumes_copy_over_max_age\": [\n        \"team-a/data\"\
+    \n      ]\n    },\n    \"results\": {}\n  }\n}"

@@ -3,8 +3,9 @@ name: 'Velero: No Restore Failed Since The Last Success'
 type: AUTOMATED
 role: configuration
 source: community
-statement: At least one Velero restore is on record, and none failed, partly failed or was refused since the newest
-  completed one. Supports KSI-RPL-TRC. It does not check how long ago that was, or restores whose record is gone.
+statement: At least one Velero restore is on record, and every failed, partly failed or refused one has a later
+  completed restore; one with a filter settles only a failure with the same filter. Supports KSI-RPL-TRC. It does
+  not compare the namespaces of the two, or check how long ago that was, or restores whose record is gone.
 regex: '"restore_on_record":\s*true,[\s\S]*?"restores_failed_since_last_completed":\s*\[\s*\]'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:

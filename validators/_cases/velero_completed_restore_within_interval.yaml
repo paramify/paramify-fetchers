@@ -25,3 +25,25 @@ cases:
   expect: FAIL
   artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
     \    \"summary\": {\n      \"completed_restore_within_interval\": false\n    },\n    \"results\": {}\n  }\n}"
+- name: only_a_filtered_restore
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores\": 1,\n      \"restores_by_result\"\
+    : {\n        \"completed\": 1,\n        \"restored_nothing\": 0,\n        \"partially_failed\": 0,\n       \
+    \ \"failed\": 0,\n        \"refused\": 0,\n        \"unfinished\": 0\n      },\n      \"restores_completed_with_filters\"\
+    : [\n        \"test-1\"\n      ],\n      \"last_restore_result\": \"completed\",\n      \"last_completed_restore\"\
+    : null,\n      \"days_since_completed_restore\": null,\n      \"restores_failed_since_last_completed\": [],\n\
+    \      \"restores_completed_with_volume_data\": 0,\n      \"days_since_restore_with_volume_data\": null,\n \
+    \     \"longest_completed_restore_minutes\": 30.0,\n      \"restore_test_interval_days\": 30,\n      \"completed_restore_within_interval\"\
+    : false,\n      \"restore_with_volume_data_within_interval\": false\n    },\n    \"results\": {}\n  }\n}"
+- name: an_hour_over_the_limit
+  expect: FAIL
+  artifact: "{\n  \"metadata\": {\n    \"exit_code\": 0\n  },\n  \"payload\": {\n    \"status\": \"success\",\n\
+    \    \"summary\": {\n      \"restore_on_record\": true,\n      \"restores\": 1,\n      \"restores_by_result\"\
+    : {\n        \"completed\": 1,\n        \"restored_nothing\": 0,\n        \"partially_failed\": 0,\n       \
+    \ \"failed\": 0,\n        \"refused\": 0,\n        \"unfinished\": 0\n      },\n      \"restores_completed_with_filters\"\
+    : [],\n      \"last_restore_result\": \"completed\",\n      \"last_completed_restore\": \"test-1\",\n      \"\
+    days_since_completed_restore\": 30.0,\n      \"restores_failed_since_last_completed\": [],\n      \"restores_completed_with_volume_data\"\
+    : 0,\n      \"days_since_restore_with_volume_data\": null,\n      \"longest_completed_restore_minutes\": 30.0,\n\
+    \      \"restore_test_interval_days\": 30,\n      \"completed_restore_within_interval\": false,\n      \"restore_with_volume_data_within_interval\"\
+    : false\n    },\n    \"results\": {}\n  }\n}"
