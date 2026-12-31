@@ -1,0 +1,75 @@
+name: harbor_access_control
+version: 0.1.0
+status: beta
+description: >-
+  Shows how people sign in to Harbor, whether they can register themselves, who can administer the registry, and
+  who has which role in each project.
+category: harbor
+source: community
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+  timeout: 1800          # one call for each project
+
+output:
+  type: json
+  path: harbor_access_control.json
+
+secrets: []              # the secret comes from the category (fetchers/_categories/harbor.yaml)
+
+ksis:
+  - KSI-IAM-ELP          # who holds which role, in Harbor and in each project
+
+evidence_set:
+  reference_id: EVD-HARBOR-ACCESS-CONTROL
+  name: Harbor Access Control
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/harbor/access_control/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/harbor/_shared/harbor_client.py — signs in, reads every page, retries, and records each failed read
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a run counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: a system robot account that covers all projects, with the system permissions Project: List, Quota: List, User: List and User: Read, and the project permission Project Member: List. Without Quota: List, Harbor cannot show that projects are missing, and project_list_complete is null.
+
+    Commands Executed:
+    - GET /api/v2.0/statistics — whether Harbor accepts the account
+    - GET /api/v2.0/systeminfo — the Harbor version and the sign-in settings
+    - GET /api/v2.0/projects — every project that the account can see
+    - GET /api/v2.0/quotas — how many projects Harbor has in total, to find projects that the account cannot see
+    - GET /api/v2.0/users — every account, with its administrator flag
+    - GET /api/v2.0/users/1 — the built-in administrator, which Harbor leaves out of the list
+    - GET /api/v2.0/projects/<id>/members — the people and groups with a role (per project)
+
+    Output: harbor_access_control.json — each account with its user name and administrator flag, and the members of each project with their role. Names and email addresses are not copied, but a user name can be an email address. Harbor does not say when an account last signed in, and does not list the people in a group. Robot accounts are in the evidence set Harbor Robot Accounts.
+
+    Summary fields:
+
+    How do people sign in?
+    - sign_in_mode — Whether passwords are kept in Harbor or people use a different system: db_auth (Harbor keeps them), ldap_auth, oidc_auth (single sign-on), http_auth or uaa_auth
+    - self_registration — True if anybody who can reach Harbor can make an account; false if not. It has an effect only with db_auth
+    - who_can_create_projects — Whether every account or only administrators can create a project: everyone or adminonly
+
+    Who can administer Harbor?
+    - users — Number of accounts for people, including the built-in administrator
+    - administrators — Number of accounts with the administrator flag, including the built-in administrator
+    - administrators_besides_built_in — Number of accounts with the administrator flag, not counting the built-in administrator
+    - administrator_list_complete — True if the flag shows every administrator, which is so with db_auth; null with the other modes, because a group of the identity provider can give administrator rights that Harbor does not show here
+
+    Does the account see every project?
+    - projects_visible — Number of projects that the account can see
+    - project_list_complete — True if Harbor has no other project; false if some are hidden from the account and missing here; null if the account may not count them
+    - projects_hidden — Number of projects that the account cannot see; null if the account may not count them
+
+    Who can do what in projects?
+    - project_memberships — Number of roles given in projects, where one person in two projects is two; the person who creates a project becomes its administrator
+    - memberships_by_role — Number of memberships for each role, with Harbor's own role names, such as projectAdmin, maintainer, developer, guest and limitedGuest
+    - memberships_of_users — Number of memberships given to a person directly
+    - memberships_of_groups — Number of memberships given to a group
+    - users_who_administer_a_project — Number of different people with the role projectAdmin in at least one project
+    - groups_that_administer_a_project — Number of different groups with the role projectAdmin in at least one project
