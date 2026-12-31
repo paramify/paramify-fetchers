@@ -1,0 +1,74 @@
+name: trivy_cluster_compliance
+version: 0.1.0
+description: >-
+  Shows which NSA, CIS and Pod Security controls a Kubernetes cluster fails in Trivy's compliance reports, and which controls Trivy cannot decide.
+category: trivy
+source: community
+status: beta
+
+supports_targets: false
+
+runtime:
+  type: python
+  entry: fetcher.py
+
+output:
+  type: json
+  path: trivy_cluster_compliance.json
+
+secrets: []          # credentials come from the kubeconfig or the in-cluster service account (fetchers/_categories/trivy.yaml)
+
+ksis:
+  - KSI-MLA-EVC
+
+evidence_set:
+  reference_id: EVD-TRIVY-CLUSTER-COMPLIANCE
+  name: Trivy Cluster Compliance
+  instructions: |
+    Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/trivy/cluster_compliance/fetcher.py
+
+    Shared code:
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/trivy/_shared/trivy_reports.py — reads Trivy Operator's reports page by page and works out their age
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_run.py — writes the evidence file and sets the exit code
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/failure_rules.py — decides when a result counts as failed
+    - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
+
+    Access: A Kubernetes identity with a ClusterRole allowing list on the clustercompliancereports, infraassessmentreports and clusterinfraassessmentreports of aquasecurity.github.io. It reads no secrets and no exposed-secret reports, and writes nothing. Trivy Operator must run in the cluster.
+
+    Commands Executed:
+    - GET /apis/aquasecurity.github.io/v1alpha1/clustercompliancereports — each benchmark's controls, schedule, last update and failures per control
+    - GET /apis/aquasecurity.github.io/v1alpha1/infraassessmentreports — how many control plane components Trivy assessed
+    - GET /apis/aquasecurity.github.io/v1alpha1/clusterinfraassessmentreports — how many nodes Trivy assessed
+
+    Output: trivy_cluster_compliance.json — one record per benchmark with its version, schedule, last update, control counts, failed controls with their severity and number of failed resources, and manual controls. Trivy counts the failures it found for each control. A control with none can also mean that there was nothing to check: when Trivy cannot see the control plane, as can happen on a managed cluster, its controls still show no failures. So the evidence calls these controls without failures, not passed, and gives the number of control plane components and nodes that Trivy did assess. Trivy's own pass count includes the manual controls; trivy_pass_count and trivy_fail_count keep Trivy's figures. A control in two benchmarks counts twice in the totals.
+
+    Summary fields:
+
+    Which benchmarks does Trivy check?
+    - reports — Number of compliance reports (benchmarks) in the cluster; null if they could not be read, as are the fields below unless noted
+    - report_names — List of the compliance reports
+    - reports_never_run — List of reports that Trivy has not filled in yet
+
+    Are the results recent?
+    - max_report_age_hours — Hours a report may be old, from the max_report_age_hours setting; null if unset
+    - oldest_report_age_hours — Hours since the oldest report was updated; null if a report never ran
+    - reports_older_than_max — Number of reports older than max_report_age_hours; null if that is unset or a report never ran
+
+    Which controls fail?
+    - controls — Number of controls in the reports
+    - controls_failed — Number of controls with at least one failed resource; null if a report never ran
+    - controls_failed_by_severity — Number of failed controls for each severity the benchmark gives, null if a report never ran:
+      - critical (CRITICAL in the benchmark)
+      - high (HIGH in the benchmark)
+      - medium (MEDIUM in the benchmark)
+      - low (LOW in the benchmark)
+      - unknown (no severity, or one not listed here)
+    - reports_with_failed_controls — List of reports with at least one failed control; null if a report never ran
+
+    What did Trivy not decide?
+    - controls_without_failures — Number of controls that Trivy checks and found no failure for, whether or not there was anything to check; null if a report never ran
+    - controls_manual — Number of controls the benchmark leaves to a person, because it names no check for them
+    - controls_not_evaluated — Number of controls that have a check but no result in the report
+    - infrastructure_controls_without_failures — Number of controls without failures whose checks all read node or control plane settings; they mean little for a part that Trivy did not assess; null if a report never ran
+    - control_plane_assessments — Number of control plane components that Trivy assessed, such as the API server; 0 when it cannot see them; null if that list could not be read
+    - node_assessments — Number of nodes that Trivy assessed; null if that list could not be read
