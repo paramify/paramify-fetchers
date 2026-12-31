@@ -69,7 +69,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/vault/_shared/vault_client.py — signs in, reads Vault, and writes the evidence and any failure
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: A Vault policy with read on sys/auth, and for each AppRole, Kubernetes, JWT or OIDC method list on auth/<path>/role and read on auth/<path>/role/+. A method that the policy does not cover is listed with its roles unread, and the run fails.
+    Access: A Vault policy with read on sys/auth, and for each AppRole, Kubernetes, JWT or OIDC method list on auth/<path>/role and read on auth/<path>/role/+. A method that the policy does not cover is listed with its roles unread, and the run fails. To end its token after the run, the AppRole also needs update on auth/token/revoke-self, which Vault's default policy gives.
 
     Commands Executed:
     - POST /v1/auth/<approle>/login and POST /v1/auth/token/revoke-self — sign in with the AppRole, and end that token after the run; not sent when a token is supplied

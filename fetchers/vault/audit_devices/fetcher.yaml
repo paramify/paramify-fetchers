@@ -69,7 +69,7 @@ evidence_set:
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/vault/_shared/vault_client.py — signs in, reads Vault, and writes the evidence and any failure
     - https://github.com/paramify/paramify-fetchers/blob/main/fetchers/_lib/fetcher_status.py — writes the failure reason and code for the runner
 
-    Access: A Vault policy with read and sudo on sys/audit. Vault asks for sudo to list audit devices; without update, it cannot change them.
+    Access: A Vault policy with read and sudo on sys/audit. Vault asks for sudo to list audit devices; without update, it cannot change them. To end its token after the run, the AppRole also needs update on auth/token/revoke-self, which Vault's default policy gives.
 
     Commands Executed:
     - POST /v1/auth/<approle>/login and POST /v1/auth/token/revoke-self — sign in with the AppRole, and end that token after the run; not sent when a token is supplied

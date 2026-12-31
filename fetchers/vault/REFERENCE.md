@@ -19,10 +19,10 @@ The permissions that each fetcher needs. The most common ones are first.
 
 | Access | Fetchers |
 |---|---|
-| A Vault policy with read and sudo on sys/audit. Vault asks for sudo to list audit devices; without update, it cannot change them. | `vault_audit_devices` |
-| A Vault policy with read on sys/auth, and for each AppRole, Kubernetes, JWT or OIDC method list on auth/&lt;path>/role and read on auth/&lt;path>/role/+. A method that the policy does not cover is listed with its roles unread, and the run fails. | `vault_auth_configuration` |
-| A Vault policy with read on sys/mounts, and for each transit mount list on &lt;mount>/keys and read on &lt;mount>/keys/+. A transit mount that the policy does not cover is listed as unread, and the run fails. | `vault_key_rotation` |
-| A Vault policy with list on sys/policies/acl and read on sys/policies/acl/*, and the access of the Vault auth configuration fetcher, to show which roles use each policy. Without that second part, used_by_roles is null and the run fails. | `vault_policies` |
+| A Vault policy with read and sudo on sys/audit. Vault asks for sudo to list audit devices; without update, it cannot change them. To end its token after the run, the AppRole also needs update on auth/token/revoke-self, which Vault's default policy gives. | `vault_audit_devices` |
+| A Vault policy with read on sys/auth, and for each AppRole, Kubernetes, JWT or OIDC method list on auth/&lt;path>/role and read on auth/&lt;path>/role/+. A method that the policy does not cover is listed with its roles unread, and the run fails. To end its token after the run, the AppRole also needs update on auth/token/revoke-self, which Vault's default policy gives. | `vault_auth_configuration` |
+| A Vault policy with read on sys/mounts, and for each transit mount list on &lt;mount>/keys and read on &lt;mount>/keys/+. A transit mount that the policy does not cover is listed as unread, and the run fails. To end its token after the run, the AppRole also needs update on auth/token/revoke-self, which Vault's default policy gives. | `vault_key_rotation` |
+| A Vault policy with list on sys/policies/acl and read on sys/policies/acl/*, and the access of the Vault auth configuration fetcher, to show which roles use each policy. Without that second part, used_by_roles is null and the run fails. To end its token after the run, the AppRole also needs update on auth/token/revoke-self, which Vault's default policy gives. | `vault_policies` |
 
 ## Credentials
 
