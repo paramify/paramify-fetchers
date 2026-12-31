@@ -1,0 +1,23 @@
+key: sg_no_all_traffic_from_internet
+name: No Security Group Allows All Traffic From The Internet
+type: AUTOMATED
+role: configuration
+source: community
+statement: >-
+  No inbound security group rule allows every protocol and port from 0.0.0.0/0 or ::/0. Does not cover
+  a rule that opens many ports of one protocol, outbound rules, sources given as a prefix list, or
+  whether the group is attached to anything. Correctly fails when any group in the region has such a
+  rule, also a group that nothing uses.
+
+# Reads the rule's keys in the order the fetcher writes them. [^}] keeps the match inside one
+# rule. AWS stores every /0 range as 0.0.0.0/0 or ::/0, so no other range can match. Counts
+# violations; sg_inbound_rule_fields_present is its integrity partner.
+regex: '"INBOUND RULES",\s*"Protocol":\s*"-1"[^}]*?(?:0\.0\.0\.0|::)/0'
+rules_summary: MATCH_COUNT EQUALS 0
+validation_rules:
+  - regexOperation: { type: MATCH_COUNT }
+    criteria: EQUALS
+    value: { type: CUSTOM_TEXT, customText: "0" }
+
+evidence_sets:
+  - EVD-SECURITY-GROUPS
