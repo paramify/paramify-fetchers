@@ -67,7 +67,8 @@
         "level": 3,
         "enabled": 3,
         "file": 3,
-        "replaces_level": 0
+        "replaces_level": 0,
+        "silences_built_in_rule": 3
       }
     }
   ],
@@ -75,9 +76,9 @@
     "status": "success",
     "metadata": {
       "api_url": "https://localhost:18400",
-      "retrieved_at": "2026-12-31T06:19:56Z",
+      "retrieved_at": "2026-12-31T06:46:35Z",
       "wazuh_version": "4.14.12",
-      "limits": "These are the settings of the Wazuh server. The path from its alert file to the Wazuh indexer, who gets a notification in the dashboard, and how long the indexer keeps alerts are not in this API. The server never deletes its own alert files, so their retention depends on the disk. An output that is set up does not show that a message arrived. Counts of events start again when the analysis process restarts.",
+      "limits": "These are the settings of the Wazuh server. In a cluster, only connected nodes are read. A custom rule with level 0 that depends on a built-in rule also stops alerts, and is not counted as silencing it. The path from its alert file to the Wazuh indexer, who gets a notification in the dashboard, and how long the indexer keeps alerts are not in this API. The server never deletes its own alert files, so their retention depends on the disk. An output that is set up does not show that a message arrived. Counts of events start again when the analysis process restarts.",
       "unavailable": {},
       "partial_failure": false,
       "api_failures": []
@@ -89,18 +90,20 @@
       "nodes_keeping_every_event": 0,
       "nodes_not_hashing_daily_files": 0,
       "nodes_without_vulnerability_detection": 1,
-      "events_received": 577,
+      "events_received": 306,
       "events_dropped": 0,
-      "alerts_written": 5,
+      "alerts_written": 1,
       "lowest_alert_level": 3,
       "nodes_sending_alerts_nowhere": 0,
       "nodes_sending_email": 0,
       "integrations": 2,
+      "integrations_that_only_look_up": [],
+      "integrations_not_known": [],
       "syslog_outputs": 1,
       "active_responses": 1,
       "rules_enabled": 4528,
       "rules_disabled": 2,
-      "rules_that_can_alert": 3709,
+      "rules_that_can_alert": 3706,
       "custom_rules": 1,
       "built_in_rules_replaced": 0,
       "built_in_rules_silenced": 0
@@ -143,9 +146,9 @@
               "timeout": 600
             }
           ],
-          "events_received": 577,
+          "events_received": 306,
           "events_dropped": 0,
-          "alerts_written": 5
+          "alerts_written": 1
         }
       ],
       "custom_and_disabled_rules": [
@@ -154,7 +157,8 @@
           "level": 9,
           "enabled": false,
           "file": "0215-policy_rules.xml",
-          "replaces_level": null
+          "replaces_level": null,
+          "silences_built_in_rule": false
         }
       ]
     }

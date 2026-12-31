@@ -28,8 +28,8 @@
         "failed": 4,
         "not_applicable": 4,
         "last_scan_ended": 4,
-        "last_scan_too_old": 4,
-        "below_min_score": 4
+        "last_scan_in_time": 4,
+        "meets_min_score": 4
       }
     }
   ],
@@ -37,7 +37,7 @@
     "status": "success",
     "metadata": {
       "api_url": "https://localhost:18400",
-      "retrieved_at": "2026-12-31T06:19:46Z",
+      "retrieved_at": "2026-12-31T06:46:25Z",
       "wazuh_version": "4.14.12",
       "limits": "Only active agents are read, because Wazuh asks the agent itself for its running settings. File changes are not listed: a scan date shows that monitoring runs, not that somebody reviews the changes. The settings of agentless monitoring and of the Wazuh server itself are not read.",
       "unavailable": {},
@@ -59,12 +59,13 @@
       "checks_passed": 12,
       "checks_failed": 0,
       "checks_not_applicable": 0,
+      "results_without_score": 0,
       "lowest_score": 100,
       "min_score": 80,
-      "results_below_min_score": 0,
+      "results_not_meeting_min_score": 0,
       "max_scan_age_hours": 24,
-      "file_integrity_scans_too_old": 0,
-      "assessment_results_too_old": 0
+      "file_integrity_scans_not_in_time": 0,
+      "assessment_results_not_in_time": 0
     },
     "results": {
       "agents": [
@@ -82,9 +83,9 @@
             ],
             "paths_without_sha256": 0,
             "paths_watched_in_real_time": 0,
-            "last_scan_started": "2026-12-31T06:16:42+00:00",
-            "last_scan_ended": "2026-12-31T06:16:52+00:00",
-            "last_scan_too_old": false
+            "last_scan_started": "2026-12-31T06:43:29+00:00",
+            "last_scan_ended": "2026-12-31T06:43:29+00:00",
+            "last_scan_in_time": true
           },
           "configuration_assessment": {
             "enabled": true,
@@ -97,9 +98,9 @@
                 "passed": 3,
                 "failed": 0,
                 "not_applicable": 0,
-                "last_scan_ended": "2026-12-31T06:16:42+00:00",
-                "last_scan_too_old": false,
-                "below_min_score": false
+                "last_scan_ended": "2026-12-31T06:43:29+00:00",
+                "last_scan_in_time": true,
+                "meets_min_score": true
               }
             ]
           }
