@@ -87,14 +87,23 @@ def test_no_personal_data_beyond_the_user_name_is_copied():
     assert next(m for m in result["role_mappings"] if m["name"] == "group")["groups"] == ["g1"]
 
 
+KIBANA = r"/metrics-.*&~(metrics-endpoint\.metadata_current_default.*)/"  # in the built-in kibana_system role
+
+
 @pytest.mark.parametrize("pattern, name, matches", [
     ("logs-*", "logs-a", True), ("logs-?", "logs-ab", False), ("logs.a", "logs-a", False), ("/logs-.*/", "logs-a", True),
-    ("/~(([.]|ilm-history-).*)/", "logs-a", True), ("/~(([.]|ilm-history-).*)/", ".security", False)])
+    ("/~(([.]|ilm-history-).*)/", "logs-a", True), ("/~(([.]|ilm-history-).*)/", ".security", False),
+    (KIBANA, "metrics-app", True), (KIBANA, "metrics-endpoint.metadata_current_default-1", False), (KIBANA, "logs-app", False),
+    ("/logs-[&].*/", "logs-&a", None), (r"/a\&b/", "a&b", None)])
 def test_index_patterns(pattern, name, matches):
-    assert bool(fetcher.matcher(pattern)(name)) is matches
+    if matches is None:
+        with pytest.raises(fetcher.NotEvaluated):
+            fetcher.matcher(pattern)
+    else:
+        assert bool(fetcher.matcher(pattern)(name)) is matches
 
 
-@pytest.mark.parametrize("pattern", ["/~(a)b(c)/", "/a&b/", "/logs-<1-5>/", "/(/"])
+@pytest.mark.parametrize("pattern", ["/~(a)b(c)/", "/a&b|c/", "/logs-<1-5>/", "/(/"])
 def test_a_pattern_it_cannot_work_out_fails_the_run(pattern):
     client, result = collect(**{"/_security/role": {**ROLES, "narrow": role([pattern], ["read"])}})
     assert client.failures[0]["type"] == "UnsupportedPattern"
@@ -142,7 +151,7 @@ EXCEPT = {"except": {"field": {"username": "x"}}}
     ({"field": {"username": "/.*/"}}, True), ({"field": {"username": "**"}}, True), ({"field": {"username": ["ann", "?*"]}}, True),
     ({"field": {"username": "/~(admin)/"}}, True), ({"field": {"username": ["/[a-m].*/", "/[k-z].*/"]}}, True), ({"field": {"dn": "*=*"}}, True),
     ({"any": [{"field": {"groups": "g"}}, {"all": [EXCEPT]}]}, True), ({"all": []}, True),
-    ({"field": {"username": "/@/"}}, None), ({"field": {"groups": None}}, None), ({"any": [{"field": {"username": "/a&b/"}}, {"field": {"dn": "*"}}]}, True),
+    ({"field": {"username": "/@/"}}, None), ({"field": {"groups": None}}, None), ({"any": [{"field": {"username": "/@/"}}, {"field": {"dn": "*"}}]}, True),
     ({"field": {"username": "svc-*"}}, False), ({"field": {"dn": "*,ou=admin,dc=example"}}, False), ({"field": {"groups": ["g1", "g2"]}}, False),
     ({"all": [{"field": {"groups": "g"}}, EXCEPT]}, False)])
 def test_role_mappings_that_let_anyone_in(rules, result):
