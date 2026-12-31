@@ -121,6 +121,12 @@ schemas and the `paramify` CLI — not the internal code.
 - **`deploy/run-and-upload.sh` refuses a third argument.** It ignored one without a message, so a stack name with a
   space and no quotes lost everything after the first word. It now prints the usage and exits 2 before it collects.
   **If a scheduled command has an extra argument, remove it or put the stack name in quotes.**
+
+### Security
+
+- **The container image is built on a newer Python image.** `deploy/Dockerfile` pinned the `python:3.14-slim` image of
+  November 5. The one of December 19 has Python 3.14.11 and fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd
+  and shadow. **Rebuild your image to get them.**
 - **The Wolfi image gets the fixed builds of its base packages.** `deploy/Dockerfile.wolfi` runs `apk upgrade`, but the
   base image pins its packages to exact versions, so nothing was upgraded. The image kept the glibc, OpenSSL and zlib of
   the base image's date, and that glibc has known vulnerabilities. The build now removes the pins first. **If you build

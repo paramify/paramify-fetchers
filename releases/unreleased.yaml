@@ -36,3 +36,6 @@ highlights:
   - tag: security
     title: The Wolfi image gets the fixed builds of its base packages
     detail: Its glibc had known vulnerabilities with a fix. If you build it, build it again with --no-cache
+  - tag: security
+    title: The container image is built on a newer Python image
+    detail: It fixes known vulnerabilities in glibc, OpenSSL, zlib, libzstd and shadow. Rebuild your image
