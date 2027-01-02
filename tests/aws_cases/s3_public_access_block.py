@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 ACCOUNT, LIST = ("s3control", "get_public_access_block"), ("s3", "list_buckets")
 BLOCK, STATUS = ("s3", "get_public_access_block"), ("s3", "get_bucket_policy_status")
 FLAGS = ("BlockPublicAcls", "IgnorePublicAcls", "BlockPublicPolicy", "RestrictPublicBuckets")

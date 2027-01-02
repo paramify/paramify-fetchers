@@ -38,9 +38,9 @@ def whole_number(variable: str, default: str) -> str:
     return text
 
 
-def lookup(run: aws.Run, name: str, start: str, max_pages: str) -> Tuple[List[Dict[str, Any]], bool]:
-    """The events of one name, and whether the page cap cut them short. Paged here,
-    not by run.call: LookupEvents allows two requests a second, and the pause
+def lookup(run: aws.Run, name: str, start: str, max_pages: str) -> Tuple[List[Dict[str, Any]], str]:
+    """The events of one name, and "truncated" when the page cap cut them short or
+    "unread" when a call failed. Paged here, not by run.call: LookupEvents allows two requests a second, and the pause
     between pages is what holds the rate to that."""
     events: List[Dict[str, Any]] = []
     token, page = None, 0
@@ -50,16 +50,16 @@ def lookup(run: aws.Run, name: str, start: str, max_pages: str) -> Tuple[List[Di
                           StartTime=start, EndTime=run.datetime,
                           PaginationConfig={"PageSize": PAGE, "MaxItems": PAGE, "StartingToken": token})
         if answer is None:
-            return events, False
+            return events, "unread"
         events += answer.get("Events") or []
         token = answer.get("NextToken")
         if not token:
-            return events, False
+            return events, ""
         page += 1
         if page >= int(max_pages):
             # A window cut short and a quiet one look the same downstream, so this fails the run.
             run.fail(f"aws cloudtrail lookup-events ({name}) hit the {max_pages}-page cap; the window is incomplete")
-            return events, True
+            return events, "truncated"
         time.sleep(0.5)
 
 
@@ -119,14 +119,13 @@ def collect(run: aws.Run) -> None:
     start = (run.now - timedelta(days=lookback)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     rows: List[Dict[str, Any]] = []
-    truncated = []
+    gaps: Dict[str, str] = {}
     for name in EVENT_NAMES:
-        events, cut_short = lookup(run, name, start, max_pages)
+        events, gaps[name] = lookup(run, name, start, max_pages)
         rows += [event_row(event) for event in events]
-        if cut_short:
-            truncated.append(name)
+    truncated, unread = ([name for name, gap in gaps.items() if gap == kind] for kind in ("truncated", "unread"))
     kept = [row for row in rows if not wanted or (row["cluster"] or "") in wanted]
-    by_name = {name: sum(row["event_name"] == name for row in kept) for name in EVENT_NAMES}
+    by_name = {name: None if name in unread else sum(row["event_name"] == name for row in kept) for name in EVENT_NAMES}
 
     run.evidence = {
         "metadata": {**run.metadata, "window_start": start, "window_end": run.datetime, "lookback_days": lookback,
@@ -135,14 +134,14 @@ def collect(run: aws.Run) -> None:
             "lookback_days": lookback,
             "window_start": start,
             "window_end": run.datetime,
-            "events": len(kept),
+            "events": None if unread else len(kept),
             "events_by_name": by_name,
-            "clusters": len({row["cluster"] for row in kept if row["cluster"] is not None}),
-            "filtered_out": len(rows) - len(kept),
-            "truncated_event_names": sorted(truncated),
+            "clusters": None if unread else len({row["cluster"] for row in kept if row["cluster"] is not None}),
+            "filtered_out": None if unread else len(rows) - len(kept),
+            "truncated_event_names": None if unread and not truncated else sorted(truncated),
         },
         # Newest first, and of two at the same time the one read last.
-        "results": sorted(kept, key=lambda row: row["event_time"] or "")[::-1],
+        "results": None if unread and not kept else sorted(kept, key=lambda row: row["event_time"] or "")[::-1],
     }
 
 

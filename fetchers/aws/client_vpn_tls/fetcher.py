@@ -24,22 +24,22 @@ FIELDS = ("ClientVpnEndpointId", "Description", "Status", "ServerCertificateArn"
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("ec2", "describe_client_vpn_endpoints") or {}
-    endpoints = [{field: endpoint.get(field) for field in FIELDS}
-                 for endpoint in listed.get("ClientVpnEndpoints") or []]
+    listed = aws.listed(run.call("ec2", "describe_client_vpn_endpoints"), "ClientVpnEndpoints")
+    endpoints = [{field: endpoint.get(field) for field in FIELDS} for endpoint in listed or []]
     # Every option counts: an endpoint with two types is in both counts.
     auth_types = [option.get("Type") for endpoint in endpoints for option in endpoint["AuthenticationOptions"] or []]
+    summary = {
+        "total_endpoints": len(endpoints),
+        "certificate_auth_endpoints": auth_types.count("certificate-authentication"),
+        "saml_auth_endpoints": auth_types.count("federated-authentication"),
+        "ad_auth_endpoints": auth_types.count("directory-service-authentication"),
+        "connection_logging_enabled": sum(
+            (endpoint["ConnectionLogOptions"] or {}).get("Enabled") is True for endpoint in endpoints),
+        "split_tunnel_enabled": sum(endpoint["SplitTunnel"] is True for endpoint in endpoints),
+    }
     run.results = {
-        "client_vpn_endpoints": endpoints,
-        "summary": {
-            "total_endpoints": len(endpoints),
-            "certificate_auth_endpoints": auth_types.count("certificate-authentication"),
-            "saml_auth_endpoints": auth_types.count("federated-authentication"),
-            "ad_auth_endpoints": auth_types.count("directory-service-authentication"),
-            "connection_logging_enabled": sum(
-                (endpoint["ConnectionLogOptions"] or {}).get("Enabled") is True for endpoint in endpoints),
-            "split_tunnel_enabled": sum(endpoint["SplitTunnel"] is True for endpoint in endpoints),
-        },
+        "client_vpn_endpoints": None if listed is None else endpoints,
+        "summary": dict.fromkeys(summary) if listed is None else summary,
     }
 
 

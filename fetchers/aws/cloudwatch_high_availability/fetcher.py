@@ -18,10 +18,11 @@ import aws_common as aws  # noqa: E402
 
 
 def collect(run: aws.Run) -> None:
-    policies = run.call("autoscaling", "describe_policies") or {}
-    run.results += [{"Type": "ScalingPolicy", "PolicyInfo": policy} for policy in policies.get("ScalingPolicies") or []]
-    alarms = run.call("cloudwatch", "describe_alarms") or {}
-    run.results += [{"Type": "CloudWatch_Alarm", "AlarmInfo": alarm} for alarm in alarms.get("MetricAlarms") or []]
+    policies = aws.listed(run.call("autoscaling", "describe_policies"), "ScalingPolicies")
+    alarms = aws.listed(run.call("cloudwatch", "describe_alarms"), "MetricAlarms")
+    run.results = aws.joined(
+        None if policies is None else [{"Type": "ScalingPolicy", "PolicyInfo": policy} for policy in policies],
+        None if alarms is None else [{"Type": "CloudWatch_Alarm", "AlarmInfo": alarm} for alarm in alarms])
 
 
 if __name__ == "__main__":

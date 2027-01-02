@@ -2,7 +2,7 @@ import json
 
 from tests.aws_parity import case, on
 
-SINCE_BASH = "AWS Internal is not a public address, and 010 is ten days"
+SINCE_BASH = "AWS Internal is not a public address, and 010 is ten days; what was not read is null, not empty"
 
 LOOKUP = ("cloudtrail", "lookup_events")
 NAMES = ["UpdateClusterVersion", "UpdateNodegroupVersion", "UpdateNodegroupConfig", "CreateAddon", "UpdateAddon", "DeleteAddon"]

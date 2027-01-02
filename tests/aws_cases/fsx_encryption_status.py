@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 OP = ("fsx", "describe_file_systems")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"
 

@@ -50,8 +50,8 @@ def rule_records(permissions: Optional[List[Dict[str, Any]]], direction: str, ac
 
 def collect(run: aws.Run) -> None:
     # One describe returns every group with its rules.
-    answer = run.call("ec2", "describe_security_groups", label="aws ec2 describe-security-groups (list) failed") or {}
-    run.results += [{
+    answer = run.call("ec2", "describe_security_groups", label="aws ec2 describe-security-groups (list) failed")
+    run.results = None if answer is None else [{
         "GroupId": group.get("GroupId"),
         "Rules": rule_records(group.get("IpPermissions"), "INBOUND RULES", run.account_id)
         + rule_records(group.get("IpPermissionsEgress"), "OUTBOUND RULES", run.account_id),

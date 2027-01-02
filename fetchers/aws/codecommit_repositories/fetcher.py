@@ -79,7 +79,7 @@ def collect(run: aws.Run) -> None:
         status = "unknown"
         run.fail("aws codecommit list-repositories failed")
     names = [repo["repositoryName"] for repo in (listed or {}).get("repositories") or []]
-    results = read_details(run, names)
+    results = None if status == "unknown" else read_details(run, names)
     run.evidence = {"metadata": {**run.metadata, "service_status": status, **run.failed_calls()}, "results": results}
 
 

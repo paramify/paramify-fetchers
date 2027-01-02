@@ -12,6 +12,42 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **The AWS storage and backup fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS
+  refused a list, these 11 fetchers wrote `[]` and totals of 0, as if the account had none. The list and its totals are
+  now `null`: `aws_backup_recovery_high_availability` 0.4.0, `aws_backup_validation` 0.6.0,
+  `aws_block_storage_encryption_status` 0.3.0, `aws_component_ssl_enforcement_status` 0.4.0,
+  `aws_dlm_lifecycle_policies` 0.3.0, `aws_efs_encryption_status` 0.3.0, `aws_efs_high_availability` 0.3.0,
+  `aws_fsx_encryption_status` 0.3.0, `aws_glacier_encryption_status` 0.4.0, `aws_s3_public_access_block` 0.2.0 and
+  `aws_transfer_tls_enforcement` 0.3.0. These runs already failed. A list from more than one call keeps what was read. A
+  Transfer Family server whose details could not be read keeps its record, with `null` for what is missing.
+- **The AWS database fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS refused a
+  list, these 12 fetchers wrote `[]` and totals of 0, as if the account had none, or totals of half of the databases.
+  The list and its totals are now `null`: `aws_database_high_availability` 0.4.0, `aws_dms_encryption_status` 0.3.0,
+  `aws_documentdb_encryption_status` 0.3.0, `aws_dynamodb_encryption_status` 0.3.0, `aws_dynamodb_pitr_status` 0.3.0,
+  `aws_memorydb_encryption_status` 0.3.0, `aws_neptune_encryption_status` 0.3.0, `aws_rds_auto_minor_upgrade` 0.2.0,
+  `aws_rds_encryption_status` 0.4.0, `aws_rds_engine_version_history` 0.3.0, `aws_rds_pending_maintenance` 0.2.0 and
+  `aws_rds_tls_configuration` 0.6.0. These runs already failed. A list from more than one call keeps what was read. A
+  DynamoDB table whose details could not be read was left out; it now keeps its record, with `null` for what is missing.
+- **The AWS compute and code fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS
+  refused a list, these 14 fetchers wrote `[]` and totals of 0, as if the account had none, or totals of a part of the
+  list. The list and its totals are now `null`: `aws_auto_scaling_high_availability` 0.3.0,
+  `aws_cloudwatch_high_availability` 0.3.0, `aws_codeartifact_encryption_status` 0.3.0,
+  `aws_codecommit_repositories` 0.2.0, `aws_ec2_public_exposure` 0.3.0, `aws_eks_addon_currency` 0.2.0,
+  `aws_eks_cluster_version_support` 0.3.0, `aws_eks_high_availability` 0.3.0, `aws_eks_node_ami_currency` 0.2.0,
+  `aws_eks_update_events` 0.2.0, `aws_emr_encryption_status` 0.3.0, `aws_lambda_scheduled_cleanup` 0.2.0,
+  `aws_sagemaker_encryption_status` 0.3.0 and `aws_ssm_patch_compliance` 0.3.0. These runs already failed. A list from
+  more than one call keeps what was read. An EKS or EMR cluster, or a SageMaker resource, whose details could not be
+  read was left out; it now keeps its record, with `null` for what is missing.
+- **The AWS network fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS refused a
+  list, these 15 fetchers wrote `[]` and totals of 0, as if the account had none. The list and its totals are now
+  `null`: `aws_acm_certificate_status` 0.3.0, `aws_client_vpn_tls` 0.2.0, `aws_cloudfront_distribution_security` 0.4.0,
+  `aws_global_accelerator_ha` 0.2.0, `aws_load_balancer_encryption_status` 0.5.0,
+  `aws_load_balancer_high_availability` 0.4.0, `aws_network_acls` 0.3.0,
+  `aws_network_resilience_high_availability` 0.3.0, `aws_route53_high_availability` 0.3.0,
+  `aws_route53_resolver_dns_security` 0.2.0, `aws_security_groups` 0.5.0, `aws_transit_gateway_routes` 0.3.0,
+  `aws_vpc_flow_logs` 0.3.0, `aws_waf_all_rules` 0.3.0 and `aws_waf_dos_rules` 0.3.0. These runs already failed. A list
+  from more than one call keeps what was read. A certificate, web ACL or VPC whose details could not be read was left
+  out; it now keeps its record, with `null` for what is missing.
 - **The AWS security, messaging and analytics fetchers write `null` for what AWS refused to show, not an empty list or
   0.** When AWS refused a list, these 16 fetchers wrote `[]` and totals of 0, as if the account had none. The list and
   its totals are now `null`: `aws_access_analyzer_findings` 0.4.0, `aws_athena_encryption_status` 0.3.0,

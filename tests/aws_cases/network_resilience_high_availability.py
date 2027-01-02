@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 SUBNETS, GATEWAYS = ("ec2", "describe_subnets"), ("ec2", "describe_nat_gateways")
 
 

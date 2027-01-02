@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 LIST, LISTENERS = ("elbv2", "describe_load_balancers"), ("elbv2", "describe_listeners")
 FIPS, TLS13, TLS12, OLD = ("ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04", "ELBSecurityPolicy-TLS13-1-2-2021-06",
                            "ELBSecurityPolicy-TLS-1-2-2017-01", "ELBSecurityPolicy-2016-08")

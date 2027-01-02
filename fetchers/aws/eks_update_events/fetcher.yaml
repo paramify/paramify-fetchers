@@ -1,5 +1,5 @@
 name: aws_eks_update_events
-version: 0.1.2
+version: 0.2.0
 status: beta
 description: Records EKS cluster, node group and add-on update events from CloudTrail within a lookback window, with the principal and the version each change requested.
 category: aws
@@ -73,7 +73,7 @@ evidence_set:
     - aws sts get-caller-identity — record the account the evidence was collected from
     - aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=(name) --start-time (window start) --end-time (window end) --page-size 50 --max-items 50 — one paged lookup per event name, for UpdateClusterVersion, UpdateNodegroupVersion, UpdateNodegroupConfig, CreateAddon, UpdateAddon and DeleteAddon, half a second apart to stay inside the two-requests-a-second LookupEvents limit
 
-    Output: aws_eks_update_events_<profile>_<region>.json — one row per update event with its CloudTrail event ID, time, name, cluster, node group or add-on, the version the call requested, the principal that made it and whether the call came from an AWS service or from an address. The source address itself is deliberately not stored, only whether it was an AWS service principal. The principal is recorded as a role name and session name rather than a full ARN. CloudTrail event history reaches back 90 days, so this fetcher is what carries that history into evidence that outlives it; the event ID lets overlapping windows be deduplicated. metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_eks_update_events_<profile>_<region>.json — one row per update event with its CloudTrail event ID, time, name, cluster, node group or add-on, the version the call requested, the principal that made it and whether the call came from an AWS service or from an address. The source address itself is deliberately not stored, only whether it was an AWS service principal. The principal is recorded as a role name and session name rather than a full ARN. CloudTrail event history reaches back 90 days, so this fetcher is what carries that history into evidence that outlives it; the event ID lets overlapping windows be deduplicated. If the events of one name could not be read, its count in events_by_name and the totals events, clusters and filtered_out are null, and the run fails; results then has only what was read, and is null when that is nothing. truncated_event_names is null too, unless the events of another name were cut short. metadata.partial_failure and metadata.api_failures list any call that failed.
 
     Summary fields:
 

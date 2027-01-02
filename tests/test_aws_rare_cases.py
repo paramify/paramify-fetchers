@@ -52,7 +52,7 @@ def test_a_page_token_that_comes_back_ends_the_search(tmp_path, monkeypatch):
 
 def test_part_of_the_routes_is_not_the_routes(tmp_path):
     code, table = searched(tmp_path, {"Routes": ROUTES}, error="RequestLimitExceeded", on_page=1)
-    assert (code, table["routes"]) == (1, [])
+    assert (code, table["routes"]) == (1, None)
 
 
 def test_only_the_first_page_can_say_that_firehose_is_not_in_use(tmp_path):

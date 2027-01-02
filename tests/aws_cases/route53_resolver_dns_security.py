@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 R = "route53resolver"
 VPCS, DNSSEC = ("ec2", "describe_vpcs"), (R, "list_resolver_dnssec_configs")
 GROUPS, RULES = (R, "list_firewall_rule_group_associations"), (R, "list_firewall_rules")

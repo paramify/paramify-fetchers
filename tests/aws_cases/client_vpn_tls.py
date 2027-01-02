@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 OP = ("ec2", "describe_client_vpn_endpoints")
 CERT = {"Type": "certificate-authentication", "MutualAuthentication": {"ClientRootCertificateChain": "arn:aws:acm:example"}}
 SAML = {"Type": "federated-authentication", "FederatedAuthentication": {"SamlProviderArn": "arn:aws:iam::111122223333:saml-provider/idp"}}

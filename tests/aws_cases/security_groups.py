@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 OP = ("ec2", "describe_security_groups")
 ANYWHERE, ANYWHERE_6 = [{"CidrIp": "0.0.0.0/0", "Description": "all"}], [{"CidrIpv6": "::/0"}]
 

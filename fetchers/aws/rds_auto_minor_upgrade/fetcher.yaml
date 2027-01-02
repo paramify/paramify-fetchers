@@ -1,5 +1,5 @@
 name: aws_rds_auto_minor_upgrade
-version: 0.1.1
+version: 0.2.0
 status: beta
 description: Reports whether every RDS instance and Aurora cluster has automatic minor version upgrade enabled and a preferred maintenance window set.
 category: aws
@@ -55,7 +55,7 @@ evidence_set:
     - aws rds describe-db-instances — read each DB instance's engine, engine version, AutoMinorVersionUpgrade flag and PreferredMaintenanceWindow
     - aws rds describe-db-clusters — read the same fields for each Aurora and Multi-AZ DB cluster
 
-    Output: aws_rds_auto_minor_upgrade_<profile>_<region>.json — one row per DB instance and one per DB cluster, each with its identifier, kind (instance or cluster), engine, engine version, auto-minor-upgrade flag, preferred maintenance window, the cluster it belongs to when it is a cluster member, and whether the exclude_identifiers setting left it out of the counts. A resource whose API response carries no AutoMinorVersionUpgrade field records null rather than false, so an absent field cannot be read as a disabled setting. This fetcher proves the setting only; whether the engine version is actually current is aws_rds_pending_maintenance. metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_rds_auto_minor_upgrade_<profile>_<region>.json — one row per DB instance and one per DB cluster, each with its identifier, kind (instance or cluster), engine, engine version, auto-minor-upgrade flag, preferred maintenance window, the cluster it belongs to when it is a cluster member, and whether the exclude_identifiers setting left it out of the counts. A resource whose API response carries no AutoMinorVersionUpgrade field records null rather than false, so an absent field cannot be read as a disabled setting. This fetcher proves the setting only; whether the engine version is actually current is aws_rds_pending_maintenance. If the instances or the clusters could not be listed, every summary field is null and the run fails; results then has only what was read, and is null when that is nothing. metadata.partial_failure and metadata.api_failures list any call that failed.
 
     Summary fields:
 

@@ -19,14 +19,15 @@ import aws_common as aws  # noqa: E402
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("transfer", "list_servers") or {}
-    for server_id in [s["ServerId"] for s in listed.get("Servers") or []]:
+    listed = aws.listed(run.call("transfer", "list_servers"), "Servers")
+    if listed is None:
+        run.results = None
+    for summary in listed or []:
+        server_id = summary["ServerId"]
         # The list has neither the protocols nor the security policy.
         answer = run.call("transfer", "describe_server", ServerId=server_id,
                           label=f"aws transfer describe-server ({server_id}) failed")
-        if answer is None:
-            continue
-        server = answer["Server"]
+        server = summary if answer is None else answer["Server"]
         run.results.append({
             "arn": server.get("Arn"),
             "id": server.get("ServerId"),

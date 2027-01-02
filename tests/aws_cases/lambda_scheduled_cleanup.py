@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a missing setting is bad_config"
+SINCE_BASH = "a missing setting is bad_config; what was not read is null, not empty"
 
 RULE, TARGETS = ("events", "describe_rule"), ("events", "list_targets_by_rule")
 FUNCTION = ("lambda", "get_function_configuration")

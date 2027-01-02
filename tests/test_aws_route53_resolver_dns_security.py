@@ -137,4 +137,4 @@ def test_failed_list_calls_read_null_not_off(tmp_path):
 def test_a_failed_vpc_list_does_not_mark_every_dnssec_config_orphaned(tmp_path):
     r, doc = _run(tmp_path, {k: v for k, v in RESPONSES.items() if k != "ec2 describe-vpcs"})
     assert r["exit"] == 1
-    assert doc["results"] == [] and doc["OrphanedDnssecConfigs"] is None
+    assert doc["results"] is None and doc["OrphanedDnssecConfigs"] is None

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
@@ -23,8 +23,8 @@ from backup_plans import pick, read_rules, read_selections  # noqa: E402
 Row = Dict[str, Any]
 
 
-def listed(run: aws.Run, service: str, operation: str, key: str, **params: Any) -> List[Row]:
-    return (run.call(service, operation, **params) or {}).get(key) or []
+def records(kind: str, name: str, items: Optional[List[Row]]) -> Optional[List[Row]]:
+    return None if items is None else [{"Type": kind, name: item} for item in items]
 
 
 def plan_record(run: aws.Run, plan: Row) -> Row:
@@ -46,19 +46,20 @@ def job_record(job: Row) -> Row:
 
 
 def collect(run: aws.Run) -> None:
-    results = [{"Type": "EBS_Snapshot", "SnapshotInfo": item}
-               for item in listed(run, "ec2", "describe_snapshots", "Snapshots", OwnerIds=["self"])]
-    results += [{"Type": "DLM_Policy", "PolicyInfo": item}
-                for item in listed(run, "dlm", "get_lifecycle_policies", "Policies")]
-    results += [{"Type": "Backup_Plan", "PlanInfo": plan_record(run, item)}
-                for item in listed(run, "backup", "list_backup_plans", "BackupPlansList")]
+    snapshots = aws.listed(run.call("ec2", "describe_snapshots", OwnerIds=["self"]), "Snapshots")
+    policies = aws.listed(run.call("dlm", "get_lifecycle_policies"), "Policies")
+    plans = aws.listed(run.call("backup", "list_backup_plans"), "BackupPlansList")
     # The list already has the encryption key, the recovery point count and the lock
     # settings, so no call per vault is needed.
-    results += [{"Type": "Backup_Vault", "VaultInfo": item}
-                for item in listed(run, "backup", "list_backup_vaults", "BackupVaultList")]
+    vaults = aws.listed(run.call("backup", "list_backup_vaults"), "BackupVaultList")
     # With no filter AWS Backup returns the last 30 days, which is all it keeps.
-    results += [{"Type": "Backup_Job", "JobInfo": job_record(item)}
-                for item in listed(run, "backup", "list_backup_jobs", "BackupJobs")]
+    jobs = aws.listed(run.call("backup", "list_backup_jobs"), "BackupJobs")
+    results = aws.joined(
+        records("EBS_Snapshot", "SnapshotInfo", snapshots),
+        records("DLM_Policy", "PolicyInfo", policies),
+        records("Backup_Plan", "PlanInfo", None if plans is None else [plan_record(run, plan) for plan in plans]),
+        records("Backup_Vault", "VaultInfo", vaults),
+        records("Backup_Job", "JobInfo", None if jobs is None else [job_record(job) for job in jobs]))
     run.evidence = {"metadata": {**run.metadata, **run.failed_calls()}, "results": results}
 
 
