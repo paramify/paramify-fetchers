@@ -41,6 +41,7 @@ def collect(run: aws.Run) -> None:
         run.results = [NOT_ENABLED]
     else:
         run.fail("aws codeartifact list-domains (list) failed")
+        run.results = None
 
 
 if __name__ == "__main__":

@@ -80,18 +80,22 @@ def is_at_least(release: str, other: str) -> bool:
     return our_suffix is None or their_suffix is None or our_suffix >= their_suffix
 
 
-def node_groups(run: aws.Run, paths: Dict[str, Any]) -> List[Dict[str, Any]]:
+def node_groups(run: aws.Run, paths: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], bool]:
+    """The node groups, and whether the list has those of every cluster."""
     groups = []
-    for cluster in (run.call("eks", "list_clusters") or {}).get("clusters") or []:
+    clusters = aws.listed(run.call("eks", "list_clusters"), "clusters")
+    complete = clusters is not None
+    for cluster in clusters or []:
         listed = run.call("eks", "list_nodegroups", clusterName=cluster,
-                          label=f"aws eks list-nodegroups ({cluster}) failed") or {}
-        for name in listed.get("nodegroups") or []:
+                          label=f"aws eks list-nodegroups ({cluster}) failed")
+        complete = complete and listed is not None
+        for name in aws.listed(listed, "nodegroups") or []:
             answer = run.call("eks", "describe_nodegroup", clusterName=cluster, nodegroupName=name,
                               label=f"aws eks describe-nodegroup ({cluster}/{name}) failed") or {}
             group = answer.get("nodegroup") or {}
             groups.append({"cluster": cluster, "nodegroup": name, "detail": group,
                            "parameter": parameter_name(paths, group.get("amiType"), group.get("version"))})
-    return groups
+    return groups, complete
 
 
 def currency(observed: Optional[str], published: Dict[str, Any], now: int, max_days: int) -> Tuple[Optional[int], str]:
@@ -113,7 +117,7 @@ def collect(run: aws.Run) -> None:
     if not re.fullmatch("[0-9]+", setting):
         raise aws.Stop(f"EKS_AMI_MAX_DAYS_BEHIND must be a whole number, got '{setting}'")
     max_days = int(setting)
-    groups = node_groups(run, {**PARAMETER_PATHS, **configured_paths()})
+    groups, complete = node_groups(run, {**PARAMETER_PATHS, **configured_paths()})
 
     # One read per parameter: node groups often share an AMI type and Kubernetes version.
     published: Dict[str, Dict[str, Any]] = {}
@@ -149,21 +153,21 @@ def collect(run: aws.Run) -> None:
     def count(status: str) -> int:
         return sum(r["status"] == status for r in results)
 
+    counts = {
+        "node_groups": len(results),
+        "current": count("current"),
+        "behind": count("behind"),
+        "past_threshold": count("past_threshold"),
+        "unavailable": count("unavailable"),
+        "node_groups_past_threshold": [r["resource"] for r in results if r["status"] == "past_threshold"],
+        "ami_types_without_a_parameter_path": sorted({
+            g["detail"]["amiType"] for g in groups if g["parameter"] is None and g["detail"].get("amiType")}),
+        "parameters_not_found": not_found,
+    }
     run.evidence = {
         "metadata": {**run.metadata, **run.failed_calls()},
-        "summary": {
-            "max_days_behind": max_days,
-            "node_groups": len(results),
-            "current": count("current"),
-            "behind": count("behind"),
-            "past_threshold": count("past_threshold"),
-            "unavailable": count("unavailable"),
-            "node_groups_past_threshold": [r["resource"] for r in results if r["status"] == "past_threshold"],
-            "ami_types_without_a_parameter_path": sorted({
-                g["detail"]["amiType"] for g in groups if g["parameter"] is None and g["detail"].get("amiType")}),
-            "parameters_not_found": not_found,
-        },
-        "results": sorted(results, key=lambda r: r["resource"]),
+        "summary": {"max_days_behind": max_days, **(counts if complete else dict.fromkeys(counts))},
+        "results": sorted(results, key=lambda r: r["resource"]) if complete or results else None,
     }
 
 

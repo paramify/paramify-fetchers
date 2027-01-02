@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 CLUSTERS, CLUSTER = ("eks", "list_clusters"), ("eks", "describe_cluster")
 ADDONS, ADDON, VERSIONS = ("eks", "list_addons"), ("eks", "describe_addon"), ("eks", "describe_addon_versions")
 

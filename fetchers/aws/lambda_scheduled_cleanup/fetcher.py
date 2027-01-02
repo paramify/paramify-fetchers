@@ -43,14 +43,15 @@ def collect(run: aws.Run) -> None:
     rule = run.call("events", "describe_rule", Name=rule_name,
                     label=f"aws events describe-rule --name {rule_name} failed")
     targets = run.call("events", "list_targets_by_rule", Rule=rule_name,
-                       label=f"aws events list-targets-by-rule --rule {rule_name} failed") or {}
+                       label=f"aws events list-targets-by-rule --rule {rule_name} failed")
     function = run.call("lambda", "get_function_configuration", FunctionName=function_name,
                         label=f"aws lambda get-function-configuration --function-name {function_name} failed")
     run.evidence = {
         "metadata": {**run.metadata, "rule_name": rule_name, "function_name": function_name},
         "results": {
             "eventbridge_rule": rule or {},
-            "rule_targets": [{key: target.get(key) for key in TARGET_FIELDS} for target in targets.get("Targets") or []],
+            "rule_targets": None if targets is None else [
+                {key: target.get(key) for key in TARGET_FIELDS} for target in targets.get("Targets") or []],
             # {} when the call failed; the null fields of a function that has none of them are kept.
             "lambda_function": {} if function is None else {key: function.get(key) for key in FUNCTION_FIELDS},
         },

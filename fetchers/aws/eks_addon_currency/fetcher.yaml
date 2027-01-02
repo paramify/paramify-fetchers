@@ -1,5 +1,5 @@
 name: aws_eks_addon_currency
-version: 0.1.2
+version: 0.2.0
 status: beta
 description: Reports each EKS managed add-on's version against the default version for its cluster's Kubernetes version, so add-ons cannot fall behind between cluster upgrades.
 category: aws
@@ -68,7 +68,7 @@ evidence_set:
     - aws eks describe-addon --cluster-name (cluster) --addon-name (addon) — the installed add-on version and when it was last modified
     - aws eks describe-addon-versions --kubernetes-version (version) --addon-name (addon) — every compatible add-on version and which one AWS marks as the default, once per distinct Kubernetes version and add-on pair rather than once per cluster
 
-    Output: aws_eks_addon_currency_<profile>_<region>.json — one row per cluster and add-on carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus default_version, meets_policy, policy, last_modified_at and the cluster's Kubernetes version. available_since and days_behind are always null because EKS publishes no release date for an add-on version. Versions are compared as a semantic version plus its eksbuild number, so v1.14.7-eksbuild.35 is correctly newer than v1.14.7-eksbuild.4 rather than sorting before it as text. An add-on whose version list could not be read gets status unavailable, never current. metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_eks_addon_currency_<profile>_<region>.json — one row per cluster and add-on carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus default_version, meets_policy, policy, last_modified_at and the cluster's Kubernetes version. available_since and days_behind are always null because EKS publishes no release date for an add-on version. Versions are compared as a semantic version plus its eksbuild number, so v1.14.7-eksbuild.35 is correctly newer than v1.14.7-eksbuild.4 rather than sorting before it as text. An add-on whose version list could not be read gets status unavailable, never current. If the clusters, or the add-ons of a cluster, could not be listed, every summary field but policy is null and the run fails; results then has only what was read, and is null when that is nothing. metadata.partial_failure and metadata.api_failures list any call that failed.
 
     Summary fields:
 

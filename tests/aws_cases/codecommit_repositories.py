@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "an unreadable repository names the cause of the failed run; no space at the end of its message"
+SINCE_BASH = "an unreadable repository names the cause of the failed run; no space at the end of its message; what was not read is null, not empty"
 
 LIST, GET = ("codecommit", "list_repositories"), ("codecommit", "batch_get_repositories")
 

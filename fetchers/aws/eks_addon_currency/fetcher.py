@@ -39,13 +39,17 @@ def newest(versions: List[str]) -> Optional[str]:
     return max(versions, key=version_key, default=None)
 
 
-def installed_addons(run: aws.Run) -> List[Dict[str, Any]]:
+def installed_addons(run: aws.Run) -> Tuple[List[Dict[str, Any]], bool]:
+    """The add-ons, and whether the list has those of every cluster."""
     installed = []
-    for cluster in (run.call("eks", "list_clusters") or {}).get("clusters") or []:
+    clusters = aws.listed(run.call("eks", "list_clusters"), "clusters")
+    complete = clusters is not None
+    for cluster in clusters or []:
         described = run.call("eks", "describe_cluster", name=cluster,
                              label=f"aws eks describe-cluster ({cluster}) failed") or {}
-        listed = run.call("eks", "list_addons", clusterName=cluster, label=f"aws eks list-addons ({cluster}) failed") or {}
-        for name in listed.get("addons") or []:
+        listed = run.call("eks", "list_addons", clusterName=cluster, label=f"aws eks list-addons ({cluster}) failed")
+        complete = complete and listed is not None
+        for name in aws.listed(listed, "addons") or []:
             answer = run.call("eks", "describe_addon", clusterName=cluster, addonName=name,
                               label=f"aws eks describe-addon ({cluster}/{name}) failed") or {}
             addon = answer.get("addon") or {}
@@ -57,7 +61,7 @@ def installed_addons(run: aws.Run) -> List[Dict[str, Any]]:
                 "addon_status": addon.get("status"),
                 "last_modified_at": addon.get("modifiedAt"),
             })
-    return installed
+    return installed, complete
 
 
 def offered_versions(run: aws.Run, kubernetes: str, addon: str) -> Tuple[Optional[str], Optional[str]]:
@@ -103,7 +107,7 @@ def collect(run: aws.Run) -> None:
         raise aws.Stop(f"EKS_ADDON_POLICY must be 'default' or 'latest', got '{policy}'")
     excluded = [name.strip(" ") for name in os.environ.get("EKS_EXCLUDE_ADDONS", "").split(",") if name.strip(" ")]
 
-    installed = installed_addons(run)
+    installed, complete = installed_addons(run)
     # One lookup per add-on and Kubernetes version: clusters on the same version share the answer.
     pairs = {(i["addon"], i["kubernetes_version"]) for i in installed if i["kubernetes_version"]}
     offered = {(addon, kubernetes): offered_versions(run, kubernetes, addon) for addon, kubernetes in sorted(pairs)}
@@ -134,10 +138,11 @@ def collect(run: aws.Run) -> None:
             "status": status_of(observed, latest, meets),
             "excluded": item["addon"] in excluded,
         })
+    summary = summarize(results, policy)
     run.evidence = {
         "metadata": {**run.metadata, "policy": policy, **run.failed_calls()},
-        "summary": summarize(results, policy),
-        "results": sorted(results, key=lambda r: r["resource"]),
+        "summary": summary if complete else {**dict.fromkeys(summary), "policy": policy},
+        "results": sorted(results, key=lambda r: r["resource"]) if complete or results else None,
     }
 
 

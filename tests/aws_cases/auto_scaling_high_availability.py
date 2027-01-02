@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 GROUPS, INSTANCES = ("autoscaling", "describe_auto_scaling_groups"), ("autoscaling", "describe_auto_scaling_instances")
 
 

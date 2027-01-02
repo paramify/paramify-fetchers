@@ -2,7 +2,7 @@ import json
 
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a build hash of digits is not a date"
+SINCE_BASH = "a build hash of digits is not a date; what was not read is null, not empty"
 
 CLUSTERS, GROUPS = ("eks", "list_clusters"), ("eks", "list_nodegroups")
 GROUP, PARAMETER = ("eks", "describe_nodegroup"), ("ssm", "get_parameter")
