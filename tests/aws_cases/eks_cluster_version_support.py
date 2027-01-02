@@ -2,7 +2,7 @@ import json
 
 from tests.aws_parity import case, on
 
-SINCE_BASH = "the support status is read as AWS sends it"
+SINCE_BASH = "the support status is read as AWS sends it; what was not read is null, not empty"
 
 CLUSTERS, CLUSTER, CALENDAR = ("eks", "list_clusters"), ("eks", "describe_cluster"), ("eks", "describe_cluster_versions")
 

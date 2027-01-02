@@ -40,10 +40,10 @@ def endpoint_record(endpoint: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def collect(run: aws.Run) -> None:
-    instances = run.call("dms", "describe_replication_instances") or {}
-    run.results["replication_instances"] = [instance_record(i) for i in instances.get("ReplicationInstances") or []]
-    endpoints = run.call("dms", "describe_endpoints") or {}
-    run.results["endpoints"] = [endpoint_record(e) for e in endpoints.get("Endpoints") or []]
+    instances = aws.listed(run.call("dms", "describe_replication_instances"), "ReplicationInstances")
+    run.results["replication_instances"] = None if instances is None else [instance_record(i) for i in instances]
+    endpoints = aws.listed(run.call("dms", "describe_endpoints"), "Endpoints")
+    run.results["endpoints"] = None if endpoints is None else [endpoint_record(e) for e in endpoints]
 
 
 if __name__ == "__main__":

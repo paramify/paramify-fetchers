@@ -19,19 +19,20 @@ import aws_common as aws  # noqa: E402
 
 def collect(run: aws.Run) -> None:
     # One describe returns every file system's encryption fields.
-    answer = run.call("efs", "describe_file_systems", label="aws efs describe-file-systems (list) failed") or {}
+    listed = aws.listed(run.call("efs", "describe_file_systems", label="aws efs describe-file-systems (list) failed"), "FileSystems")
     rows = [{
         "file_system_id": fs.get("FileSystemId"),
         "encrypted": fs.get("Encrypted"),
         "kms_key_id": fs.get("KmsKeyId") or "None",
-    } for fs in answer.get("FileSystems") or []]
+    } for fs in listed or []]
     encrypted = sum(row["encrypted"] is True for row in rows)
-    run.results["file_systems"] = rows
-    run.results["summary"] = {
+    summary = {
         "total_file_systems": len(rows),
         "encrypted_file_systems": encrypted,
         "encryption_percentage": encrypted * 100 // len(rows) if rows else 0,
     }
+    run.results["file_systems"] = None if listed is None else rows
+    run.results["summary"] = dict.fromkeys(summary) if listed is None else summary
 
 
 if __name__ == "__main__":

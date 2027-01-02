@@ -50,11 +50,13 @@ def summarize(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 def collect(run: aws.Run) -> None:
     excluded = [name.strip(" ") for name in os.environ.get("RDS_EXCLUDE_IDENTIFIERS", "").split(",") if name.strip(" ")]
-    instances = run.call("rds", "describe_db_instances") or {}
-    clusters = run.call("rds", "describe_db_clusters") or {}
-    rows = [row(r, "instance", excluded) for r in instances.get("DBInstances") or []]
-    rows += [row(r, "cluster", excluded) for r in clusters.get("DBClusters") or []]
-    run.evidence = {"metadata": {**run.metadata, **run.failed_calls()}, "summary": summarize(rows), "results": rows}
+    instances = aws.listed(run.call("rds", "describe_db_instances"), "DBInstances")
+    clusters = aws.listed(run.call("rds", "describe_db_clusters"), "DBClusters")
+    rows = aws.joined(None if instances is None else [row(r, "instance", excluded) for r in instances],
+                      None if clusters is None else [row(r, "cluster", excluded) for r in clusters])
+    summary = summarize(rows or [])
+    run.evidence = {"metadata": {**run.metadata, **run.failed_calls()},
+                    "summary": dict.fromkeys(summary) if instances is None or clusters is None else summary, "results": rows}
 
 
 if __name__ == "__main__":

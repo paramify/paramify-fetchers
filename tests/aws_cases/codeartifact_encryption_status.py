@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 OP = ("codeartifact", "list_domains")
 KEY = "arn:aws:kms:us-east-1:111122223333:key/example"
 

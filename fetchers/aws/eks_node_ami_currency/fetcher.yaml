@@ -1,5 +1,5 @@
 name: aws_eks_node_ami_currency
-version: 0.1.3
+version: 0.2.0
 status: beta
 description: Reports each EKS managed node group's AMI release against the latest published release for its AMI type and Kubernetes version, with the days behind.
 category: aws
@@ -68,7 +68,7 @@ evidence_set:
     - aws eks describe-nodegroup --cluster-name (cluster) --nodegroup-name (nodegroup) — the running AMI release version, AMI type, Kubernetes version and when the node group was last modified
     - aws ssm get-parameter --name (public parameter for the AMI type and Kubernetes version) — the latest published release for that AMI, and its publication date, once per distinct parameter rather than once per node group
 
-    Output: aws_eks_node_ami_currency_<profile>_<region>.json — one row per cluster and node group carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus ami_type, kubernetes_version, last_modified_at and the SSM parameter the reference came from. days_behind counts from the publication date of the newest release the node group is not running, and is zero when it is running it. A node group whose AMI type has no known parameter, or whose parameter does not exist in this partition, gets status unavailable, never current, and its AMI type or parameter name is listed in the summary so the mapping can be corrected. metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_eks_node_ami_currency_<profile>_<region>.json — one row per cluster and node group carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus ami_type, kubernetes_version, last_modified_at and the SSM parameter the reference came from. days_behind counts from the publication date of the newest release the node group is not running, and is zero when it is running it. A node group whose AMI type has no known parameter, or whose parameter does not exist in this partition, gets status unavailable, never current, and its AMI type or parameter name is listed in the summary so the mapping can be corrected. If the clusters, or the node groups of a cluster, could not be listed, every summary field but max_days_behind is null and the run fails; results then has only what was read, and is null when that is nothing. metadata.partial_failure and metadata.api_failures list any call that failed.
 
     Summary fields:
 

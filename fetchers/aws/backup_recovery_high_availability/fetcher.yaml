@@ -1,5 +1,5 @@
 name: aws_backup_recovery_high_availability
-version: 0.3.1
+version: 0.4.0
 description: Lists EBS snapshots (owner=self), DLM lifecycle policies, and AWS Backup plans with their rules and coverage, vaults with lock settings, and backup jobs of the last 30 days.
 category: aws
 
@@ -51,4 +51,4 @@ evidence_set:
     - aws backup list-backup-vaults — the vaults, with encryption key, recovery point count and lock settings
     - aws backup list-backup-jobs — the backup jobs of the last 30 days, in every state
 
-    Output: aws_backup_recovery_high_availability_<profile>_<region>.json — results has one record per item, told apart by Type: EBS_Snapshot (SnapshotInfo), DLM_Policy (PolicyInfo), Backup_Plan (PlanInfo, with Rules and Selections; Rules is null if get-backup-plan failed, Selections is null if list-backup-selections failed, and a selection's Resources, NotResources, ListOfTags and Conditions are null if get-backup-selection failed), Backup_Vault (VaultInfo) and Backup_Job (JobInfo). AWS Backup lists backup jobs of the last 30 days only. Any failed call fails the run, and metadata.partial_failure is true with one metadata.api_failures entry (operation, type, message) per failed call.
+    Output: aws_backup_recovery_high_availability_<profile>_<region>.json — results has one record per item, told apart by Type: EBS_Snapshot (SnapshotInfo), DLM_Policy (PolicyInfo), Backup_Plan (PlanInfo, with Rules and Selections; Rules is null if get-backup-plan failed, Selections is null if list-backup-selections failed, and a selection's Resources, NotResources, ListOfTags and Conditions are null if get-backup-selection failed), Backup_Vault (VaultInfo) and Backup_Job (JobInfo). results is null if a list could not be read and the other lists have nothing. AWS Backup lists backup jobs of the last 30 days only. Any failed call fails the run, and metadata.partial_failure is true with one metadata.api_failures entry (operation, type, message) per failed call.

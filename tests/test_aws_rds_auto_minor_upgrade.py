@@ -154,7 +154,7 @@ def test_expired_credentials_are_reported_as_auth_failed(tmp_path):
     ]
     run = _run(tmp_path, rules)
     assert run["exit"] == 1
-    assert run["evidence"]["results"] == []
+    assert run["evidence"]["results"] is None
     assert run["failure"]["code"] == "auth_failed"
 
 

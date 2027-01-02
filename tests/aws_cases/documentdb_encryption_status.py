@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "the tls value is one value, whatever page it is on"
+SINCE_BASH = "the tls value is one value, whatever page it is on; a list that was not read is null"
 
 CLUSTERS, PARAMETERS = ("docdb", "describe_db_clusters"), ("docdb", "describe_db_cluster_parameters")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"

@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "an instance and a cluster with one identifier have a history each"
+SINCE_BASH = "an instance and a cluster with one identifier have a history each; what was not read is null, not empty"
 
 INSTANCES, CLUSTERS = ("rds", "describe_db_snapshots"), ("rds", "describe_db_cluster_snapshots")
 

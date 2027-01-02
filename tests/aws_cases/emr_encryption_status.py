@@ -2,7 +2,7 @@ import json
 
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a security configuration that could not be read is one failure, however many clusters name it"
+SINCE_BASH = "a security configuration that could not be read is one failure, however many clusters name it; what was not read is null, not empty"
 
 LIST, CLUSTER, SECURITY = ("emr", "list_clusters"), ("emr", "describe_cluster"), ("emr", "describe_security_configuration")
 

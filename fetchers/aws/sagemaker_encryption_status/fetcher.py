@@ -13,23 +13,28 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "_shared"))
 import aws_common as aws  # noqa: E402
 
 
-def described(run: aws.Run, kind: str, listed_in: str, name_key: str) -> List[Dict[str, Any]]:
-    """The details of every resource of one kind. One that cannot be read is a failure and is left out."""
+def records(run: aws.Run, kind: str, listed_in: str, name_key: str,
+            record: Callable[[Dict[str, Any]], Dict[str, Any]]) -> Optional[List[Dict[str, Any]]]:
+    """The record of every resource of one kind, None when they could not be listed. One that
+    could not be described is a failure: it has null for all that the list does not say."""
     label = kind.replace("_", "-")
-    listed = run.call("sagemaker", f"list_{kind}s", label=f"aws sagemaker list-{label}s (list) failed") or {}
+    listed = run.call("sagemaker", f"list_{kind}s", label=f"aws sagemaker list-{label}s (list) failed")
+    if listed is None:
+        return None
     found = []
-    for name in [item[name_key] for item in listed.get(listed_in) or []]:
-        details = run.call("sagemaker", f"describe_{kind}", label=False, **{name_key: name})
+    for item in listed.get(listed_in) or []:
+        details = run.call("sagemaker", f"describe_{kind}", label=False, **{name_key: item[name_key]})
         if details:
-            found.append(details)
+            found.append(record(details))
         else:
-            run.fail(f"aws sagemaker describe-{label} ({name}) failed")
+            run.fail(f"aws sagemaker describe-{label} ({item[name_key]}) failed")
+            found.append({key: value if key in ("name", "type", "arn") else None for key, value in record(item).items()})
     return found
 
 
@@ -71,12 +76,9 @@ def config_record(config: Dict[str, Any]) -> Dict[str, Any]:
 
 def collect(run: aws.Run) -> None:
     run.results = {
-        "notebook_instances": [notebook_record(n) for n in described(
-            run, "notebook_instance", "NotebookInstances", "NotebookInstanceName")],
-        "training_jobs": [job_record(j) for j in described(
-            run, "training_job", "TrainingJobSummaries", "TrainingJobName")],
-        "endpoint_configs": [config_record(c) for c in described(
-            run, "endpoint_config", "EndpointConfigs", "EndpointConfigName")],
+        "notebook_instances": records(run, "notebook_instance", "NotebookInstances", "NotebookInstanceName", notebook_record),
+        "training_jobs": records(run, "training_job", "TrainingJobSummaries", "TrainingJobName", job_record),
+        "endpoint_configs": records(run, "endpoint_config", "EndpointConfigs", "EndpointConfigName", config_record),
     }
 
 

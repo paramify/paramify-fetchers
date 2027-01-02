@@ -18,7 +18,7 @@ import aws_common as aws  # noqa: E402
 
 
 def collect(run: aws.Run) -> None:
-    status = "enabled"
+    status, unread = "enabled", False
     # One describe returns every file system's KMS key and type.
     answer = run.call("fsx", "describe_file_systems", label=False)
     if answer is None:
@@ -26,6 +26,7 @@ def collect(run: aws.Run) -> None:
             status = "not-enabled"
         else:
             run.fail(f"aws fsx describe-file-systems (list) failed: {run.error}")
+            unread = True
     rows = [{
         "id": fs.get("FileSystemId"),
         "type": fs.get("FileSystemType", "unknown"),
@@ -33,13 +34,14 @@ def collect(run: aws.Run) -> None:
         "kms_key_id": fs.get("KmsKeyId", "None"),
     } for fs in (answer or {}).get("FileSystems", [])]
     encrypted = sum(row["encrypted"] for row in rows)
-    run.results["file_systems"] = rows
-    run.results["summary"] = {
+    summary = {
         "status": status,
         "total_file_systems": len(rows),
         "encrypted_file_systems": encrypted,
         "encryption_percentage": encrypted * 100 // len(rows) if rows else 0,
     }
+    run.results["file_systems"] = None if unread else rows
+    run.results["summary"] = dict.fromkeys(summary) if unread else summary
 
 
 if __name__ == "__main__":

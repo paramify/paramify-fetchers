@@ -20,8 +20,8 @@ import aws_common as aws  # noqa: E402
 def collect(run: aws.Run) -> None:
     # The Neptune API also returns RDS and DocumentDB clusters without the filter.
     answer = run.call("neptune", "describe_db_clusters", Filters=[{"Name": "engine", "Values": ["neptune"]}],
-                      label="aws neptune describe-db-clusters (list) failed") or {}
-    run.results += [{
+                      label="aws neptune describe-db-clusters (list) failed")
+    run.results = None if answer is None else [{
         "name": cluster.get("DBClusterIdentifier"),
         "arn": cluster.get("DBClusterArn", "None"),
         "type": "neptune_cluster",

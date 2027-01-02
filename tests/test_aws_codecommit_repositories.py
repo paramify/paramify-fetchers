@@ -129,7 +129,7 @@ def test_a_denied_list_is_unknown_not_an_empty_account(tmp_path):
     r, doc, calls = _run(tmp_path, [on(*LIST, error="AccessDeniedException",
                                        message="not authorized to perform codecommit:ListRepositories")])
     assert r["exit"] == 1
-    assert doc["results"] == []
+    assert doc["results"] is None
     assert doc["metadata"]["service_status"] == "unknown"
     assert doc["metadata"]["partial_failure"] is True
     assert doc["metadata"]["api_failures"][0]["operation"] == "codecommit:ListRepositories"

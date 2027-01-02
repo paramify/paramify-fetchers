@@ -1,5 +1,5 @@
 name: aws_lambda_scheduled_cleanup
-version: 0.1.2
+version: 0.2.0
 description: Proves a scheduled Lambda-based inactive-user cleanup job exists and is wired to an EventBridge rule, capturing the rule schedule, enabled state, Lambda targets, and function configuration.
 category: aws
 
@@ -56,4 +56,4 @@ evidence_set:
     - aws events list-targets-by-rule — Lambda target ARN(s) wired to the rule
     - aws lambda get-function-configuration — Lambda runtime, handler, last-modified date, and state
 
-    Output: aws_lambda_scheduled_cleanup_<profile>-<region>.json — EventBridge rule config, its Lambda targets, and the function configuration, proving the scheduled 60-day inactive-user cleanup job exists and is enabled.
+    Output: aws_lambda_scheduled_cleanup_<profile>-<region>.json — EventBridge rule config, its Lambda targets, and the function configuration, proving the scheduled 60-day inactive-user cleanup job exists and is enabled. If the targets of the rule could not be read, rule_targets is null and the run fails.
