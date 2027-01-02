@@ -1,5 +1,5 @@
 name: aws_rds_pending_maintenance
-version: 0.1.2
+version: 0.2.0
 status: beta
 description: Reports how many minor engine versions behind the newest available each RDS instance and Aurora cluster runs, with every pending maintenance action and its apply dates.
 category: aws
@@ -66,7 +66,7 @@ evidence_set:
     - aws rds describe-db-engine-versions --engine (engine) --engine-version (version) — the upgrade targets AWS offers from the running version, once per distinct engine and version pair rather than once per resource
     - aws rds describe-pending-maintenance-actions — every pending engine or OS action in the region, with its auto-apply, forced-apply and current-apply dates
 
-    Output: aws_rds_pending_maintenance_<profile>_<region>.json — one row per DB instance and per DB cluster carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus minor_versions_behind, auto_upgrade_target_available and a pending_actions list. available_since and days_behind are always null because RDS publishes no release date for an engine version; how long an item has been pending is carried by the Paramify issue instead. A resource whose upgrade-target lookup failed or returned nothing gets status unavailable, never current, so a failed lookup cannot read as a passing one. metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_rds_pending_maintenance_<profile>_<region>.json — one row per DB instance and per DB cluster carrying the shared currency fields (resource, observed, latest_available, available_since, days_behind, reference_source, reference_retrieved_at, status) plus minor_versions_behind, auto_upgrade_target_available and a pending_actions list. available_since and days_behind are always null because RDS publishes no release date for an engine version; how long an item has been pending is carried by the Paramify issue instead. A resource whose upgrade-target lookup failed or returned nothing gets status unavailable, never current, so a failed lookup cannot read as a passing one. If the instances or the clusters could not be listed, every summary field but max_minor_versions_behind is null and the run fails; results then has only what was read, and is null when that is nothing. If the pending maintenance could not be read, each pending_actions list and the three summary fields about it are null, and the run fails. metadata.partial_failure and metadata.api_failures list any call that failed.
 
     Summary fields:
 

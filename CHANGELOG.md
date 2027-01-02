@@ -12,6 +12,22 @@ schemas and the `paramify` CLI — not the internal code.
 
 ### Fixed
 
+- **The AWS storage and backup fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS
+  refused a list, these 11 fetchers wrote `[]` and totals of 0, as if the account had none. The list and its totals are
+  now `null`: `aws_backup_recovery_high_availability` 0.4.0, `aws_backup_validation` 0.6.0,
+  `aws_block_storage_encryption_status` 0.3.0, `aws_component_ssl_enforcement_status` 0.4.0,
+  `aws_dlm_lifecycle_policies` 0.3.0, `aws_efs_encryption_status` 0.3.0, `aws_efs_high_availability` 0.3.0,
+  `aws_fsx_encryption_status` 0.3.0, `aws_glacier_encryption_status` 0.4.0, `aws_s3_public_access_block` 0.2.0 and
+  `aws_transfer_tls_enforcement` 0.3.0. These runs already failed. A list from more than one call keeps what was read. A
+  Transfer Family server whose details could not be read keeps its record, with `null` for what is missing.
+- **The AWS database fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS refused a
+  list, these 12 fetchers wrote `[]` and totals of 0, as if the account had none, or totals of half of the databases.
+  The list and its totals are now `null`: `aws_database_high_availability` 0.4.0, `aws_dms_encryption_status` 0.3.0,
+  `aws_documentdb_encryption_status` 0.3.0, `aws_dynamodb_encryption_status` 0.3.0, `aws_dynamodb_pitr_status` 0.3.0,
+  `aws_memorydb_encryption_status` 0.3.0, `aws_neptune_encryption_status` 0.3.0, `aws_rds_auto_minor_upgrade` 0.2.0,
+  `aws_rds_encryption_status` 0.4.0, `aws_rds_engine_version_history` 0.3.0, `aws_rds_pending_maintenance` 0.2.0 and
+  `aws_rds_tls_configuration` 0.6.0. These runs already failed. A list from more than one call keeps what was read. A
+  DynamoDB table whose details could not be read was left out; it now keeps its record, with `null` for what is missing.
 - **The AWS compute and code fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS
   refused a list, these 14 fetchers wrote `[]` and totals of 0, as if the account had none, or totals of a part of the
   list. The list and its totals are now `null`: `aws_auto_scaling_high_availability` 0.3.0,

@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a table named None is a table"
+SINCE_BASH = "a table named None is a table; what was not read is null, not empty"
 
 LIST, DESCRIBE = ("dynamodb", "list_tables"), ("dynamodb", "describe_continuous_backups")
 

@@ -185,7 +185,7 @@ def test_a_denied_list_call_is_told_apart_from_an_empty_account(tmp_path):
     run = _run(tmp_path, _empty_responses(),
                denied=("backup list-backup-plans", "backup list-backup-vaults", "backup list-backup-jobs"))
     assert run.exit == 1
-    assert run.evidence["results"] == []
+    assert run.evidence["results"] is None
     metadata = run.evidence["metadata"]
     assert metadata["partial_failure"] is True
     assert [f["operation"] for f in metadata["api_failures"]] == [
