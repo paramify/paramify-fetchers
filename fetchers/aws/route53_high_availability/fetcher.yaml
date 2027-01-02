@@ -1,5 +1,5 @@
 name: aws_route53_high_availability
-version: 0.2.2
+version: 0.3.0
 description: Lists each Route 53 health check with its settings and the latest status that each Route 53 health checker reported.
 category: aws
 
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-ROUTE53-HA
   name: Route 53 High Availability
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/route53_high_availability/fetcher.py. Commands executed: aws route53 list-health-checks, aws route53 get-health-check-status'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/route53_high_availability/fetcher.py. Commands executed: aws route53 list-health-checks, aws route53 get-health-check-status. If the health checks could not be listed, results is null. If the status of a health check could not be read, its Status is null. In both cases, the run fails.'

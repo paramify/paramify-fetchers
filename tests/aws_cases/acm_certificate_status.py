@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "an empty answer is a failure"
+SINCE_BASH = "an empty answer is a failure; what was not read is null, not empty"
 
 LIST, DESCRIBE = ("acm", "list_certificates"), ("acm", "describe_certificate")
 

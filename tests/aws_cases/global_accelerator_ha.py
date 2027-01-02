@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 LIST, LISTENERS, GROUPS = (("globalaccelerator", o) for o in ("list_accelerators", "list_listeners", "list_endpoint_groups"))
 
 

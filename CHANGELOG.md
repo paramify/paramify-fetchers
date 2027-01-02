@@ -38,6 +38,16 @@ schemas and the `paramify` CLI — not the internal code.
   `aws_sagemaker_encryption_status` 0.3.0 and `aws_ssm_patch_compliance` 0.3.0. These runs already failed. A list from
   more than one call keeps what was read. An EKS or EMR cluster, or a SageMaker resource, whose details could not be
   read was left out; it now keeps its record, with `null` for what is missing.
+- **The AWS network fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS refused a
+  list, these 15 fetchers wrote `[]` and totals of 0, as if the account had none. The list and its totals are now
+  `null`: `aws_acm_certificate_status` 0.3.0, `aws_client_vpn_tls` 0.2.0, `aws_cloudfront_distribution_security` 0.4.0,
+  `aws_global_accelerator_ha` 0.2.0, `aws_load_balancer_encryption_status` 0.5.0,
+  `aws_load_balancer_high_availability` 0.4.0, `aws_network_acls` 0.3.0,
+  `aws_network_resilience_high_availability` 0.3.0, `aws_route53_high_availability` 0.3.0,
+  `aws_route53_resolver_dns_security` 0.2.0, `aws_security_groups` 0.5.0, `aws_transit_gateway_routes` 0.3.0,
+  `aws_vpc_flow_logs` 0.3.0, `aws_waf_all_rules` 0.3.0 and `aws_waf_dos_rules` 0.3.0. These runs already failed. A list
+  from more than one call keeps what was read. A certificate, web ACL or VPC whose details could not be read was left
+  out; it now keeps its record, with `null` for what is missing.
 
 ## [0.13.0-beta] - 2026-12-31
 ### Breaking

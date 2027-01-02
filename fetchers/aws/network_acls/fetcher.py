@@ -33,8 +33,8 @@ def entry_record(entry: Dict[str, Any]) -> Dict[str, Any]:
 
 def collect(run: aws.Run) -> None:
     # One describe returns every ACL with its entries.
-    answer = run.call("ec2", "describe_network_acls", label="aws ec2 describe-network-acls (list) failed") or {}
-    run.results += [{
+    answer = run.call("ec2", "describe_network_acls", label="aws ec2 describe-network-acls (list) failed")
+    run.results = None if answer is None else [{
         "NetworkAclId": acl.get("NetworkAclId"),
         "VpcId": acl.get("VpcId"),
         "IsDefault": acl.get("IsDefault"),

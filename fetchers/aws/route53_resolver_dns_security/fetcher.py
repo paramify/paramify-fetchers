@@ -114,7 +114,7 @@ def collect(run: aws.Run) -> None:
         known = {vpc["VpcId"] for vpc in vpcs}
         orphans = [{"Id": c.get("Id"), "ResourceId": c.get("ResourceId"), "ValidationStatus": c.get("ValidationStatus")}
                    for c in configs if c.get("ResourceId") not in known]
-    run.evidence = {"metadata": run.metadata, "results": run.results, "OrphanedDnssecConfigs": orphans}
+    run.evidence = {"metadata": run.metadata, "results": None if vpcs is None else run.results, "OrphanedDnssecConfigs": orphans}
 
 
 if __name__ == "__main__":

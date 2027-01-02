@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 VPCS, LOGS = ("ec2", "describe_vpcs"), ("ec2", "describe_flow_logs")
 
 

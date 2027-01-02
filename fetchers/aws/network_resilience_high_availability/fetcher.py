@@ -18,10 +18,11 @@ import aws_common as aws  # noqa: E402
 
 
 def collect(run: aws.Run) -> None:
-    subnets = run.call("ec2", "describe_subnets") or {}
-    run.results += [{"Type": "VPC_Subnet", "SubnetInfo": subnet} for subnet in subnets.get("Subnets") or []]
-    gateways = run.call("ec2", "describe_nat_gateways") or {}
-    run.results += [{"Type": "NAT_Gateway", "NATInfo": gateway} for gateway in gateways.get("NatGateways") or []]
+    subnets = aws.listed(run.call("ec2", "describe_subnets"), "Subnets")
+    gateways = aws.listed(run.call("ec2", "describe_nat_gateways"), "NatGateways")
+    run.results = aws.joined(
+        None if subnets is None else [{"Type": "VPC_Subnet", "SubnetInfo": subnet} for subnet in subnets],
+        None if gateways is None else [{"Type": "NAT_Gateway", "NATInfo": gateway} for gateway in gateways])
 
 
 if __name__ == "__main__":

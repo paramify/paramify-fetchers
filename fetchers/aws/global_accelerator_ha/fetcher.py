@@ -30,7 +30,7 @@ def with_groups(run: aws.Run, listener: Dict[str, Any]) -> Dict[str, Any]:
     arn = listener["ListenerArn"]
     answer = run.call("globalaccelerator", "list_endpoint_groups", region=REGION, ListenerArn=arn,
                       label=f"aws globalaccelerator list-endpoint-groups ({arn}) failed")
-    return {**listener, "EndpointGroups": [] if answer is None else answer.get("EndpointGroups")}
+    return {**listener, "EndpointGroups": None if answer is None else answer.get("EndpointGroups")}
 
 
 def collect(run: aws.Run) -> None:
@@ -40,13 +40,15 @@ def collect(run: aws.Run) -> None:
             run.results.append(NOT_SUBSCRIBED)
         else:
             run.fail("aws globalaccelerator list-accelerators failed")
+            run.results = None
         return
     for accelerator in listed.get("Accelerators") or []:
         arn = accelerator["AcceleratorArn"]
         answer = run.call("globalaccelerator", "list_listeners", region=REGION, AcceleratorArn=arn,
-                          label=f"aws globalaccelerator list-listeners ({arn}) failed") or {}
+                          label=f"aws globalaccelerator list-listeners ({arn}) failed")
         run.results.append({"Type": "Accelerator", "AcceleratorInfo": accelerator,
-                            "Listeners": [with_groups(run, listener) for listener in answer.get("Listeners") or []]})
+                            "Listeners": None if answer is None else [
+                                with_groups(run, listener) for listener in answer.get("Listeners") or []]})
 
 
 if __name__ == "__main__":

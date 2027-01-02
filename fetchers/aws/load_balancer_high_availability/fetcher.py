@@ -26,8 +26,10 @@ def zones_text(zones: List[Dict[str, Any]]) -> str:
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("elbv2", "describe_load_balancers") or {}
-    for balancer in listed.get("LoadBalancers") or []:
+    listed = aws.listed(run.call("elbv2", "describe_load_balancers"), "LoadBalancers")
+    if listed is None:
+        run.results = None
+    for balancer in listed or []:
         # Both calls take a single load balancer.
         arn = balancer["LoadBalancerArn"]
         groups = run.call("elbv2", "describe_target_groups", LoadBalancerArn=arn,

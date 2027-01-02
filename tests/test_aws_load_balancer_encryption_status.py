@@ -232,7 +232,7 @@ def test_load_balancer_answer_without_a_list_fails_the_run(tmp_path):
     r, body = _run(tmp_path, {})
     assert r["exit"] == 1, r["stderr"]
     assert "describe-load-balancers returned no load balancer list" in r["failure"]["error"]
-    assert body["summary"]["alb_total"] == 0 and body["summary"]["nlb_total"] == 0
+    assert body["summary"]["alb_total"] is None and body["summary"]["nlb_total"] is None
 
 
 def test_evidence_that_cannot_be_rendered_fails_the_run(tmp_path, monkeypatch):
