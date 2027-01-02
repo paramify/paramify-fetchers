@@ -27,8 +27,10 @@ def tls_setting(run: aws.Run, group: str) -> str:
 
 def collect(run: aws.Run) -> None:
     listed = run.call("docdb", "describe_db_clusters", Filters=[{"Name": "engine", "Values": ["docdb"]}],
-                      label="aws docdb describe-db-clusters (list) failed") or {}
-    for cluster in listed.get("DBClusters") or []:
+                      label="aws docdb describe-db-clusters (list) failed")
+    if listed is None:
+        run.results = None
+    for cluster in aws.listed(listed, "DBClusters") or []:
         group = cluster.get("DBClusterParameterGroup", "None")
         run.results.append({
             "id": cluster.get("DBClusterIdentifier", "null"),

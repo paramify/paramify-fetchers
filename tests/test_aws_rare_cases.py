@@ -105,7 +105,8 @@ def test_an_empty_answer_is_a_failure(tmp_path, fetcher, rules):
     """The resource is in the list, so an answer without its details says nothing about it."""
     run, evidence = outcome(tmp_path, fetcher, *rules)
     assert run["exit"] == 1
-    assert (evidence["results"]["tables"] if isinstance(evidence["results"], dict) else evidence["results"]) == []
+    rows = evidence["results"]["tables"] if isinstance(evidence["results"], dict) else evidence["results"]
+    assert all(None in row.values() for row in rows), "a row without its details has null for them"
 
 
 def test_one_unread_security_configuration_is_one_failure(tmp_path):

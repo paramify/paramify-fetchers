@@ -64,6 +64,7 @@ def summarize(results: List[Dict[str, Any]], allowed: int) -> Dict[str, Any]:
     def count(status: str) -> int:
         return sum(r["status"] == status for r in scope)
 
+    unread = any(r["pending_actions"] is None for r in scope)
     return {
         "total": len(scope),
         "max_minor_versions_behind": allowed,
@@ -74,10 +75,10 @@ def summarize(results: List[Dict[str, Any]], allowed: int) -> Dict[str, Any]:
         "resources_past_threshold": [r["resource"] for r in scope if r["status"] == "past_threshold"],
         "no_auto_upgrade_target": [r["resource"] for r in scope
                                    if r["minor_versions_behind"] and not r["auto_upgrade_target_available"]],
-        "pending_actions": sum(len(r["pending_actions"]) for r in scope),
-        "resources_with_pending_actions": [r["resource"] for r in scope if r["pending_actions"]],
-        "forced_apply_in_the_past": [r["resource"] for r in scope
-                                     if any(a["forced_apply_in_the_past"] for a in r["pending_actions"])],
+        "pending_actions": None if unread else sum(len(r["pending_actions"]) for r in scope),
+        "resources_with_pending_actions": None if unread else [r["resource"] for r in scope if r["pending_actions"]],
+        "forced_apply_in_the_past": None if unread else [
+            r["resource"] for r in scope if any(a["forced_apply_in_the_past"] for a in r["pending_actions"])],
         "excluded": [r["resource"] for r in results if r["excluded"]],
     }
 
@@ -89,20 +90,19 @@ def collect(run: aws.Run) -> None:
     allowed = int(setting)
     excluded = [name.strip(" ") for name in os.environ.get("RDS_EXCLUDE_IDENTIFIERS", "").split(",") if name.strip(" ")]
 
-    instances = run.call("rds", "describe_db_instances") or {}
-    clusters = run.call("rds", "describe_db_clusters") or {}
+    instances = aws.listed(run.call("rds", "describe_db_instances"), "DBInstances")
+    clusters = aws.listed(run.call("rds", "describe_db_clusters"), "DBClusters")
     resources = [("instance", r.get("DBInstanceIdentifier"), r.get("DBInstanceArn"), r.get("DBClusterIdentifier"), r)
-                 for r in instances.get("DBInstances") or []]
+                 for r in instances or []]
     resources += [("cluster", r.get("DBClusterIdentifier"), r.get("DBClusterArn"), None, r)
-                  for r in clusters.get("DBClusters") or []]
+                  for r in clusters or []]
 
     # One lookup per engine and version, not per resource: an Aurora cluster and
     # its member instances all report the same version.
     running = {(r["Engine"], r["EngineVersion"]) for *_, r in resources if r.get("Engine") and r.get("EngineVersion")}
     targets = {pair: upgrade_targets(run, *pair) for pair in sorted(running)}
-    pending = run.call("rds", "describe_pending_maintenance_actions") or {}
-    actions = {p.get("ResourceIdentifier"): p.get("PendingMaintenanceActionDetails") or []
-               for p in pending.get("PendingMaintenanceActions") or []}
+    pending = aws.listed(run.call("rds", "describe_pending_maintenance_actions"), "PendingMaintenanceActions")
+    actions = {p.get("ResourceIdentifier"): p.get("PendingMaintenanceActionDetails") or [] for p in pending or []}
 
     results = []
     for kind, identifier, arn, cluster, resource in resources:
@@ -125,12 +125,15 @@ def collect(run: aws.Run) -> None:
             "reference_retrieved_at": run.datetime,
             "minor_versions_behind": behind,
             "auto_upgrade_target_available": None if minor is None else any(t.get("AutoUpgrade") is True for t in minor),
-            "pending_actions": [pending_action(a, run.now.timestamp()) for a in actions.get(arn, [])],
+            "pending_actions": None if pending is None else [pending_action(a, run.now.timestamp()) for a in actions.get(arn, [])],
             "status": status_of(behind, allowed),
             "excluded": identifier in excluded,
         })
-    run.evidence = {"metadata": {**run.metadata, **run.failed_calls()}, "summary": summarize(results, allowed),
-                    "results": results}
+    summary, unlisted = summarize(results, allowed), instances is None or clusters is None
+    if unlisted:
+        summary = {**dict.fromkeys(summary), "max_minor_versions_behind": allowed}
+    run.evidence = {"metadata": {**run.metadata, **run.failed_calls()}, "summary": summary,
+                    "results": None if unlisted and not results else results}
 
 
 if __name__ == "__main__":

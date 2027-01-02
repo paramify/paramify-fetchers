@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a table named None is a table; an empty answer is a failure"
+SINCE_BASH = "a table named None is a table; what was not read is null, not empty"
 
 LIST, DESCRIBE = ("dynamodb", "list_tables"), ("dynamodb", "describe_table")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"

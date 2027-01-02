@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "only an Aurora cluster is called Aurora"
+SINCE_BASH = "only an Aurora cluster is called Aurora; results is null when nothing was read"
 
 INSTANCES, CLUSTERS = ("rds", "describe_db_instances"), ("rds", "describe_db_clusters")
 

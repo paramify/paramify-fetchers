@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "only an Aurora cluster is called Aurora"
+SINCE_BASH = "only an Aurora cluster is called Aurora; what was not read is null, not empty"
 
 INSTANCES, CLUSTERS = ("rds", "describe_db_instances"), ("rds", "describe_db_clusters")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"

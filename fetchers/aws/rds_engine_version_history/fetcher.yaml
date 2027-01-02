@@ -1,5 +1,5 @@
 name: aws_rds_engine_version_history
-version: 0.2.0
+version: 0.3.0
 status: beta
 description: Rebuilds each RDS resource's engine version timeline from snapshot metadata, recording one entry per version change rather than one per snapshot.
 category: aws
@@ -60,7 +60,7 @@ evidence_set:
     - aws rds describe-db-cluster-snapshots --snapshot-type manual — manual cluster snapshots
     - aws rds describe-db-cluster-snapshots --snapshot-type awsbackup — cluster snapshots taken by AWS Backup
 
-    Output: aws_rds_engine_version_history_<profile>_<region>.json — one row per source DB instance or cluster with a timeline of its engine versions: one entry each time the version differed from the snapshot before it, carrying that version, the time of the first snapshot seen on it and which snapshot type that was. Snapshot identifiers are deliberately not recorded, only their creation times and types, because snapshot names carry internal naming. RDS keeps its own event log for 14 days only, so running this every few days is what makes a version history survive to audit time. metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_rds_engine_version_history_<profile>_<region>.json — one row per source DB instance or cluster with a timeline of its engine versions: one entry each time the version differed from the snapshot before it, carrying that version, the time of the first snapshot seen on it and which snapshot type that was. Snapshot identifiers are deliberately not recorded, only their creation times and types, because snapshot names carry internal naming. RDS keeps its own event log for 14 days only, so running this every few days is what makes a version history survive to audit time. If one of the snapshot lists could not be read, every summary field but lookback_days is null and the run fails; results then has only what was read, and is null when that is nothing. metadata.partial_failure and metadata.api_failures list any call that failed.
 
     Summary fields:
 

@@ -136,7 +136,7 @@ def collect(run: aws.Run) -> None:
                       for name in sorted(set(group_of_cluster.values()))}
     cluster_sync = {m.get("DBInstanceIdentifier"): m.get("DBClusterParameterGroupStatus")
                     for c in raw_clusters for m in c.get("DBClusterMembers") or []}
-    certificates = run.call("rds", "describe_certificates") or {}
+    certificates = aws.listed(run.call("rds", "describe_certificates"), "Certificates")
 
     def deciding_group(instance: Dict[str, Any]) -> Dict[str, Any]:
         cluster = instance.get("DBClusterIdentifier")
@@ -151,8 +151,8 @@ def collect(run: aws.Run) -> None:
     instances = [instance_record(i, deciding_group(i), cluster_sync.get(i.get("DBInstanceIdentifier"))) for i in raw_instances]
 
     def with_tls(key: str, *values: Any) -> Optional[int]:
-        """null when a parameter group was not read."""
-        if any(i["tls_configuration"]["raw_parameters"] is None for i in instances):
+        """null when the instances or a parameter group were not read."""
+        if listed is None or any(i["tls_configuration"]["raw_parameters"] is None for i in instances):
             return None
         return sum(i["tls_configuration"][key] in values for i in instances)
 
@@ -164,20 +164,20 @@ def collect(run: aws.Run) -> None:
         return sum(r["iam_database_authentication_enabled"] is True for r in rows)
 
     run.results = {
-        "instances": instances,
-        "parameter_groups": list(groups.values()),
-        "ca_certificates": [{"id": c.get("CertificateIdentifier"), "type": c.get("CertificateType"),
+        "instances": None if listed is None else instances,
+        "parameter_groups": None if listed is None else list(groups.values()),
+        "ca_certificates": None if certificates is None else [{"id": c.get("CertificateIdentifier"), "type": c.get("CertificateType"),
                              "valid_from": c.get("ValidFrom"), "valid_till": c.get("ValidTill")}
-                            for c in certificates.get("Certificates") or []],
+                            for c in certificates],
         "clusters": clusters,
         "cluster_parameter_groups": None if answer is None else list(cluster_groups.values()),
         "summary": {
-            "total_instances": len(instances),
+            "total_instances": None if listed is None else len(instances),
             "force_ssl_enabled": with_tls("force_ssl", True),
             "require_secure_transport_enabled": with_tls("require_secure_transport", True),
             "ssl_enforced": with_tls("ssl_enforced", True),
             "tls_1_2_minimum_enforced": with_tls("ssl_min_protocol_version", "TLSv1.2", "TLSv1.3"),
-            "parameter_groups_in_sync": None if None in sync else sync.count("in-sync"),
+            "parameter_groups_in_sync": None if listed is None or None in sync else sync.count("in-sync"),
             "iam_database_authentication_enabled_instances": None if listed is None else with_iam(instances),
             "total_clusters": None if clusters is None else len(clusters),
             "iam_database_authentication_enabled_clusters": None if clusters is None else with_iam(clusters),
