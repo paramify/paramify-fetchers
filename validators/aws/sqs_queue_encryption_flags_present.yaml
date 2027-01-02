@@ -5,9 +5,9 @@ role: integrity
 statement: Per-queue encryption flags are present in the evidence, so a zero count of unencrypted queues reflects posture rather than an unreadable payload.
 
 # Integrity partner to `sqs_no_unencrypted_queues`. Anchors one level up from the
-# violation: that validator counts `"encrypted": false`, this one proves the
-# `encrypted` key exists at all.
-regex: '"encrypted":\s*'
+# violation: that validator counts `"encrypted": false`, this one proves that
+# the flag of a queue was read. A queue that could not be read has null.
+regex: '"encrypted":\s*(?:true|false)'
 rules_summary: MATCH_COUNT NOT_EQUALS 0
 validation_rules:
   - regexOperation: { type: MATCH_COUNT }

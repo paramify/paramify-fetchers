@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a failed identity call, and a denied default view or count, fail the run; the resources are counted with an index too, and resource_count_complete says if that is all"
+SINCE_BASH = "a failed identity call, and a denied default view or count, fail the run; the resources are counted with an index too, and resource_count_complete says if that is all; what was not read is null, not empty"
 
 INDEXES, VIEWS, VIEW, DEFAULT, SEARCH = (("resource-explorer-2", o) for o in (
     "list_indexes", "list_views", "get_view", "get_default_view", "search"))

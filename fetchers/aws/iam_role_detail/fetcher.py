@@ -113,6 +113,7 @@ def read_role(run: aws.Run, name: str) -> Dict[str, Any]:
         record_failure(run, operation, f"no IAM role named {name} in account {run.account_id}", kind="NoSuchEntity")
         raise aws.Stop(f"IAM role {name} does not exist in account {run.account_id}", keep_evidence=True)
     record_failure(run, operation, f"could not read the role {name}")
+    run.results = None
     raise aws.Stop(f"aws iam get-role failed for {name}", code="", keep_evidence=True)
 
 

@@ -1,5 +1,5 @@
 name: aws_securityhub_status
-version: 0.1.1
+version: 0.2.0
 description: Reports AWS Security Hub status for the target region (active/not-subscribed), the enabled security standards subscriptions, and the enabled third-party product integrations. Not subscribed is valid evidence that Security Hub is not enabled.
 category: aws
 
@@ -34,4 +34,4 @@ ksis:
 evidence_set:
   reference_id: EVD-SECURITYHUB
   name: Security Hub Status
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/securityhub_status/fetcher.py. Commands executed: aws securityhub describe-hub, aws securityhub get-enabled-standards, aws securityhub list-enabled-products-for-import.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/securityhub_status/fetcher.py. Commands executed: aws securityhub describe-hub, aws securityhub get-enabled-standards, aws securityhub list-enabled-products-for-import. If the hub, the standards or the integrations could not be read, the list is null and the run fails; without the hub, the status is UNKNOWN and both lists are null.'

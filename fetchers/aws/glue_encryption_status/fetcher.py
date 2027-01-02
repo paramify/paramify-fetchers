@@ -36,9 +36,8 @@ def security_configuration(config: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("glue", "get_security_configurations") or {}
-    run.results["security_configurations"] = [
-        security_configuration(config) for config in listed.get("SecurityConfigurations", [])]
+    listed = aws.listed(run.call("glue", "get_security_configurations"), "SecurityConfigurations")
+    run.results["security_configurations"] = None if listed is None else [security_configuration(config) for config in listed]
 
     # Stays null when the settings could not be read.
     answer = run.call("glue", "get_data_catalog_encryption_settings")

@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "every page of the list is read, not only the first; a workgroup named None is a workgroup; an empty answer is a failure"
+SINCE_BASH = "every page of the list is read, not only the first; a workgroup named None is a workgroup; an empty answer is a failure; what was not read is null, not empty"
 
 LIST, GET = ("athena", "list_work_groups"), ("athena", "get_work_group")
 

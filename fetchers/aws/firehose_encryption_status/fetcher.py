@@ -32,6 +32,7 @@ def stream_names(run: aws.Run) -> Optional[List[str]]:
                                     "detail": "Firehose is not in use for this account/region (not subscribed/enabled)"})
             else:
                 run.fail("aws firehose list-delivery-streams (list) failed")
+                run.results = None
             return None
         found = page.get("DeliveryStreamNames", [])
         names += found
@@ -46,6 +47,7 @@ def collect(run: aws.Run) -> None:
         answer = run.call("firehose", "describe_delivery_stream", DeliveryStreamName=name, label=False)
         if not answer:
             run.fail(f"aws firehose describe-delivery-stream ({name}) failed")  # An empty answer says nothing about it either.
+            run.results.append({"name": name, **dict.fromkeys(("arn", "delivery_stream_type", "encryption_status", "kms_key_arn"))})
             continue
         stream = answer.get("DeliveryStreamDescription", {})
         encryption = stream.get("DeliveryStreamEncryptionConfiguration", {})

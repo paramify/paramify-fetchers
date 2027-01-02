@@ -48,6 +48,20 @@ schemas and the `paramify` CLI — not the internal code.
   `aws_vpc_flow_logs` 0.3.0, `aws_waf_all_rules` 0.3.0 and `aws_waf_dos_rules` 0.3.0. These runs already failed. A list
   from more than one call keeps what was read. A certificate, web ACL or VPC whose details could not be read was left
   out; it now keeps its record, with `null` for what is missing.
+- **The AWS security, messaging and analytics fetchers write `null` for what AWS refused to show, not an empty list or
+  0.** When AWS refused a list, these 16 fetchers wrote `[]` and totals of 0, as if the account had none. The list and
+  its totals are now `null`: `aws_access_analyzer_findings` 0.4.0, `aws_athena_encryption_status` 0.3.0,
+  `aws_cloudtrail_configuration` 0.4.0, `aws_config_monitoring` 0.2.0, `aws_firehose_encryption_status` 0.3.0,
+  `aws_glue_encryption_status` 0.3.0, `aws_guard_duty_findings` 0.5.0, `aws_iam_identity_center` 0.4.0,
+  `aws_iam_role_detail` 0.3.0, `aws_kafka_encryption_status` 0.3.0, `aws_kinesis_encryption_status` 0.3.0,
+  `aws_macie_data_discovery` 0.3.0, `aws_resource_inventory` 0.3.0, `aws_securityhub_status` 0.2.0,
+  `aws_sns_encryption_status` 0.3.0 and `aws_sqs_encryption_status` 0.4.0. These runs already failed. An Athena
+  workgroup, Firehose or Kinesis stream, SNS topic, SQS queue, permission set or Resource Explorer view whose details
+  could not be read was left out; it now keeps its record, with `null` for what is missing.
+- **The validator `sqs_queue_encryption_flags_present` fails when no queue could be read.** It looked for the key
+  `encrypted`, whatever its value. A queue whose attributes AWS refused now has that key, with `null`, so the validator
+  would have passed. It now needs `true` or `false`. Its answer on every other run stays the same. To update it in a
+  workspace that has it, run `paramify validators sync --update`.
 
 ## [0.13.0-beta] - 2026-12-31
 ### Breaking

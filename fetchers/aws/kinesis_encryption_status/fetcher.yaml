@@ -1,5 +1,5 @@
 name: aws_kinesis_encryption_status
-version: 0.2.2
+version: 0.3.0
 description: For each Kinesis data stream in the account/region, reports server-side encryption type (NONE/KMS) and the KMS key id.
 category: aws
 
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-KINESIS-ENC
   name: Kinesis Data Stream Encryption
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/kinesis_encryption_status/fetcher.py. Commands executed: aws kinesis list-streams, aws kinesis describe-stream-summary.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/kinesis_encryption_status/fetcher.py. Commands executed: aws kinesis list-streams, aws kinesis describe-stream-summary. If the streams could not be listed, results is null. A stream that could not be described keeps its name, with null for the rest. In both cases, the run fails.'

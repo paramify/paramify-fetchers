@@ -39,14 +39,16 @@ def collect(run: aws.Run) -> None:
             results["status"] = "not_enabled"
             return
         run.fail("aws resource-explorer-2 list-indexes failed")
-    results["indexes"] = [pick(index, "Arn", "Region", "Type") for index in (listed or {}).get("Indexes") or []]
+    results["indexes"] = None if listed is None else [pick(index, "Arn", "Region", "Type") for index in listed.get("Indexes") or []]
 
-    views = run.call("resource-explorer-2", "list_views") or {}
-    for arn in views.get("Views") or []:
+    views = aws.listed(run.call("resource-explorer-2", "list_views"), "Views")
+    if views is None:
+        results["views"] = None
+    for arn in views or []:
         answer = run.call("resource-explorer-2", "get_view", ViewArn=arn,
                           label=f"aws resource-explorer-2 get-view ({arn}) failed")
-        if answer is not None:
-            results["views"].append(pick(answer.get("View"), "ViewArn", "Filters", "IncludedProperties"))
+        view = {"ViewArn": arn} if answer is None else answer.get("View")
+        results["views"].append(pick(view, "ViewArn", "Filters", "IncludedProperties"))
 
     results["default_view_arn"] = read_optional(run, "get_default_view").get("ViewArn") or None
 

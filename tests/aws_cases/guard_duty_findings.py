@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "every page of findings is read, and a look-back of 010 is 10 days"
+SINCE_BASH = "every page of findings is read, and a look-back of 010 is 10 days; what was not read is null, not empty"
 
 DETECTORS, LIST, GET = (("guardduty", "list_detectors"), ("guardduty", "list_findings"), ("guardduty", "get_findings"))
 DAYS = "GUARD_DUTY_FINDINGS_LOOKBACK_DAYS"

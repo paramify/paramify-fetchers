@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a stream named None is a stream; an empty answer is a failure"
+SINCE_BASH = "a stream named None is a stream; an empty answer is a failure; what was not read is null, not empty"
 
 LIST, DESCRIBE = ("kinesis", "list_streams"), ("kinesis", "describe_stream_summary")
 KEY = "arn:aws-us-gov:kms:us-gov-west-1:111122223333:key/example"

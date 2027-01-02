@@ -18,27 +18,27 @@ import aws_common as aws  # noqa: E402
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("sns", "list_topics", label="aws sns list-topics (list) failed") or {}
-    arns = [topic["TopicArn"] for topic in listed.get("Topics") or []]
+    listed = aws.listed(run.call("sns", "list_topics", label="aws sns list-topics (list) failed"), "Topics")
+    arns = [topic["TopicArn"] for topic in listed or []]
     rows = []
     for arn in arns:
         answer = run.call("sns", "get_topic_attributes", TopicArn=arn, label=f"aws sns get-topic-attributes ({arn}) failed")
-        if answer is None:
-            continue
-        kms_key = (answer.get("Attributes") or {}).get("KmsMasterKeyId", "None")
+        kms_key = None if answer is None else (answer.get("Attributes") or {}).get("KmsMasterKeyId", "None")
         rows.append({
             "name": arn.split(":")[-1],
             "arn": arn,
-            "encrypted": kms_key != "None",
+            "encrypted": None if answer is None else kms_key != "None",
             "kms_master_key_id": kms_key,
         })
-    encrypted = sum(row["encrypted"] for row in rows)
-    run.results["topics"] = rows
+    # null when a topic was not read.
+    known = listed is not None and all(row["encrypted"] is not None for row in rows)
+    encrypted = sum(row["encrypted"] for row in rows) if known else None
+    run.results["topics"] = None if listed is None else rows
     run.results["summary"] = {
         # Every listed topic, also one whose attributes could not be read.
-        "total_topics": len(arns),
+        "total_topics": None if listed is None else len(arns),
         "encrypted_topics": encrypted,
-        "encryption_percentage": encrypted * 100 // len(arns) if arns else 0,
+        "encryption_percentage": None if encrypted is None else encrypted * 100 // len(arns) if arns else 0,
     }
 
 

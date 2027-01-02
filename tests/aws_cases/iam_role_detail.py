@@ -1,6 +1,6 @@
 from tests.aws_parity import ambient_cases, case, on
 
-SINCE_BASH = "a failed identity call is in the list of failures"
+SINCE_BASH = "a failed identity call is in the list of failures; what was not read is null, not empty"
 
 ROLE, POLICY, VERSION = ("iam", "get_role"), ("iam", "get_policy"), ("iam", "get_policy_version")
 ATTACHED, INLINE, INLINE_ONE = ("iam", "list_attached_role_policies"), ("iam", "list_role_policies"), ("iam", "get_role_policy")

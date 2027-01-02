@@ -1,5 +1,7 @@
 from tests.aws_parity import case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 HUB, STANDARDS, PRODUCTS = (("securityhub", "describe_hub"), ("securityhub", "get_enabled_standards"),
                             ("securityhub", "list_enabled_products_for_import"))
 ACCOUNT = "arn:aws:securityhub:us-gov-west-1:111122223333:"

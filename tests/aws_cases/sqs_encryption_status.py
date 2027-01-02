@@ -1,6 +1,6 @@
 from tests.aws_parity import case, on
 
-SINCE_BASH = "a queue with no attributes is not encrypted, and unread totals are null"
+SINCE_BASH = "a queue with no attributes is not encrypted; what was not read is null, not empty"
 
 LIST, ATTRIBUTES = ("sqs", "list_queues"), ("sqs", "get_queue_attributes")
 URL = "https://sqs.us-gov-west-1.amazonaws.com/111122223333/"

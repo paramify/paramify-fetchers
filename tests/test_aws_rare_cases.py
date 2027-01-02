@@ -60,7 +60,7 @@ def test_only_the_first_page_can_say_that_firehose_is_not_in_use(tmp_path):
         tmp_path, "firehose_encryption_status",
         on("firehose", "list_delivery_streams", when={"ExclusiveStartDeliveryStreamName": "a"}, error="SubscriptionRequiredException"),
         on("firehose", "list_delivery_streams", {"DeliveryStreamNames": ["a"], "HasMoreDeliveryStreams": True}))
-    assert (run["exit"], evidence["results"]) == (1, [])
+    assert (run["exit"], evidence["results"]) == (1, None)
 
 
 NAMED_NONE = [

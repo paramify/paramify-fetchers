@@ -94,7 +94,7 @@ def summarize(trail_count: Optional[int], trails: Dict[str, Dict[str, Any]], com
         "multi_region_trails": sum(trail["is_multi_region"] for trail in trails.values()) if complete else None,
         "health_status": health,
         "issues": issues,
-        "trails": trails,
+        "trails": None if trail_count is None else trails,
     }
 
 
@@ -128,11 +128,11 @@ def collect(run: aws.Run) -> None:
     run.evidence = {
         "metadata": {**run.metadata, **run.failed_calls()},
         "results": {
-            "trails": trails,
-            "trail_details": details,
-            "trail_status": statuses,
+            # null: the list was refused. trail_details and trail_status leave out a trail that could not be read.
+            "trails": None if listed is None else trails,
+            "trail_details": None if listed is None else details,
+            "trail_status": None if listed is None else statuses,
             "summary": summarize(None if listed is None else len(trails), summaries, complete),
-            # null: the trails were not read. An empty list: there are none.
             "trail_event_selectors": None if listed is None else selectors,
         },
     }

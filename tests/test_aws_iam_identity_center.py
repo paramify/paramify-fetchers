@@ -76,7 +76,8 @@ def _center(run):
 
 @pytest.mark.parametrize("operation, reason, permission_sets", [
     ("list_permission_sets", f"aws sso-admin list-permission-sets ({INSTANCE}) failed", None),
-    ("describe_permission_set", f"aws sso-admin describe-permission-set ({PERMISSION_SET}) failed", [])])
+    ("describe_permission_set", f"aws sso-admin describe-permission-set ({PERMISSION_SET}) failed",
+     [{"PermissionSetArn": PERMISSION_SET, "Name": None}])])
 def test_unread_permission_sets_fail_the_run_and_keep_the_instance(tmp_path, operation, reason, permission_sets):
     run = _run(tmp_path, [on("sso-admin", operation, error="AccessDenied"), *RULES])
     assert run["exit"] == 1

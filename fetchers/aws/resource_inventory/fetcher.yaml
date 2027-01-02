@@ -1,5 +1,5 @@
 name: aws_resource_inventory
-version: 0.2.0
+version: 0.3.0
 description: Collects AWS Resource Explorer indexes and views as an asset inventory (index ARN/region/type and view ARN/name/filters), and the number of resources that Resource Explorer counts.
 category: aws
 
@@ -33,4 +33,4 @@ ksis:
 evidence_set:
   reference_id: EVD-RESOURCE-INVENTORY
   name: AWS Resource Inventory
-  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/resource_inventory/fetcher.py. Commands executed: aws resourceexplorer2 list-indexes, aws resourceexplorer2 list-views, aws resourceexplorer2 get-default-view, aws resourceexplorer2 search (the number of resources). resource_count comes from the default view of the region: it covers this region, or every indexed region if the index here is the aggregator. Resource Explorer counts up to 1,000 resources; resource_count_complete is false when there are more. Both are null if the region has an index but no default view. Without an index in the region, AWS can count only a part of the resources. The search needs resource-explorer-2:Search, which ReadOnlyAccess has, and SecurityAudit and ViewOnlyAccess do not; without it the run fails.'
+  instructions: 'Script: https://github.com/paramify/paramify-fetchers/blob/main/fetchers/aws/resource_inventory/fetcher.py. Commands executed: aws resourceexplorer2 list-indexes, aws resourceexplorer2 list-views, aws resourceexplorer2 get-default-view, aws resourceexplorer2 search (the number of resources). resource_count comes from the default view of the region: it covers this region, or every indexed region if the index here is the aggregator. Resource Explorer counts up to 1,000 resources; resource_count_complete is false when there are more. Both are null if the region has an index but no default view. Without an index in the region, AWS can count only a part of the resources. The search needs resource-explorer-2:Search, which ReadOnlyAccess has, and SecurityAudit and ViewOnlyAccess do not; without it the run fails. If the indexes or the views could not be listed, that list is null and the run fails. A view that could not be read keeps its ARN, with null for the rest, and the run fails.'

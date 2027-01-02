@@ -25,21 +25,21 @@ def collect(run: aws.Run) -> None:
             run.results["status"] = "NOT_AVAILABLE"
         else:
             run.fail(f"aws securityhub describe-hub failed: {run.error}")
+            run.results.update(standards=None, integrations=None)
         return
     run.results["status"] = "ACTIVE"
     run.results["hub"] = hub
 
-    standards = run.call("securityhub", "get_enabled_standards") or {}
-    run.results["standards"] = [{
+    standards = aws.listed(run.call("securityhub", "get_enabled_standards"), "StandardsSubscriptions")
+    run.results["standards"] = None if standards is None else [{
         "StandardsArn": standard.get("StandardsArn"),
         "SubscriptionArn": standard.get("StandardsSubscriptionArn"),
         "StandardsStatus": standard.get("StandardsStatus"),
-    } for standard in standards.get("StandardsSubscriptions") or []]
+    } for standard in standards]
 
-    products = run.call("securityhub", "list_enabled_products_for_import") or {}
+    products = aws.listed(run.call("securityhub", "list_enabled_products_for_import"), "ProductSubscriptions")
     # Security Hub's integration with itself says nothing.
-    run.results["integrations"] = [arn for arn in products.get("ProductSubscriptions") or []
-                                   if "/aws/securityhub" not in arn]
+    run.results["integrations"] = None if products is None else [arn for arn in products if "/aws/securityhub" not in arn]
 
 
 if __name__ == "__main__":

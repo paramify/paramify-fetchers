@@ -1,5 +1,5 @@
 name: aws_iam_identity_center
-version: 0.3.0
+version: 0.4.0
 description: Collects federated identity providers (SAML and OIDC IAM providers) and IAM Identity Center configuration (instances and permission sets) for identity/SSO evidence.
 category: aws
 
@@ -50,4 +50,4 @@ evidence_set:
     - aws sso-admin list-permission-sets (per instance) — the ARN of each permission set
     - aws sso-admin describe-permission-set (per permission set) — its name, description and session duration
 
-    Output: aws_iam_identity_center_<profile>_<region>.json — results.iam_providers and results.identity_center. Details holds what AWS returns for the provider. Null Details could not be read, and the run fails. An Identity Center instance of one account has no permission sets; only an instance of an organization has them. When the permission sets of an instance could not be read, permission_sets is null, which is not the empty list of an account with none, and PermissionSetsError of that instance gives the reason. The run then fails, with one exception: another account owns the instance (OwnerAccountId) and AWS refused the read. A member account that does not administer the organization's instance can get this answer. A delegated administrator whose role has no sso:ListPermissionSets gets it too, so look at PermissionSetsError.
+    Output: aws_iam_identity_center_<profile>_<region>.json — results.iam_providers and results.identity_center. Details holds what AWS returns for the provider. Null Details could not be read, and the run fails. saml, oidc or instances is null when that list could not be read, and the run fails. A permission set that could not be described has its ARN and a null Name, and the run fails. An Identity Center instance of one account has no permission sets; only an instance of an organization has them. When the permission sets of an instance could not be read, permission_sets is null, which is not the empty list of an account with none, and PermissionSetsError of that instance gives the reason. The run then fails, with one exception: another account owns the instance (OwnerAccountId) and AWS refused the read. A member account that does not administer the organization's instance can get this answer. A delegated administrator whose role has no sso:ListPermissionSets gets it too, so look at PermissionSetsError.
