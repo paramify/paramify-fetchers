@@ -24,6 +24,12 @@ NOTE_MAX = 110
 TODO_NOTE = "TODO: say what changed for the user"
 MINOR_TAGS = frozenset({"new", "fetcher", "cli", "tui"})
 
+# The kinds of change a pull request can name, in the order the CHANGELOG lists them.
+CHANGE_KINDS = ("Breaking", "Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
+
+_HTML_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+_PR_CHANGELOG = re.compile(r"^##[ \t]+Changelog[ \t]*$(.*?)(?=^#{1,2}[ \t]|\Z)", re.M | re.S | re.I)
+_CHANGE_LINE = re.compile(rf"(?:\*\*)?({'|'.join(CHANGE_KINDS)})(?:\*\*)?:(?:\*\*)?\s*(.*)", re.I)
 _HEADING = re.compile(r"^## \[([^\]]+)\](?:\s*-\s*(\S+))?\s*$")
 _LINK_DEF = re.compile(r"^\[[^\]]+\]: ")
 _UNRELEASED_LINK = re.compile(r"^\[Unreleased\]: (?P<base>.+)/compare/v(?P<prev>[^/]+?)\.\.\.HEAD\s*$", re.M)
@@ -80,6 +86,67 @@ def cut_changelog(text: str, version: str, date: str) -> str:
     text = re.sub(r"^## \[Unreleased\]\s*$", f"## [Unreleased]\n\n## [{version}] - {date}", text, count=1, flags=re.M)
     new_links = f"[Unreleased]: {base}/compare/v{version}...HEAD\n[{version}]: {base}/compare/v{prev}...v{version}"
     return _UNRELEASED_LINK.sub(lambda _m: new_links, text, count=1)
+
+
+def pr_changes(body: str) -> Optional[List[Tuple[str, str]]]:
+    """[(kind, sentence)] from the `## Changelog` section of a pull request description.
+
+    Each line is "Added: text"; the kinds are CHANGE_KINDS, and a line with no
+    kind is "Changed". A wrapped line continues the one above. [] means the
+    author wrote "None"; None means the section is missing or empty.
+    """
+    text = _HTML_COMMENT.sub("", body.replace("\r\n", "\n"))
+    section = _PR_CHANGELOG.search(text)
+    lines = [line.strip() for line in section[1].splitlines() if line.strip()] if section else []
+    if not lines:
+        return None
+    if len(lines) == 1 and re.fullmatch(r"(?:[-*]\s+)?(?:none|n/a)\.?", lines[0], re.I):
+        return []
+    out: List[Tuple[str, str]] = []
+    for line in lines:
+        bullet = re.match(r"[-*]\s+", line)
+        line = line[bullet.end():] if bullet else line
+        m = _CHANGE_LINE.match(line)
+        if m:
+            out.append((m[1].capitalize(), m[2].strip()))
+        elif out and not bullet:
+            out[-1] = (out[-1][0], f"{out[-1][1]} {line}".strip())
+        else:
+            out.append(("Changed", line))
+    return [(kind, _escape_html(sentence)) for kind, sentence in out if sentence] or None
+
+
+def _escape_html(text: str) -> str:
+    """`<` as text outside `code`, so a description cannot put HTML on the docs site."""
+    parts = re.split(r"(`[^`]*`)", text)
+    return "".join(p if i % 2 else p.replace("<", "&lt;") for i, p in enumerate(parts))
+
+
+def add_changes(text: str, changes: Sequence[Tuple[str, str]]) -> str:
+    """The CHANGELOG with a bullet for each (kind, sentence) at the end of its
+    `### kind` list in `## [Unreleased]`. Entries already there stay; a missing
+    heading is added in CHANGE_KINDS order."""
+    start = re.search(r"^## \[Unreleased\]\s*$", text, re.M)
+    if not changes or not start:  # cut_changelog reports the missing heading
+        return text
+    end = re.compile(r"^(?:## \[|\[[^\]]+\]: )", re.M).search(text, start.end())
+    stop = end.start() if end else len(text)
+    blocks = [b.strip("\n") for b in re.split(r"^(?=### )", text[start.end():stop], flags=re.M)]
+    blocks = [b for b in blocks if b]
+    rank = {f"### {kind}": i for i, kind in enumerate(CHANGE_KINDS)}
+    for kind in CHANGE_KINDS:
+        bullets = "\n".join(f"- {sentence}" for k, sentence in changes if k == kind)
+        if not bullets:
+            continue
+        heads = [b.split("\n", 1)[0].strip() for b in blocks]
+        head = f"### {kind}"
+        if head in heads:
+            at = heads.index(head)
+            blocks[at] += ("\n" if "\n- " in blocks[at] else "\n\n") + bullets
+        else:
+            at = next((i for i, h in enumerate(heads) if rank.get(h, -1) > rank[head]), len(blocks))
+            blocks.insert(at, f"{head}\n\n{bullets}")
+    return text[:start.start()] + "## [Unreleased]\n\n" + "\n\n".join(blocks) + "\n\n" + text[stop:]
 
 
 def set_pyproject_version(text: str, version: str) -> str:
