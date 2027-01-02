@@ -64,6 +64,32 @@ new, resumed or already done. It also lists the files it drops and any open
 batches from earlier runs. It needs your key. The upload prints the same plan
 before it applies it. [How the plan decides](#how-a-run-is-delivered) is below.
 
+### Upload to current requests only
+
+Use this mode when automation should deliver new evidence only through current
+open artifact requests on existing Evidence Sets.
+
+```bash
+paramify upload /path/to/run --current-request-only --plan --json
+paramify upload /path/to/run --current-request-only --json
+```
+
+Each batch must target the single current open request on the selected channel.
+The command fails before delivery if batch access is unavailable or the plan
+cannot use that route. It checks the request again before creating or resuming
+a batch, before each file upload, and before submission. If the request closes,
+run a new plan to see the available route. Files already delivered directly do not count as delivery
+to a request.
+
+This mode creates and submits request batches and uploads artifacts. Evidence Set
+cadence, tags, validator attachments and other settings are preserved. New
+batches inherit the existing set's approval policy unless the run selected one
+explicitly. If the server cannot honor the selected policy, delivery fails.
+
+Use the online `--plan` preview. The mode rejects `--dry-run` and
+`--with-validators`. Python callers can pass `current_request_only=True` to
+`framework.api.plan_upload` and `framework.api.upload_run`.
+
 ## 3. Use your own evidence set (optional)
 
 If your program already tracks this evidence under its own reference ID, map

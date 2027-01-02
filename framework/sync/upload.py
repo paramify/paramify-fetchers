@@ -129,12 +129,13 @@ class _Setup:
     def __init__(self, run_dir: Any, config_path: Optional[Path], stack: Optional[str],
                  only_file: Optional[str], *, upload_cfg: Optional[Dict[str, Any]] = None,
                  token: Optional[str] = None, base_url: Optional[str] = None,
-                 owner: Optional[str] = None) -> None:
+                 owner: Optional[str] = None, current_request_only: bool = False) -> None:
         load_dotenv()
         self.run_dir = Path(run_dir)
         if not self.run_dir.is_dir():
             raise ValueError(f"No run directory to upload: {self.run_dir}")
         self.config_path = config_path
+        self.current_request_only = current_request_only
         # An in-memory config replaces the file: nothing is read or written.
         self.config = upload_cfg if upload_cfg is not None else upload_config.load(config_path)
         # Config wins, then an explicit argument, then the environment.
@@ -170,7 +171,11 @@ class _Setup:
         on_delivery_event: Optional[Event] = None,
         capability: Optional[Capability] = None,
     ) -> Tuple[List[Any], DeliveryProvider]:
-        delivery = DeliveryProvider(run_state, on_event=on_delivery_event, capability=capability)
+        delivery = DeliveryProvider(run_state, on_event=on_delivery_event, capability=capability,
+                                    current_request_only=self.current_request_only)
+        if self.current_request_only:
+            # Upload only. Delivery already resolves existing Evidence Sets on its own.
+            return [delivery], delivery
         providers: List[Any] = [EvidenceSetsProvider(custom_tags, category_display_names(root), self.config)]
         if with_validators:
             from framework.api import reference_ids_from_run  # api imports this module
@@ -186,7 +191,7 @@ class _Setup:
 
 
 def _plan(providers: Sequence[Any], ctx: Any, reader: Any, capability: Optional[Capability] = None,
-          notes: Sequence[str] = ()) -> Plan:
+          notes: Sequence[str] = (), *, current_request_only: bool = False) -> Plan:
     """The engine's plan, less the tags and frequency changes of sets that get no delivery, with a
     note when batches are off and the `notes` given (see manifest_notes).
 
@@ -194,7 +199,22 @@ def _plan(providers: Sequence[Any], ctx: Any, reader: Any, capability: Optional[
     this an entry that is refused (no request, a stack mismatch) would still tag
     its set and change its frequency.
     """
+    if current_request_only and capability is not None and not capability.batches:
+        raise ValueError(f"Current-request-only upload requires batch access ({capability.reason})")
     plan = engine.plan(providers, ctx, reader)
+    if current_request_only:
+        for action in plan.actions:
+            payload = action.payload
+            if action.verb == "refuse":
+                raise ValueError(f"{action.key}: {action.summary}")
+            if payload.get("before_batches"):
+                raise ValueError(f"{action.key}: some evidence from this run was already uploaded directly")
+            if action.verb == "noop" and not payload["files"] and payload.get("target") is None:
+                continue  # No eligible files.
+            if not (payload.get("target") == "ARTIFACT_REQUEST" and payload.get("planned_current")
+                    and payload.get("evidence_id") and not payload.get("not_in_batch")):
+                raise ValueError(f"{action.key}: delivery requires a complete batch on a current open request "
+                                 "for an existing Evidence Set")
     if capability is not None and not capability.batches:
         plan.notes.append(f"{BATCHES_OFF} ({capability.reason}); every entry is sent direct, as before batches")
     plan.notes.extend(notes)
@@ -210,6 +230,13 @@ def _plan(providers: Sequence[Any], ctx: Any, reader: Any, capability: Optional[
     return plan
 
 
+def _validate_current_request_mode(offline: bool, with_validators: bool) -> None:
+    if offline:
+        raise ValueError("Current-request-only upload needs an online plan; use --plan instead of --dry-run")
+    if with_validators:
+        raise ValueError("Current-request-only upload cannot be combined with --with-validators")
+
+
 def plan_upload(
     run_dir: Any,
     root: Path,
@@ -222,13 +249,17 @@ def plan_upload(
     with_validators: bool = False,
     manifest_path: Optional[Path] = None,
     owner: Optional[str] = None,
+    current_request_only: bool = False,
 ) -> Plan:
     """The plan for uploading `run_dir`. Online it reads the workspace (read-only); offline it needs no token.
 
     `manifest_path` is the manifest to compare the run's Paramify settings with
     (see manifest_notes); without it, the run's own manifest is used.
     """
-    setup = _Setup(run_dir, config_path, stack, only_file, owner=owner)
+    if current_request_only:
+        _validate_current_request_mode(not online, with_validators)
+    setup = _Setup(run_dir, config_path, stack, only_file, owner=owner,
+                   current_request_only=current_request_only)
     notes = manifest_notes(setup.run_dir, root, manifest_path, stack, owner)
     reader = None
     capability: Optional[Capability] = None  # offline: no check, no note
@@ -238,7 +269,7 @@ def plan_upload(
         reader = Reader(Resources(client))
     providers, _ = setup.providers(root, online=online, custom_tags=custom_tags, with_validators=with_validators,
                                    capability=capability)
-    return _plan(providers, setup.ctx, reader, capability, notes)
+    return _plan(providers, setup.ctx, reader, capability, notes, current_request_only=current_request_only)
 
 
 # ---- the legacy view of a plan and its outcomes ----------------------------- #
@@ -478,6 +509,7 @@ def run_upload(
     deprecations: Sequence[str] = (),
     manifest_path: Optional[Path] = None,
     owner: Optional[str] = None,
+    current_request_only: bool = False,
 ) -> Dict[str, Any]:
     """Plan and apply the upload of one run; see the module docstring.
 
@@ -491,9 +523,13 @@ def run_upload(
     or config, no token, another upload of this run in progress). An API
     error that stops planning (an old API, a 401) is raised as it is.
     """
+    if current_request_only:
+        _validate_current_request_mode(dry_run, with_validators)
+        custom_tags = False
     emit: Event = on_event or (lambda _ev: None)
     setup = _Setup(run_dir, config_path, stack, only_file,
-                   upload_cfg=upload_cfg, token=token, base_url=base_url, owner=owner)
+                   upload_cfg=upload_cfg, token=token, base_url=base_url, owner=owner,
+                   current_request_only=current_request_only)
     setup.notes = manifest_notes(setup.run_dir, root, manifest_path, stack, owner)
     policy = resolve_tag_policy(setup.config, override_off=None if custom_tags else NO_TAGS)
     report = _Report(emit, dry_run, Tagger(None, policy=policy, display_names=category_display_names(root)))
@@ -554,7 +590,8 @@ def _apply_locked(
             root, online=True, custom_tags=custom_tags, with_validators=with_validators,
             run_state=state, on_event=emit, on_delivery_event=report.on_delivery, capability=report.capability,
         )
-        report.bind(_plan(providers, setup.ctx, Reader(resources), report.capability, setup.notes), delivery)
+        report.bind(_plan(providers, setup.ctx, Reader(resources), report.capability, setup.notes,
+                          current_request_only=setup.current_request_only), delivery)
         emit({"event": "plan", "plan": report.plan.to_json()})
         outcomes = engine.apply(report.plan, providers, resources, on_event=report.on_engine, outcomes=done)
     except BaseException as exc:

@@ -10,6 +10,11 @@ schemas and the `paramify` CLI — not the internal code.
 
 ## [Unreleased]
 
+### Added
+
+- **`paramify upload --current-request-only`** delivers only to current open request batches on existing
+  Evidence Sets. It fails on unavailable or changed routing and preserves existing Evidence Set settings.
+
 ### Fixed
 
 - **The AWS storage and backup fetchers write `null` for what AWS refused to show, not an empty list or 0.** When AWS
