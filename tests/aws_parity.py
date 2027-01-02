@@ -191,6 +191,23 @@ def run_python(fetcher: str, spec: dict, tmp: Path) -> dict[str, Any]:
     return _outcome(code, tmp / "evidence", tmp / "status.json", fake.calls, fake.unexpected, stderr.getvalue())
 
 
+def refused(fetcher: str, tmp: Path, *calls: tuple[str, str]) -> dict[str, Any]:
+    """Run the `populated` case with these calls denied, given as (service, operation), or
+    every call but the caller identity when none is given."""
+    spec = cases(fetcher)["populated"]
+    rules = [r for r in spec["rules"] if calls and (r["service"], r["operation"]) not in calls]
+    return run_python(fetcher, spec | {"rules": rules + [on(*call, error="AccessDeniedException") for call in calls]}, tmp)
+
+
+def reads_as_none(value: Any, path: str = "") -> list[str]:
+    """The path of every [] and 0 in the evidence, which say that the account has none."""
+    if isinstance(value, dict):
+        return [found for key, item in value.items() for found in reads_as_none(item, f"{path}.{key}")]
+    if isinstance(value, list) and value:
+        return [found for item in value for found in reads_as_none(item, f"{path}[]")]
+    return [path] if value == [] or value == "0" or (value == 0 and value is not False) else []
+
+
 def bash_tree(base: str, dest: Path) -> Path:
     """fetchers/aws and fetchers/_lib as they are in commit `base`."""
     archive = subprocess.run(["git", "archive", base, "fetchers/aws", "fetchers/_lib"], cwd=REPO_ROOT,

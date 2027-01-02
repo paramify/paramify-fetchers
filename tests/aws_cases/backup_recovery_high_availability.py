@@ -1,5 +1,7 @@
 from tests.aws_parity import ambient_cases, case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 SNAPSHOTS, POLICIES = ("ec2", "describe_snapshots"), ("dlm", "get_lifecycle_policies")
 PLANS, PLAN, SELECTIONS, SELECTION, VAULTS, JOBS = (("backup", op) for op in (
     "list_backup_plans", "get_backup_plan", "list_backup_selections", "get_backup_selection", "list_backup_vaults",

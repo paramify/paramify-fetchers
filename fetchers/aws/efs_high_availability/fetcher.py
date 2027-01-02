@@ -18,13 +18,15 @@ import aws_common as aws  # noqa: E402
 
 
 def collect(run: aws.Run) -> None:
-    listed = run.call("efs", "describe_file_systems") or {}
-    for fs in listed.get("FileSystems") or []:
+    listed = aws.listed(run.call("efs", "describe_file_systems"), "FileSystems")
+    if listed is None:
+        run.results = None
+    for fs in listed or []:
         # One call per file system: the API takes a single id.
         answer = run.call("efs", "describe_mount_targets", FileSystemId=fs["FileSystemId"],
                           label=f"aws efs describe-mount-targets ({fs['FileSystemId']}) failed")
         run.results.append({"Type": "EFS_FileSystem", "EFSInfo": fs,
-                            "MountTargets": [] if answer is None else answer.get("MountTargets")})
+                            "MountTargets": None if answer is None else answer.get("MountTargets")})
 
 
 if __name__ == "__main__":

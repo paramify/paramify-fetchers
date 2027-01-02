@@ -294,7 +294,7 @@ def collect(run: aws.Run) -> None:
             "backup_job_history_limit_days": BACKUP_JOB_HISTORY_DAYS,
             **run.failed_calls(),
         },
-        "results": [*(databases or []), *(buckets or []), *(vaults or [])],
+        "results": aws.joined(databases, buckets, vaults),
         "summary": {
             "rds_backup_coverage": coverage(databases, "with_backups", "BackupEnabled"),
             "rds_replication_coverage": coverage(databases, "with_replication", "CrossRegionReplication"),

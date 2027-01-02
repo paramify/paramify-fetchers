@@ -137,6 +137,17 @@ def every_page(method: Callable[..., Dict[str, Any]], params: Dict[str, Any]) ->
     return whole
 
 
+def listed(answer: Optional[Dict[str, Any]], key: str) -> Optional[List[Any]]:
+    """The list in an answer of Run.call: [] when AWS has none, None when the call failed."""
+    return None if answer is None else answer.get(key) or []
+
+
+def joined(*lists: Optional[List[Any]]) -> Optional[List[Any]]:
+    """One list from more than one read. What was read stays; None when that is nothing and a read failed."""
+    rows = [row for part in lists for row in part or []]
+    return None if not rows and any(part is None for part in lists) else rows
+
+
 def mask_external_id(value: Any) -> Any:
     """An external ID with # for all but its last 4 characters, or for all of it when it
     is shorter than 16. A list has each of its values masked. An external ID cannot have

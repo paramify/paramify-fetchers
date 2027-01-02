@@ -85,27 +85,30 @@ def bucket_record(run: aws.Run, name: str, allowlist: List[str]) -> Dict[str, An
 def collect(run: aws.Run) -> None:
     names = [name.strip(" ") for name in os.environ.get("S3_PUBLIC_BUCKET_ALLOWLIST", "").split(",")]
     account = account_settings(run)
-    listed = run.call("s3", "list_buckets", label="aws s3api list-buckets failed", named="s3:ListAllMyBuckets") or {}
-    buckets = [bucket_record(run, b["Name"], names) for b in listed.get("Buckets") or []]
+    listed = run.call("s3", "list_buckets", label="aws s3api list-buckets failed", named="s3:ListAllMyBuckets")
+    buckets = [bucket_record(run, b["Name"], names) for b in aws.listed(listed, "Buckets") or []]
 
     unlisted = [b["name"] for b in buckets if b["status"] == "public" and not b["allowlisted"]]
     unreadable = [b["name"] for b in buckets if b["status"] == "unknown"]
+    counts = {
+        "buckets": len(buckets),
+        "public_buckets": sum(b["status"] == "public" for b in buckets),
+        "public_not_allowlisted": len(unlisted),
+        "public_not_allowlisted_buckets": unlisted,
+        "buckets_without_full_bpa": sum(not b["bucket_bpa_full"] for b in buckets),
+        "buckets_unreadable": len(unreadable),
+        "buckets_unreadable_names": unreadable,
+        "allowlisted_buckets": [b["name"] for b in buckets if b["allowlisted"]],
+    }
     run.evidence = {
         "metadata": run.metadata | run.failed_calls(),
         "account_bpa": account,
         "summary": {
             "account_bpa_configured": account is not None,
             "account_bpa_full": full(account),
-            "buckets": len(buckets),
-            "public_buckets": sum(b["status"] == "public" for b in buckets),
-            "public_not_allowlisted": len(unlisted),
-            "public_not_allowlisted_buckets": unlisted,
-            "buckets_without_full_bpa": sum(not b["bucket_bpa_full"] for b in buckets),
-            "buckets_unreadable": len(unreadable),
-            "buckets_unreadable_names": unreadable,
-            "allowlisted_buckets": [b["name"] for b in buckets if b["allowlisted"]],
+            **(dict.fromkeys(counts) if listed is None else counts),
         },
-        "results": sorted(buckets, key=lambda b: b["name"]),
+        "results": None if listed is None else sorted(buckets, key=lambda b: b["name"]),
     }
 
 
