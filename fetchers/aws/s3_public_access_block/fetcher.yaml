@@ -1,5 +1,5 @@
 name: aws_s3_public_access_block
-version: 0.1.2
+version: 0.2.0
 status: beta
 description: Reports account-level S3 Block Public Access and, for every bucket, its own block settings and whether its policy makes it public, against an approved allowlist.
 category: aws
@@ -63,7 +63,7 @@ evidence_set:
     - aws s3api get-public-access-block --bucket (bucket) — that bucket's own four Block Public Access flags
     - aws s3api get-bucket-policy-status --bucket (bucket) — whether the bucket's policy makes it public
 
-    Output: aws_s3_public_access_block_<profile>.json — the four account-level flags, then one row per bucket with its own four flags, whether its policy makes it public, whether it is on the allowlist, and a status of public, not-public or unknown. A bucket with no Block Public Access configuration records bucket_bpa_configured false with null flags, which is different from having them set to false; a bucket with no policy at all is not public rather than unknown. A bucket whose policy status could not be read is unknown and is counted apart, because a lookup that failed is not a bucket that passed. metadata.partial_failure and metadata.api_failures list any call that failed.
+    Output: aws_s3_public_access_block_<profile>.json — the four account-level flags, then one row per bucket with its own four flags, whether its policy makes it public, whether it is on the allowlist, and a status of public, not-public or unknown. A bucket with no Block Public Access configuration records bucket_bpa_configured false with null flags, which is different from having them set to false; a bucket with no policy at all is not public rather than unknown. A bucket whose policy status could not be read is unknown and is counted apart, because a lookup that failed is not a bucket that passed. If the buckets could not be listed, results and every summary field about buckets are null, and the run fails. metadata.partial_failure and metadata.api_failures list any call that failed.
 
     Summary fields:
 

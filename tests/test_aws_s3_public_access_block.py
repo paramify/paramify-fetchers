@@ -137,7 +137,7 @@ def test_a_denied_list_buckets_fails_rather_than_reporting_an_empty_account(tmp_
     run = _fetch(tmp_path, on("s3control", "get_public_access_block", {"PublicAccessBlockConfiguration": ALL_ON}),
                  on("s3", "list_buckets", error="AccessDenied"))
     assert run["exit"] == 1
-    assert run["evidence"]["results"] == [] and run["summary"]["buckets"] == 0
+    assert run["evidence"]["results"] is None and run["summary"]["buckets"] is None
     assert run["metadata"]["api_failures"][0]["operation"] == "s3:ListAllMyBuckets"
 
 

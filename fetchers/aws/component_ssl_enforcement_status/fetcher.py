@@ -106,7 +106,7 @@ def collect(run: aws.Run) -> None:
     text = (f"S3 Buckets: {shown[0]}, SSL Enforced: {shown[1]}\n"
             f"RDS Instances: {shown[2]}, SSL Enforced: {shown[3]}\n")
     run.logger.info(text)
-    run.evidence["results"] = {"s3": s3, "rds": rds}
+    run.evidence["results"] = {"s3": None if buckets is None else s3, "rds": None if instances is None else rds}
     run.evidence["summary"] = {
         "s3_total": counts[0],
         "s3_ssl_enforced": counts[1],

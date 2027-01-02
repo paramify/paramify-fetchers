@@ -1,5 +1,7 @@
 from tests.aws_parity import ambient_cases, case, on
 
+SINCE_BASH = "what was not read is null, not empty"
+
 OP = ("efs", "describe_file_systems")
 
 
